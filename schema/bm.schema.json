@@ -148,7 +148,7 @@
           },
           "rebar": {
             "type": "object",
-            "description": "{wall:[ขนาด, ระยะ], base:[…], temp:[…]}"
+            "description": "{wall:[ขนาด, ระยะ], base:[…] (ล่าง), heel:[…] (บนส้น ตลอดฐาน · ไม่มี = ไม่มีเหล็กบน), temp:[…] (มี heel → กันร้าวฐานบน+ล่าง)}"
           },
           "src": {
             "type": "string"

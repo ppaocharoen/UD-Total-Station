@@ -698,7 +698,7 @@
   // ---------------------------------------------------------------- กำแพงกันดินแบบยื่น (M6 ก้อน 7e · Earth 29 พ.ย. 2569)
   // u จากปลายเท้า (ฝั่งไม่มีดิน) ไปปลายส้น · z จากท้องฐาน · เหล็กตามที่ออกแบบ/ถอดปริมาณ: ผนัง (ฝั่งดิน) · ฐาน · กันร้าว
   /**
-   * c {H, Hs, tw, tb, B1, B2 (รวมผนัง), hw, zf (ดินหน้า), Lw, cov ซม., dW, sW, dB, sB, dT, sT, sand, lean, beta (องศา), q (กก./ตร.ม.),
+   * c {H, Hs, tw, tb, B1, B2 (รวมผนัง), hw, zf (ดินหน้า), Lw, cov ซม., dW, sW, dB, sB, dT, sT, dH, sH (เหล็กบนส้น · 0 = ไม่มี), sand, lean, beta (องศา), q (กก./ตร.ม.),
    *    dr {n1, n2, s, off, z1, z2, gt, gh, mat, dia, gname, rows}, fy, mark}
    */
   function retainSec(c) {
@@ -731,6 +731,12 @@
     const sT = +c.sT || 0.2, rT = Math.max(1.5, dT / 2 * sc);
     for (let z = tb + 0.1; z < H - cv - 0.02; z += sT) b += `<circle class="rc-bar" cx="${n1(X(uW - dW / 2 - dT / 2))}" cy="${n1(Y(z))}" r="${n1(rT)}"/>`;
     for (let u = cv + 0.05; u < B - cv - 0.02; u += sT) b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zBb + dB / 2 + dT / 2))}" r="${n1(rT)}"/>`;
+    // เหล็กบนส้น (29 พ.ย. 2569): ตรงตลอดฐานใต้ผิวบน + กันร้าวชั้นบนใต้เหล็กบน
+    const sH = +c.sH || 0, dH = (+c.dH || 12) / 1000, zHt = tb - cv - dH / 2;
+    if (sH > 0) {
+      b += line(X(cv), Y(zHt), X(B - cv), Y(zHt), 'rc-lbar rc-mat2');
+      for (let u = cv + 0.05; u < B - cv - 0.02; u += sT) b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zHt - dH / 2 - dT / 2))}" r="${n1(rT)}"/>`;
+    }
     // รูระบายน้ำ
     const pipe = (z, cls) => `<polyline class="${cls}" points="${n1(X(B1) - 4)},${n1(Y(z - 0.02))} ${n1(X(wb) + 2)},${n1(Y(z + 0.01))}"/>`;
     if (+dr.n1 > 0) b += pipe(+dr.z1, 'rc-weep');
@@ -749,9 +755,9 @@
     let yPrev = -1e9;
     labs.forEach(([y, xa, s]) => { const yt = Math.max(y, yPrev + 13); yPrev = yt; b += `<polyline class="rc-lead" fill="none" points="${n1(xa)},${n1(y)} ${n1(xr)},${n1(yt)} ${n1(lx - 2)},${n1(yt)}"/>` + txt(lx, yt + 3, s, 'rf-t2', 'start'); });
     let yl = Y(zLo) + 46;
-    b += txt(W / 2, yl, `ผนัง (ฝั่งดิน) ${bn(c.dW, c.fy)} @${f3(c.sW)} · ฐาน ${bn(c.dB, c.fy)} @${f3(c.sB)} · กันร้าว ${bn(c.dT, c.fy)} @${f3(sT)}`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, `ผนัง (ฝั่งดิน) ${bn(c.dW, c.fy)} @${f3(c.sW)} · ฐาน (ล่าง) ${bn(c.dB, c.fy)} @${f3(c.sB)}${sH > 0 ? ` · บนส้น ${bn(c.dH, c.fy)} @${f3(sH)}` : ''} · กันร้าว ${bn(c.dT, c.fy)} @${f3(sT)}`, 'rc-lab'); yl += 16;
     b += txt(W / 2, yl, 'เหล็กยืนผนังลงถึงตะแกรงฐาน งอไปทางปลายเท้า · ตะแกรงฐานงอขึ้นเต็มความหนา', 'rc-lab2'); yl += 16;
-    b += txt(W / 2, yl, 'จุด = เหล็กกันร้าวตามยาวผนังและฐาน', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, yl, sH > 0 ? 'เหล็กบนวางตรงตลอดฐาน · จุด = เหล็กกันร้าวตามยาวผนังและฐาน (บน + ล่าง)' : 'จุด = เหล็กกันร้าวตามยาวผนังและฐาน', 'rc-lab2'); yl += 16;
     b += txt(W / 2, 16, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, 'rf-dl') + unitTag(W);
     return svg(W, yl + 8, b, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, ' rc-wide');
   }

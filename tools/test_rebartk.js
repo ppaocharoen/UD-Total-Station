@@ -92,6 +92,12 @@ async function cmp(label, m) {
   { const r = T.computeExtras(m9d), w = r.find(x => x.key === 'weep_retain'), gv = r.find(x => x.key === 'gravel_retain');
     check('รูระบายน้ำ: ท่อ = รู × ผนังหนา + เผื่อ 10% · spec ท่อ PVC ระบายน้ำ', w && Math.abs(w.qty_net - (11 * 0.25 + 3 * 0.2)) < 0.01 && w.waste === 0.1 && w.spec && w.spec.t === 'pipe' && w.spec.sys === 'drain', w);
     check('หินกรอง: หนา × สูง × ยาว', gv && Math.abs(gv.qty_net - 0.3 * 2.3 * 12.5) < 0.01, gv); }
+  // ก้อน C (29 พ.ย. 2569): เหล็กบนส้นตลอดฐาน + กันร้าวฐานบน+ล่าง
+  const m9h = clone(m9d); m9h.retaining_walls[0].rebar = { wall: [16, 0.15], base: [16, 0.2], heel: [12, 0.2], temp: [12, 0.25] };
+  await cmp('กำแพงมีเหล็กบนส้น', m9h);
+  { const k = (mm, dia) => T.compute(mm).filter(r => r.key === 'rebar_DB' + dia).reduce((a, r) => a + ((r.by_src && (r.by_src.get ? r.by_src.get('RW-1') : r.by_src['RW-1'])) || 0), 0);
+    const dk12 = k(m9h, 12) - k(m9d, 12), n = Math.floor(12.5 / 0.2) + 1, nt = Math.floor(2.6 / 0.25) + 1, c = 0.025;   // หุ้มตามค่าตั้งต้น rebartk
+    check('เหล็กบนส้น DB12: n × (B − 2c) + กันร้าวชั้นบน (ปัดลง(B/s)+1) × (L − 2c)', Math.abs(dk12 - (n * (2.6 - 2 * c) + nt * (12.5 - 2 * c)) * 0.889) < 0.1, dk12); }
   const m10 = clone(m9); m10.slabs.filter(s => s.kind !== 'cast').forEach(s => { s.pe_sheet = true; }); m10.stairs[0].material = m10.materials.find(x => x.kind === 'concrete').id;
   await cmp('แบบระบุพลาสติกรองพื้น + บันไดระบุคอนกรีต', m10);
   // ปลอกถี่หัว-โคนเสา · ปลอกคู่ช่วงหัวเสา · เหล็กเสริมรายการย่อย · ตะแกรง Topping พื้นสำเร็จรูป

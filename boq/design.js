@@ -321,7 +321,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   (retains || []).forEach(x => {
     const o = S.dsgRetain[x.id]; if (!o || !o.r) return; if (!o.ok) { skip++; return; }
     const q = o.p; D.appliedRetains[x.id] = { id: x.id, mark: x.mark, length: q.Lw, H: q.H, tb: q.tb, tw: q.tw, B1: q.B1, B2: q.B2, material: x.material,
-      rebar: { wall: [q.dW, o.r.sW], base: [q.dB, o.r.sB], temp: [q.dT, o.r.sT] }, src: `UD Total Station v${UD_VERSION.v} กำแพงกันดิน (Neo Retain)` };
+      rebar: Object.assign({ wall: [q.dW, o.r.sW], base: [q.dB, o.r.sB], temp: [q.dT, o.r.sT] }, o.r.sH ? { heel: [q.dH || q.dB, o.r.sH] } : {}), src: `UD Total Station v${UD_VERSION.v} กำแพงกันดิน (Neo Retain)` };
     const u = (D.retains || {})[x.id] || {}, e = D.appliedRetains[x.id], gl = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z;
     if (u.px !== undefined && u.py !== undefined) Object.assign(e, { start: [u.px, u.py], dir: u.dir || '+X', soil: u.soil || 'left' });
     if (q.Df !== null && q.Df > 0) e.bottom = +(gl - q.Df).toFixed(3);
@@ -1341,7 +1341,7 @@ function retainCard(retains) {
       return `<tr class="row ${D.sel === 'rw:' + x.id ? 'sel' : ''}" data-rw="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">เพิ่มเอง</span> <button class="btn small" data-rwdel="${esc(x.id)}">ลบ</button></td>
         <td data-l="ยาว (ม.)">${cell('Lw')}</td><td data-l="H / Hs (ม.)"><div class="dsg-cant">${cell('H', 'sm')} / ${cell('Hs', 'sm')}</div></td>
         <td data-l="ผนัง / ฐาน หนา (ม.)"><div class="dsg-cant">${cell('tw', 'sm')} / ${cell('tb', 'sm')}</div></td><td data-l="B1 / B2 (ม.)"><div class="dsg-cant">${cell('B1', 'sm')} / ${cell('B2', 'sm')}</div></td>
-        <td class="dsg-rb">${o.r ? `ผนัง ${bn(o.p.dW)} @${o.r.sW} · ฐาน ${bn(o.p.dB)} @${o.r.sB} · กันร้าว ${bn(o.p.dT)} @${o.r.sT}` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
+        <td class="dsg-rb">${o.r ? `ผนัง ${bn(o.p.dW)} @${o.r.sW} · ฐาน ${bn(o.p.dB)} @${o.r.sB}${o.r.sH ? ` · บนส้น ${bn(o.p.dH || o.p.dB)} @${o.r.sH}` : ''} · กันร้าว ${bn(o.p.dT)} @${o.r.sT}` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>
         <tr class="row pc-sub ${D.sel === 'rw:' + x.id ? 'sel' : ''}" data-rw="${esc(x.id)}"><td class="c-name hint">ดิน/น้ำ</td><td colspan="6" data-l="ดิน/น้ำ"><div class="dsg-bored">
           <span class="g">γ ${cell('gam', 'sm')} กก./ลบ.ม.</span><span class="g">น้ำหนักบนดิน ${cell('q', 'sm')} กก./ตร.ม.</span><span class="g">น้ำสูง ${cell('hw', 'sm')} ม.</span>
@@ -1365,8 +1365,8 @@ function retainCard(retains) {
 function retainFigs(x, o) {
   if (typeof RcFig === 'undefined' || !RcFig.retainSec || !o || !o.r || !o.p) return '';
   const q = o.p, r = o.r, dr = retainDrain(q, o.inp || dsgRetainInput(x));
-  const c = { H: q.H, Hs: q.Hs, tw: q.tw, tb: q.tb, B1: q.B1, B2: q.B2, hw: q.hw, zf: dr.zf, Lw: q.Lw, cov: 7.5, dW: q.dW, sW: r.sW, dB: q.dB, sB: r.sB, dT: q.dT, sT: r.sT,
-    sand: 0.05, lean: 0.05, dr, fy: o.crit.fy, mark: x.mark, beta: q.beta, q: q.q };
+  const c = { H: q.H, Hs: q.Hs, tw: q.tw, tb: q.tb, B1: q.B1, B2: q.B2, hw: q.hw, zf: dr.zf, Lw: q.Lw, cov: 7.5, dW: q.dW, sW: r.sW, dB: q.dB, sB: r.sB, dT: q.dT, sT: r.sT, dH: r.sH ? q.dH || q.dB : 0, sH: r.sH || 0,
+    sand: (o.lay || {}).sand || 0.05, lean: (o.lay || {}).lean || 0.05, dr, fy: o.crit.fy, mark: x.mark, beta: q.beta, q: q.q };
   return RcFig.retainSec(c) + RcFig.retainElev(c);
 }
 function retainReport(x, o) {
@@ -1391,7 +1391,7 @@ function retainReport(x, o) {
       ${row('M ผนัง', 'ที่โคนผนัง', df2(r.Mw, 0), 'กก.-ม./ม.')}${row('ผนังหนา', 'd ต้องการ + 5 ซม.', df2(r.dW + 0.05, 2), 'ม.', okTag(ck('tw')))}
       ${row('M ปลายเท้า / ส้น', '', `${df2(r.Mtoe, 0)} / ${df2(r.Mheel, 0)}`, 'กก.-ม./ม.')}${row('ฐานหนา', 'max(H/12, d + 7.5 ซม.)', df2(Math.max(q.H / 12, r.dB + 0.075), 2), 'ม.', okTag(ck('tb')))}
       ${row('เฉือนส้นฐาน', "≤ 0.29√f'c", df2(Math.abs(r.v), 2), 'ksc', okTag(ck('v')))}
-      ${row('As ผนัง', 'max(M/(fs·j·d), 0.0025·b·t)', df2(r.AsW, 2), 'ตร.ซม./ม.', `${bn(q.dW)} @${r.sW}`)}${row('As ฐาน', '', df2(r.AsB, 2), 'ตร.ซม./ม.', `${bn(q.dB)} @${r.sB}`)}
+      ${row('As ผนัง', 'max(M/(fs·j·d), 0.0025·b·t)', df2(r.AsW, 2), 'ตร.ซม./ม.', `${bn(q.dW)} @${r.sW}`)}${row('As ฐาน (ล่าง)', 'max(M max/(fs·j·d), 0.0025·b·t)', df2(r.AsB, 2), 'ตร.ซม./ม.', `${bn(q.dB)} @${r.sB}`)}${r.sH ? row(`As บนส้น ${hb('rwHeel')}`, `max(M ส้น ${df2(r.MheelTop, 0)}/(fs·j·d), 0.0025·b·t) · วางตลอดฐาน`, df2(r.AsH, 2), 'ตร.ซม./ม.', `${bn(q.dH || q.dB)} @${r.sH}`) : ''}
       ${row('กันร้าว', '0.0025·b·t', df2(r.AsT, 2), 'ตร.ซม./ม.', `${bn(q.dT)} @${r.sT}`)}
     </table>
     ${(() => { const dr = retainDrain(q, o.inp || dsgRetainInput(x)); return `<h4>4. ระบายน้ำหลังกำแพง ${hb('rwDrain')}</h4><table class="dsg-calc">
@@ -1399,7 +1399,7 @@ function retainReport(x, o) {
       ${dr.gt > 0 ? row('หินกรองหลังผนัง', `${dr.gname} หนา ${df2(dr.gt)} × สูง ${df2(dr.gh)} (หลังส้นถึงใต้ผิวดินหลัง) × ยาว ${df2(q.Lw)}`, df2(dr.gt * dr.gh * q.Lw, 3), 'ลบ.ม.') : row('หินกรองหลังผนัง', 'ไม่มี', '-', '')}
     </table>`; })()}
     <h4>รูปขยาย ${hb('rwFig')}</h4><div class="rc-figbox">${retainFigs(x, o)}</div>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">ผนัง ${bn(q.dW)} @${r.sW} · ฐาน ${bn(q.dB)} @${r.sB} · กันร้าว ${bn(q.dT)} @${r.sT} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">ผนัง ${bn(q.dW)} @${r.sW} · ฐาน ${bn(q.dB)} @${r.sB}${r.sH ? ` · บนส้น ${bn(q.dH || q.dB)} @${r.sH}` : ''} · กันร้าว ${bn(q.dT)} @${r.sT} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ ฐานรากเสาเข็ม (ชีต 1 Pile … 9 pile)

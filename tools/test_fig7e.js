@@ -101,6 +101,8 @@ check('2 วง: รูปตัดมีจุดรัดรอบ 4 จุด
   const h = run(`retainReport(__W[0], S.dsgRetain['RW-M1'])`);
   check('รายการคำนวณ: หัวข้อระบายน้ำ + รูปตัด + รูปด้าน ไม่มี NaN', /ระบายน้ำหลังกำแพง/.test(h) && (h.match(/<svg class="rfig/g) || []).length === 2 && !/NaN|undefined/.test(h), (h.match(/.{60}(NaN|undefined)/) || [])[0]);
   check('รูปด้าน: วงรูครบ 9 รู', (h.match(/rc-weeph/g) || []).length === 9);
+  { const o = run(`S.dsgRetain['RW-M1']`);   // ก้อน C: เหล็กบนส้น
+    check('เหล็กบนส้น: มีในรายการคำนวณ + สรุป + รูปตัด (เส้นบนตลอดฐาน)', o.r.sH > 0 && /As บนส้น/.test(h) && /บนส้น .+@/.test(h) && /เหล็กบนวางตรงตลอดฐาน/.test(h), o.r.sH); }
   run(`dsg().retains['RW-M2'].wr = 2; dsg().retains['RW-M2'].gt = 0; S.dsgRetain['RW-M2'] = dsgRetainRun(__W[1])`);
   const d3 = run(`retainDrain(S.dsgRetain['RW-M2'].p, S.dsgRetain['RW-M2'].inp)`);
   check('เลือก 2 แถวเอง + หินหนา 0 = ไม่มีหิน', d3.rows === 2 && d3.gh === 0, d3);
@@ -108,6 +110,7 @@ check('2 วง: รูปตัดมีจุดรัดรอบ 4 จุด
   const rw = (m4.retaining_walls || []).find(w => w.id === 'RW-M1');
   if (ctx.S.dsgRetain['RW-M1'].ok) check('เขียนลงโมเดล: weep n = 9 + gravel t/h + Hs', rw && rw.weep.n === 9 && rw.gravel.t === 0.3 && Math.abs(rw.gravel.h - 2.3) < 1e-9 && rw.Hs === 3, rw);
   const rw2 = (m4.retaining_walls || []).find(w => w.id === 'RW-M2');
+  if (ctx.S.dsgRetain['RW-M1'].ok) check('เขียนลงโมเดล: rebar.heel = [dH, sH]', rw.rebar.heel && rw.rebar.heel[1] === ctx.S.dsgRetain['RW-M1'].r.sH, rw.rebar);
   check('เขียนลงโมเดล: ไม่มีหิน → ไม่เขียน gravel', rw2 && !rw2.gravel && rw2.weep.n === d3.n, rw2);
 }
 console.log(`fig7e: PASS ${pass} · FAIL ${fail}`);

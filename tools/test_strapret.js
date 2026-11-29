@@ -45,5 +45,22 @@ const Cf = { fcp: 240, fs: 1700, fsv: 1200, k: 0.35, j: 0.87, R: 7.4 };
 const st = SR.strapCheck({ L: 3.5, bxe: 0.2, lxe: 0.2, P1: 12000, bxi: 0.2, lxi: 0.2, P2: 20000, Lxe: 1, Lye: 1.5, te: 0.25, Lxi: 1.5, ti: 0.25, bb: 0.25, hb: 0.55, qa: 10000, dTop: 12, dBot: 12, dSt: 6, dFe: 12, dFi: 12, dT: 12 }, Cf);
 check('strap fix แรงดัน = R/พื้นที่', near(st.qe, st.Re / 1.5) && near(st.qi, st.Ri / 2.25));
 check('strap fix ความหนาใช้แรงดันจริง', near(st.MeT, (st.Re / 1.5 * 1) * ((1.5 - 0.2) / 2) ** 2 / 2));
+// ก้อน C (29 พ.ย. 2569): เหล็กบนส้น · เลือกเหล็กเอง (fix)
+{
+  const p = { H: 3, Hs: 3, gam: 1800, q: 500, hw: 0, qa: 10000, phi: 30, beta: 0, mu: 0.5, tb: 0.3, tw: 0.2, B1: 0.4, B2: 1.2, dW: 12, dB: 12, dT: 12, dH: 12 };
+  const r = SR.retainCheck(p, Cf), A7 = d => (22 / 7) * ((0.1 * d) ** 2) / 4;
+  check('บนส้น: M ส้น > 0 (ดินกดลง) → AsH จาก M', r.Mheel > 0 && near(r.AsH, Math.max(100 * r.Mheel / (Cf.fs * Cf.j * 25), 0.0025 * 100 * 30)), [r.Mheel, r.AsH]);
+  check('บนส้น: ระยะ = ปัดลง(100/(As/A))/100', near(r.sH, Math.trunc(100 / (r.AsH / A7(12))) / 100));
+  check('excel:true ไม่มีเหล็กบนส้น (ตามชีต)', SR.retainCheck(Object.assign({ excel: true }, p), Cf).sH === undefined);
+  const d = SR.retainDesign(Object.assign({}, p, { dW: undefined }), Cf, { dias: [12, 16, 20] });
+  check('retainDesign เลือก dH + sH ≥ 0.10', d.p.dH && d.r.sH >= 0.1, [d.p.dH, d.r.sH]);
+  const f = q => SR.retainCheck(Object.assign({}, p, { fix: true, sW: r.sW, sB: r.sB, sT: r.sT, sH: r.sH }, q), Cf), bad = (o, k) => !o.checks.find(c => c.code === k).ok;
+  const f0 = f({});
+  check('เลือกเอง = ระยะออกแบบ → ผ่านข้อ As', ['asW', 'asB', 'asT', 'asH'].every(k => !bad(f0, k)), f0.checks.filter(c => !c.ok));
+  check('เลือกเอง ระยะห่างเกิน As → ไม่ผ่าน asW', bad(f({ sW: r.sW * 1.6 }), 'asW'));
+  check('เลือกเอง ระยะ > 3t / 0.45 → ไม่ผ่าน sB', bad(f({ dB: 25, sB: 0.95 }), 'sB'));
+  check('เลือกเอง ช่องว่าง < 3 ซม. → ไม่ผ่าน sT', bad(f({ sT: 0.04 }), 'sT'));
+  check('เลือกเอง คืนระยะที่กรอก', f0.sW === r.sW && f0.sH === r.sH);
+}
 console.log(`strapret: ผ่าน ${pass} ไม่ผ่าน ${fail}`);
 process.exit(fail ? 1 : 0);

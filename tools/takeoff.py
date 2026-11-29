@@ -1401,9 +1401,12 @@ class Takeoff:
             if rb.get("base"):
                 dia, sp = rb["base"]; n = math.floor(L / sp) + 1
                 self.rebar(w["id"], dia, n * (B - 2 * c), f"เหล็กฐาน @{sp:g} {n} เส้น × {B - 2 * c:.2f} ม.")
+            if rb.get("heel"):
+                dia, sp = rb["heel"]; n = math.floor(L / sp) + 1
+                self.rebar(w["id"], dia, n * (B - 2 * c), f"เหล็กบนส้นฐาน @{sp:g} {n} เส้น × {B - 2 * c:.2f} ม.")
             if rb.get("temp"):
-                dia, sp = rb["temp"]; n = (math.floor(hw / sp) + 1) + (math.floor(B / sp) + 1)
-                self.rebar(w["id"], dia, n * (L - 2 * c), f"เหล็กกันร้าวตามยาว @{sp:g} ผนัง {math.floor(hw / sp) + 1} + ฐาน {math.floor(B / sp) + 1} เส้น × {L - 2 * c:.2f} ม.")
+                dia, sp = rb["temp"]; na = math.floor(hw / sp) + 1; nb = (math.floor(B / sp) + 1) * (2 if rb.get("heel") else 1)
+                self.rebar(w["id"], dia, (na + nb) * (L - 2 * c), f"เหล็กกันร้าวตามยาว @{sp:g} ผนัง {na} + ฐาน{' (บน+ล่าง)' if rb.get('heel') else ''} {nb} เส้น × {L - 2 * c:.2f} ม.")
             self.src_task.setdefault(w["id"], "footing")
 
     # ------------------------------------------------------------ เพลทหัวเสาและสลักยึด (ผลออกแบบ)
