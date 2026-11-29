@@ -263,6 +263,8 @@
     const pos = (len, n) => Array.from({ length: n }, (_, i) => cv + (n > 1 ? i * (len - 2 * cv) / (n - 1) : (len - 2 * cv) / 2));
     pos(By, nL).forEach(v => { b += line(X(cv), Y(v), X(Bx - cv), Y(v), 'rc-mat'); });
     pos(Bx, nS).forEach(u => { b += line(X(u), Y(cv), X(u), Y(By - cv), 'rc-mat rc-mat2'); });
+    const rn = +c.rn || 0, ri = cv + 0.025;   // เหล็กรัดรอบ: วงในขอที่งอขึ้น (เส้นประส้ม)
+    if (rn > 0) b += `<rect class="rc-ring" x="${n1(X(ri))}" y="${n1(Y(By - ri))}" width="${n1((Bx - 2 * ri) * sc)}" height="${n1((By - 2 * ri) * sc)}"/>`;
     const bx = +c.bx || 0, by = +c.by || 0;
     if (bx > 0 && by > 0) b += `<rect class="rc-ped" x="${n1(X((Bx - bx) / 2))}" y="${n1(Y((By + by) / 2))}" width="${n1(bx * sc)}" height="${n1(by * sc)}"/>`;
     // เส้นตัด
@@ -272,9 +274,11 @@
     b += dim(x0, y0 + h + 34, x0 + w, y0 + h + 34, `Bx ${f2(Bx)}`, true) + dim(x0 - 28, y0 + h, x0 - 28, y0, `By ${f2(By)}`);
     const yl = mT + box + 66;
     b += txt(W / 2, yl, `แนว x (ล่าง) ${nL}-${bn(c.dL, c.fy)} @${f3(c.sL)}`, 'rc-lab') + txt(W / 2, yl + 16, `แนว y (บน) ${nS}-${bn(c.dS, c.fy)} @${f3(c.sS)}`, 'rc-lab');
-    if (bx > 0) b += txt(W / 2, yl + 32, `ตอม่อ ${f2(bx)} × ${f2(by)} (เส้นประ)`, 'rc-lab2');
+    let yx = yl + 32;
+    if (bx > 0) { b += txt(W / 2, yx, `ตอม่อ ${f2(bx)} × ${f2(by)} (เส้นประ)`, 'rc-lab2'); yx += 16; }
+    if (rn > 0) { b += txt(W / 2, yx, `เหล็กรัดรอบ ${rn} วง ${tn(c.rd)} (เส้นประส้ม)`, 'rc-lab2'); yx += 16; }
     b += txt(W / 2, 16, `แปลนฐาน ${c.mark || ''}`, 'rf-dl') + unitTag(W);
-    return svg(W, yl + 42, b, `แปลนฐาน ${c.mark || ''}`);
+    return svg(W, yx + 10, b, `แปลนฐาน ${c.mark || ''}`);
   }
   /**
    * รูปตัดฐานแผ่ · c เหมือน footPlan + {dir 'x' (ก-ก) | 'y' (ข-ข), t, Df (ม.), cov (ซม.), dD, nD (เหล็กเดือยตอม่อ), sand, lean (ม.)}
@@ -310,6 +314,12 @@
     b += `<polyline class="rc-lbar" points="${n1(X(ua))},${n1(Y(zHook))} ${n1(X(ua))},${n1(Y(zLine))} ${n1(X(ub))},${n1(Y(zLine))} ${n1(X(ub))},${n1(Y(zHook))}"/>`;
     const nDot = X_ ? (+c.nS || nBars(+c.Bx, +c.sS)) : (+c.nL || nBars(+c.By, +c.sL));
     for (let i = 0; i < nDot; i++) { const u = cv + (nDot > 1 ? i * (L - 2 * cv) / (nDot - 1) : (L - 2 * cv) / 2); b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zDot))}" r="${n1(Math.max(1.8, dDot / 2 * sc))}"/>`; }
+    // เหล็กรัดรอบ: จุดที่มุมบนด้านในขอทั้งสองปลาย · หลายวงเรียงลงตามขา
+    const rn = +c.rn || 0, rD = (+c.rd || 9) / 1000;
+    for (let i = 0; i < rn; i++) {
+      const z = zHook - rD / 2 - i * Math.max(0, zHook - zUp - dS) / Math.max(rn, 1);
+      [ua + dL / 2 + rD / 2, ub - dL / 2 - rD / 2].forEach(u => { b += `<circle class="rc-bar rc-ringd" cx="${n1(X(u))}" cy="${n1(Y(z))}" r="${n1(Math.max(1.6, rD / 2 * sc))}"/>`; });
+    }
     // เหล็กเดือยตอม่อ: ลงถึงบนตะแกรง งอฉากออกนอก
     if (pb > 0) {
       const ci = 0.04 + (+c.dD || 12) / 2000, zMat = cv + dL + dS + (+c.dD || 12) / 2000, leg = Math.min(0.25, Math.max(0.08, pa - cv));
@@ -330,9 +340,10 @@
     const yl = yBot + 30, nLine = X_ ? (+c.nL || nBars(+c.By, +c.sL)) : (+c.nS || nBars(+c.Bx, +c.sS));
     b += txt(W / 2, yl, `แนว ${X_ ? 'x (ล่าง)' : 'y (บน)'} ${nLine}-${bn(X_ ? c.dL : c.dS, c.fy)} @${f3(X_ ? c.sL : c.sS)} งอขึ้นเต็มความหนา`, 'rc-lab');
     b += txt(W / 2, yl + 16, `จุด = แนว ${X_ ? 'y' : 'x'} ${nDot}-${bn(X_ ? c.dS : c.dL, c.fy)} @${f3(X_ ? c.sS : c.sL)}`, 'rc-lab2');
+    if (rn > 0) b += txt(W / 2, yl + 48, `จุดส้มมุมบน = เหล็กรัดรอบ ${rn} วง ${tn(c.rd)}`, 'rc-lab2');
     if (pb > 0) b += txt(W / 2, yl + 32, +c.nD > 0 ? `เหล็กเดือยตอม่อ ${c.nD}-${bn(c.dD, c.fy)} ลงถึงตะแกรง งอฉาก` : 'เหล็กเดือยตอม่อ ตามเหล็กยืนเสา/ตอม่อ (ไม่ได้ระบุ)', 'rc-lab2');
     b += txt(W / 2, 16, `รูปตัด ${X_ ? 'ก-ก (ตามแนว x)' : 'ข-ข (ตามแนว y)'}`, 'rf-dl') + unitTag(W);
-    return svg(W, yl + 42, b, `รูปตัดฐาน ${X_ ? 'ก-ก' : 'ข-ข'} ${c.mark || ''}`, ' rc-ft');
+    return svg(W, yl + (rn > 0 ? 58 : 42), b, `รูปตัดฐาน ${X_ ? 'ก-ก' : 'ข-ข'} ${c.mark || ''}`, ' rc-ft');
   }
 
 
@@ -513,6 +524,15 @@
     const r = Math.max(1.5, dT / 2 * sc * 1.2), sT = Math.max(+c.sT || 0.2, 0.05) * ct;
     for (let u = 0.08; u <= L - 0.05; u += sT) { const q = pB(u, (dm / 2 + dT / 2) / ct); g += `<circle class="rc-bar" cx="${n1(X(q[0]))}" cy="${n1(Y(q[1]))}" r="${n1(r)}"/>`; }
     for (const [a, z] of [[0.08, kL], [L - kL, L - 0.05]]) for (let u = a; u <= z + 1e-9; u += sT) { const q = pT(u); g += `<circle class="rc-bar" cx="${n1(X(q[0]))}" cy="${n1(Y(q[1] - (dm / 2 + dT / 2) / ct))}" r="${n1(r)}"/>`; }
+    // เหล็กขั้นบันได (ชีต Stair1): ดัดตามลูกตั้ง/ลูกนอน ห่างผิวเท่าระยะหุ้ม · มุมจมูกทุกขั้น 1 เส้น (จุด)
+    const sdd = +c.sd || 0, ndd = +c.nd || 0;
+    if (sdd > 0) {
+      const sp = [[cv, -0.06]];
+      for (let i = 0; i < n; i++) { sp.push([i * bt + cv, (i + 1) * hr - cv]); sp.push([(i + 1) * bt + cv, (i + 1) * hr - cv]); }
+      sp[sp.length - 1] = [Math.min(L + 0.12, L + extR - cv), H - cv];
+      g += `<polyline class="rc-lbar rc-stp" points="${sp.map(P).join(' ')}"/>`;
+    }
+    if (ndd > 0) { const rn = Math.max(1.6, ndd / 2000 * sc * 1.2), o2 = (sdd || ndd) / 1000; for (let i = 0; i < n; i++) g += `<circle class="rc-bar rc-stpd" cx="${n1(X(i * bt + cv + o2))}" cy="${n1(Y((i + 1) * hr - cv - o2))}" r="${n1(rn)}"/>`; }
     // ระยะ
     const yb = Y(-hb) + 22;
     g += dim(X(0), yb, X(L), yb, `L ราบ ${f2(L)} (${n} × ${f2(bt)})`, true);
@@ -526,7 +546,9 @@
     const lab = [`เหล็กหลักล่าง ${bn(c.d, c.fy)} @${f3(c.s)} ตลอด ยึดเข้าคาน${land > 0 ? ' · มุมหักชานพักวางไขว้ (ไม่ดัดตามมุม)' : ''}`,
       `เหล็กบนสองปลาย (สีแดง) ${bn(c.d, c.fy)} @${f3(c.s)} ยาว ${kTxt(k)} = ${f2(kL)} งอลงในคาน ½ ความลึกคาน`,
       `จุด = กันร้าว ${bn(c.dT, c.fy)} @${f3(c.sT)} (บนเหล็กล่าง และใต้เหล็กบน)`];
-    lab.forEach((s, i) => { g += txt(W / 2, yl, s, i < 2 ? 'rc-lab' : 'rc-lab2'); yl += 16; });
+    if (sdd > 0) lab.push(`เหล็กตามขั้น (สีฟ้า) ${tn(sdd)} @${f3(c.ss || 0.2)} ดัดตามลูกตั้ง/ลูกนอน`);
+    if (ndd > 0) lab.push(`จุดฟ้า = เหล็กมุมจมูก ${tn(ndd)} ทุกขั้น (${n} เส้น)`);
+    lab.forEach((s, i) => { g += txt(W / 2, yl, s, i < 2 || i === 3 ? 'rc-lab' : 'rc-lab2'); yl += 16; });
     g += txt(W / 2, yl, `คานที่รองรับวาดตัวแทน · หุ้ม ${f2(cv * 100)} ซม.`, 'rf-t2');
     g += txt(mL - 60, 16, `รูปตัดบันได ${c.mark || ''}`, 'rf-dl', 'start') + unitTag(W);
     return svg(W, yl + 10, g, `รูปตัดบันได ${c.mark || ''}`, ' rc-wide');

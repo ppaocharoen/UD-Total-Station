@@ -17,7 +17,7 @@ m.stairs = [{ id: 'TST', mark: 'ST1', flights: [{ start: [21.2, 0], dir: '+Y', w
 
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'boq/rcfig.js'])
   vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = m;
 vm.runInContext(`var S = { model: __model, boq: {} }, __out = { innerHTML: '' }; function $(){ return null } function $$(){return []} function esc(s){return String(s)} function toast(){} function autosave(){}
@@ -52,7 +52,8 @@ check('บันได: ปลายบนไม่มีคาน → งอ t 
 // ถอดปริมาณ: เว็บ = Python
 m.design.slabs = Object.assign(m.design.slabs || {}, { 'TS-A': { rebar: oa.rebar }, 'TS-B': { rebar: ot.rebar } });
 const so = run(`dsgStairRun(dsgStairList().find(x => x.stair === 'TST'))`);
-m.design.stairs = { TST: { main_bar: [so.d.dm, so.d.sA], dist_bar: [so.d.dt, so.d.sB], top_bar: { k: 0.25, hook: hk2.hook } } };
+check('บันไดตั้งต้น: เหล็กตามขั้น RB9 @0.20 + มุมจมูก RB9', so.step && so.step.d === 9 && so.step.s === 0.2 && so.step.nd === 9, so.step);
+m.design.stairs = { TST: { main_bar: [so.d.dm, so.d.sA], dist_bar: [so.d.dt, so.d.sB], top_bar: { k: 0.25, hook: hk2.hook }, step_bar: [so.step.d, so.step.s], nose_bar: [so.step.nd] } };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-')), f = path.join(dir, 'm.bm.json');
 fs.writeFileSync(f, JSON.stringify(m));
 execFileSync('python3', [path.join(__dirname, 'takeoff.py'), f, '--write'], { stdio: 'pipe' });
@@ -62,6 +63,8 @@ const strip = r => { const x = Object.assign({}, r); delete x.price_ref; return 
 check('เว็บ = Python จำนวนแถว', py.length === js.length, [py.length, js.length]);
 py.forEach((r, i) => check(`เว็บ = Python ${r.key}`, canon(strip(r)) === canon(strip(js[i] || {}))));
 const calc = js.flatMap(r => Object.values(r.calc || {}).flat()).join('\n');
+check('เหล็กตามขั้น 6 เส้น (⌊1.2/0.2⌋+1 แบบเดียวกับเหล็กหลัก) × (1.70 + 2.60) + มุมจมูก 10 ขั้น × 1.15', /TST เหล็กตามขั้น @0\.2 6 เส้น × \(H 1\.70 \+ ราบ 2\.60\) = 25\.80 ม\./.test(calc) && /TST เหล็กมุมจมูก 10 ขั้น × 1\.15 ม\./.test(calc), calc.match(/TST เหล็ก(ตามขั้น|มุมจมูก)[^\n]*/g));
+check('รูปตัดบันไดมีเหล็กตามขั้น + จุดมุมจมูก 10 จุด', (h => /rc-stp"/.test(h) && (h.match(/rc-stpd/g) || []).length === 10)(run(`stairFigs(dsgStairList().find(x => x.stair === 'TST'), dsgStairRun(dsgStairList().find(x => x.stair === 'TST')))`)));
 check('มีแถวคอม้า เหล็กบนแยก และเหล็กบนบันได', /แนว x คอม้า/.test(calc) && /เหล็กบนแยกขอบ/.test(calc) && /TST เหล็กบนปลาย 1/.test(calc) && /กันร้าวใต้เหล็กบน/.test(calc), calc.slice(0, 300));
 console.log(`slabdetail: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

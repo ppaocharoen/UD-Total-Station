@@ -1309,6 +1309,12 @@ class Takeoff:
                 if d.get("dist_bar"):
                     dia, sp = d["dist_bar"]; n = math.floor(Li / sp) + 1
                     self.rebar(st["id"], dia, n * (W - 2 * c), f"{fid} เหล็กกันร้าว @{sp:g} {n} เส้น × {W - 2 * c:.2f} ม.")
+                if d.get("step_bar"):   # 29 พ.ย. 2569 (ชีต Stair1): เหล็กดัดตามลูกตั้ง/ลูกนอน ยาว H + Lh ไม่คิดขอ
+                    dia, sp = d["step_bar"]; n = math.floor(W / sp) + 1; L1 = H + Lh
+                    self.rebar(st["id"], dia, n * L1, f"{fid} เหล็กตามขั้น @{sp:g} {n} เส้น × (H {H:.2f} + ราบ {Lh:.2f}) = {n * L1:.2f} ม.")
+                if d.get("nose_bar"):   # เหล็กมุมจมูก 1 เส้นต่อขั้น
+                    dia = d["nose_bar"][0]; L1 = W - 2 * c
+                    self.rebar(st["id"], dia, f["risers"] * L1, f"{fid} เหล็กมุมจมูก {f['risers']} ขั้น × {L1:.2f} ม.")
                 tb = d.get("top_bar")   # ก้อน 7d: เหล็กบนสองปลาย k·Li + งอลง · กันร้าวใต้เหล็กบน
                 if tb and d.get("main_bar"):
                     dia, sp = d["main_bar"]; n = math.floor(W / sp) + 1

@@ -343,6 +343,14 @@ def test_rc(br):
     chk(pg.evaluate("document.querySelectorAll('#dsg-report svg.rcfig').length") == 2, 'รายการคำนวณบันไดมีรูป 2 รูป')
     pg.evaluate("document.querySelector('#dsg-report svg.rcfig').scrollIntoView()"); pg.wait_for_timeout(200)
     pg.screenshot(path=str(SHOTS / 'rc_stairrep.png'))
+    chk(pg.evaluate("!!document.querySelector('#dsg-report svg .rc-stp') && document.querySelectorAll('#dsg-report svg .rc-stpd').length > 5 && /เหล็กตามขั้น/.test(document.querySelector('#dsg-report').innerText)"), 'บันได: รูปตัดมีเหล็กตามขั้น + มุมจมูก · รายการคำนวณมีแถวเหล็กตามขั้น')
+    # ฐาน: เหล็กรัดรอบ 2 วง
+    pg.select_option('tr[data-rcp="foots:F1"] select[data-rbf=rn]', '2'); pg.wait_for_timeout(300)
+    pg.click('tr[data-rc="foots:F1"] td.c-name', position={'x': 2, 'y': 2}); pg.wait_for_timeout(300)
+    nr = pg.evaluate("[document.querySelectorAll('#dsg-report svg .rc-ring').length, document.querySelectorAll('#dsg-report svg .rc-ringd').length, /2 วง RB9/.test(document.querySelector('#dsg-report').innerText)]")
+    chk(nr[0] == 1 and nr[1] == 8 and nr[2], f'ฐาน: รัดรอบ 2 วง → แปลนมีวง · รูปตัด 2 รูป × 4 จุด · รายการคำนวณ {nr}')
+    pg.evaluate("document.querySelector('#dsg-report svg.rc-ft').scrollIntoView()"); pg.wait_for_timeout(200)
+    pg.screenshot(path=str(SHOTS / 'rc_footring.png'))
     # 29 พ.ย. 2569: เสากรณี 3 (เซได้) — r′ กรอกเอง / ช่วยคิด
     setf('tr[data-rc="cols:C1"] [data-rcf=L]', 4.5); setf('tr[data-rc="cols:C1"] [data-rcf=Mx]', 800)
     pg.select_option('tr[data-rc="cols:C1"] select[data-rcf=case]', '3'); pg.wait_for_timeout(300)

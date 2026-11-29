@@ -3,7 +3,7 @@
  * ใช้ตัวแปรร่วมจาก app.js: S, $, $$, esc, fmt, toast, download, autosave, buildLayers
  */
 'use strict';
-const DSG_DEF = () => ({ crit: { F: 0.45, mode: 1, fy: 4000, fyv: 2400, cov: 2.5, dias: [12, 16, 20, 25], slabFy: 2400, slabCov: 2, slabDias: [9, 12], colCov: 3, colDias: [12, 16, 20], ftCov: 7.5, qa: '', gamma: 1800, ftDias: [12, 16], plateFy: 2400, pileFc: 350, gbNoT: 0, slabStyle: 'bent', slabTopK: 0.25 }, beams: {}, slabs: {}, cols: {}, foots: {}, piles: {}, plates: {}, stairs: {}, stairsManual: [], retains: {}, retainsManual: [], sel: '' });
+const DSG_DEF = () => ({ crit: { F: 0.45, mode: 1, fy: 4000, fyv: 2400, cov: 2.5, dias: [12, 16, 20, 25], slabFy: 2400, slabCov: 2, slabDias: [9, 12], colCov: 3, colDias: [12, 16, 20], ftCov: 7.5, qa: '', gamma: 1800, ftDias: [12, 16], plateFy: 2400, pileFc: 350, gbNoT: 0, slabStyle: 'bent', slabTopK: 0.25, ftRingN: 1, ftRingD: 9, stStepD: 9, stStepS: 0.2, stNoseD: 9 }, beams: {}, slabs: {}, cols: {}, foots: {}, piles: {}, plates: {}, stairs: {}, stairsManual: [], retains: {}, retainsManual: [], sel: '' });
 const SLAB_DIAS = fy => fy <= 2400 ? [9, 12, 15] : [10, 12, 16];
 function dsg() {
   const b = S.boq; if (!b.dsg) b.dsg = DSG_DEF();
@@ -137,6 +137,8 @@ function renderDesign() {
       <label><span class="hl">ระยะเหล็กบน/จุดดัดคอม้า (× ช่วงที่เหล็กวิ่ง จากศูนย์คาน)${hb('sStyle')}</span><input data-dc="slabTopK" inputmode="decimal" value="${esc(c.slabTopK ?? 0.25)}"></label>
       <label>ระยะหุ้มเสา (ซม.)<input data-dc="colCov" inputmode="decimal" value="${esc(c.colCov)}"></label>
       <label>ระยะหุ้มฐานราก (ซม.)<input data-dc="ftCov" inputmode="decimal" value="${esc(c.ftCov)}"></label>
+      <label><span class="hl">เหล็กรัดรอบฐานแผ่ (ทุกฐาน)${hb('fRing')}</span><span class="stl-secw"><select data-dc="ftRingN">${FT_RING_N.map(k => opt(k, ftRing(c).n, k ? k + ' วง' : 'ไม่มี')).join('')}</select><select data-dc="ftRingD">${FT_RING_D.map(d => opt(d, ftRing(c).d, tieName(d))).join('')}</select></span></label>
+      <label><span class="hl">เหล็กขั้นบันได: ตามขั้น @ระยะ · มุมจมูก${hb('stStep')}</span><span class="stl-secw"><select data-dc="stStepD">${ST_STEP_D.map(d => opt(d, stStep(c).d, d ? tieName(d) : 'ไม่มี')).join('')}</select><input data-dc="stStepS" inputmode="decimal" value="${esc(stStep(c).s)}" style="width:4.5em"><select data-dc="stNoseD">${ST_STEP_D.map(d => opt(d, stStep(c).nd, d ? tieName(d) : 'ไม่มี')).join('')}</select></span></label>
       <label>กำลังรับน้ำหนักดินปลอดภัย qa (กก./ตร.ม.)<input data-dc="qa" inputmode="decimal" value="${esc(c.qa)}" placeholder="ใส่ตามผลเจาะสำรวจ"></label>
       <label>หน่วยน้ำหนักดินถม γ (กก./ลบ.ม.)<input data-dc="gamma" inputmode="decimal" value="${esc(c.gamma)}"></label>
       <label>f'c เสาเข็ม (ksc)<input data-dc="pileFc" inputmode="decimal" value="${esc(c.pileFc || 350)}"></label>
@@ -288,7 +290,14 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   (foots || []).forEach(x => {
     const o = S.dsgFoot[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     const g = !o.strap && gOf(x.id), k = g && g.cand, fr = g && dsgFootChk(x, o, k).r;
-    m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: g ? { bars_x: [fr.nL, k.dLong], bars_y: [fr.nS, k.dShort] } : o.rebar, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov})` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
+    const rb = g ? { bars_x: [fr.nL, k.dLong], bars_y: [fr.nS, k.dShort] } : Object.assign({}, o.rebar);
+    if (!o.strap) {   // 29 พ.ย. 2569: ปลายตะแกรงงอขึ้นเต็มความหนา (bend_up = t) + เหล็กรัดรอบ + คงเหล็กเดือยเดิมในโมเดล (ยังไม่มีช่องเลือกเดือยในโหมดจากโมเดล)
+      rb.bend_up = Math.round(+o.p.t * 1000) / 1000;
+      if (o.ring && o.ring.n > 0) rb.rings = [o.ring.n, o.ring.d];
+      const old = ((m.design.supports || {})[x.id] || {}).rebar;
+      if (old && old.dowel) rb.dowel = old.dowel.slice();
+    }
+    m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: rb, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov})` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
       src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานแผ่ WSD (qa ${df2(c.qa, 0)} กก./ตร.ม., ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)` };
     nf++;
   });
@@ -329,7 +338,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const o = S.dsgStair[x.id]; if (!o || !o.d) return; if (!o.ok) { skip++; return; }
     const u = D.stairs[x.id] || {}, land = +u.lA > 0 && +u.lW > 0 && +u.lt > 0 && !x.hasLandings ? { landing: [+u.lA, +u.lW, +u.lt] } : {};
     const hk = dsgStairHooks(x, o.inp.t, +c.slabCov);
-    m.design.stairs[x.id] = D.appliedStairs[x.id] = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, waist: o.inp.t, ...land, pass: true, status: 'computed',
+    m.design.stairs[x.id] = D.appliedStairs[x.id] = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, ...(o.step && o.step.d ? { step_bar: [o.step.d, o.step.s] } : {}), ...(o.step && o.step.nd ? { nose_bar: [o.step.nd] } : {}), waist: o.inp.t, ...land, pass: true, status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} บันไดท้องเรียบ WSD (${o.crit.main.grade}, หุ้ม ${c.slabCov} ซม.)` };
     nst++;
   });
@@ -870,6 +879,20 @@ function colPMBlock(x, o) {
 const hb = k => (typeof Help !== 'undefined' ? Help.hb(k) : '');
 /** ชื่อเหล็กปลอก: 6, 9 มม. = RB (SR24) · 10, 12 = DB */
 const tieName = d => (+d <= 9 ? 'RB' : 'DB') + (+d);
+/** เหล็กรัดรอบฐานแผ่ (ชีต spread footings ช่อง "เหล็กรัดรอบ" ตั้งต้น RB 9 · Earth 29 พ.ย. 2569 เลือกจำนวนวงได้)
+ *  วงอยู่มุมบนด้านในขอที่งอขึ้น · BOQ ยาวต่อวง 2(Bx+By) − 8·หุ้ม (takeoff rings) · rb.rn/rb.rd = รายฐาน (อย่างง่าย) */
+const FT_RING_N = [0, 1, 2, 3], FT_RING_D = [6, 9, 10, 12];
+/** เหล็กขั้นบันได (ชีต Stair1 · Earth 29 พ.ย. 2569): ดัดตามลูกตั้ง/ลูกนอน RB9 @0.20 + มุมจมูก RB9 1 เส้นต่อขั้น — ตามรายละเอียด ไม่ได้คำนวณ
+ *  rb.sd/ss/nd = รายบันได (อย่างง่าย) · 0 = ไม่มี */
+const ST_STEP_D = [0, 6, 9, 12];
+function stStep(c, rb) {
+  const has = (o, k) => o && o[k] !== undefined && o[k] !== '' && o[k] !== null, v = (k, ck, d) => has(rb, k) ? +rb[k] : has(c, ck) ? +c[ck] : d;
+  return { d: v('sd', 'stStepD', 9), s: v('ss', 'stStepS', 0.2) || 0.2, nd: v('nd', 'stNoseD', 9) };
+}
+function ftRing(c, rb) {
+  const has = (o, k) => o && o[k] !== undefined && o[k] !== '' && o[k] !== null;
+  return { n: has(rb, 'rn') ? +rb.rn : has(c, 'ftRingN') ? +c.ftRingN : 1, d: has(rb, 'rd') ? +rb.rd : has(c, 'ftRingD') ? +c.ftRingD : 9 };
+}
 /** ข้อความปลอกเสา: RB6 @0.15 (2 วง) */
 const colTieText = d => `${tieName(d.dTie)} @${d.sTie}${+d.nTie > 1 ? ` (${d.nTie} วง)` : ''}`;
 /** รูปหน้าตัดเสา (boq/rcfig.js) จากผลออกแบบ/ตรวจ */
@@ -922,7 +945,7 @@ function dsgFootRun(x) {
     let sug = '';
     if (!d.ok && /ฐานเล็ก|ฐานบาง/.test(d.error || '')) { const z = RcWsd.footingDesignMulti(base, inp.sets, crit, { dias, resize: true }); if (z.ok) sug = `แนะนำขนาด ${df2(z.p.Bx)}×${df2(z.p.By)}×${df2(z.p.t)} ม. (แก้ในโมเดล)`; }
     inp.f = { P: d.gov.P, Mx: d.gov.Mx, My: d.gov.My }; inp.gov = d.gov.tag;
-    return { r: d.r, ok: d.ok, error: d.error || '', sug, warn: uw, d, crit, inp, p: d.p, label: 'ฐานแผ่',
+    return { r: d.r, ok: d.ok, error: d.error || '', sug, warn: uw, d, crit, inp, p: d.p, label: 'ฐานแผ่', ring: ftRing(c),
       rebar: { bars_x: [d.r.nL, d.p.dLong], bars_y: [d.r.nS, d.p.dShort] } };
   }
   if (!(inp.f.P > 0)) return { need: 'ใส่แรง P', inp, warn: uw };
@@ -931,7 +954,7 @@ function dsgFootRun(x) {
   const d = RcWsd.footingDesign(p, crit, { dias: (c.ftDias || []).map(Number) });
   let sug = '';
   if (!d.ok && /ฐานเล็ก|ฐานบาง/.test(d.error || '')) { const z = RcWsd.footingDesign(p, crit, { dias: (c.ftDias || []).map(Number), resize: true }); if (z.ok) sug = `แนะนำขนาด ${df2(z.p.Bx)}×${df2(z.p.By)}×${df2(z.p.t)} ม. (แก้ในโมเดล)`; }
-  return { r: d.r, ok: d.ok, error: d.error || '', sug, d, crit, inp, p: d.p, label: 'ฐานแผ่',
+  return { r: d.r, ok: d.ok, error: d.error || '', sug, d, crit, inp, p: d.p, label: 'ฐานแผ่', ring: ftRing(c),
     rebar: { bars_x: [d.r.nL, d.p.dLong], bars_y: [d.r.nS, d.p.dShort] } };
 }
 function footCard(foots) {
@@ -984,10 +1007,11 @@ function footReport(x, o) {
       ${row('ระยะฝัง แนว x / y', 'D·fs/(4u) ≤ ระยะที่มี', `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}`, 'ซม.', okTag(ck('ldL') && ck('ldS')))}
       ${row('แบกทานใต้ตอม่อ', "P/(bx·by) ≤ " + df2(r.fnbA, 0), df2(r.fnb, 2), 'ksc', okTag(ck('bear')))}
       ${r.sMax !== undefined ? row('ระยะเรียงเหล็ก', `≤ min(3t, 45) = ${df2(r.sMax, 1)} ${hb('fSpace')}`, `${df2(+p.sLong * 100, 1)} / ${df2(+p.sShort * 100, 1)}`, 'ซม.', okTag(ck('smax'))) + row('ช่องว่างผิวเหล็ก s − db', '≥ max(db, 3 ซม.)', `${df2(r.gapL, 1)} / ${df2(r.gapS, 1)}`, 'ซม.', okTag(ck('sgap'))) : ''}
+      ${o.ring && o.ring.n > 0 ? row(`เหล็กรัดรอบ ${hb('fRing')}`, 'มุมบนด้านในขอ · ยาวต่อวง 2(Bx+By) − 8·หุ้ม', df2(2 * (+p.Bx + +p.By) - 8 * +p.cov / 100, 2), 'ม.', `${o.ring.n} วง ${tieName(o.ring.d)}`) : ''}
       ${r.perD !== undefined ? row('เหล็กเดือยตอม่อ', `${p.nDowel}-${bn(p.dDowel)} · Σo ≥ ${df2(r.perReqD, 1)}`, df2(r.perD, 1), 'ซม.', okTag(ck('dowel'))) : ''}
     </table>
     <div class="rc-figbox">${footFigs(x, o)}</div>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">แนว x ${r.nL}-${bn(p.dLong)} @${p.sLong} ม. · แนว y ${r.nS}-${bn(p.dShort)} @${p.sShort} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</p>` : ''}</div>`;
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">แนว x ${r.nL}-${bn(p.dLong)} @${p.sLong} ม. · แนว y ${r.nS}-${bn(p.dShort)} @${p.sShort} ม.${o.ring && o.ring.n > 0 ? ` · รัดรอบ ${o.ring.n} วง ${tieName(o.ring.d)}` : ''}</p>${o.error ? `<p class="d-ng">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</p>` : ''}</div>`;
 }
 
 /** รูปฐานแผ่ (M6 ก้อน 7c): แปลน + รูปตัด ก-ก (แนว x) ข-ข (แนว y) จากเหล็กที่ใช้ · ชั้นรองใต้ฐานจาก o.lay (อย่างง่าย) หรือค่าตั้งต้น BOQ 5 ซม. */
@@ -995,7 +1019,7 @@ function footFigs(x, o) {
   if (typeof RcFig === 'undefined' || !RcFig.footPlan || !o || !o.r || !o.p) return '';
   const p = o.p, r = o.r, lay = o.lay || { sand: 0.05, lean: 0.05 };
   const c = { Bx: p.Bx, By: p.By, bx: r.bx, by: r.by, t: p.t, Df: p.Df, cov: p.cov, dL: p.dLong, sL: p.sLong, dS: p.dShort, sS: p.sShort, nL: r.nL, nS: r.nS,
-    dD: p.dDowel, nD: p.nDowel, sand: lay.sand, lean: lay.lean, fy: o.crit.fy, mark: x && x.mark };
+    dD: p.dDowel, nD: p.nDowel, sand: lay.sand, lean: lay.lean, fy: o.crit.fy, mark: x && x.mark, rn: o.ring ? o.ring.n : 0, rd: o.ring ? o.ring.d : 9 };
   return RcFig.footPlan(c) + RcFig.footSec(Object.assign({ dir: 'x' }, c)) + RcFig.footSec(Object.assign({ dir: 'y' }, c));
 }
 /** รูปพื้น (boq/rcfig.js · ก้อน 7d): แปลน + รูปตัดตามเหล็กหลัก/ช่วงสั้น (ก-ก) + อีกแนว (ข-ข) · ขอบต่อเนื่อง: โมเดล = พื้นข้างเคียงจริง · อย่างง่าย = จากประเภทพื้น */
@@ -1020,7 +1044,8 @@ function stairFigs(x, o) {
   if (typeof RcFig === 'undefined' || !RcFig.stairSec || !x || !o || !o.r || !o.d) return '';
   const p = o.p, d = o.d, u = (!x.manual && x.id && typeof dsg === 'function' && S.model ? (dsg().stairs || {})[x.id] : null) || {};
   const land = +u.lA > 0 && +u.lt > 0 ? +u.lA : 0;
-  const c = { L: p.L, b: p.b, h: p.h, t: p.t, cov: p.cov, d: d.dm, s: d.sA, dT: d.dt, sT: d.sB, k: o.topK || 0.25, land, lt: +u.lt || 0, fy: o.crit.fy, mark: x.mark, Wd: +x.width || 0 };
+  const c = { L: p.L, b: p.b, h: p.h, t: p.t, cov: p.cov, d: d.dm, s: d.sA, dT: d.dt, sT: d.sB, k: o.topK || 0.25, land, lt: +u.lt || 0, fy: o.crit.fy, mark: x.mark, Wd: +x.width || 0,
+    sd: o.step ? o.step.d : 0, ss: o.step ? o.step.s : 0, nd: o.step ? o.step.nd : 0 };
   return `<div class="rc-figbox">${RcFig.stairSec(c)}${RcFig.stairCross(c)}</div>`;
 }
 // ------------------------------------------------------------------ จัดกลุ่มชนิด (M4b · Earth 28 พ.ย. 2569)
@@ -1587,7 +1612,7 @@ function dsgStairRun(x) {
   const crit = RcWsd.criteria({ fcp: RcWsd.fcCyl(mt), F: +c.F, mode: +c.mode, fy: +c.slabFy, fyv: +c.fyv });
   const p = { L: inp.L, t: inp.t, b: inp.b, h: inp.h, cov: +c.slabCov, unitW: +mt.unit_weight || 2400, SDL: inp.SDL, LL: inp.LL };
   const d = RcWsd.slabDesign('stair', p, crit, (c.slabDias || []).map(Number));
-  return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, p, topK: slabTopK(c.slabTopK) };
+  return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, p, topK: slabTopK(c.slabTopK), step: stStep(c) };
 }
 function stairCard(stairs) {
   const D = dsg(), c = D.crit;
@@ -1633,9 +1658,11 @@ function stairReport(x, o) {
       ${row('As min / ระยะกันร้าว', `ρ·b·t (ρ = ${RcWsd.rhoTemp(fy)}) · min(A/As min, 5t, 0.45)`, `${df2(r.Asmin, 2)} / ${df2(r.sTemp, 2)}`, '', `ใช้ ${bn(o.d.dt)} @${o.d.sB}`)}
       ${row('ยึดหน่วง U', 'V/(Σo·N·j·d)', df2(r.U, 2), 'ksc', `≤ ${df2(Math.min(r.Ua, r.Ucap), 2)} ${okTag(ck('bond'))}`)}
       ${row('แรงลงที่รองรับ', 'w·L/2', df2(r.Vb, 1), 'กก./ม.')}
+      ${o.step && o.step.d ? row(`เหล็กตามขั้น ${hb('stStep')}`, 'ดัดตามลูกตั้ง/ลูกนอน ยาว H + L ราบ (ไม่คิดขอ)', df2(p.h * Math.max(1, Math.round(p.L / p.b)) + p.L, 2), 'ม./เส้น', `${tieName(o.step.d)} @${o.step.s}`) : ''}
+      ${o.step && o.step.nd ? row('เหล็กมุมจมูก', '1 เส้นต่อขั้น ยาว กว้าง − 2·หุ้ม', Math.max(1, Math.round(p.L / p.b)), 'ขั้น', tieName(o.step.nd)) : ''}
       ${row('เหล็กบนสองปลาย', `ขนาด/ระยะเท่าเหล็กหลัก ยาว ${df2(o.topK || 0.25, 2)}·L จากศูนย์คาน งอยึดเข้าคาน + กันร้าวใต้เหล็กบน`, df2((o.topK || 0.25) * p.L, 2), 'ม. (ราบ)', `${bn(o.d.dm)} @${o.d.sA}`)}
     </table>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กหลัก ${bn(o.d.dm)} @${o.d.sA} ม. · เหล็กกันร้าว ${bn(o.d.dt)} @${o.d.sB} ม. · เหล็กบนสองปลาย ${bn(o.d.dm)} @${o.d.sA} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${stairFigs(x, o)}</div>`;
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กหลัก ${bn(o.d.dm)} @${o.d.sA} ม. · เหล็กกันร้าว ${bn(o.d.dt)} @${o.d.sB} ม. · เหล็กบนสองปลาย ${bn(o.d.dm)} @${o.d.sA} ม.${o.step && o.step.d ? ` · เหล็กตามขั้น ${tieName(o.step.d)} @${o.step.s} ม.` : ''}${o.step && o.step.nd ? ` · มุมจมูก ${tieName(o.step.nd)} ทุกขั้น` : ''}</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${stairFigs(x, o)}</div>`;
 }
 
 // ------------------------------------------------------------------ เหล็กรูปพรรณ ASD (M6 ก้อน 3c · AISC 89 · ตรวจซ้ำจากผล SAP)
