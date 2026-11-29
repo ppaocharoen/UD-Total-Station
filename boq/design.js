@@ -12,6 +12,29 @@ function dsg() {
 const df2 = (x, n = 2) => (x === null || x === undefined || Number.isNaN(+x)) ? '-' : (+x).toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n });
 const okTag = ok => ok ? '<b class="d-ok">[Ok.]</b>' : '<b class="d-ng">[Fail]</b>';
 
+/* แผงรายการคำนวณ (Earth 29 พ.ย. 2569): จอกว้าง = แผงด้านขวาค้างไว้ ตารางยังแตะแถวอื่นได้ · มือถือ = เต็มจอ · ◀ ▶ เลื่อนชิ้น · Esc ปิด */
+function dsgDrawer(h, pane = 'dsg-body') {
+  if (!h || !/dsg-rep/.test(h)) return '';
+  return `<aside id="dsg-report" class="dsg-drawer" data-pane="${pane}"><div class="dsg-dbar no-print"><button class="btn small" data-dnav="-1" title="ชิ้นก่อนหน้า (←)">◀</button><span class="dsg-dpos hint"></span><button class="btn small" data-dnav="1" title="ชิ้นถัดไป (→)">▶</button><span class="dsg-dsp"></span><button class="btn small" data-dclose="1" title="ปิด (Esc)">✕ ปิด</button></div>${h}</aside>`;
+}
+const dsgDrawerRows = dr => $$('#' + dr.dataset.pane + ' tr.row').filter(tr => !dr.contains(tr) && tr.offsetParent !== null);
+function dsgDrawerBind(scroll, onClose) {
+  const dr = $('#dsg-report');
+  document.body.classList.toggle('dsg-open', !!dr);
+  if (!dr) return;
+  dr.scrollTop = scroll || 0;
+  const rows = dsgDrawerRows(dr), i = rows.findIndex(tr => tr.classList.contains('sel'));
+  const pos = dr.querySelector('.dsg-dpos'); if (pos) pos.textContent = i >= 0 ? `${i + 1}/${rows.length}` : '';
+  dr.querySelectorAll('[data-dnav]').forEach(b => { const k = i + +b.dataset.dnav; b.disabled = i < 0 || k < 0 || k >= rows.length;
+    b.onclick = () => { const tr = dsgDrawerRows(dr)[k]; if (!tr) return; tr.click(); const t2 = $('#' + dr.dataset.pane + ' tr.row.sel'); if (t2) t2.scrollIntoView({ block: 'nearest' }); }; });
+  const x = dr.querySelector('[data-dclose]'); if (x) x.onclick = onClose || (() => { dsg().sel = ''; renderDesign(); });
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', e => {
+  const dr = $('#dsg-report'); if (!dr || !(dr.closest('.page') || {classList:{contains:()=>1}}).classList.contains('active') || ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target || {}).tagName)) return;
+  if (e.key === 'Escape') { const b = dr.querySelector('[data-dclose]'); if (b) b.click(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const b = dr.querySelector(`[data-dnav="${e.key === 'ArrowLeft' ? -1 : 1}"]`); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
+});
+
 /** f'c ของชิ้น (จากวัสดุในโมเดล) */
 function dsgFcp(mid) {
   const m = S.model, ms = m.materials || [], x = (m.members || []).find(y => y.id === mid);
@@ -94,6 +117,7 @@ function renderDesign() {
   const nRes = Object.keys((S.model.results && S.model.results.members) || {}).length;
   const opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const done = beams.filter(b => S.dsgOut[b.id]), pass = done.filter(b => S.dsgOut[b.id].ok).length;
+  const dScroll = ($('#dsg-report') || {}).scrollTop || 0;
   box.innerHTML = `
   <div class="card"><h2>เกณฑ์ออกแบบ (WSD)</h2>
     <div class="form-grid dsg-crit">
@@ -147,7 +171,7 @@ function renderDesign() {
   ${retainCard(retains)}
   ${plateCard(plates)}
   ${stlCard(stl, stlG)}
-  <div id="dsg-report">${D.sel && D.sel.startsWith('stl:') && stl && stl.byId[D.sel.slice(4)] ? stlReport(stl.byId[D.sel.slice(4)])
+  ${dsgDrawer(D.sel && D.sel.startsWith('stl:') && stl && stl.byId[D.sel.slice(4)] ? stlReport(stl.byId[D.sel.slice(4)])
     : D.sel && D.sel.startsWith('rw:') && S.dsgRetain[D.sel.slice(3)] && S.dsgRetain[D.sel.slice(3)].r ? retainReport(retains.find(x => x.id === D.sel.slice(3)), S.dsgRetain[D.sel.slice(3)])
     : D.sel && D.sel.startsWith('pc:') && S.dsgPile[D.sel.slice(3)] && S.dsgPile[D.sel.slice(3)].r ? pileReport(piles.find(x => x.id === D.sel.slice(3)), S.dsgPile[D.sel.slice(3)])
     : D.sel && D.sel.startsWith('st:') && S.dsgStair[D.sel.slice(3)] && S.dsgStair[D.sel.slice(3)].r ? stairReport(stairs.find(x => x.id === D.sel.slice(3)), S.dsgStair[D.sel.slice(3)])
@@ -155,8 +179,9 @@ function renderDesign() {
     : D.sel && D.sel.startsWith('col:') && S.dsgCol[D.sel.slice(4)] && S.dsgCol[D.sel.slice(4)].r ? colReport(cols.find(x => x.id === D.sel.slice(4)), S.dsgCol[D.sel.slice(4)])
     : D.sel && D.sel.startsWith('ft:') && S.dsgFoot[D.sel.slice(3)] && S.dsgFoot[D.sel.slice(3)].r ? footReport(foots.find(x => x.id === D.sel.slice(3)), S.dsgFoot[D.sel.slice(3)])
     : D.sel && D.sel.startsWith('slab:') && S.dsgSlab[D.sel.slice(5)] && S.dsgSlab[D.sel.slice(5)].r ? slabReport(slabs.find(x => x.id === D.sel.slice(5)), S.dsgSlab[D.sel.slice(5)])
-    : D.sel && S.dsgOut[D.sel] ? beamReport(beams.find(b => b.id === D.sel), S.dsgOut[D.sel]) : '<div class="card hint">แตะแถวคาน พื้น เสา ฐานราก หรือชิ้นเหล็กเพื่อดูรายการคำนวณ</div>'}</div>`;
+    : D.sel && S.dsgOut[D.sel] ? beamReport(beams.find(b => b.id === D.sel), S.dsgOut[D.sel]) : '<div class="card hint">แตะแถวคาน พื้น เสา ฐานราก หรือชิ้นเหล็กเพื่อดูรายการคำนวณ</div>')}`;
   bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains);
+  dsgDrawerBind(dScroll);
 }
 function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
   const D = dsg(), re = () => { autosave(); renderDesign(); };
@@ -173,7 +198,7 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
       if (k === 'type') u.type = v; else if (v === '') delete u[k]; else u[k] = Math.abs(+v) || 0;
       D.sel = 'slab:' + id; re();
     });
-    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION'].includes(e.target.tagName)) return; D.sel = 'slab:' + id; renderDesign(); const r = $('#dsg-report'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION'].includes(e.target.tagName)) return; D.sel = 'slab:' + id; renderDesign(); });
   });
   $$('#dsg-body [data-dia]').forEach(el => el.onchange = () => { const s = new Set((D.crit.dias || []).map(Number)); el.checked ? s.add(+el.dataset.dia) : s.delete(+el.dataset.dia); if (!s.size) { el.checked = true; return toast('ต้องเลือกอย่างน้อย 1 ขนาด'); } D.crit.dias = [...s].sort((a, b) => a - b); re(); });
   $$('#dsg-body tr[data-bm]').forEach(tr => {
@@ -183,7 +208,7 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
       if (k === 'type') u.type = +v; else if (v === '') delete u[k]; else u[k] = Math.abs(+v) || 0;
       D.sel = id; re();
     });
-    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION'].includes(e.target.tagName)) return; D.sel = id; renderDesign(); const r = $('#dsg-report'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION'].includes(e.target.tagName)) return; D.sel = id; renderDesign(); });
   });
   [['tr[data-cl]', 'cl', 'cf', 'cols', 'col:'], ['tr[data-ft]', 'ft', 'ff', 'foots', 'ft:'], ['tr[data-pl]', 'pl', 'pf', 'plates', 'pl:'], ['tr[data-st]', 'st', 'tf', 'stairs', 'st:'], ['tr[data-pc]', 'pc', 'qf', 'piles', 'pc:'], ['tr[data-rw]', 'rw', 'wf', 'retains', 'rw:']].forEach(([sel, key, fk, store, pre]) => $$('#dsg-body ' + sel).forEach(tr => {
     const id = tr.dataset[key];
@@ -192,7 +217,7 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
       if (k === 'strap' || k === 'mark' || k === 'dir' || k === 'soil') { if (v) uu[k] = el.value.trim(); else delete uu[k]; } else if (k === 'px' || k === 'py') { if (v === '' || !isFinite(+v)) delete uu[k]; else uu[k] = +v; } else if (v !== '' && (k === 'n' || k === 'pile')) uu[k] = +v; else if (k === 'case' || k === 'resize' || k === 'type') uu[k] = el.type === 'checkbox' ? el.checked : +v; else if (v === '') delete uu[k]; else uu[k] = Math.abs(+v) || 0;
       D.sel = pre + id; re();
     });
-    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'LABEL'].includes(e.target.tagName)) return; D.sel = pre + id; renderDesign(); const r = $('#dsg-report'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'LABEL'].includes(e.target.tagName)) return; D.sel = pre + id; renderDesign(); });
   }));
   const addRw = $('#dsg-rw-add'); if (addRw) addRw.onclick = () => { D.retainsManual = D.retainsManual || []; const n = D.retainsManual.length + 1; let id = 'RW-M' + n; while (D.retainsManual.some(x => x.id === id)) id += 'a'; D.retainsManual.push({ id, mark: 'RW-' + n }); D.sel = 'rw:' + id; re(); };
   $$('#dsg-body [data-rwdel]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.rwdel; D.retainsManual = D.retainsManual.filter(x => x.id !== id); delete (D.retains || {})[id]; if (D.appliedRetains) delete D.appliedRetains[id]; re(); });
@@ -1629,6 +1654,6 @@ function bindSteel() {
   });
   $$('#dsg-body tr[data-sm]').forEach(tr => tr.addEventListener('click', e => {
     if (['INPUT', 'SELECT', 'OPTION', 'LABEL'].includes(e.target.tagName)) return;
-    D.sel = 'stl:' + tr.dataset.sm; renderDesign(); const r = $('#dsg-report'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    D.sel = 'stl:' + tr.dataset.sm; renderDesign();
   }));
 }

@@ -508,6 +508,14 @@ table.dsg-calc td.r{font-family:var(--f-mono);overflow-wrap:anywhere}
 html.dos .dsg-sec .pc-cap{fill:#fff;stroke:#000}html.dos .dsg-sec .pc-pile{stroke:#a80000;fill:none}html.dos .dsg-sec .pc-pier{fill:#ccc;stroke:#000}
 html.dos .dsg-sec .con{fill:#fff;stroke:#000}html.dos .dsg-sec .stp{stroke:#0000a8}html.dos .dsg-sec circle{fill:#000}html.dos .dsg-sec circle.sp{fill:#a80000}
 #dsg-printout{display:none}
+/* แผงรายการคำนวณด้านขวา (v7.29) */
+.dsg-drawer{position:fixed;top:48px;right:0;bottom:0;width:min(46vw,860px);overflow:auto;z-index:45;background:var(--solid);border-left:1px solid var(--border2);box-shadow:-6px 0 22px rgba(0,0,0,.5);padding:0 10px 24px}
+.dsg-drawer>.card{margin-top:6px}
+.dsg-dbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:6px 0;background:var(--solid);border-bottom:1px solid var(--border)}
+.dsg-dbar .dsg-dsp{flex:1}.dsg-dpos{min-width:44px;text-align:center}
+#page-design.active:has(.dsg-drawer){margin-right:min(46vw,860px)}
+@media (max-width:900px){.dsg-drawer{top:0;left:0;width:auto;z-index:70;border-left:none}#page-design.active:has(.dsg-drawer){margin-right:0}body:has(#page-design.active .dsg-drawer){overflow:hidden}}
+@media print{.dsg-drawer{display:none!important}}
 table.dsg-calc{table-layout:fixed}
 table.dsg-calc td:nth-child(1){width:15%}table.dsg-calc td:nth-child(3){width:19%}table.dsg-calc td:nth-child(4){width:9%}table.dsg-calc td:nth-child(5){width:19%}
 @media (max-width:640px){
