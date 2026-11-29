@@ -3,7 +3,7 @@
  * ใช้ตัวแปรร่วมจาก app.js: S, $, $$, esc, fmt, toast, download, autosave, buildLayers
  */
 'use strict';
-const DSG_DEF = () => ({ crit: { F: 0.45, mode: 1, fy: 4000, fyv: 2400, cov: 2.5, dias: [12, 16, 20, 25], slabFy: 2400, slabCov: 2, slabDias: [9, 12], colCov: 3, colDias: [12, 16, 20], ftCov: 7.5, qa: '', gamma: 1800, ftDias: [12, 16], plateFy: 2400, pileFc: 350, gbNoT: 0 }, beams: {}, slabs: {}, cols: {}, foots: {}, piles: {}, plates: {}, stairs: {}, stairsManual: [], retains: {}, retainsManual: [], sel: '' });
+const DSG_DEF = () => ({ crit: { F: 0.45, mode: 1, fy: 4000, fyv: 2400, cov: 2.5, dias: [12, 16, 20, 25], slabFy: 2400, slabCov: 2, slabDias: [9, 12], colCov: 3, colDias: [12, 16, 20], ftCov: 7.5, qa: '', gamma: 1800, ftDias: [12, 16], plateFy: 2400, pileFc: 350, gbNoT: 0, slabStyle: 'bent', slabTopK: 0.25 }, beams: {}, slabs: {}, cols: {}, foots: {}, piles: {}, plates: {}, stairs: {}, stairsManual: [], retains: {}, retainsManual: [], sel: '' });
 const SLAB_DIAS = fy => fy <= 2400 ? [9, 12, 15] : [10, 12, 16];
 function dsg() {
   const b = S.boq; if (!b.dsg) b.dsg = DSG_DEF();
@@ -133,6 +133,8 @@ function renderDesign() {
       <label><span class="hl">ระยะหุ้มคาน (ซม.)${hb('cCov')}</span><input data-dc="cov" inputmode="decimal" value="${esc(c.cov)}"></label>
       <label>เหล็กพื้น<select data-dc="slabFy">${opt(2400, c.slabFy, 'SR24 (fy 2,400)')}${opt(3000, c.slabFy, 'SD30 (fy 3,000)')}${opt(4000, c.slabFy, 'SD40 (fy 4,000)')}</select></label>
       <label>ระยะหุ้มพื้น (ซม.)<input data-dc="slabCov" inputmode="decimal" value="${esc(c.slabCov)}"></label>
+      <label><span class="hl">แบบเหล็กพื้น (ค่าตั้งต้น · เลือกรายแผ่นได้)${hb('sStyle')}</span><select data-dc="slabStyle">${SLAB_STYLES.map(([v, t]) => opt(v, c.slabStyle || 'bent', t)).join('')}</select></label>
+      <label><span class="hl">ระยะเหล็กบน/จุดดัดคอม้า (× ช่วงที่เหล็กวิ่ง จากศูนย์คาน)${hb('sStyle')}</span><input data-dc="slabTopK" inputmode="decimal" value="${esc(c.slabTopK ?? 0.25)}"></label>
       <label>ระยะหุ้มเสา (ซม.)<input data-dc="colCov" inputmode="decimal" value="${esc(c.colCov)}"></label>
       <label>ระยะหุ้มฐานราก (ซม.)<input data-dc="ftCov" inputmode="decimal" value="${esc(c.ftCov)}"></label>
       <label>กำลังรับน้ำหนักดินปลอดภัย qa (กก./ตร.ม.)<input data-dc="qa" inputmode="decimal" value="${esc(c.qa)}" placeholder="ใส่ตามผลเจาะสำรวจ"></label>
@@ -200,7 +202,10 @@ function renderDesign() {
 function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
   const D = dsg(), re = () => { autosave(); renderDesign(); };
   $$('#dsg-body [data-dc]').forEach(el => el.onchange = () => {
-    const k = el.dataset.dc, v = el.value.trim().replace(/,/g, ''); D.crit[k] = k === 'qa' ? (v === '' ? '' : Math.abs(+v) || '') : ({ cov: 2.5, slabCov: 2, colCov: 3, ftCov: 7.5, gamma: 1800, pileFc: 350 }[k] !== undefined ? (Math.abs(+v) || { cov: 2.5, slabCov: 2, colCov: 3, ftCov: 7.5, gamma: 1800, pileFc: 350 }[k]) : +v);
+    const k = el.dataset.dc, v = el.value.trim().replace(/,/g, '');
+    if (k === 'slabStyle') { D.crit.slabStyle = el.value; return re(); }
+    if (k === 'slabTopK') { D.crit.slabTopK = slabTopK(v); return re(); }
+    D.crit[k] = k === 'qa' ? (v === '' ? '' : Math.abs(+v) || '') : ({ cov: 2.5, slabCov: 2, colCov: 3, ftCov: 7.5, gamma: 1800, pileFc: 350 }[k] !== undefined ? (Math.abs(+v) || { cov: 2.5, slabCov: 2, colCov: 3, ftCov: 7.5, gamma: 1800, pileFc: 350 }[k]) : +v);
     if (k === 'slabFy') D.crit.slabDias = SLAB_DIAS(+el.value).slice(0, 2);
     re();
   });
@@ -209,7 +214,7 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
     const id = tr.dataset.sl;
     tr.querySelectorAll('[data-sf]').forEach(el => el.onchange = () => {
       const u = D.slabs[id] = D.slabs[id] || {}, k = el.dataset.sf, v = el.value.trim().replace(/,/g, '');
-      if (k === 'type') u.type = v; else if (v === '') delete u[k]; else u[k] = Math.abs(+v) || 0;
+      if (k === 'type' || k === 'style') { if (v === '') delete u[k]; else u[k] = v; } else if (v === '') delete u[k]; else u[k] = Math.abs(+v) || 0;
       D.sel = 'slab:' + id; re();
     });
     tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION'].includes(e.target.tagName)) return; D.sel = 'slab:' + id; renderDesign(); });
@@ -495,6 +500,12 @@ function beamReport(bm, d) {
 // ------------------------------------------------------------------ พื้น (ชีต Two-way / One-way / Cantilever slaps)
 const SLAB_TYPES = [['two:1', 'สองทาง · ต่อเนื่อง 4 ด้าน'], ['two:2', 'สองทาง · ไม่ต่อเนื่อง 1 ด้าน'], ['two:3', 'สองทาง · ไม่ต่อเนื่อง 2 ด้าน'], ['two:4', 'สองทาง · ไม่ต่อเนื่อง 3 ด้าน'], ['two:5', 'สองทาง · ไม่ต่อเนื่อง 4 ด้าน'],
   ['one:1', 'ทางเดียว · ช่วงเดียว'], ['one:2', 'ทางเดียว · ต่อเนื่องปลายเดียว'], ['one:3', 'ทางเดียว · ต่อเนื่องสองปลาย'], ['cant', 'พื้นยื่น']];
+/** แบบเหล็กพื้น คสล. (M6 ก้อน 7d · Earth 29 พ.ย. 2569): ค่าตั้งต้น = ดัดคอม้าสลับเส้น · เหล็กบนแยกใช้ขนาด/ระยะเท่าเหล็กล่าง
+ *  ระยะเหล็กบน/จุดดัด = slabTopK × ช่วงที่เหล็กวิ่ง วัดจากศูนย์คาน (ตั้งต้น 0.25 = L/4) */
+const SLAB_STYLES = [['bent', 'ดัดคอม้าสลับเส้น'], ['top', 'ตะแกรงล่าง + เหล็กบนแยก']];
+const slabStyleTh = v => (SLAB_STYLES.find(x => x[0] === v) || [, ''])[1];
+/** ค่า k ระยะเหล็กบน: 0.15–0.5 (นอกช่วง/ว่าง → 0.25) */
+const slabTopK = v => { const k = +v; return k >= 0.15 && k <= 0.5 ? k : 0.25; };
 const GS_TYPES = [['gs:ll', 'วางบนดิน · ไม่มีรถ'], ['gs:car', 'วางบนดิน · มีรถ']];
 const slabTypeTh = t => (SLAB_TYPES.concat(GS_TYPES).find(x => x[0] === t) || [, t])[1];
 /** พื้นในโมเดล + ช่วงสั้น/ยาว + ด้านที่ต่อเนื่อง (มีพื้นหล่อในที่ระดับเดียวกันชิดขอบ) + น้ำหนักบรรทุกจาก area_loads */
@@ -525,7 +536,7 @@ function dsgSlabList() {
 function dsgSlabInput(sl) {
   const u = dsg().slabs[sl.id] || {}, has = k => u[k] !== undefined && u[k] !== '';
   const gs = sl.kind === 'ground', type = u.type || (gs ? 'gs:ll' : sl.auto);
-  return { type, SDL: has('SDL') ? +u.SDL : sl.sdl, LL: has('LL') ? +u.LL : (sl.ll !== null && sl.ll !== undefined ? sl.ll : gs ? 200 : null),
+  return { type, style: u.style || dsg().crit.slabStyle || 'bent', ownStyle: has('style'), SDL: has('SDL') ? +u.SDL : sl.sdl, LL: has('LL') ? +u.LL : (sl.ll !== null && sl.ll !== undefined ? sl.ll : gs ? 200 : null),
     W: has('W') ? +u.W : 1.35, psi: has('psi') ? +u.psi : 25, soil: has('soil') ? +u.soil : 1, wm: has('wm') ? +u.wm : 0, P: has('P') ? +u.P : 0, a: has('a') ? +u.a : 0, Lc: has('Lc') ? +u.Lc : sl.S,
     src: (has('SDL') || has('LL')) ? 'กรอกเอง' : (sl.sdl !== null || sl.ll !== null) ? 'จากโมเดล' : gs ? 'ค่าตั้งต้น 200 กก./ตร.ม.' : '' };
 }
@@ -536,12 +547,13 @@ function dsgSlabRun(sl) {
   if (inp.LL === null || inp.LL === undefined) return { need: 'ใส่น้ำหนักบรรทุกจร (LL)', inp };
   const crit = RcWsd.criteria({ fcp: sl.fcp, F: +c.F, mode: +c.mode, fy: +c.slabFy, fyv: +c.fyv });
   const [kind, cs] = inp.type.split(':');
-  const base = { t: sl.t, cov: +c.slabCov, unitW: sl.unitW, SDL: inp.SDL || 0, LL: inp.LL };
+  const style = kind === 'cant' || inp.wm ? '' : inp.style;   // ตะแกรงสำเร็จรูป/พื้นยื่น ไม่มีแบบคอม้า
+  const base = { t: sl.t, cov: +c.slabCov, unitW: sl.unitW, SDL: inp.SDL || 0, LL: inp.LL, style };
   const p = kind === 'two' ? Object.assign(base, { S: sl.S, L: sl.L, case: +cs }) : kind === 'one' ? Object.assign(base, { L: sl.S, type: +cs }) : Object.assign(base, { L: inp.Lc, P: inp.P, a: inp.a });
   const d = RcWsd.slabDesign(kind, p, crit, (c.slabDias || []).map(Number));
   const main = [d.dm, d.sA], sec = [d.dt, d.sB];   // main = เหล็กวางตามช่วงสั้น (หรือแนวยื่น)
   const rebar = { mesh_xy: sl.shortX ? { x: main, y: sec } : { x: sec, y: main } };
-  return dsgMesh({ r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, kind, p, rebar, label: slabTypeTh(inp.type) }, inp);
+  return dsgMesh({ r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, kind, p, rebar, style, topK: slabTopK(c.slabTopK), label: slabTypeTh(inp.type) }, inp);
 }
 /** พื้นวางบนดิน (Westergaard — ชีต Ground Slab ของ Neo RC) */
 function dsgGroundRun(sl, inp) {
@@ -567,7 +579,8 @@ const slabRbText = (o, fy) => {
   const n = d => RcWsd.barName(d, fy);
   if (o.mesh && o.mesh.ok) return `ตะแกรงสำเร็จรูป ${o.mesh.name} (แทน ${n(o.d.dm)} @${o.d.sA}${o.kind === 'ground' ? '' : ` · ${n(o.d.dt)} @${o.d.sB}`})`;
   if (o.kind === 'ground') return `${n(o.d.dm)} @${o.d.sA} สองทาง`;
-  return o.kind === 'two' ? `ช่วงสั้น ${n(o.d.dm)} @${o.d.sA} · ช่วงยาว ${n(o.d.dt)} @${o.d.sB}` : `เหล็กหลัก ${n(o.d.dm)} @${o.d.sA} · กันร้าว ${n(o.d.dt)} @${o.d.sB}`;
+  const st = o.style ? ` · ${slabStyleTh(o.style)}` : o.kind === 'cant' ? ' · เหล็กหลักบน' : '';
+  return (o.kind === 'two' ? `ช่วงสั้น ${n(o.d.dm)} @${o.d.sA} · ช่วงยาว ${n(o.d.dt)} @${o.d.sB}` : `เหล็กหลัก ${n(o.d.dm)} @${o.d.sA} · กันร้าว ${n(o.d.dt)} @${o.d.sB}`) + st;
 };
 function slabCard(slabs) {
   const D = dsg(), c = D.crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
@@ -583,6 +596,7 @@ function slabCard(slabs) {
         <td data-l="ประเภท">${cast ? `<select data-sf="type">${SLAB_TYPES.map(([v, t]) => opt(v, inp.type, t + (v === sl.auto ? ' *' : ''))).join('')}</select>${inp.type === 'cant' ? `<div class="dsg-cant">ยื่น ${cell('Lc', df2(inp.Lc))} ม. · P ${cell('P', 0)} กก./ม. ที่ ${cell('a', 0)} ม.</div>` : ''}`
           : gs ? `<select data-sf="type">${GS_TYPES.map(([v, t]) => opt(v, inp.type, t)).join('')}</select><div class="dsg-cant">ดิน <select data-sf="soil">${Object.entries(GroundSlab.SOIL).map(([k, v]) => opt(k, inp.soil, v[0])).join('')}</select></div>${inp.type === 'gs:car' ? `<div class="dsg-cant">เพลา ${cell('W', 1.35)} ตัน · ลมยาง ${cell('psi', 25)} psi</div>` : ''}`
           : '<span class="hint">สำเร็จรูป</span>'}
+          ${cast && inp.type !== 'cant' && !inp.wm ? `<div class="dsg-cant">แบบ <select data-sf="style">${SLAB_STYLES.map(([v, t]) => opt(v, inp.style, t + (inp.ownStyle ? '' : v === inp.style ? ' *' : ''))).join('')}</select></div>` : ''}
           ${cast || gs ? `<div class="dsg-cant">เหล็ก <select data-sf="wm">${opt('', inp.wm || '', 'เหล็กเสริม')}${GroundSlab.WIRE.map(w => opt(w, inp.wm || '', 'ตะแกรงสำเร็จรูป Ø' + w)).join('')}</select></div>` : ''}</td>
         <td data-l="SDL กก./ตร.ม.">${cast ? cell('SDL', sl.sdl) : ''}</td><td data-l="LL กก./ตร.ม.">${cast ? cell('LL', sl.ll) : gs && inp.type !== 'gs:car' ? cell('LL', inp.LL) : ''}</td>
         <td class="dsg-rb">${o.r ? esc(slabRbText(o, +c.slabFy)) + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.skip || o.need || '')}</span>`}</td>
@@ -602,6 +616,7 @@ function slabReport(sl, o) {
     ${row("f'c / fc", `fc = ${C.F} f'c${C.capped ? ' ≤ 65' : ''}`, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)}`, 'ksc')}${row('fy / fs', C.main.grade, `${df2(fy, 0)} / ${df2(C.main.fs, 0)}`, 'ksc')}
     ${row('n, k, j, R', '', `${df2(C.n, 3)} · ${df2(C.main.k, 4)} · ${df2(C.main.j, 4)} · ${df2(C.main.R, 3)}`, '', okTag(C.nOk))}
     ${row('ความหนา', '', df2(p.t, 2), 'ม.')}${row('ระยะหุ้ม', '', df2(p.cov, 1), 'ซม.')}
+    ${o.style ? row('แบบเหล็ก', `${esc(slabStyleTh(o.style))} · เหล็กบนยาว ${df2(o.topK || 0.25, 2)} × ช่วงที่เหล็กวิ่ง จากศูนย์คาน`, '', '') : ''}
     ${row('น้ำหนักพื้น', `${df2(p.unitW, 0)} × ${df2(p.t, 2)}`, df2(r.self, 0), 'กก./ตร.ม.')}${row('w', 'น้ำหนักพื้น + SDL + LL', `${df2(r.self, 0)} + ${df2(p.SDL, 0)} + ${df2(p.LL, 0)} = ${df2(r.w, 0)}`, 'กก./ตร.ม.')}
   </table>`;
   let body;
@@ -622,8 +637,9 @@ function slabReport(sl, o) {
     </table>
     <h4>4. เหล็กเสริม</h4><table class="dsg-calc">
       ${row('As min', `ρ·b·t (ρ = ${RcWsd.rhoTemp(fy)})`, df2(r.Asmin, 2), 'ตร.ซม./ม.')}
-      ${row('ระยะช่วงสั้น', 'min(3t, ทุกโมเมนต์, As min, 0.45)', df2(r.sS, 2), 'ม.', `ใช้ ${bn(o.d.dm)} @${o.d.sA}`)}
-      ${row('ระยะช่วงยาว', 'min(3t, ทุกโมเมนต์, As min, 0.45)', df2(r.sL, 2), 'ม.', `ใช้ ${bn(o.d.dt)} @${o.d.sB}`)}
+      ${r.bent && (r.bent.S !== undefined || r.bent.L !== undefined) ? row('คอม้า ขอบไม่ต่อเนื่อง', 'เหล็กบน As/2 ≥ As(M− ไม่ต่อเนื่อง) → s ≤ s(Md)/2', `S ${r.bent.S !== undefined ? df2(r.bent.S, 2) : '-'} · L ${r.bent.L !== undefined ? df2(r.bent.L, 2) : '-'}`, 'ม.') : ''}
+      ${row('ระยะช่วงสั้น', `min(3t, ทุกโมเมนต์, As min, 0.45${r.bent && r.bent.S !== undefined ? ', คอม้า' : ''})`, df2(r.sS, 2), 'ม.', `ใช้ ${bn(o.d.dm)} @${o.d.sA}`)}
+      ${row('ระยะช่วงยาว', `min(3t, ทุกโมเมนต์, As min, 0.45${r.bent && r.bent.L !== undefined ? ', คอม้า' : ''})`, df2(r.sL, 2), 'ม.', `ใช้ ${bn(o.d.dt)} @${o.d.sB}`)}
       ${row('แรงลงคานช่วงสั้น', 'w·S/3', df2(r.RS, 2), 'กก./ม.')}${row('แรงลงคานช่วงยาว', 'w·S/3·(3 − m²)/2', df2(r.RL, 2), 'กก./ม.')}
     </table>`;
   } else {
@@ -1488,7 +1504,7 @@ function dsgStairRun(x) {
   const crit = RcWsd.criteria({ fcp: RcWsd.fcCyl(mt), F: +c.F, mode: +c.mode, fy: +c.slabFy, fyv: +c.fyv });
   const p = { L: inp.L, t: inp.t, b: inp.b, h: inp.h, cov: +c.slabCov, unitW: +mt.unit_weight || 2400, SDL: inp.SDL, LL: inp.LL };
   const d = RcWsd.slabDesign('stair', p, crit, (c.slabDias || []).map(Number));
-  return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, p };
+  return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, p, topK: slabTopK(c.slabTopK) };
 }
 function stairCard(stairs) {
   const D = dsg(), c = D.crit;
@@ -1504,7 +1520,7 @@ function stairCard(stairs) {
       return `<tr class="row ${D.sel === 'st:' + x.id ? 'sel' : ''}" data-st="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">${x.manual ? 'เพิ่มเอง' : esc(x.id)}</span>${x.manual ? ` <button class="btn small" data-stdel="${esc(x.id)}">ลบ</button>` : ''}</td>
         <td data-l="L (ม.)">${cell('L', +(+x.L).toFixed(3))}</td><td data-l="t (ม.)">${cell('t', x.t)}</td><td data-l="ลูกนอน (ม.)">${cell('b', +(+x.b).toFixed(3))}</td><td data-l="ลูกตั้ง (ม.)">${cell('h', +(+x.h).toFixed(3))}</td>
         <td data-l="SDL">${cell('SDL', 0)}</td><td data-l="LL กก./ตร.ม.">${cell('LL')}</td>
-        <td class="dsg-rb">${o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB}` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
+        <td class="dsg-rb">${o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB} · เหล็กบนสองปลาย` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`
         + (x.manual ? '' : `<tr class="row pc-sub ${D.sel === 'st:' + x.id ? 'sel' : ''}" data-st="${esc(x.id)}"><td class="c-name hint">ชานพัก</td><td colspan="8" data-l="ชานพัก"><div class="dsg-bored">${x.hasLandings
           ? '<span class="hint">ใช้ชานพักจากโมเดล — คอนกรีต ไม้แบบ และเหล็ก (ต่อเนื่องจากช่วงที่ชานพักอยู่บน) เข้า ปร.1</span>'
@@ -1534,8 +1550,9 @@ function stairReport(x, o) {
       ${row('As min / ระยะกันร้าว', `ρ·b·t (ρ = ${RcWsd.rhoTemp(fy)}) · min(A/As min, 5t, 0.45)`, `${df2(r.Asmin, 2)} / ${df2(r.sTemp, 2)}`, '', `ใช้ ${bn(o.d.dt)} @${o.d.sB}`)}
       ${row('ยึดหน่วง U', 'V/(Σo·N·j·d)', df2(r.U, 2), 'ksc', `≤ ${df2(Math.min(r.Ua, r.Ucap), 2)} ${okTag(ck('bond'))}`)}
       ${row('แรงลงที่รองรับ', 'w·L/2', df2(r.Vb, 1), 'กก./ม.')}
+      ${row('เหล็กบนสองปลาย', `ขนาด/ระยะเท่าเหล็กหลัก ยาว ${df2(o.topK || 0.25, 2)}·L จากศูนย์คาน งอยึดเข้าคาน + กันร้าวใต้เหล็กบน`, df2((o.topK || 0.25) * p.L, 2), 'ม. (ราบ)', `${bn(o.d.dm)} @${o.d.sA}`)}
     </table>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กหลัก ${bn(o.d.dm)} @${o.d.sA} ม. · เหล็กกันร้าว ${bn(o.d.dt)} @${o.d.sB} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กหลัก ${bn(o.d.dm)} @${o.d.sA} ม. · เหล็กกันร้าว ${bn(o.d.dt)} @${o.d.sB} ม. · เหล็กบนสองปลาย ${bn(o.d.dm)} @${o.d.sA} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ เหล็กรูปพรรณ ASD (M6 ก้อน 3c · AISC 89 · ตรวจซ้ำจากผล SAP)

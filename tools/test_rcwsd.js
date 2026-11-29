@@ -227,5 +227,37 @@ check('พื้นบางเกิน', !W.slabDesign('one', { L: 4.5, t: 0.1
   check('ฐาน DB16@0.05 ช่องว่าง 3.4 ≥ 3 ผ่าน', ck({ sShort: 0.05 }, 'sgap').ok);
   check('ฐาน excel ไม่ตรวจระยะ', !W.footingCheck(Object.assign({ excel: true }, b, { sLong: 0.6 }), c0).checks.some(x => x.code === 'smax'));
 }
+{ // M6 ก้อน 7d (29 พ.ย. 2569): พื้นคอม้า — ขอบไม่ต่อเนื่องเหล็กบน As/2 ต้องรับ Md → s ≤ s(Md)/2 · เลือกเหล็กเอง slabPick
+  const c0 = W.criteria({ fcp: 210, F: 0.45, mode: 1, fy: 2400, fyv: 2400 });
+  const b = { S: 3, L: 4, t: 0.1, cov: 2, unitW: 2400, SDL: 50, LL: 300 };
+  const two = (q, st) => W.slabTwoWay(Object.assign({}, b, { dS: 12, dL: 9 }, q, st ? { style: st } : {}), c0);
+  const a1 = two({ case: 1 }), b1 = two({ case: 1 }, 'bent');
+  check('คอม้า กรณี 1 (ต่อเนื่อง 4 ด้าน) ไม่มีขอบไม่ต่อเนื่อง ระยะเท่าเดิม', near(a1.sS, b1.sS, 1e-12) && near(a1.sL, b1.sL, 1e-12) && !Object.keys(b1.bent).length);
+  const a5 = two({ case: 5 }), b5 = two({ case: 5 }, 'bent');
+  check('คอม้า กรณี 5: s ≤ s(Sd)/2 และ s(Ld)/2', near(b5.bent.S, W.rd2(a5.s.Sd / 2), 1e-12) && b5.sS <= b5.bent.S + 1e-12 && b5.sL <= b5.bent.L + 1e-12, [b5.bent, b5.sS, b5.sL]);
+  check('คอม้า กรณี 5 คุมระยะ (น้อยกว่าไม่ใช้คอม้า)', b5.sS < a5.sS && b5.sL < a5.sL, [a5.sS, b5.sS, a5.sL, b5.sL]);
+  const t5 = two({ case: 5 }, 'top');
+  check('เหล็กบนแยก = ระยะเดิม', near(t5.sS, a5.sS, 1e-12) && near(t5.sL, a5.sL, 1e-12) && t5.style === 'top');
+  check('excel ไม่ใช้คอม้า', near(two({ case: 5, excel: true }, 'bent').sS, two({ case: 5, excel: true }).sS, 1e-12));
+  // ออกแบบอัตโนมัติ: ผลคอม้าผ่าน slabPick เสมอ
+  let allOk = true;
+  for (const cs of [1, 2, 3, 4, 5]) for (const st of ['bent', 'top']) {
+    const p = Object.assign({}, b, { case: cs, style: st }), d = W.slabDesign('two', p, c0, [9, 12]);
+    if (d.ok && !W.slabPick('two', p, c0, { dA: d.dm, sA: d.sA, dB: d.dt, sB: d.sB }).ok) allOk = false;
+  }
+  check('ผลออกแบบอัตโนมัติ (คอม้า/เหล็กบนแยก) ผ่าน slabPick', allOk);
+  const p5 = Object.assign({}, b, { case: 5, style: 'bent' });
+  const k1 = W.slabPick('two', p5, c0, { dA: 9, sA: 0.2, dB: 9, sB: 0.2 });
+  check('slabPick RB9@0.20 กรณี 5 คอม้า ไม่ผ่าน บอกคอม้า', !k1.ok && /คอม้าขอบไม่ต่อเนื่อง/.test(k1.error), k1.error);
+  const k2 = W.slabPick('two', Object.assign({}, p5, { style: 'top' }), c0, { dA: 12, sA: 0.2, dB: 12, sB: 0.2 });
+  check('slabPick RB12@0.20 เหล็กบนแยก ผ่าน', k2.ok, k2.error);
+  const k3 = W.slabPick('two', p5, c0, { dA: 9, sA: 0.075, dB: 9, sB: 0.1 });
+  check('slabPick ระยะ < 0.10 ไม่ผ่าน', !k3.ok && /0\.10/.test(k3.error), k3.error);
+  check('slabPick ไม่ใส่ระยะ', /ใส่ระยะ/.test(W.slabPick('two', p5, c0, { dA: 9, sA: '', dB: 9, sB: 0.2 }).error));
+  const st = { L: 3, t: 0.15, b: 0.25, h: 0.175, cov: 2, unitW: 2400, SDL: 0, LL: 300 }, ds = W.slabDesign('stair', st, c0, [9, 12]);
+  check('บันได slabPick = ผลออกแบบ ผ่าน', ds.ok && W.slabPick('stair', st, c0, { dA: ds.dm, sA: ds.sA, dB: ds.dt, sB: ds.sB }).ok);
+  check('บันได slabPick ห่างเกิน ไม่ผ่าน', !W.slabPick('stair', st, c0, { dA: ds.dm, sA: 0.4, dB: ds.dt, sB: ds.sB }).ok);
+  check('พื้นบาง slabPick บอกพื้นบาง', /พื้นบางเกิน/.test(W.slabPick('one', { L: 4, t: 0.08, cov: 2, unitW: 2400, SDL: 50, LL: 300, type: 1 }, c0, { dA: 12, sA: 0.15, dB: 9, sB: 0.2 }).error));
+}
 console.log((ok ? 'PASS' : 'FAIL') + ` rcwsd ${n} ข้อ`);
 process.exit(ok ? 0 : 1);

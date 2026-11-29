@@ -216,5 +216,30 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('7b หน้าจอ: แถวเลือกเหล็กคาน', /data-rcp="beams:B9"/.test(ctx.__box.innerHTML) && /data-rbf="et:0"/.test(ctx.__box.innerHTML));
   D2.rc.beams.pop();
 }
+// ก้อน 7d: พื้น/บันได — แบบเหล็ก (คอม้า ค่าตั้งต้น / เหล็กบนแยก) · เลือกเหล็กเอง
+{
+  const W = ctx.RcWsd, base = { id: 'S7', mark: 'S7', t: 0.1, S: 3, L: 4, type: 'two:5', SDL: 50, LL: 300 };
+  let o = ctx.simpRcRun('slabs', base);
+  check('7d พื้นค่าตั้งต้น = คอม้า', o.style === 'bent' && o.r.bent && o.r.bent.S !== undefined && /คอม้า/.test(run('slabRbText')(o, 2400)), o.style);
+  const ot = ctx.simpRcRun('slabs', Object.assign({}, base, { style: 'top' }));
+  check('7d เหล็กบนแยก ระยะกว้างกว่าคอม้า (กรณี 5)', ot.style === 'top' && ot.d.sA >= o.d.sA && /เหล็กบนแยก/.test(run('slabRbText')(ot, 2400)), [ot.d.sA, o.d.sA]);
+  check('7d พื้นยื่นไม่มีแบบคอม้า', ctx.simpRcRun('slabs', Object.assign({}, base, { type: 'cant', S: 1.2 })).style === '');
+  const x = Object.assign({}, base, { rb: { on: true, dA: o.d.dm, sA: o.d.sA, dB: o.d.dt, sB: o.d.sB } });
+  let m = ctx.simpRcRun('slabs', x);
+  check('7d เลือกเอง = ผลระบบ ผ่าน', m.d.manual && m.ok && /เหล็กเลือกเอง/.test(m.inp.src), [m.d.manual, m.ok, m.inp.src, m.error]);
+  x.rb.sA = 0.3; m = ctx.simpRcRun('slabs', x);
+  check('7d เลือกเองห่างเกิน ไม่ผ่าน + แนะนำ', !m.ok && /ห่างเกิน/.test(m.error) && /แนะนำ/.test(m.sug), [m.error, m.sug]);
+  check('7d รายการคำนวณพื้นเลือกเอง', /Two-way slabs/.test(ctx.simpRcReport('slabs', x, m)) && /คอม้า ขอบไม่ต่อเนื่อง/.test(ctx.simpRcReport('slabs', x, m)));
+  const st = { id: 'ST7', mark: 'ST7', L: 3, t: 0.15, b: 0.25, h: 0.175, SDL: 0, LL: 300 };
+  const os = ctx.simpRcRun('stairs', st);
+  check('7d บันไดมีเหล็กบนสองปลาย', os.ok && /เหล็กบนสองปลาย/.test(ctx.simpRcReport('stairs', st, os)) && /เหล็กบนสองปลาย/.test(ctx.simpRcText('stairs', os)));
+  st.rb = { on: true, dA: os.d.dm, sA: 0.5, dB: os.d.dt, sB: os.d.sB };
+  const ms = ctx.simpRcRun('stairs', st);
+  check('7d บันไดเลือกเองห่างเกิน ไม่ผ่าน', ms.d.manual && !ms.ok && /แนะนำ/.test(ms.sug), ms.error);
+  D2.rc.slabs.push(x); D2.rc.stairs.push(st); run(`renderSimple(__box)`);
+  const H = ctx.__box.innerHTML;
+  check('7d หน้าจอ: แถวพื้น/บันได มีแบบเหล็ก + เลือกเอง', /data-rcp="slabs:S7"/.test(H) && /data-rbf="style"/.test(H) && /data-rcp="stairs:ST7"/.test(H) && /data-rbf="dA"/.test(H) && /data-scc="slabStyle"/.test(H));
+  D2.rc.slabs.pop(); D2.rc.stairs.pop();
+}
 console.log(`simple: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);
