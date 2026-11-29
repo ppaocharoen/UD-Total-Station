@@ -325,6 +325,9 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const u = (D.retains || {})[x.id] || {}, e = D.appliedRetains[x.id], gl = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z;
     if (u.px !== undefined && u.py !== undefined) Object.assign(e, { start: [u.px, u.py], dir: u.dir || '+X', soil: u.soil || 'left' });
     if (q.Df !== null && q.Df > 0) e.bottom = +(gl - q.Df).toFixed(3);
+    const dr = retainDrain(q, dsgRetainInput(x)); e.Hs = q.Hs;   // 7e: รูระบายน้ำ + หินกรอง → ปร.4
+    if (dr.n > 0) e.weep = { mat: dr.mat, dia: dr.dia, n: dr.n, s: dr.s, rows: dr.rows };
+    if (dr.gt > 0 && dr.gh > 0) e.gravel = { name: dr.gname, t: dr.gt, h: +dr.gh.toFixed(3) };
     nrw++;
   });
   m.retaining_walls = Object.values(D.appliedRetains);
@@ -1305,7 +1308,17 @@ function dsgRetainList() {
 }
 function dsgRetainInput(x) {
   const u = (dsg().retains || {})[x.id] || {}, c = dsg().crit, v = (k, d) => u[k] !== undefined && u[k] !== '' ? +u[k] : d;
-  return { Lw: v('Lw', 10), H: v('H', 3), Hs: v('Hs', 3), tw: v('tw', 0.25), tb: v('tb', 0.4), B1: v('B1', 0.8), B2: v('B2', 1.8), gam: v('gam', +c.gamma || 1800), q: v('q', 0), hw: v('hw', 0), phi: v('phi', 30), beta: v('beta', 0), mu: v('mu', 0.4), Df: v('Df', null) };
+  return { Lw: v('Lw', 10), H: v('H', 3), Hs: v('Hs', 3), tw: v('tw', 0.25), tb: v('tb', 0.4), B1: v('B1', 0.8), B2: v('B2', 1.8), gam: v('gam', +c.gamma || 1800), q: v('q', 0), hw: v('hw', 0), phi: v('phi', 30), beta: v('beta', 0), mu: v('mu', 0.4), Df: v('Df', null),
+    ws: v('ws', 2), wr: v('wr', 0), wz: v('wz', 0.15), gt: v('gt', 0.3), gg: v('gg', 0.3) };
+}
+/** ระบายน้ำกำแพงกันดิน (7e · Earth 29 พ.ย. 2569): รู PVC ⌀2" @ws ม. — แถว 1 สูงเหนือดินหน้า wz · ผนังโผล่เหนือดินหน้าเกิน 2 ม. (หรือเลือก 2 แถว) เพิ่มแถว 2 สูงขึ้น 1.00 ม. สลับครึ่งระยะ
+ *  ดินหน้า = ระดับ Df เหนือท้องฐาน (ไม่ใส่ = หลังฐาน) · หินย่อย 3/4" หนา gt จากหลังส้นถึงใต้ผิวดินหลังกำแพง gg (ดินหลัง = Hs จากท้องฐาน) · ยาวท่อต่อรู = ความหนาผนัง */
+function retainDrain(q, inp) {
+  const zf = q.Df !== null && q.Df !== undefined && +q.Df > 0 ? Math.min(+q.Df, +q.Hs) : +q.tb, s = +inp.ws > 0 ? +inp.ws : 2, L = +q.Lw;
+  const n1 = L >= 0.5 ? Math.max(1, Math.floor(L / s + 1e-9)) : 0, off = (L - (n1 - 1) * s) / 2, z1 = zf + (+inp.wz >= 0 ? +inp.wz : 0.15);
+  const rows = +inp.wr === 1 || +inp.wr === 2 ? +inp.wr : (+q.H - zf > 2 + 1e-9 ? 2 : 1), z2 = z1 + 1, two = rows === 2 && z2 < +q.Hs - 0.05 && n1 > 1;
+  const n2 = two ? n1 - 1 : 0, gh = Math.max(0, +q.Hs - (+inp.gg >= 0 ? +inp.gg : 0.3) - +q.tb), gt = +inp.gt >= 0 ? +inp.gt : 0.3;
+  return { zf, s, n1, n2, n: n1 + n2, off, z1, z2: two ? z2 : null, rows: two ? 2 : 1, gt, gh: gt > 0 ? gh : 0, mat: 'PVC ชั้น 8.5', dia: '2"', gname: 'หินย่อย 3/4"' };
 }
 function dsgRetainRun(x) {
   const c = dsg().crit, inp = dsgRetainInput(x);
@@ -1338,9 +1351,23 @@ function retainCard(retains) {
           <span class="g">ทิศ <select data-wf="dir">${['+X', '-X', '+Y', '-Y'].map(d => `<option${(u.dir || '+X') === d ? ' selected' : ''}>${d}</option>`).join('')}</select></span>
           <span class="g">ดินอยู่ <select data-wf="soil"><option value="left"${u.soil !== 'right' ? ' selected' : ''}>ซ้าย</option><option value="right"${u.soil === 'right' ? ' selected' : ''}>ขวา</option></select></span>
           <span class="g">ท้องฐานลึกจาก GL ${cell('Df', 'sm')} ม.</span>
-          <span class="hint">จุดเริ่ม = ปลายแนวหน้าผนัง (ฝั่งไม่มีดิน) · ซ้าย/ขวา มองตามทิศ · ไม่ใส่ตำแหน่ง = ไม่แสดง 3D · ไม่ใส่ความลึก = ไม่คิดงานขุด</span></div></td></tr>`;
+          <span class="hint">จุดเริ่ม = ปลายแนวหน้าผนัง (ฝั่งไม่มีดิน) · ซ้าย/ขวา มองตามทิศ · ไม่ใส่ตำแหน่ง = ไม่แสดง 3D · ไม่ใส่ความลึก = ไม่คิดงานขุด</span></div></td></tr>
+        <tr class="row pc-sub ${D.sel === 'rw:' + x.id ? 'sel' : ''}" data-rw="${esc(x.id)}"><td class="c-name hint">ระบายน้ำ${hb('rwDrain')}</td><td colspan="6" data-l="ระบายน้ำ"><div class="dsg-bored">
+          <span class="g">รู PVC ⌀2" @ ${cell('ws', 'sm')} ม.</span>
+          <span class="g">แถว <select data-wf="wr"><option value=""${!u.wr ? ' selected' : ''}>อัตโนมัติ</option><option value="1"${+u.wr === 1 ? ' selected' : ''}>1 แถว</option><option value="2"${+u.wr === 2 ? ' selected' : ''}>2 แถวสลับ</option></select></span>
+          <span class="g">แถวล่างสูงเหนือดินหน้า ${cell('wz', 'sm')} ม.</span>
+          <span class="g">หินย่อย 3/4" หนา ${cell('gt', 'sm')} ม. (0 = ไม่มี)</span><span class="g">เว้นใต้ผิวดินหลัง ${cell('gg', 'sm')} ม.</span>
+          ${o && o.r ? (() => { const dr = retainDrain(o.p, inp); return `<span class="hint">${dr.n} รู (${dr.rows} แถว) · หิน ${df2(dr.gt * dr.gh * o.p.Lw, 2)} ลบ.ม.</span>`; })() : ''}</div></td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ยังไม่มีกำแพงกันดิน — กดเพิ่ม</p>'}
   </div>`;
+}
+/** รูปกำแพงกันดิน (7e): รูปตัด + รูปด้านหน้าแสดงตำแหน่งรูระบายน้ำ */
+function retainFigs(x, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.retainSec || !o || !o.r || !o.p) return '';
+  const q = o.p, r = o.r, dr = retainDrain(q, o.inp || dsgRetainInput(x));
+  const c = { H: q.H, Hs: q.Hs, tw: q.tw, tb: q.tb, B1: q.B1, B2: q.B2, hw: q.hw, zf: dr.zf, Lw: q.Lw, cov: 7.5, dW: q.dW, sW: r.sW, dB: q.dB, sB: r.sB, dT: q.dT, sT: r.sT,
+    sand: 0.05, lean: 0.05, dr, fy: o.crit.fy, mark: x.mark, beta: q.beta, q: q.q };
+  return RcFig.retainSec(c) + RcFig.retainElev(c);
 }
 function retainReport(x, o) {
   if (!x || !o || !o.r) return '';
@@ -1367,6 +1394,11 @@ function retainReport(x, o) {
       ${row('As ผนัง', 'max(M/(fs·j·d), 0.0025·b·t)', df2(r.AsW, 2), 'ตร.ซม./ม.', `${bn(q.dW)} @${r.sW}`)}${row('As ฐาน', '', df2(r.AsB, 2), 'ตร.ซม./ม.', `${bn(q.dB)} @${r.sB}`)}
       ${row('กันร้าว', '0.0025·b·t', df2(r.AsT, 2), 'ตร.ซม./ม.', `${bn(q.dT)} @${r.sT}`)}
     </table>
+    ${(() => { const dr = retainDrain(q, o.inp || dsgRetainInput(x)); return `<h4>4. ระบายน้ำหลังกำแพง ${hb('rwDrain')}</h4><table class="dsg-calc">
+      ${row('รูระบายน้ำ', `ท่อ ${dr.mat} ⌀ ${dr.dia} @${df2(dr.s)} ม. · ${dr.rows === 2 ? `2 แถวสลับ (${dr.n1} + ${dr.n2})` : '1 แถว'} · แถวล่างสูงจากท้องฐาน ${df2(dr.z1)} ม.`, `${dr.n} รู × ${df2(q.tw)} = ${df2(dr.n * q.tw)}`, 'ม.')}
+      ${dr.gt > 0 ? row('หินกรองหลังผนัง', `${dr.gname} หนา ${df2(dr.gt)} × สูง ${df2(dr.gh)} (หลังส้นถึงใต้ผิวดินหลัง) × ยาว ${df2(q.Lw)}`, df2(dr.gt * dr.gh * q.Lw, 3), 'ลบ.ม.') : row('หินกรองหลังผนัง', 'ไม่มี', '-', '')}
+    </table>`; })()}
+    <h4>รูปขยาย ${hb('rwFig')}</h4><div class="rc-figbox">${retainFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">ผนัง ${bn(q.dW)} @${r.sW} · ฐาน ${bn(q.dB)} @${r.sB} · กันร้าว ${bn(q.dT)} @${r.sT} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
 }
 

@@ -695,6 +695,91 @@
   }
 
 
+  // ---------------------------------------------------------------- กำแพงกันดินแบบยื่น (M6 ก้อน 7e · Earth 29 พ.ย. 2569)
+  // u จากปลายเท้า (ฝั่งไม่มีดิน) ไปปลายส้น · z จากท้องฐาน · เหล็กตามที่ออกแบบ/ถอดปริมาณ: ผนัง (ฝั่งดิน) · ฐาน · กันร้าว
+  /**
+   * c {H, Hs, tw, tb, B1, B2 (รวมผนัง), hw, zf (ดินหน้า), Lw, cov ซม., dW, sW, dB, sB, dT, sT, sand, lean, beta (องศา), q (กก./ตร.ม.),
+   *    dr {n1, n2, s, off, z1, z2, gt, gh, mat, dia, gname, rows}, fy, mark}
+   */
+  function retainSec(c) {
+    const H = +c.H, Hs = +c.Hs, tw = +c.tw, tb = +c.tb, B1 = +c.B1, B2 = +c.B2, B = B1 + B2, zf = +c.zf || tb, dr = c.dr || {};
+    if (!(H > tb && tw > 0 && B > tw)) return '';
+    const sand = +c.sand || 0, lean = +c.lean || 0, ex = 0.45, u0 = -ex, u1 = B + ex, zLo = -sand - lean, zHi = Math.max(H, Hs) + 0.25;
+    const W = 500, mL = 60, mR = 190, run = W - mL - mR, sc = Math.min(run / (u1 - u0), 320 / (zHi - zLo)), x0 = mL + (run - (u1 - u0) * sc) / 2, top = 46;
+    const X = u => x0 + (u - u0) * sc, Y = z => top + (zHi - z) * sc, cv = (+c.cov || 7.5) / 100, wb = B1 + tw;   // wb = หลังผนัง
+    const rect = (a, b_, z0, z1, cls) => `<rect class="${cls}" x="${n1(X(a))}" y="${n1(Y(z1))}" width="${n1((b_ - a) * sc)}" height="${n1((z1 - z0) * sc)}"/>`;
+    let b = '';
+    // ดินหลังกำแพง (แรเงา) + หินกรอง
+    const tb_ = Math.tan((+c.beta || 0) * Math.PI / 180), zs = u => Hs + Math.max(0, u - wb) * tb_;
+    b += `<polygon class="rc-soil" points="${n1(X(wb))},${n1(Y(tb))} ${n1(X(u1))},${n1(Y(tb))} ${n1(X(u1))},${n1(Y(zs(u1)))} ${n1(X(wb))},${n1(Y(Hs))}"/>`;
+    b += `<polygon class="rc-soil" points="${n1(X(B))},${n1(Y(0))} ${n1(X(u1))},${n1(Y(0))} ${n1(X(u1))},${n1(Y(tb))} ${n1(X(B))},${n1(Y(tb))}"/>`;
+    if (+dr.gt > 0 && +dr.gh > 0) b += rect(wb, wb + +dr.gt, tb, tb + +dr.gh, 'rc-gravel');
+    // ชั้นรอง + ฐาน + ผนัง
+    if (lean > 0) b += rect(0, B, -lean, 0, 'rc-lean');
+    if (sand > 0) b += rect(0, B, -lean - sand, -lean, 'rc-sand');
+    b += rect(0, B, 0, tb, 'rc-con') + rect(B1, wb, tb, H, 'rc-con');
+    // ระดับดิน: หน้า (zf) · หลัง (Hs, เอียง β)
+    b += line(X(u0), Y(zf), X(B1), Y(zf), 'rc-gl') + line(X(wb), Y(Hs), X(u1), Y(zs(u1)), 'rc-gl');
+    for (let u = X(u0) + 4; u < X(B1) - 2; u += 9) b += line(u, Y(zf), u - 5, Y(zf) + 5, 'rc-gl2');
+    b += txt(X(u0), Y(zf) - 4, 'ดินหน้า', 'rf-t2', 'start') + txt(X(u1), Y(zs(u1)) - 4, 'ดินหลัง', 'rf-t2', 'end');
+    if (+c.hw > 0) { const zw = +c.hw; b += line(X(wb), Y(zw), X(u1), Y(zw), 'rc-water') + `<polygon class="rc-water2" points="${n1(X(u1) - 14)},${n1(Y(zw) - 8)} ${n1(X(u1) - 6)},${n1(Y(zw) - 8)} ${n1(X(u1) - 10)},${n1(Y(zw) - 1)}"/>` + txt(X(u1) - 18, Y(zw) - 3, 'น้ำ', 'rf-t2', 'end'); }
+    if (+c.q > 0) for (let u = wb + 0.1; u < u1 - 0.05; u += 0.25) b += line(X(u), Y(zs(u)) - 14, X(u), Y(zs(u)) - 2, 'rc-load');
+    // เหล็ก: ผนังยืน (ฝั่งดิน) ลงถึงตะแกรงฐาน งอไปทางปลายเท้า · ฐาน (ล่าง) งอขึ้นเต็มความหนา · กันร้าว = จุด
+    const dW = (+c.dW || 12) / 1000, dB = (+c.dB || 12) / 1000, dT = (+c.dT || 12) / 1000, uW = wb - cv - dW / 2, zBb = cv + dB / 2;
+    b += `<polyline class="rc-lbar" points="${n1(X(cv))},${n1(Y(tb - cv))} ${n1(X(cv))},${n1(Y(zBb))} ${n1(X(B - cv))},${n1(Y(zBb))} ${n1(X(B - cv))},${n1(Y(tb - cv))}"/>`;
+    b += `<polyline class="rc-lbar rc-mat2" points="${n1(X(uW))},${n1(Y(H - cv))} ${n1(X(uW))},${n1(Y(zBb + dB))} ${n1(X(Math.max(cv + 0.05, uW - 0.4)))},${n1(Y(zBb + dB))}"/>`;
+    const sT = +c.sT || 0.2, rT = Math.max(1.5, dT / 2 * sc);
+    for (let z = tb + 0.1; z < H - cv - 0.02; z += sT) b += `<circle class="rc-bar" cx="${n1(X(uW - dW / 2 - dT / 2))}" cy="${n1(Y(z))}" r="${n1(rT)}"/>`;
+    for (let u = cv + 0.05; u < B - cv - 0.02; u += sT) b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zBb + dB / 2 + dT / 2))}" r="${n1(rT)}"/>`;
+    // รูระบายน้ำ
+    const pipe = (z, cls) => `<polyline class="${cls}" points="${n1(X(B1) - 4)},${n1(Y(z - 0.02))} ${n1(X(wb) + 2)},${n1(Y(z + 0.01))}"/>`;
+    if (+dr.n1 > 0) b += pipe(+dr.z1, 'rc-weep');
+    if (dr.z2) b += pipe(+dr.z2, 'rc-weep rc-weep2');
+    // ระยะ
+    b += dim(X(u0) - 4, Y(0), X(u0) - 4, Y(H), `H ${f2(H)}`) + dim(X(u1) + 18, Y(0), X(u1) + 18, Y(Hs), `Hs ${f2(Hs)}`);
+    b += dim(X(0), Y(zLo) + 18, X(B1), Y(zLo) + 18, `B1 ${f2(B1)}`, true) + dim(X(B1), Y(zLo) + 18, X(B), Y(zLo) + 18, `B2 ${f2(B2)}`, true);
+    b += dim(X(B1), Y(H) - 8, X(wb), Y(H) - 8, `${f2(tw)}`) + dim(X(B) + 8, Y(0), X(B) + 8, Y(tb), `${f2(tb)}`);
+    // ป้ายชี้ (ขวา)
+    const xr = X(u1) + 34, lx = xr + 8, labs = [];
+    if (+dr.n1 > 0) labs.push([Y(+dr.z1), X(wb), `รู ${dr.mat || 'PVC'} ⌀${dr.dia || '2"'} @${f2(dr.s)}${dr.z2 ? ' 2 แถวสลับ' : ''}`]);
+    if (+dr.gt > 0 && +dr.gh > 0) labs.push([Y(tb + dr.gh / 2), X(wb + dr.gt / 2), `${dr.gname || 'หินย่อย'} หนา ${f2(dr.gt)}`]);
+    if (lean > 0) labs.push([Y(-lean / 2), X(B), `คอนกรีตหยาบ ${f2(lean * 100)} ซม.`]);
+    if (sand > 0) labs.push([Y(-lean - sand / 2), X(B), `ทรายรอง ${f2(sand * 100)} ซม.`]);
+    labs.sort((p, q) => p[0] - q[0]);
+    let yPrev = -1e9;
+    labs.forEach(([y, xa, s]) => { const yt = Math.max(y, yPrev + 13); yPrev = yt; b += `<polyline class="rc-lead" fill="none" points="${n1(xa)},${n1(y)} ${n1(xr)},${n1(yt)} ${n1(lx - 2)},${n1(yt)}"/>` + txt(lx, yt + 3, s, 'rf-t2', 'start'); });
+    let yl = Y(zLo) + 46;
+    b += txt(W / 2, yl, `ผนัง (ฝั่งดิน) ${bn(c.dW, c.fy)} @${f3(c.sW)} · ฐาน ${bn(c.dB, c.fy)} @${f3(c.sB)} · กันร้าว ${bn(c.dT, c.fy)} @${f3(sT)}`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, 'เหล็กยืนผนังลงถึงตะแกรงฐาน งอไปทางปลายเท้า · ตะแกรงฐานงอขึ้นเต็มความหนา', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, yl, 'จุด = เหล็กกันร้าวตามยาวผนังและฐาน', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, 16, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, ' rc-wide');
+  }
+  /** รูปด้านหน้ากำแพง (ฝั่งไม่มีดิน): ตำแหน่งรูระบายน้ำตลอดความยาว */
+  function retainElev(c) {
+    const H = +c.H, L = +c.Lw, tb = +c.tb, zf = +c.zf || tb, dr = c.dr || {};
+    if (!(L > 0 && H > tb)) return '';
+    const W = 520, mL = 40, run = W - 80, sc = Math.min(run / L, 150 / (H + 0.1)), x0 = mL + (run - L * sc) / 2, top = 44;
+    const X = u => x0 + u * sc, Y = z => top + (H - z) * sc;
+    let b = `<rect class="rc-con" x="${n1(X(0))}" y="${n1(Y(H))}" width="${n1(L * sc)}" height="${n1((H - zf) * sc)}"/>`;
+    b += `<rect class="rc-ped" x="${n1(X(0))}" y="${n1(Y(zf))}" width="${n1(L * sc)}" height="${n1((zf) * sc)}"/>`;
+    b += line(X(0) - 12, Y(zf), X(L) + 12, Y(zf), 'rc-gl');
+    for (let u = X(0) - 10; u < X(L) + 12; u += 9) b += line(u, Y(zf), u - 5, Y(zf) + 5, 'rc-gl2');
+    const r = Math.max(2.5, 0.03 * sc), pos = [];
+    for (let k = 0; k < (+dr.n1 || 0); k++) pos.push([+dr.off + k * dr.s, +dr.z1]);
+    for (let k = 0; k < (+dr.n2 || 0); k++) pos.push([+dr.off + dr.s / 2 + k * dr.s, +dr.z2]);
+    pos.forEach(([u, z]) => { b += `<circle class="rc-weeph" cx="${n1(X(u))}" cy="${n1(Y(z))}" r="${n1(r)}"/>`; });
+    if (+dr.n1 > 1) b += dim(X(dr.off), Y(dr.z1) + 14, X(dr.off + dr.s), Y(dr.z1) + 14, `@${f2(dr.s)}`, true);
+    if (+dr.n1 > 0) b += dim(X(0), Y(dr.z1) + 14, X(dr.off), Y(dr.z1) + 14, `${f2(dr.off)}`, true);
+    b += dim(X(0), Y(0) + 18, X(L), Y(0) + 18, `ยาว ${f2(L)}`, true) + dim(X(L) + 14, Y(zf), X(L) + 14, Y(+dr.z1), `${f2(dr.z1 - zf)}`);
+    let yl = Y(0) + 46;
+    b += txt(W / 2, yl, `รูระบายน้ำ ${dr.n1 + (dr.n2 || 0)} รู · ท่อ ${dr.mat || 'PVC'} ⌀${dr.dia || '2"'} ยาวเท่าผนังหนา${dr.n2 ? ` · แถวบน (+1.00) สลับครึ่งระยะ` : ''}`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, 'ส่วนใต้ระดับดินหน้า = เส้นประ', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, 16, `รูปด้านหน้ากำแพง ${c.mark || ''}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, `รูปด้านหน้ากำแพง ${c.mark || ''}`, ' rc-wide');
+  }
+
+
   // ------------------------------------------------------------------ พื้น / บันได (M6 ก้อน 7d · Earth 29 พ.ย. 2569)
   // แบบเหล็กพื้น: bent = ดัดคอม้าสลับเส้น (ดัดขึ้นที่ k·ช่วง จากศูนย์คาน ข้ามคานไปอีก k·ช่วงแผ่นข้างเคียง) · top = ตะแกรงล่าง + เหล็กบนแยก k·ช่วง
   // ขอบไม่ต่อเนื่อง: เหล็กบนงอลงในคาน ½ ความลึกคาน · k = ตามช่วงที่เหล็กเส้นนั้นวิ่ง วัดจากศูนย์คาน
@@ -919,5 +1004,5 @@
     return svg(W, yl + 10, g, `รูปตัดขวางบันได ${c.mark || ''}`, ' rc-ft');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, slabEdges, slabPlan, slabSec, stairSec, stairCross };
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, retainSec, retainElev, slabEdges, slabPlan, slabSec, stairSec, stairCross };
 })(typeof self !== 'undefined' ? self : this);

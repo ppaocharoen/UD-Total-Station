@@ -1383,6 +1383,17 @@ class Takeoff:
             fw = L * (2 * hw + 2 * tb) + 2 * (hw * tw + B * tb)
             self.add("1.1.7", "formwork_retain", "ไม้แบบหล่อคอนกรีต (กำแพงกันดิน)", "ตร.ม.", fw, w["id"], task="footing",
                      calc=f"ผนัง 2 ด้าน {2 * hw:.2f} + ขอบฐาน {2 * tb:g} × ยาว {L:g} + หัวท้าย = {fw:.2f} ตร.ม.")
+            gv = w.get("gravel")   # 7e (Earth 29 พ.ย. 2569): หินกรองหลังผนัง หนา t สูง h (จากหลังส้นถึงใต้ผิวดินหลังกำแพง) ตลอดความยาว
+            if gv and gv.get("t", 0) > 0 and gv.get("h", 0) > 0:
+                v = gv["t"] * gv["h"] * L
+                self.add("1.1.4", "gravel_retain", f"{gv.get('name') or 'หินย่อย'} กรองน้ำหลังผนัง (กำแพงกันดิน)", "ลบ.ม.", v, w["id"], task="footing",
+                         calc=f"หนา {gv['t']:g} × สูง {gv['h']:.2f} × ยาว {L:g} = {v:.3f} ลบ.ม.")
+            wp = w.get("weep")   # รูระบายน้ำ: ท่อยาวเท่าความหนาผนัง × จำนวนรู
+            if wp and wp.get("n", 0) > 0:
+                Lp = wp["n"] * tw; mt, dd = wp.get("mat") or "PVC ชั้น 8.5", wp.get("dia") or '2"'
+                it = self.add("1.1.4", "weep_retain", f"ท่อ{mt} ⌀ {dd} รูระบายน้ำ (กำแพงกันดิน)", "ม.", Lp, w["id"], waste=self.s["pipe_waste"], task="footing",
+                              calc=f"{wp['n']} รู × ผนังหนา {tw:g} = {Lp:.2f} ม. (+ เผื่อ {self.s['pipe_waste'] * 100:g}%)")
+                it["spec"] = {"t": "pipe", "sys": "drain", "mat": mt, "dia": dd}
             rb = w.get("rebar") or {}
             if rb.get("wall"):
                 dia, sp = rb["wall"]; n = math.floor(L / sp) + 1

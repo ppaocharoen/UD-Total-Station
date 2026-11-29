@@ -176,6 +176,56 @@
           "bottom": {
             "type": "number",
             "description": "ระดับท้องฐาน (ม.) — ใช้คิดงานขุดและวาด 3D"
+          },
+          "weep": {
+            "type": "object",
+            "description": "รูระบายน้ำ (7e · Earth 29 พ.ย. 2569): ท่อยาวเท่าความหนาผนัง × n รู",
+            "properties": {
+              "mat": {
+                "type": "string"
+              },
+              "dia": {
+                "type": "string"
+              },
+              "n": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "s": {
+                "type": "number"
+              },
+              "rows": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "n"
+            ]
+          },
+          "gravel": {
+            "type": "object",
+            "description": "หินกรองหลังผนัง: หนา t × สูง h (ม.) ตลอดความยาว",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "t": {
+                "type": "number",
+                "minimum": 0
+              },
+              "h": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "t",
+              "h"
+            ]
+          },
+          "Hs": {
+            "type": "number",
+            "description": "ความสูงดินหลังกำแพงจากท้องฐาน (ม.)"
           }
         }
       }
@@ -2773,7 +2823,20 @@
         "rings": {
           "type": "array",
           "description": "ฐานเข็ม 1 ต้น: ปลอกรอบ / ฐานแผ่ + ฐานเข็ม 2–9 ต้น: เหล็กรัดรอบ [จำนวนวง, ขนาด มม., ยาวต่อวง ม. (ไม่ใส่ = 2(b+d) − 8·หุ้ม · ฐานเข็ม 3 ต้นสามเหลี่ยมใส่เสมอ)]",
-          "prefixItems": [{ "type": "integer", "minimum": 1 }, { "type": "number", "exclusiveMinimum": 0 }, { "type": "number", "exclusiveMinimum": 0 }],
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
           "minItems": 2,
           "maxItems": 3
         },

@@ -87,5 +87,28 @@ check('2 วง: รูปตัดมีจุดรัดรอบ 4 จุด
   check('เขียนลงโมเดล: ฐานชิดเขต bend_up = te + rings (ตรงกับรูป)', re.bend_up === Math.round(q.te * 1000) / 1000 && JSON.stringify(re.rings) === '[1,9]', re);
   check('เขียนลงโมเดล: ฐานใน bend_up = ti + rings', ri.bend_up === Math.round(q.ti * 1000) / 1000 && JSON.stringify(ri.rings) === '[1,9]', ri);
 }
+// ---- กำแพงกันดิน: ระบายน้ำ (ค่าตั้งต้น Earth) + รูป + เขียนลงโมเดล
+{
+  const m4 = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
+  ctx.S.model = m4;
+  run(`dsg().crit.qa = 15000; dsg().retainsManual = [{ id: 'RW-M1', mark: 'RW-1' }, { id: 'RW-M2', mark: 'RW-2' }];
+    dsg().retains = { 'RW-M1': { Df: 0.8 }, 'RW-M2': { H: 2, Hs: 1.8, Lw: 5, B1: 0.5, B2: 1.2, tb: 0.3, tw: 0.2 } };
+    var __W = dsgRetainList(); S.dsgRetain = {}; __W.forEach(x => { S.dsgRetain[x.id] = dsgRetainRun(x); });`);
+  const d1 = run(`retainDrain(S.dsgRetain['RW-M1'].p, S.dsgRetain['RW-M1'].inp)`), d2 = run(`retainDrain(S.dsgRetain['RW-M2'].p, S.dsgRetain['RW-M2'].inp)`);
+  check('กำแพงสูง 3 ม. ยาว 10 (ดินหน้า 0.8): 2 แถวสลับ 5 + 4 รู @2.00 · แถวล่าง 0.15 เหนือดินหน้า', d1.rows === 2 && d1.n1 === 5 && d1.n2 === 4 && Math.abs(d1.z1 - 0.95) < 1e-9 && Math.abs(d1.z2 - 1.95) < 1e-9, d1);
+  check('กำแพงสูง 2 ม. (ดินหน้า = หลังฐาน): 1 แถว 2 รู', d2.rows === 1 && d2.n === 2 && Math.abs(d2.z1 - 0.45) < 1e-9, d2);
+  check('หินย่อย 3/4" หนา 0.30 สูง Hs − 0.30 − tb', Math.abs(d1.gt - 0.3) < 1e-9 && Math.abs(d1.gh - (3 - 0.3 - 0.4)) < 1e-9, d1);
+  const h = run(`retainReport(__W[0], S.dsgRetain['RW-M1'])`);
+  check('รายการคำนวณ: หัวข้อระบายน้ำ + รูปตัด + รูปด้าน ไม่มี NaN', /ระบายน้ำหลังกำแพง/.test(h) && (h.match(/<svg class="rfig/g) || []).length === 2 && !/NaN|undefined/.test(h), (h.match(/.{60}(NaN|undefined)/) || [])[0]);
+  check('รูปด้าน: วงรูครบ 9 รู', (h.match(/rc-weeph/g) || []).length === 9);
+  run(`dsg().retains['RW-M2'].wr = 2; dsg().retains['RW-M2'].gt = 0; S.dsgRetain['RW-M2'] = dsgRetainRun(__W[1])`);
+  const d3 = run(`retainDrain(S.dsgRetain['RW-M2'].p, S.dsgRetain['RW-M2'].inp)`);
+  check('เลือก 2 แถวเอง + หินหนา 0 = ไม่มีหิน', d3.rows === 2 && d3.gh === 0, d3);
+  run(`dsgWrite([], [], [], [], [], [], [], __W)`);
+  const rw = (m4.retaining_walls || []).find(w => w.id === 'RW-M1');
+  if (ctx.S.dsgRetain['RW-M1'].ok) check('เขียนลงโมเดล: weep n = 9 + gravel t/h + Hs', rw && rw.weep.n === 9 && rw.gravel.t === 0.3 && Math.abs(rw.gravel.h - 2.3) < 1e-9 && rw.Hs === 3, rw);
+  const rw2 = (m4.retaining_walls || []).find(w => w.id === 'RW-M2');
+  check('เขียนลงโมเดล: ไม่มีหิน → ไม่เขียน gravel', rw2 && !rw2.gravel && rw2.weep.n === d3.n, rw2);
+}
 console.log(`fig7e: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

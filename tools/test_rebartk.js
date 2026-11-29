@@ -85,6 +85,13 @@ async function cmp(label, m) {
   m9.stairs[0].landings = [{ rect: [2.25, 0, 3.45, 2.5], top: 1.6, t: 0.15 }];
   m9.design.stairs['ST2'].landing = [1.2, 1.0, 0.12]; m9.design.stairs['ST1#1'].waist = 0.17;
   await cmp('กำแพงมีระดับ + ชานพัก', m9);
+  // 7e: รูระบายน้ำ + หินกรองหลังผนัง (กำแพงหนึ่งมี อีกกำแพงไม่มีหิน)
+  const m9d = clone(m9); Object.assign(m9d.retaining_walls[0], { Hs: 3, weep: { mat: 'PVC ชั้น 8.5', dia: '2"', n: 11, s: 2, rows: 2 }, gravel: { name: 'หินย่อย 3/4"', t: 0.3, h: 2.3 } });
+  Object.assign(m9d.retaining_walls[1], { weep: { n: 3 } });
+  await cmp('กำแพงมีรูระบายน้ำ + หินกรอง', m9d);
+  { const r = T.computeExtras(m9d), w = r.find(x => x.key === 'weep_retain'), gv = r.find(x => x.key === 'gravel_retain');
+    check('รูระบายน้ำ: ท่อ = รู × ผนังหนา + เผื่อ 10% · spec ท่อ PVC ระบายน้ำ', w && Math.abs(w.qty_net - (11 * 0.25 + 3 * 0.2)) < 0.01 && w.waste === 0.1 && w.spec && w.spec.t === 'pipe' && w.spec.sys === 'drain', w);
+    check('หินกรอง: หนา × สูง × ยาว', gv && Math.abs(gv.qty_net - 0.3 * 2.3 * 12.5) < 0.01, gv); }
   const m10 = clone(m9); m10.slabs.filter(s => s.kind !== 'cast').forEach(s => { s.pe_sheet = true; }); m10.stairs[0].material = m10.materials.find(x => x.kind === 'concrete').id;
   await cmp('แบบระบุพลาสติกรองพื้น + บันไดระบุคอนกรีต', m10);
   // ปลอกถี่หัว-โคนเสา · ปลอกคู่ช่วงหัวเสา · เหล็กเสริมรายการย่อย · ตะแกรง Topping พื้นสำเร็จรูป
