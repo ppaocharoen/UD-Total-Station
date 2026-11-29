@@ -292,9 +292,10 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const o = S.dsgFoot[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     const g = !o.strap && gOf(x.id), k = g && g.cand, fr = g && dsgFootChk(x, o, k).r;
     const rb = g ? { bars_x: [fr.nL, k.dLong], bars_y: [fr.nS, k.dShort] } : Object.assign({}, o.rebar);
-    if (!o.strap) {   // 29 พ.ย. 2569: ปลายตะแกรงงอขึ้นเต็มความหนา (bend_up = t) + เหล็กรัดรอบ + คงเหล็กเดือยเดิมในโมเดล (ยังไม่มีช่องเลือกเดือยในโหมดจากโมเดล)
-      rb.bend_up = Math.round(+o.p.t * 1000) / 1000;
-      if (o.ring && o.ring.n > 0) rb.rings = [o.ring.n, o.ring.d];
+    {   // 29 พ.ย. 2569: ปลายตะแกรงงอขึ้นเต็มความหนา (bend_up = t) + เหล็กรัดรอบ + คงเหล็กเดือยเดิมในโมเดล (ยังไม่มีช่องเลือกเดือยในโหมดจากโมเดล) · 7e: ฐานชิดเขต/ฐานใน (Strap) ด้วย
+      const t = o.strap ? (o === o.strap.ext ? o.strap.p.te : o.strap.p.ti) : o.p.t, rg = o.strap ? ftRing(c) : o.ring;
+      if (+t > 0) rb.bend_up = Math.round(+t * 1000) / 1000;
+      if (rg && rg.n > 0) rb.rings = [rg.n, rg.d];
       const old = ((m.design.supports || {})[x.id] || {}).rebar;
       if (old && old.dowel) rb.dowel = old.dowel.slice();
     }
@@ -1253,6 +1254,20 @@ function dsgStrapRun(e, i) {
   res.int = { r, ok: d.ok, error: note, strap: res, crit: cr, rebar: { bars_x: [r.fi.n, q.dFi], bars_y: [r.fi.n, q.dFi] }, label: 'ฐานใน (Strap)', text: `ฐานใน: ${r.fi.n}-${bn(q.dFi)} สองทาง`, inp: dsgFootInput(i) };
   return res;
 }
+/** รูปฐานชิดเขต (7e): แปลน 2 ฐาน + คานยึด + แนวเขต · รูปตัดตามยาวคาน · หน้าตัดคาน · ระดับหลังคานจากคานคอดินในโมเดล (ไม่พบ = คานวางบนหลังฐาน) */
+function strapFigs(o) {
+  if (typeof RcFig === 'undefined' || !RcFig.strapPlan || !o || !o.r || !o.p) return '';
+  const r = o.r, q = o.p, m = S.model || {}, N = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sup = Object.fromEntries((m.supports || []).map(f => [f.id, f]));
+  const se = sup[o.e.id] || {}, si = sup[o.i.id] || {}, GL = (+se.bottom || 0) + o.e.Df, tie = o.beamId && (m.members || []).find(b => b.id === o.beamId);
+  const zb = tie && N[tie.i] && N[tie.j] ? Math.max(N[tie.i].z, N[tie.j].z) - GL : Math.max(-o.e.Df + q.te, -o.i.Df + q.ti) + q.hb;
+  const nT = Math.trunc(r.AsT / ((Math.PI * (q.dT * 0.1) ** 2) / 4)) + 1, c = dsg().crit;
+  const f = { L: q.L, lxe: q.lxe, bxe: q.bxe, lxi: q.lxi, bxi: q.bxi, Lxe: q.Lxe, Lye: q.Lye, te: q.te, Lxi: q.Lxi, ti: q.ti, Dfe: o.e.Df, Dfi: o.i.Df, bb: q.bb, hb: q.hb, zb,
+    cov: q.cov || +c.ftCov, bcov: +c.cov, nFe: r.fe.n, dFe: q.dFe, nT, dT: q.dT, sT: r.sT, nFi: r.fi.n, dFi: q.dFi, nTop: r.nTop, dTop: q.dTop, nBot: r.nBot, dBot: q.dBot, dSt: q.dSt, sSt: r.sSt, Ld: r.Ld,
+    sand: se.sand !== undefined ? +se.sand : 0.05, lean: se.lean !== undefined ? +se.lean : 0.05, fy: o.crit.fy, markE: o.e.mark || o.e.id, markI: o.i.mark || o.i.id, rn: ftRing(c).n, rd: ftRing(c).d };
+  const sec = RcFig.beamSec({ b: q.bb, h: q.hb, cov: +c.cov, stirD: q.dSt, sets: 1, tens: [{ main: { n: r.nTop, d: q.dTop } }], comp: [{ main: { n: r.nBot, d: q.dBot } }], tensTop: true, fy: o.crit.fy, title: 'หน้าตัดคานยึดฐาน',
+    lab: [`บน ${r.nTop}-${RcWsd.barName(q.dTop, o.crit.fy)}`, `ล่าง ${r.nBot}-${RcWsd.barName(q.dBot, o.crit.fy)}`, `ปลอก ${tieName(q.dSt)} @${df2(r.sSt, 2)}`] });
+  return `<div class="rc-figbox">${RcFig.strapPlan(f)}</div><div class="rc-figbox">${RcFig.strapElev(f)}${sec}</div>`;
+}
 function strapReport(o) {
   const r = o.r, q = o.p, C = o.crit, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
@@ -1279,6 +1294,7 @@ function strapReport(o) {
       ${row('เหล็กกันร้าวฐานริม', `ρ·b·t = ${df2(r.AsT, 2)}`, `${bn(q.dT)} @${r.sT}`, 'ม.')}
       ${row('ฐานใน: M / d ต้องการ', '', `${df2(r.MiT, 0)} / ${r.dreqI}`, 'กก.-ม. / ซม.', okTag(ck('ti')))}${row('เหล็กฐานใน (สองทาง)', `As ${df2(r.fi.As, 2)} · Σo ${df2(r.fi.per, 1)}`, `${r.fi.n}-${bn(q.dFi)}`, '')}
     </table>
+    <h4>รูปขยาย ${hb('stFig')}</h4>${strapFigs(o)}
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(o.ext.text)} · ${esc(o.int.text)} · คาน ${r.nTop}-${bn(q.dTop)} บน / ${r.nBot}-${bn(q.dBot)} ล่าง · ปลอก RB${q.dSt} @${df2(r.sSt, 2)}</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${o.beamId ? '' : '<p class="d-note">ไม่พบคานคอดินระหว่างสองเสาในโมเดล — เหล็กคานยังไม่ถูกเขียน</p>'}</div>`;
 }
 

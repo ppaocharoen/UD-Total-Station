@@ -72,5 +72,20 @@ check('2 วง: รูปตัดมีจุดรัดรอบ 4 จุด
   const f3 = run(`groundFigs(__G.find(x => x.id === 'S-WCM'), S.dsgSlab['S-WCM'])`);
   check('ตะแกรงสำเร็จรูป: ป้าย Ø + เส้นประ', /ตะแกรงสำเร็จรูป Ø6 มม./.test(f3) && /rc-wm/.test(f3), f3.slice(0, 0));
 }
+// ---- ฐานชิดเขต + คานยึดฐาน (ท12 F2-1A ชิดเขต ยึดกับ F1-1B)
+{
+  const m3 = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
+  ctx.S.model = m3; ctx.S.boq = { project: {} };
+  run(`dsg().crit.qa = 15000; dsg().crit.pcRingN = 1; dsg().crit.pcRingD = 9; var __F = dsgFootList(); dsg().foots['F2-1A'] = { strap: 'F1-1B' };
+    S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] = dsgFootRun(x); }); S.dsgStrap = {}; var __R = dsgStrapRun(__F.find(x => x.id === 'F2-1A'), __F.find(x => x.id === 'F1-1B'));
+    S.dsgStrap['F2-1A'] = __R; S.dsgFoot['F2-1A'] = __R.ext; S.dsgFoot['F1-1B'] = __R.int;`);
+  const h = run('strapReport(__R)');
+  check('ฐานชิดเขต: แปลน + รูปตัดตามยาว + หน้าตัดคาน ไม่มี NaN', (h.match(/<svg class="rfig/g) || []).length === 3 && !/NaN|undefined/.test(h), (h.match(/.{60}(NaN|undefined)/) || [])[0]);
+  check('ฐานชิดเขต: มีแนวเขต + Ld + เหล็กรัดรอบ', /แนวเขตที่ดิน/.test(h) && /Ld /.test(h) && /rc-ring"/.test(h) && /rc-plim/.test(h));
+  run(`S.dsgGrp = null; dsgWrite([], [], [], __F.filter(x => x.id === 'F2-1A' || x.id === 'F1-1B'), [], [], [], [])`);
+  const re = m3.design.supports['F2-1A'].rebar, ri = m3.design.supports['F1-1B'].rebar, q = ctx.S.dsgStrap['F2-1A'].p;
+  check('เขียนลงโมเดล: ฐานชิดเขต bend_up = te + rings (ตรงกับรูป)', re.bend_up === Math.round(q.te * 1000) / 1000 && JSON.stringify(re.rings) === '[1,9]', re);
+  check('เขียนลงโมเดล: ฐานใน bend_up = ti + rings', ri.bend_up === Math.round(q.ti * 1000) / 1000 && JSON.stringify(ri.rings) === '[1,9]', ri);
+}
 console.log(`fig7e: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

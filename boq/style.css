@@ -812,5 +812,6 @@ html.hp-lock body{overflow:hidden}
 .stl-secw{display:flex;gap:4px;align-items:center}.stl-secw input{flex:1;min-width:6em}.stl-secw .btn{flex:none;width:auto;white-space:nowrap}
 .rcfig .rc-ring{fill:none;stroke:var(--amber);stroke-width:1.2;stroke-dasharray:5 3}.rcfig .rc-bar.rc-ringd{fill:var(--amber)}
 .rcfig .rc-pile{fill:none;stroke:var(--text2);stroke-width:1.1;stroke-dasharray:4 3}.rcfig .rc-gsedge{fill:none;stroke:var(--green2);stroke-width:1.6}.rcfig .rc-mat.rc-wm,.rcfig .rc-lbar.rc-wm{stroke-dasharray:6 2}.rcfig .rc-pe{stroke:var(--amber);stroke-width:1.2;stroke-dasharray:1 2}.rcfig .rc-warn{fill:var(--red,#f55)}
+.rcfig.rc-wide{max-width:540px}.rcfig .rc-plim{stroke:var(--red,#f55);stroke-width:1.2;stroke-dasharray:10 3 2 3}.rcfig .rc-strapb{fill:var(--text3);fill-opacity:.12}.rcfig .rc-stir{stroke:var(--text2);stroke-width:.8}
 .rcfig .rc-pileb{fill:none;stroke:var(--text3);stroke-width:.9}.rcfig .rc-pilec{fill:var(--text3);fill-opacity:.18;stroke:var(--text2);stroke-width:1.2}
 .rcfig .rc-lbar.rc-stp{stroke:var(--cyan)}.rcfig .rc-bar.rc-stpd{fill:var(--cyan)}

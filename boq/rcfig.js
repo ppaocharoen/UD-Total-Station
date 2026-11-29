@@ -603,6 +603,98 @@
   }
 
 
+  // ---------------------------------------------------------------- ฐานชิดเขต + คานยึดฐาน (M6 ก้อน 7e · Earth 29 พ.ย. 2569)
+  // แกน u ตามคาน เริ่มที่แนวเขต (ผิวนอกเสาริม = ขอบนอกฐานริม · สูตร Neo Strapf) · v ตั้งฉากคาน · z จากระดับดิน (ขึ้น +)
+  /**
+   * c {L ศูนย์เสาถึงศูนย์เสา, lxe, bxe, lxi, bxi (เสาริม/เสาใน ตามคาน × ตั้งฉาก), Lxe, Lye, te, Lxi, ti, Dfe, Dfi, bb, hb, zb (หลังคาน จากระดับดิน),
+   *    cov (ซม. ฐาน), bcov (ซม. คาน), nFe, dFe, nT, dT, sT, nFi, dFi, nTop, dTop, nBot, dBot, dSt, sSt, Ld (ซม.), sand, lean, fy, markE, markI}
+   */
+  const strapGeo = c => { const ui = +c.L + +c.lxe / 2; return { ui, U: ui + Math.max(+c.Lxi / 2, +c.lxi / 2) }; };
+  function strapPlan(c) {
+    const { ui, U } = strapGeo(c), Lxe = +c.Lxe, Lye = +c.Lye, Lxi = +c.Lxi, V = Math.max(Lye, Lxi);
+    if (!(U > 0 && V > 0)) return '';
+    const W = 520, mL = 40, mT = 50, run = W - mL - 40, sc = Math.min(run / U, 170 / V), x0 = mL + (run - U * sc) / 2, yc = mT + V / 2 * sc;
+    const X = u => x0 + u * sc, Y = v => yc - v * sc, cv = (+c.cov || 7.5) / 100;
+    const rect = (u0, u1, v0, v1, cls) => `<rect class="${cls}" x="${n1(X(u0))}" y="${n1(Y(v1))}" width="${n1((u1 - u0) * sc)}" height="${n1((v1 - v0) * sc)}"/>`;
+    const pos = (lo, hi, k) => Array.from({ length: k }, (_, i) => lo + cv + (k > 1 ? i * (hi - lo - 2 * cv) / (k - 1) : (hi - lo - 2 * cv) / 2));
+    let b = rect(0, Lxe, -Lye / 2, Lye / 2, 'rc-con') + rect(ui - Lxi / 2, ui + Lxi / 2, -Lxi / 2, Lxi / 2, 'rc-con');
+    // เหล็กฐานริม: ตั้งฉากคาน (หลัก) · ตามแนวคาน (กันร้าว) · ฐานใน: สองทาง
+    pos(0, Lxe, +c.nFe || 0).forEach(u => { b += line(X(u), Y(-Lye / 2 + cv), X(u), Y(Lye / 2 - cv), 'rc-mat'); });
+    pos(-Lye / 2, Lye / 2, +c.nT || 0).forEach(v => { b += line(X(cv), Y(v), X(Lxe - cv), Y(v), 'rc-mat rc-mat2'); });
+    pos(ui - Lxi / 2, ui + Lxi / 2, +c.nFi || 0).forEach(u => { b += line(X(u), Y(-Lxi / 2 + cv), X(u), Y(Lxi / 2 - cv), 'rc-mat'); });
+    pos(-Lxi / 2, Lxi / 2, +c.nFi || 0).forEach(v => { b += line(X(ui - Lxi / 2 + cv), Y(v), X(ui + Lxi / 2 - cv), Y(v), 'rc-mat rc-mat2'); });
+    if (+c.rn > 0) { const ri = cv + 0.025; b += rect(ri, Lxe - ri, -Lye / 2 + ri, Lye / 2 - ri, 'rc-ring') + rect(ui - Lxi / 2 + ri, ui + Lxi / 2 - ri, -Lxi / 2 + ri, Lxi / 2 - ri, 'rc-ring'); }
+    // คาน (อยู่เหนือฐาน) + เสา
+    b += rect(0, ui + +c.lxi / 2, -c.bb / 2, +c.bb / 2, 'rc-con rc-strapb') + rect(0, +c.lxe, -c.bxe / 2, +c.bxe / 2, 'rc-ped rc-colp') + rect(ui - c.lxi / 2, ui + c.lxi / 2, -c.bxi / 2, +c.bxi / 2, 'rc-ped rc-colp');
+    // แนวเขต
+    b += line(X(0), Y(V / 2) - 16, X(0), Y(-V / 2) + 16, 'rc-plim') + txt(X(0) + 3, Y(V / 2) - 20, 'แนวเขตที่ดิน', 'rf-t2', 'start');
+    // ระยะ
+    const yD = Y(-V / 2) + 22;
+    b += dim(X(0), yD, X(Lxe), yD, `${f2(Lxe)}`, true) + dim(X(ui - Lxi / 2), yD, X(ui + Lxi / 2), yD, `${f2(Lxi)}`, true);
+    b += dim(X(+c.lxe / 2), Y(V / 2) - 6, X(ui), Y(V / 2) - 6, `L ${f2(c.L)}`) + dim(X(0) - 12, Y(-Lye / 2), X(0) - 12, Y(Lye / 2), `${f2(Lye)}`);
+    b += txt(X(Lxe / 2), Y(-V / 2) + 48, `ฐานริม ${c.markE || ''}`, 'rf-t2') + txt(X(ui), Y(-V / 2) + 48, `ฐานใน ${c.markI || ''}`, 'rf-t2');
+    let yl = Y(-V / 2) + 70;
+    b += txt(W / 2, yl, `ฐานริม: ${c.nFe}-${bn(c.dFe, c.fy)} ตั้งฉากคาน · ${c.nT}-${bn(c.dT, c.fy)} @${f3(c.sT)} ตามแนวคาน`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, `ฐานใน: ${c.nFi}-${bn(c.dFi, c.fy)} สองทาง · คานยึดฐาน ${f2(c.bb)} × ${f2(c.hb)} (เส้นทึบเหนือฐาน) · เสา (เส้นประ)`, 'rc-lab2'); yl += 16;
+    if (+c.rn > 0) { b += txt(W / 2, yl, `เหล็กรัดรอบทั้งสองฐาน ${c.rn} วง ${tn(c.rd)} (เส้นประส้ม)`, 'rc-lab2'); yl += 16; }
+    b += txt(W / 2, 16, 'แปลนฐานชิดเขต + คานยึดฐาน', 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, 'แปลนฐานชิดเขต', ' rc-wide');
+  }
+  function strapElev(c) {
+    const { ui, U } = strapGeo(c), Lxe = +c.Lxe, Lxi = +c.Lxi, te = +c.te, ti = +c.ti, Dfe = +c.Dfe, Dfi = +c.Dfi, hb = +c.hb, zb = +c.zb;
+    if (!(U > 0 && Dfe >= te && Dfi >= ti && hb > 0)) return '';
+    const sand = +c.sand || 0, lean = +c.lean || 0, zLo = -Math.max(Dfe, Dfi) - sand - lean, zHi = Math.max(zb, 0) + 0.4;
+    const W = 520, mL = 60, mT = 40, run = W - mL - 120, sc = Math.min(run / U, 300 / (zHi - zLo)), x0 = mL;
+    const X = u => x0 + u * sc, Y = z => mT + (zHi - z) * sc, cv = (+c.cov || 7.5) / 100, bc = (+c.bcov || 2.5) / 100 + (+c.dSt || 6) / 1000;
+    const rect = (u0, u1, z0, z1, cls) => `<rect class="${cls}" x="${n1(X(u0))}" y="${n1(Y(z1))}" width="${n1((u1 - u0) * sc)}" height="${n1((z1 - z0) * sc)}"/>`;
+    let b = '';
+    const foot = (u0, u1, Df, t) => {
+      let s = '';
+      if (lean > 0) s += rect(u0, u1, -Df - lean, -Df, 'rc-lean');
+      if (sand > 0) s += rect(u0, u1, -Df - lean - sand, -Df - lean, 'rc-sand');
+      return s + rect(u0, u1, -Df, -Df + t, 'rc-con');
+    };
+    b += foot(0, Lxe, Dfe, te) + foot(ui - Lxi / 2, ui + Lxi / 2, Dfi, ti);
+    // เสา (ตัดเหนือดิน) · คาน
+    const cTop = zHi - 0.08;
+    b += rect(0, +c.lxe, -Dfe + te, cTop, 'rc-con') + rect(ui - c.lxi / 2, ui + c.lxi / 2, -Dfi + ti, cTop, 'rc-con');
+    b += rect(+c.lxe, ui - c.lxi / 2, zb - hb, zb, 'rc-con');
+    [[0, +c.lxe], [ui - c.lxi / 2, ui + c.lxi / 2]].forEach(([p, q]) => { const zz = Y(cTop), xa = X(p) - 4, xb = X(q) + 4, m = (xa + xb) / 2; b += `<polyline class="rc-brk" points="${n1(xa)},${n1(zz)} ${n1(m - 4)},${n1(zz)} ${n1(m - 1)},${n1(zz - 5)} ${n1(m + 2)},${n1(zz + 5)} ${n1(m + 5)},${n1(zz)} ${n1(xb)},${n1(zz)}"/>`; });
+    // ระดับดิน + แนวเขต
+    const yG = Y(0);
+    b += line(X(0), yG, X(U) + 14, yG, 'rc-gl');
+    for (let u = X(0) + 6; u < X(U) + 14; u += 9) b += line(u, yG, u - 5, yG + 5, 'rc-gl2');
+    b += line(X(0), Y(zHi) + 2, X(0), Y(zLo) + 6, 'rc-plim') + txt(X(0) - 3, Y(zHi) + 12, 'แนวเขต', 'rf-t2', 'end') + txt(X(U) + 14, yG - 4, 'ระดับดิน', 'rf-t2', 'end');
+    // เหล็กคาน: บน ยาวจากผิวนอกเสาริม (งอลงครึ่งความลึก) ถึงเลยศูนย์เสาในอีก Ld · ล่าง งอขึ้นครึ่งความลึกที่ปลายเสาริม
+    const zT = zb - bc - (+c.dTop || 12) / 2000, zB = zb - hb + bc + (+c.dBot || 12) / 2000, zM = zb - hb / 2, u0 = cv * 0.6, uEnd = Math.min(U - 0.02, ui + Math.max(+c.Ld || 0, 0) / 100);
+    b += `<polyline class="rc-lbar" points="${n1(X(u0))},${n1(Y(zM))} ${n1(X(u0))},${n1(Y(zT))} ${n1(X(uEnd))},${n1(Y(zT))}"/>`;
+    b += `<polyline class="rc-lbar rc-mat2" points="${n1(X(u0 + 0.03))},${n1(Y(zM))} ${n1(X(u0 + 0.03))},${n1(Y(zB))} ${n1(X(ui + c.lxi / 2 - 0.04))},${n1(Y(zB))}"/>`;
+    const sSt = +c.sSt || 0.2;
+    for (let u = +c.lxe + 0.05; u < ui - c.lxi / 2 - 0.02; u += sSt) b += line(X(u), Y(zb - bc + 0.005), X(u), Y(zb - hb + bc - 0.005), 'rc-stir');
+    // เหล็กฐาน: แนวตามคาน = เส้นงอขึ้นเต็มความหนา · แนวตั้งฉาก = จุด
+    const mat = (u0_, u1_, Df, t, dLine, nDot, dDot) => {
+      const zl = -Df + cv + dDot / 1000 + dLine / 2000, zd = -Df + cv + dDot / 2000, zh = -Df + t - cv;
+      let s = `<polyline class="rc-lbar" points="${n1(X(u0_ + cv))},${n1(Y(zh))} ${n1(X(u0_ + cv))},${n1(Y(zl))} ${n1(X(u1_ - cv))},${n1(Y(zl))} ${n1(X(u1_ - cv))},${n1(Y(zh))}"/>`;
+      for (let i = 0; i < nDot; i++) { const u = u0_ + cv + (nDot > 1 ? i * (u1_ - u0_ - 2 * cv) / (nDot - 1) : (u1_ - u0_ - 2 * cv) / 2); s += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zd))}" r="${n1(Math.max(1.6, dDot / 2000 * sc))}"/>`; }
+      return s;
+    };
+    b += mat(0, Lxe, Dfe, te, +c.dT || 12, +c.nFe || 0, +c.dFe || 12) + mat(ui - Lxi / 2, ui + Lxi / 2, Dfi, ti, +c.dFi || 12, +c.nFi || 0, +c.dFi || 12);
+    const rn = +c.rn || 0, rD = (+c.rd || 9) / 1000;   // เหล็กรัดรอบ: มุมบนด้านในขอ (เหมือนฐานแผ่)
+    [[0, Lxe, Dfe, te, +c.dT || 12], [ui - Lxi / 2, ui + Lxi / 2, Dfi, ti, +c.dFi || 12]].forEach(([p, q, Df, t, dl]) => { for (let i = 0; i < rn; i++) { const z = -Df + t - cv - rD / 2 - i * 0.06; [p + cv + dl / 2000 + rD / 2, q - cv - dl / 2000 - rD / 2].forEach(u => { b += `<circle class="rc-bar rc-ringd" cx="${n1(X(u))}" cy="${n1(Y(z))}" r="${n1(Math.max(1.6, rD / 2 * sc))}"/>`; }); } });
+    // ระยะ
+    b += dim(X(+c.lxe / 2), Y(zHi) + 10, X(ui), Y(zHi) + 10, `L ${f2(c.L)}`);
+    b += dim(X(U) + 30, Y(zb - hb), X(U) + 30, Y(zb), `h ${f2(hb)}`);
+    b += dim(X(0) - 30, Y(-Dfe), X(0) - 30, Y(-Dfe + te), `${f2(te)}`) + dim(X(0) - 48, Y(-Dfe), X(0) - 48, yG, `Df ${f2(Dfe)}`);
+    if (+c.Ld > 0) b += dim(X(ui), Y(zT) - 8, X(uEnd), Y(zT) - 8, `Ld ${f2(c.Ld / 100)}`);
+    let yl = Y(zLo) + 26;
+    b += txt(W / 2, yl, `คาน: บน ${c.nTop}-${bn(c.dTop, c.fy)} · ล่าง ${c.nBot}-${bn(c.dBot, c.fy)} · ปลอก ${tn(c.dSt)} @${f3(sSt)}`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, 'เหล็กบนต่อเนื่องจากผิวนอกเสาริมถึงเลยศูนย์เสาใน Ld · ปลายฝั่งเขตงอลง/งอขึ้นครึ่งความลึกคาน', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, yl, `เส้นในฐาน = เหล็กตามแนวคาน งอขึ้นเต็มความหนา · จุด = เหล็กตั้งฉากคาน`, 'rc-lab2'); yl += 16;
+    b += txt(W / 2, 16, 'รูปตัดตามยาวคานยึดฐาน', 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, 'รูปตัดตามยาวคานยึดฐาน', ' rc-wide');
+  }
+
+
   // ------------------------------------------------------------------ พื้น / บันได (M6 ก้อน 7d · Earth 29 พ.ย. 2569)
   // แบบเหล็กพื้น: bent = ดัดคอม้าสลับเส้น (ดัดขึ้นที่ k·ช่วง จากศูนย์คาน ข้ามคานไปอีก k·ช่วงแผ่นข้างเคียง) · top = ตะแกรงล่าง + เหล็กบนแยก k·ช่วง
   // ขอบไม่ต่อเนื่อง: เหล็กบนงอลงในคาน ½ ความลึกคาน · k = ตามช่วงที่เหล็กเส้นนั้นวิ่ง วัดจากศูนย์คาน
@@ -827,5 +919,5 @@
     return svg(W, yl + 10, g, `รูปตัดขวางบันได ${c.mark || ''}`, ' rc-ft');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, slabEdges, slabPlan, slabSec, stairSec, stairCross };
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, slabEdges, slabPlan, slabSec, stairSec, stairCross };
 })(typeof self !== 'undefined' ? self : this);
