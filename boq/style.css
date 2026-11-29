@@ -555,6 +555,7 @@ svg.rfig{width:100%;height:auto;display:block;font-family:var(--f-th);font-size:
 .rcfig .rc-sand{fill:var(--amber-dim);stroke:var(--amber);stroke-width:.6;stroke-dasharray:2 2}.rcfig .rc-brk{fill:none;stroke:var(--text2);stroke-width:1}
 .rcfig .rc-gl{stroke:var(--text2);stroke-width:1.2}.rcfig .rc-gl2{stroke:var(--text3);stroke-width:.7}.rcfig .rc-dow{stroke:var(--amber)}
 .rc-pick td{white-space:normal}.rc-pickw{max-width:700px;position:sticky;left:0;line-height:2}
+.rc-rh{border-left:2px solid var(--line,#333);padding:2px 0 2px 8px;margin:4px 0}.rc-rh .rc-pickf{display:block}
 .rc-figbox{flex-wrap:wrap;gap:8px;display:flex;justify-content:center;margin:6px 0}.rc-pick .rc-figbox{justify-content:flex-start;max-width:680px}.rc-pick .rcfig{max-width:240px}.rc-pick .rcfig.rc-sec{max-width:200px}.rc-pick .rcfig.rc-wide{max-width:600px}
 svg.rf-icon{width:22px;height:22px;flex:none}.rf-icon .rf-sec{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
 .simp-figs-print{grid-template-columns:1fr 1fr;margin-bottom:8px}

@@ -557,9 +557,10 @@ function simpRcRun(kind, x) {
     }
     if (kind === 'cols') {
       if (!(+x.P > 0)) return { need: 'ใส่แรงอัด P' };
-      const crit = simpCritOf(+c.fy), cs = +x.case || 2;
+      const crit = simpCritOf(+c.fy), cs = +x.case || 2, R = simpColR(x);
+      if ((cs === 3 || cs === 4) && R.T === null && R.B === null) return { need: 'กรณีเซได้: ใส่ r′ บน/ล่าง หรือกด ช่วยคิด' };
       const p = { L: +x.L, Bx: +x.Bx * 100, By: +x.By * 100, cov: +c.colCov,   // columnCheck ใช้ ซม. (ช่องกรอกเป็น ม.)
-        P: +x.P, Mx: +x.Mx || 0, My: +x.My || 0, case: cs, rT: 0, rB: 0 };
+        P: +x.P, Mx: +x.Mx || 0, My: +x.My || 0, case: cs, rT: cs === 3 || cs === 4 ? R.T || 0 : 0, rB: cs === 3 || cs === 4 ? R.B || 0 : 0 };
       const auto = RcWsd.columnDesign(p, crit, (c.colDias || []).map(Number));
       const d = x.rb && x.rb.on ? simpColPick(p, crit, x.rb, auto) : auto;
       return { r: d.r, ok: d.ok, error: d.error || '', sug: d.sug || '', d, auto, crit, inp: { f: { P: p.P, Mx: p.Mx, My: p.My }, case: cs, src: 'กรอกเอง' }, p, label: RcWsd.COL_CASE_TH[cs] + (d.r && d.r.slender ? ' · เสายาว' : ' · เสาสั้น') + (d.manual ? ' · เหล็กเลือกเอง' : '') };
@@ -585,6 +586,48 @@ function simpRcRun(kind, x) {
     }
   } catch (e) { return { need: 'คำนวณไม่ได้: ' + (e.message || e) }; }
   return null;
+}
+/**
+ * r′ ปลายเสา กรณี 3–4 (เซได้) ในหน้าอย่างง่าย (29 พ.ย. 2569) — สูตรเดียวกับโหมดโมเดล (dsgColList rAt):
+ * r′ = ΣI/L เสาที่จุดต่อ ÷ ΣI/L คานที่จุดต่อ · I = b·h³/12 (ซม.) · คานทุกทิศรวมกัน · เสาตัวเองนับให้เสมอ (Bx·By³/12)
+ * x.rT / x.rB = กรอกเอง · x.rh = {on, T:[{t:'b'|'c', b, h, L}], B:[…]} = ช่วยคิด (ปลายที่ไม่มีคานใช้ค่าที่กรอก)
+ * คืน {T, B, how:{T,B}} · null = ไม่มีค่า
+ */
+function simpColRCalc(x, end) {
+  const h = x.rh || {}, it = (h[end] || []).filter(q => +q.b > 0 && +q.h > 0 && +q.L > 0), IL = q => (+q.b * 100) * (+q.h * 100) ** 3 / 12 / (+q.L * 100);
+  const self = +x.Bx > 0 && +x.By > 0 && +x.L > 0 ? IL({ b: x.Bx, h: x.By, L: x.L }) : 0;
+  const ci = self + it.filter(q => q.t === 'c').reduce((a, q) => a + IL(q), 0), bi = it.filter(q => q.t !== 'c').reduce((a, q) => a + IL(q), 0);
+  return { ci, bi, nc: 1 + it.filter(q => q.t === 'c').length, nb: it.filter(q => q.t !== 'c').length, r: bi > 0 ? Math.round(ci / bi * 1000) / 1000 : null };
+}
+function simpColR(x) {
+  const o = { T: null, B: null, how: {} }, h = x.rh || {};
+  for (const e of ['T', 'B']) {
+    const c = h.on ? simpColRCalc(x, e) : null;
+    if (c && c.r !== null) { o[e] = c.r; o.how[e] = c; }
+    else { const v = x['r' + e]; o[e] = v === undefined || v === '' || v === null ? null : +v; }
+  }
+  return o;
+}
+const COL_RH_DEF = { b: { t: 'b', b: 0.2, h: 0.4, L: 4 }, c: { t: 'c', b: 0.2, h: 0.2, L: 3 } };
+/** แถว r′ บน/ล่าง + ตัวช่วยคิด (แสดงเฉพาะกรณี 3–4) */
+function simpColRRow(x, o) {
+  const cs = +x.case || 2; if (cs !== 3 && cs !== 4) return '';
+  const n = RC_COLS.cols.length + 4, id = esc(x.id), h = x.rh || {}, R = simpColR(x), TH = { T: 'บน', B: 'ล่าง' };
+  const inp = e => R.how[e] ? `<b>${df2(R[e], 3)}</b> <span class="hint">ช่วยคิด</span>` : `<input class="price" data-rrf="r${e}" inputmode="decimal" value="${esc(x['r' + e] ?? '')}" placeholder="${h.on ? '0' : '-'}" title="${h.on ? 'ปลายนี้ไม่มีคาน — ใช้ค่าที่กรอก (ว่าง = 0)' : ''}" style="width:4.5em">`;
+  let s = `<tr class="rc-pick" data-rrp="cols:${id}"><td colspan="${n}"><div class="rc-pickw"><span class="rc-pickf">r′ ปลายบน ${inp('T')} · r′ ปลายล่าง ${inp('B')}</span>${hb('cR')}
+    <label class="ck"><input type="checkbox" data-rrf="on" ${h.on ? 'checked' : ''}> ช่วยคิดจากคาน/เสาที่ต่อ</label>
+    <span class="hint">${cs === 3 ? 'k = 0.78 + 0.22·(r′บน + r′ล่าง)/2' : 'k = 2(0.78 + 0.22·r′) · ใช้ปลายบน (ไม่มีจึงใช้ปลายล่าง)'}${o && o.r && o.r.k ? ` = <b>${df2(o.r.k, 3)}</b>` : ''} · มีผลเฉพาะเสายาว (L/B > 15)</span>`;
+  if (h.on) {
+    for (const e of ['T', 'B']) {
+      const L = h[e] || [], c = simpColRCalc(x, e), sel = (i, v) => `<select data-rri="${e}:${i}:t"><option value="b" ${v !== 'c' ? 'selected' : ''}>คาน</option><option value="c" ${v === 'c' ? 'selected' : ''}>เสาต่อ</option></select>`;
+      const num = (i, k, v) => `<input class="price" data-rri="${e}:${i}:${k}" inputmode="decimal" value="${esc(v ?? '')}" style="width:4em">`;
+      s += `<div class="rc-rh"><b>ปลาย${TH[e]}</b> <span class="hint">เสาตัวนี้ ${df2(+x.Bx)}×${df2(+x.By)} ยาว ${df2(+x.L)} ม. นับให้แล้ว</span>
+        ${L.map((q, i) => `<div class="rc-pickf">${sel(i, q.t)} b ${num(i, 'b', q.b)} h ${num(i, 'h', q.h)} ยาว ${num(i, 'L', q.L)} ม. <button class="btn small ghost" data-rrdel="${e}:${i}" title="ลบ">✕</button></div>`).join('')}
+        <button class="btn small" data-rradd="${e}:b">+ คาน</button> <button class="btn small" data-rradd="${e}:c">+ เสาต่อ</button>
+        <span class="hint">ΣI/L เสา ${df2(c.ci, 1)} (${c.nc} ต้น) ÷ ΣI/L คาน ${c.nb ? df2(c.bi, 1) + ` (${c.nb} ตัว)` : '-'} ซม.³ → r′ = ${c.r !== null ? '<b>' + df2(c.r, 3) + '</b>' : 'ไม่มีคาน ใช้ค่าที่กรอก'}</span></div>`;
+    }
+  }
+  return s + '</div></td></tr>';
 }
 /** เหล็กเสาที่เลือกเอง (ก้อน 7a): rb {on, d, nx, ny (ต่อด้าน รวมมุม), dt, s (ม.), nt (วงปลอก)} → ตรวจด้วย columnCheck · ไม่ผ่าน = บอกข้อที่ไม่ผ่าน + เหล็กที่ระบบแนะนำ */
 const COL_PICK_DIAS = [12, 16, 20, 25, 28], COL_PICK_N = [2, 3, 4, 5];
@@ -734,7 +777,7 @@ function simpRcCard(kind) {
   const cell = (x, k, o) => {
     if (k === 'type' && kind === 'beams') return `<select data-rcf="type">${[1, 2, 3, 4].map(t => opt(t, x.type, RcWsd.BEAM_TYPES_TH[t])).join('')}</select>`;
     if (k === 'type' && kind === 'slabs') return `<select data-rcf="type">${SLAB_TYPES.map(([v, t]) => opt(v, x.type, t)).join('')}</select>`;
-    if (k === 'case') return `<select data-rcf="case">${[2, 1, 5].map(t => opt(t, x.case, RcWsd.COL_CASE_TH[t])).join('')}</select>`;
+    if (k === 'case') return `<select data-rcf="case">${[2, 1, 3, 4, 5].map(t => opt(t, x.case, RcWsd.COL_CASE_TH[t])).join('')}</select>`;
     const ph = kind === 'beams' && ['Mpos', 'Mneg', 'V', 'T'].includes(k) ? df2(simpBeamForces(x).auto[k], 0).replace(/,/g, '') : '';
     return `<input class="price${ph && rcHas(x, k) ? ' ov' : ''}" data-rcf="${k}" inputmode="decimal" value="${esc(x[k] ?? '')}" placeholder="${ph || '-'}">`;
   };
@@ -743,10 +786,10 @@ function simpRcCard(kind) {
     return `<tr class="row ${sel ? 'sel' : ''}" data-rc="${kind}:${esc(x.id)}"><td class="c-name"><input class="simp-mark" data-rcf="mark" value="${esc(x.mark || '')}"></td>
       ${RC_COLS[kind].map(([k, t]) => `<td data-l="${t}">${cell(x, k, o)}</td>`).join('')}
       <td class="dsg-rb">${simpRcText(kind, o)}</td><td>${o && (o.r || o.rebar) ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td>
-      <td><button class="btn small ghost" data-rcdel="${kind}:${esc(x.id)}" title="ลบ">✕</button></td></tr>${kind === 'cols' ? simpColPickRow(x, o) : kind === 'beams' ? simpBeamPickRow(x, o) : kind === 'foots' ? simpFootPickRow(x, o) : simpSlabPickRow(kind, x, o)}`;
+      <td><button class="btn small ghost" data-rcdel="${kind}:${esc(x.id)}" title="ลบ">✕</button></td></tr>${kind === 'cols' ? simpColRRow(x, o) + simpColPickRow(x, o) : kind === 'beams' ? simpBeamPickRow(x, o) : kind === 'foots' ? simpFootPickRow(x, o) : simpSlabPickRow(kind, x, o)}`;
   }).join('');
   const hint = kind === 'beams' ? 'DL/LL = น้ำหนักแผ่บนคาน ไม่รวมน้ำหนักคาน (ระบบบวก 2,400·b·h ให้) · M/V คิดจาก w ตามประเภท: ช่วงเดียว wL²/8 · ต่อเนื่อง ACI แบบประมาณ (ปลายเดียว M+ wL²/11 M− wL²/9 · สองปลาย M+ wL²/16 M− wL²/11) · ยื่น wL²/2 — กรอก M/V/T เองแทนได้ (ค่าจาง = ที่ระบบคิด)'
-    : kind === 'slabs' ? 'ทางเดียว/ยื่น ใช้ช่วงสั้นเป็นช่วงพื้น · น้ำหนักพื้นคิดจาก t ให้เอง' : kind === 'cols' ? 'แรงใช้งาน (ไม่คูณตัวคูณ) · กรณีเซได้ที่ต้องใช้สติฟเนสคาน ทำในโหมดจากโมเดล'
+    : kind === 'slabs' ? 'ทางเดียว/ยื่น ใช้ช่วงสั้นเป็นช่วงพื้น · น้ำหนักพื้นคิดจาก t ให้เอง' : kind === 'cols' ? "แรงใช้งาน (ไม่คูณตัวคูณ) · กรณี 3–4 (เซได้) ใส่ r′ บน/ล่าง หรือกด ช่วยคิด จากคาน/เสาที่ต่อปลายเสา"
       : kind === 'foots' ? 'qa และ γ ดินถมในเกณฑ์ออกแบบ · ไม่ผ่านเพราะฐานเล็ก/บาง ระบบแนะนำขนาด' : 'L = ช่วงราบระหว่างที่รองรับ · น้ำหนักบันได = γ·t·√(h²+b²)/b + ½·h·γ';
   return `<div class="card simp-rc"><h2>${RC_TH[kind]} <span class="hint">${list.length} ชิ้น</span> <button class="btn small" data-rcadd="${kind}">+ เพิ่ม</button></h2>
     ${list.length ? `<p class="hint">${hint}</p><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชื่อ</th>${RC_COLS[kind].map(([k, t]) => `<th>${t}${RC_HELP[kind + ':' + k] ? hb(RC_HELP[kind + ':' + k]) : ''}</th>`).join('')}<th>เหล็กเสริม</th><th></th><th></th></tr>${rows}</table></div>` : ''}</div>`;
@@ -837,6 +880,22 @@ function simpRcBind(re) {
       SIMP.sel = `rc:${k}:${id}`; re();
     });
     tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return; SIMP.sel = `rc:${k}:${id}`; renderDesign(); });
+  });
+  $$('#dsg-body tr[data-rrp]').forEach(tr => {   // r′ ปลายเสา กรณี 3–4
+    const [k, id] = tr.dataset.rrp.split(':'), x = d.rc[k].find(y => y.id === id), done = () => { SIMP.sel = `rc:${k}:${id}`; re(); };
+    tr.querySelectorAll('[data-rrf]').forEach(el => el.onchange = () => {
+      const f = el.dataset.rrf;
+      if (f === 'on') { x.rh = Object.assign({ T: [Object.assign({}, COL_RH_DEF.b)], B: [] }, x.rh || {}, { on: el.checked }); }
+      else { const n = simpNum(el.value); if (n === '') delete x[f]; else x[f] = Math.abs(n); }
+      done();
+    });
+    tr.querySelectorAll('[data-rri]').forEach(el => el.onchange = () => {
+      const [e, i, f] = el.dataset.rri.split(':'), q = x.rh[e][+i];
+      if (f === 't') q.t = el.value; else { const n = simpNum(el.value); q[f] = n === '' ? '' : Math.abs(n); }
+      done();
+    });
+    tr.querySelectorAll('[data-rradd]').forEach(b => b.onclick = () => { const [e, t] = b.dataset.rradd.split(':'); (x.rh[e] = x.rh[e] || []).push(Object.assign({}, COL_RH_DEF[t])); done(); });
+    tr.querySelectorAll('[data-rrdel]').forEach(b => b.onclick = () => { const [e, i] = b.dataset.rrdel.split(':'); x.rh[e].splice(+i, 1); done(); });
   });
   $$('#dsg-body tr[data-rcp]').forEach(tr => {
     const [k, id] = tr.dataset.rcp.split(':'), x = d.rc[k].find(y => y.id === id), o = (S.simpRc[k] || {})[id];

@@ -251,5 +251,34 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('7d หน้าจอ: แถวพื้น/บันได มีแบบเหล็ก + เลือกเอง', /data-rcp="slabs:S7"/.test(H) && /data-rbf="style"/.test(H) && /data-rcp="stairs:ST7"/.test(H) && /data-rbf="dA"/.test(H) && /data-scc="slabStyle"/.test(H));
   D2.rc.slabs.pop(); D2.rc.stairs.pop();
 }
+
+// 29 พ.ย. 2569: กรณีเสา 3–4 (เซได้) ในหน้าอย่างง่าย — r′ กรอกเอง / ช่วยคิดจากคาน-เสาที่ต่อ (สูตรเดียวกับโหมดโมเดล)
+{
+  const W = ctx.RcWsd, cc = ctx.simpCritOf(4000);
+  const x = { id: 'C9', mark: 'C9', Bx: 0.2, By: 0.2, L: 4, case: 3, P: 10000, Mx: 800, My: 0 };
+  let o = ctx.simpRcRun('cols', x);
+  check('กรณี 3 ไม่มี r′ → ขอให้ใส่', /r′/.test(o.need || ''), o);
+  x.rT = 1; x.rB = 0; o = ctx.simpRcRun('cols', x);
+  const ref = W.columnCheck(Object.assign({ L: 4, Bx: 20, By: 20, cov: +ctx.simp().crit.colCov, P: 10000, Mx: 800, My: 0, case: 3, rT: 1, rB: 0 }, { dMain: o.d.dMain, nX: o.d.nX, nY: o.d.nY, dTie: o.d.dTie, sTie: o.d.sTie, nTie: o.d.nTie }), cc);
+  check('กรณี 3 r′ 1/0 → k = 0.78 + 0.22·0.5 = 0.89 = columnCheck ตรง', o.r.slender && near(o.r.k, 0.89) && near(o.r.R, ref.R), [o.r.k, o.r.R, ref.R]);
+  check('รายการคำนวณมีแถว k กรณี 3 พร้อม r′', /k \(กรณี 3\)/.test(ctx.simpRcReport('cols', x, o)) && /r′ = 1.00/.test(ctx.simpRcReport('cols', x, o)));
+  x.rh = { on: true, T: [{ t: 'b', b: 0.2, h: 0.4, L: 4 }], B: [] };
+  const c = ctx.simpColRCalc(x, 'T');
+  check('ช่วยคิด: เสา 20×20 ยาว 4 (33.33) ÷ คาน 20×40 ยาว 4 (266.67) → r′ = 0.125', near(c.ci, 20 * 20 ** 3 / 12 / 400) && near(c.bi, 20 * 40 ** 3 / 12 / 400) && c.r === 0.125, c);
+  o = ctx.simpRcRun('cols', x);
+  check('ช่วยคิด ปลายบน 0.125 · ปลายล่างไม่มีคาน → ใช้ค่ากรอก 0 → k = 0.79375', near(o.r.k, 0.78 + 0.22 * 0.0625) && o.p.rT === 0.125 && o.p.rB === 0, [o.r.k, o.p.rT, o.p.rB]);
+  x.rh.T.push({ t: 'b', b: 0.2, h: 0.4, L: 4 }, { t: 'c', b: 0.2, h: 0.2, L: 3 });
+  check('คานสองทิศรวมกัน + เสาต่อ → r′ = (33.33+44.44)/533.33', near(ctx.simpColRCalc(x, 'T').r, Math.round((20 * 8000 / 12 / 400 + 20 * 8000 / 12 / 300) / (2 * 20 * 64000 / 12 / 400) * 1000) / 1000));
+  x.rh.T = [{ t: 'b', b: 0.2, h: 0.4, L: 4 }]; x.case = 4; o = ctx.simpRcRun('cols', x);
+  check('กรณี 4 ใช้ปลายบน → k = 2(0.78 + 0.22·0.125)', near(o.r.k, 2 * (0.78 + 0.22 * 0.125)), o.r.k);
+  x.case = 2; o = ctx.simpRcRun('cols', x);
+  check('กรณี 2 ไม่ใช้ r′', o.p.rT === 0 && o.p.rB === 0 && !o.r.k);
+  x.case = 3; const D3 = ctx.simp(); D3.rc.cols.push(x); run(`SIMP.sel = 'rc:cols:C9'; renderSimple(__box)`);
+  const H = ctx.__box.innerHTML;
+  check('หน้าจอ: ตัวเลือกกรณี 3–4 + แถว r′ + ช่วยคิด + ⓘ cR', /<option value="3"/.test(H) && /<option value="4"/.test(H) && /data-rrp="cols:C9"/.test(H) && /data-rradd="T:b"/.test(H) && /data-help="cR"/.test(H) || /data-rrp="cols:C9"/.test(H) && /data-rradd="T:b"/.test(H) && !ctx.Help);
+  x.case = 2; run(`renderSimple(__box)`);
+  check('กรณี 2 ไม่แสดงแถว r′', !/data-rrp="cols:C9"/.test(ctx.__box.innerHTML));
+  D3.rc.cols.pop(); run(`SIMP.sel = ''`);
+}
 console.log(`simple: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

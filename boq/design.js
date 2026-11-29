@@ -829,6 +829,7 @@ function colReport(x, o) {
       ${row('Pa', "0.85·Ag·(0.25f'c + fs·ρg)", df2(r.Pa, 0), 'กก.')}${row('Fa / Fb', "0.34(1+ρg·m)f'c / 0.45f'c", `${df2(r.Fa, 2)} / ${df2(r.Fb, 2)}`, 'ksc')}
       ${row('Ix / Iy', 'b·h³/12 + (2n−1)·Ast·γ²/' + (o.d.nX === o.d.nY ? 6 : 4), `${df2(r.Ix, 0)} / ${df2(r.Iy, 0)}`, 'ซม.⁴')}
       ${row('e = My/P · Mx/P', '', `${df2(r.ex, 2)} · ${df2(r.ey, 2)}`, 'ซม.')}${row(`ea / eb (แกนคุม ${r.eAxis === 'y' ? 'My' : 'Mx'})`, '', `${df2(r.eaUse, 2)} / ${df2(r.ebUse, 2)}`, 'ซม.')}
+      ${r.slender && r.k ? row(`k (กรณี ${p.case})`, +p.case === 3 ? `0.78 + 0.22·(r′บน + r′ล่าง)/2 · r′ = ${df2(p.rT || 0, 3)} / ${df2(p.rB || 0, 3)}` : +p.case === 4 ? `2(0.78 + 0.22·r′) · r′ = ${df2((+p.rT || 0) > 0 ? +p.rT : +p.rB || 0, 3)}` : 'ปลายหนึ่งยึดแน่น อีกปลายอิสระ', df2(r.k, 3), '') : ''}
       ${r.slender ? row('R (เสายาว)', `klu/r = ${df2(r.klr, 1)} · r = 0.3 × ด้านแคบ`, df2(r.R, 3), '', r.R > 0 ? '' : okTag(false)) : ''}
       ${row(zoneTh, r.zone === 1 ? 'Pa ≥ P/R' : r.zone === 2 ? 'fa/Fa + fbx/Fb + fby/Fb' : 'Mx/Mox + My/Moy', r.zone === 1 ? `${df2(r.Pa, 0)} ≥ ${df2(r.Pd, 0)}` : df2(r.ratio, 3), r.zone === 1 ? 'กก.' : '≤ 1.00', okTag(main.ok))}
     </table>
