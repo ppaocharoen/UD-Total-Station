@@ -521,6 +521,7 @@ table.dsg-tab input.simp-mark{width:70px}.simp-4{display:flex;gap:4px}.simp-4 in
 .simp-geo>.simp-figs{flex:999 1 560px;min-width:0}.simp-geo>.dsg-crit{flex:1 1 260px;max-width:420px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .simp-figs{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.simp-figs figure{margin:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg3);padding:4px 6px}
 .simp-figs figcaption{font-size:12px;color:var(--text2)}
+.simp-calc{opacity:.75}
 .simp-grp{margin:14px 0 4px;font-size:14px;color:var(--green2)}
 svg.rfig{width:100%;height:auto;display:block;font-family:var(--f-th);font-size:11px}
 .rfig line,.rfig polyline,.rfig path,.rfig rect,.rfig polygon{vector-effect:non-scaling-stroke}

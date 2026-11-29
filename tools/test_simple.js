@@ -5,7 +5,7 @@ const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('F
 const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/roofsimple.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/roofsimple.js', 'lib/wind1311_data.js', 'lib/wind1311.js'])
   vm.runInContext(fs.readFileSync(R0 + f, 'utf8'), ctx, { filename: f });
 vm.runInContext(`var S = { model: null, boq: {} }, __box = { innerHTML: '' }, __out = { innerHTML: '' };
   function $(q){ return q === '#dsg-printout' ? __out : null } function $$(){return []} function esc(s){return String(s ?? '')} function toast(){} function autosave(){}
@@ -17,7 +17,18 @@ const RS = ctx.RoofSimple;
 
 // จั่ว (ค่าตั้งต้น)
 const R = run('simpRoofDef(1)');
+check('ค่าตั้งต้น: ความชันกำหนดด้วย h 1 ม. → θ = atan(1/4)', R.slopeBy === 'h' && near(R.deg, Math.atan(1 / 4) * 180 / Math.PI, 1e-3), R.deg);
+// ลมอัตโนมัติ (ก้อน 6c): โครงหลักจากตาราง ค-3 รวมขอบ E · แปจาก ค-7 โซนขอบ A = D×s
 let A = ctx.simpRoofRun(R);
+const W0 = ctx.Wind1311.roof(Object.assign({}, R.wind, { shape: 'gable', deg: R.deg, rise: A.g.rise, D: 1, s: 1 }));
+check('ลมตั้งต้น = ตาราง ค อัตโนมัติ (จันทันใช้ค่าโครงหลัก แปใช้ค่าองค์อาคารย่อย)', W0.ok && A.res.rafter.p.Wd === W0.main.Wd && A.res.rafter.p.Wu === W0.main.Wu
+  && A.res.purlin.p.Wd === W0.purlin.Wd && A.res.purlin.p.Wu === W0.purlin.Wu && W0.purlin.Wu > W0.main.Wu, [W0.main, W0.purlin.Wd, W0.purlin.Wu]);
+check('ลม θ ≥ 7° → h = อะเส 3 + h/2 = 3.5 · Ce ภูมิประเทศ B = 0.7', near(W0.h, 3.5) && near(W0.ce, 0.7) && near(W0.k, 0.7));
+R.WdP = 40; A = ctx.simpRoofRun(R);
+check('พิมพ์ Wd แปทับ → แปใช้ค่าที่พิมพ์ Wu ยังอัตโนมัติ', A.res.purlin.p.Wd === 40 && A.res.purlin.p.Wu === W0.purlin.Wu && A.wsrc.WdP && !A.wsrc.WuP);
+R.WdP = '';
+R.slopeBy = 'deg'; R.deg = 15; R.Wd = 0; R.Wu = 0;   // ชุดทดสอบเดิม: มุม 15° ไม่มีลม
+A = ctx.simpRoofRun(R);
 check('จั่ว: ชิ้น = แป จันทัน ตะเฆ่ราง อกไก่ อะเส', JSON.stringify(A.keys) === JSON.stringify(['purlin', 'rafter', 'valley', 'ridge', 'plate']), A.keys);
 check('จั่ว: ตะเฆ่รางปิดตั้งต้น → คำนวณ 4 ชิ้น', A.n === 4 && !A.res.valley, A.n);
 const raf = A.res.rafter.o;
@@ -58,6 +69,20 @@ check('เพิง จันทันช่วงใน 6 ม. ตามลา�
 R.m.high.on = false;
 A = ctx.simpRoofRun(R);
 check('ปิดชิ้น → ไม่คำนวณ', !A.res.high && A.n === 3);
+
+// ลม: เพิงชันเกิน 5° ยังไม่รองรับ · ปั้นหยาใช้ตารางเดียวกับจั่ว · โครงการเก่า
+{
+  const S5 = run('simpRoofDef(2)'); S5.shape = 'shed'; S5.slopeBy = 'deg'; S5.deg = 10;
+  const A5 = ctx.simpRoofRun(S5);
+  check('เพิงชัน 10° → เตือนรูป ข.7 ลม = 0 (กรอกเอง)', A5.warn.some(w => /ข\.7/.test(w)) && A5.wMain.Wd === 0 && A5.wMain.Wu === 0, A5.warn);
+  S5.deg = 3; const A3 = ctx.simpRoofRun(S5);
+  check('เพิงชัน 3° → ใช้แถว 0–5° (เท่า ท12: Wd 19.53 Wu 94.78 ที่ h 3.468)', A3.wind.ok && A3.warn.some(w => /0–5/.test(w)), A3.warn);
+  const t12 = ctx.Wind1311.roof({ shape: 'shed', deg: 2.96, rise: 0.3, Hp: 3.468, V: 25, terrain: 'B', imp: 'normal', cpi: 3, D: 1, s: 1 });
+  check('ตรงกับลม ท12 golden (windgen): roof max 19.53 min −94.78', near(t12.main.Wd, 19.53, 1e-6) && near(t12.main.Wu, 94.78, 1e-6), t12.main);
+  const old = { id: 'R9', name: 'เก่า', shape: 'gable', L4: 4, L3: 1, deg: 15, D: 1, s: 1, DL: 5, SDL: 0, Lr: 50, Wd: 0, Wu: 0, m: {} };
+  run('SIMP.data = simpDef()'); const dd = run('simp()'); dd.roofs = [old]; run('simp()');
+  check('โครงการเก่า: ความชันคงตามมุม · ลม 0 → อัตโนมัติ', old.slopeBy === 'deg' && old.deg === 15 && old.Wd === '' && old.Wu === '' && old.wind && old.wind.cpi === 3, old);
+}
 
 // รายการคำนวณ + พิมพ์ + หน้าจอ
 run('SIMP.data = simpDef()');

@@ -12,17 +12,26 @@ const SR_SHAPE = { gable: 'จั่ว', hip: 'ปั้นหยา', shed: '�
 const SR_CASE_TH = { D: 'D น้ำหนักคงที่', Lr: 'Lr น้ำหนักจรหลังคา', Wd: 'Wd ลมกด', Wu: 'Wu ลมยก' };
 
 function simpRoofDef(n) {
-  return { id: 'R' + n, name: 'หลังคา ' + n, shape: 'gable', L4: 4, L3: 1, deg: 15, D: 1, s: 1, DL: 5, SDL: 0, Lr: 50, Wd: 0, Wu: 0,
+  return { id: 'R' + n, name: 'หลังคา ' + n, shape: 'gable', L4: 4, L3: 1, slopeBy: 'h', rise: 1, deg: 14.0362, D: 1, s: 1, DL: 5, SDL: 0, Lr: 50,
+    Wd: '', Wu: '', WdP: '', WuP: '', wind: simpWindDef(),
     grade: 'Fe-24', n: 240, coef: 8, sameShape: false,
     m: { purlin: { sec: 'C100x50x20x2.3', rows: 1, rod: 'RB9' }, rafter: { sec: 'C125x50x20x2.3' }, hip: { sec: 'C150x50x20x2.3', on: true },
       valley: { sec: 'C150x50x20x2.3', on: false }, ridge: { sec: '2C125x50x20x2.3', L: 3, on: true }, high: { sec: '2C125x50x20x2.3', L: 3, on: true },
       plate: { sec: '2C125x50x20x2.3', L: 3, on: true } } };
 }
+/** ลม มยผ.1311 ภาคผนวก ค (ก้อน 6c) — ค่าตั้งต้น: อุดร กลุ่ม 1 (25 ม./วินาที) · ภูมิประเทศ B · ความสำคัญปกติ · กรณี 3 · อะเสสูง 3 ม. · แปโซนขอบ */
+function simpWindDef() { return { V: 25, terrain: 'B', imp: 'normal', cpi: 3, Hp: 3, pzone: '2_edge' }; }
+const simpSlopeDeg = R => Math.round(Math.atan(Math.abs(+R.rise) / +R.L4) * 180 / Math.PI * 1e4) / 1e4;
 function simpDef() { return { format: 'ud-dsg', version: 1, name: '', crit: Object.assign(DSG_DEF().crit, { fcCube: 240 }), roofs: [simpRoofDef(1)], rc: { beams: [], slabs: [], cols: [], foots: [], stairs: [] }, createdAt: Date.now(), updatedAt: 0 }; }
 function simp() {
   if (!SIMP.data) SIMP.data = simpDef();
   const d = SIMP.data; d.roofs = d.roofs || []; d.rc = Object.assign({ beams: [], slabs: [], cols: [], foots: [], stairs: [] }, d.rc || {}); d.crit = Object.assign(DSG_DEF().crit, { fcCube: 240 }, d.crit || {});
-  d.roofs.forEach(R => { const def = simpRoofDef(1); for (const k in def) if (R[k] === undefined) R[k] = def[k]; for (const k of SR_KEYS) R.m[k] = Object.assign({}, def.m[k], R.m[k] || {}); });
+  d.roofs.forEach(R => {
+    // โครงการก่อน v7.34: ความชันกำหนดด้วยมุม · ลมกรอกเอง (0 = ยังไม่ใส่ → ใช้ค่าอัตโนมัติ)
+    if (R.slopeBy === undefined) R.slopeBy = 'deg';
+    if (R.wind === undefined) { if (!+R.Wd && !+R.Wu) { R.Wd = ''; R.Wu = ''; } }
+    else R.wind = Object.assign(simpWindDef(), R.wind);
+    const def = simpRoofDef(1); for (const k in def) if (R[k] === undefined) R[k] = def[k]; for (const k of SR_KEYS) R.m[k] = Object.assign({}, def.m[k], R.m[k] || {}); });
   return d;
 }
 /** ชิ้นที่ใช้กับรูปหลังคา */
@@ -36,12 +45,16 @@ const simpOn = (R, k) => k === 'purlin' || k === 'rafter' || R.m[k].on !== false
 /** คำนวณหลังคา 1 ชุด → {g, keys, res: {k: {p, o, sug, src}}} */
 function simpRoofRun(R) {
   const RS = RoofSimple, Sec = SteelSec, g = RS.geom(R), sq = { D: 0, Lr: 0, Wd: 0, Wu: 0 };
-  const com = { mat: R.grade, n: +R.n || 240, DL: +R.DL || 0, SDL: +R.SDL || 0, Lr: +R.Lr || 0, Wd: +R.Wd || 0, Wu: +R.Wu || 0 };
-  const out = { g, keys: simpKeys(R), res: {} }, M = R.m, sgOpt = { sameShape: !!R.sameShape };
+  const W = Wind1311.roof(Object.assign({}, R.wind || simpWindDef(), { shape: R.shape, deg: +R.deg || 0, rise: g.rise, D: +R.D, s: +R.s }));
+  const has = v => v !== '' && v !== undefined && v !== null;
+  const wv = (ov, auto) => has(ov) ? Math.abs(+ov) : (W.ok ? auto : 0);
+  const com = { mat: R.grade, n: +R.n || 240, DL: +R.DL || 0, SDL: +R.SDL || 0, Lr: +R.Lr || 0, Wd: wv(R.Wd, W.ok && W.main.Wd), Wu: wv(R.Wu, W.ok && W.main.Wu) };
+  const wP = { Wd: wv(R.WdP, W.ok && W.purlin.Wd), Wu: wv(R.WuP, W.ok && W.purlin.Wu) };
+  const out = { g, keys: simpKeys(R), res: {}, wind: W, wsrc: { Wd: has(R.Wd), Wu: has(R.Wu), WdP: has(R.WdP), WuP: has(R.WuP) }, wP, wMain: { Wd: com.Wd, Wu: com.Wu } }, M = R.m, sgOpt = { sameShape: !!R.sameShape };
   const qOf = (k, auto) => { const ov = M[k].q || {}, q = {}, src = {}; for (const c of RS.CASES) { const v = ov[c]; q[c] = v !== undefined && v !== '' ? +v : (auto ? auto[c] : 0); src[c] = v !== undefined && v !== '' ? 'กรอกเอง' : 'อัตโนมัติ'; } return { q, src }; };
   const run = (k, fn, p, extra) => { const o = fn(p); out.res[k] = Object.assign({ p, o, fn, sug: RS.suggest(fn, p, sgOpt) }, extra || {}); return o; };
   // แป
-  const pp = Object.assign({}, com, { sec: M.purlin.sec, slope: +R.deg || 0, D: +R.D, s: +R.s, rows: +M.purlin.rows || 0, rod: M.purlin.rod || 'RB9', coef: +R.coef === 10 ? 10 : 8, slopeLen: g.slopeLen });
+  const pp = Object.assign({}, com, wP, { sec: M.purlin.sec, slope: +R.deg || 0, D: +R.D, s: +R.s, rows: +M.purlin.rows || 0, rod: M.purlin.rod || 'RB9', coef: +R.coef === 10 ? 10 : 8, slopeLen: g.slopeLen });
   run('purlin', RS.purlin, pp);
   // จันทัน (น้ำหนักแปจากหน้าตัดแปที่เลือก)
   const ps = Sec.props(String(M.purlin.sec || '').replace(/^\[\]-?/, 'BOX'));
@@ -64,6 +77,8 @@ function simpRoofRun(R) {
   const all = Object.values(out.res);
   out.nOk = all.filter(x => x.o.ok).length; out.n = all.length;
   out.warn = [];
+  if (!W.ok && !(has(R.Wd) || has(R.Wu))) out.warn.push(W.error);
+  (W.warn || []).forEach(x => out.warn.push('ลม: ' + x));
   if (!com.Wd && !com.Wu) out.warn.push('ยังไม่ได้ใส่แรงลม (ลมกด/ลมยก) — คำนวณเฉพาะน้ำหนักคงที่และน้ำหนักจร');
   if (+R.s > 0 && g.slopeLen && +R.s > g.slopeLen) out.warn.push('ระยะแปยาวกว่าความยาวลาด');
   return out;
@@ -186,6 +201,31 @@ function simpProjBar() {
   return h + '</div>';
 }
 
+/** กลุ่มลม: ข้อมูลตาราง ค + ค่าที่ได้ (ช่อง Wd/Wu ว่าง = อัตโนมัติ · พิมพ์ทับ = ใช้ค่าที่พิมพ์) */
+function simpWindBlock(R, A) {
+  const opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`, w = R.wind || simpWindDef(), W = A.wind || {};
+  const sel = (k, opts) => `<select data-rw="${k}">${opts.map(([v, t]) => opt(v, w[k], t)).join('')}</select>`;
+  const auto = (k, v) => { const ov = A.wsrc && A.wsrc[k]; return `<input data-rf="${k}" inputmode="decimal" class="${ov ? 'ov' : ''}" value="${ov ? esc(R[k]) : ''}" placeholder="${W.ok ? df2(v, 2) : 'กรอกเอง'}" title="ว่าง = ค่าอัตโนมัติจากตาราง · พิมพ์ทับ = ใช้ค่าที่พิมพ์">`; };
+  const info = W.ok
+    ? `h = ${df2(W.h, 2)} ม. (${esc(W.hHow)}) · Ce ${df2(W.ce, 2)} (ค-4 ภูมิประเทศ ${W.terrain}) × Iw ${df2(W.Iw, 2)} = ${df2(W.k, 3)}<br>`
+      + `โครงหลัก (ค่าสูงสุดทุกโซนรวมขอบ E): Wd ${df2(W.main.Wd, 2)} ← ${esc(W.main.dWhy)} · Wu ${df2(W.main.Wu, 2)} ← ${esc(W.main.uWhy)}<br>`
+      + `แป: ${W.purlin.table} หลังคาชัน ${W.purlin.band} · A = D × s = ${df2(W.purlin.area, 2)} ตร.ม. → แถว ${W.purlin.rowArea} ตร.ม. · ${W.purlin.all.map(z => `${z.th} ${df2(z.Wd, 1)} / −${df2(z.Wu, 1)}`).join(' · ')}`
+    : `<span class="warnline">${esc(W.error || '')}</span>`;
+  return `<h4 class="simp-grp">ลม — มยผ.1311 ภาคผนวก ค (ตารางสำเร็จรูป อาคารเตี้ย)</h4>
+    <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
+      <label>ความเร็วลมอ้างอิง V50${sel('V', [[25, 'กลุ่ม 1 · 25 ม./วินาที (อุดรธานี)'], [27, 'กลุ่ม 2 · 27 ม./วินาที'], [29, 'กลุ่ม 3 · 29 ม./วินาที'], [30, 'กลุ่ม 4 · 30 ม./วินาที']])}</label>
+      <label>สภาพภูมิประเทศ${sel('terrain', [['A', 'A — พื้นที่โล่ง'], ['B', 'B — ชานเมือง/มีสิ่งกีดขวาง']])}</label>
+      <label>ความสำคัญของอาคาร (Iw)${sel('imp', Object.entries(Wind1311.IMP).map(([k, v]) => [k, `${v[0]} (Iw ${v[1]})`]))}</label>
+      <label>แรงดันภายใน${sel('cpi', [1, 2, 3].map(c => [c, Wind1311.CPI_TH[c]]))}</label>
+      <label>ความสูงพื้นดิน → อะเส (ม.)<input data-rw="Hp" inputmode="decimal" value="${esc(w.Hp)}"></label>
+      <label>โซนลมของแป${sel('pzone', Object.entries(Wind1311.ZONE_TH))}</label>
+      <label>Wd ลมกด โครงหลัก (กก./ตร.ม.)${auto('Wd', W.ok && W.main.Wd)}</label>
+      <label>Wu ลมยก โครงหลัก (กก./ตร.ม.)${auto('Wu', W.ok && W.main.Wu)}</label>
+      <label>Wd ลมกด แป (กก./ตร.ม.)${auto('WdP', W.ok && W.purlin.Wd)}</label>
+      <label>Wu ลมยก แป (กก./ตร.ม.)${auto('WuP', W.ok && W.purlin.Wu)}</label>
+    </div>
+    <p class="hint">${info}<br>ช่อง Wd/Wu ว่าง = ใช้ค่าจากตาราง · พิมพ์ทับ = ใช้ค่าที่พิมพ์ (ลบออกเพื่อกลับเป็นอัตโนมัติ) · ค่าตั้งฉากหลังคา ลมยกเป็นค่าบวก</p>`;
+}
 /** รูปตัด + แปลนหลังคา (boq/simpfig.js) */
 function simpFigs(R, g) {
   if (typeof SimpFig === 'undefined') return '';
@@ -221,8 +261,10 @@ function simpRoofCard(R, A) {
       <label>รูปหลังคา<select data-rf="shape">${Object.entries(SR_SHAPE).map(([v, t]) => opt(v, R.shape, t)).join('')}</select></label>
       <label>${L4t}${srIn(R, 'L4')}</label>
       <label>e ยื่นชายคา ราบ (ม.)${srIn(R, 'L3')}</label>
-      <label>θ มุมหลังคา (องศา)${srIn(R, 'deg')}</label>
-      <label>หรือ h สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (ม.)<input data-rf="rise" inputmode="decimal" value="${df2(g.rise, 3)}"></label>
+      <label>กำหนดความชันด้วย<select data-rf="slopeBy">${opt('h', R.slopeBy, 'h ความสูง')}${opt('deg', R.slopeBy, 'θ มุม')}</select></label>
+      ${R.slopeBy === 'h'
+    ? `<label>h สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (ม.)${srIn(R, 'rise')}</label><label>θ มุมหลังคา (คำนวณ)<input class="simp-calc" value="${df2(R.deg, 2)}°" disabled></label>`
+    : `<label>θ มุมหลังคา (องศา)${srIn(R, 'deg')}</label><label>h สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (คำนวณ)<input class="simp-calc" value="${df2(g.rise, 3)} ม." disabled></label>`}
       <label>D ระยะจันทัน (ม.)${srIn(R, 'D')}</label>
       <label>s ระยะแป ตามลาด (ม.)${srIn(R, 's')}</label>
     </div></div>
@@ -231,9 +273,8 @@ function simpRoofCard(R, A) {
       <label>DL วัสดุมุง (กก./ตร.ม.)${srIn(R, 'DL', 'เมทัลชีท = หนา มม. × 7.85')}</label>
       <label>SDL อื่น ๆ เช่น ฉนวน ฝ้าแขวน (กก./ตร.ม.)${srIn(R, 'SDL')}</label>
       <label>Lr น้ำหนักจรหลังคา (กก./ตร.ม.)${srIn(R, 'Lr')}</label>
-      <label>Wd ลมกด ตั้งฉากหลังคา (กก./ตร.ม.)${srIn(R, 'Wd', 'จาก มยผ.1311')}</label>
-      <label>Wu ลมยก ตั้งฉากหลังคา (กก./ตร.ม. ใส่ค่าบวก)${srIn(R, 'Wu', 'จาก มยผ.1311')}</label>
     </div>
+    ${simpWindBlock(R, A)}
     <h4 class="simp-grp">เกณฑ์ออกแบบ</h4>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
       <label>เกรดเหล็ก<select data-rf="grade">${STL_GRADES.map(([v, t]) => opt(v, R.grade, t)).join('')}</select></label>
@@ -287,9 +328,18 @@ function simpBind() {
     const R = roofOf(el), k = el.dataset.rf, v = el.value;
     if (k === 'name') R.name = v.trim() || R.name;
     else if (k === 'shape' || k === 'grade') R[k] = v;
+    else if (k === 'slopeBy') { R.slopeBy = v === 'deg' ? 'deg' : 'h'; if (R.slopeBy === 'h') R.rise = Math.round(RoofSimple.geom(R).rise * 1000) / 1000; }
+    else if (k === 'Wd' || k === 'Wu' || k === 'WdP' || k === 'WuP') { const n = simpNum(v); R[k] = n === '' ? '' : Math.abs(n); }
     else if (k === 'sameShape') R.sameShape = v === '1';
-    else if (k === 'rise') { const r = simpNum(v); if (r !== '' && +R.L4 > 0) R.deg = Math.round(Math.atan(Math.abs(r) / +R.L4) * 180 / Math.PI * 1e4) / 1e4; }
+    else if (k === 'rise') { const r = simpNum(v); if (r !== '') R.rise = Math.abs(r); }
     else { const n = simpNum(v); R[k] = n === '' ? simpRoofDef(1)[k] : Math.abs(n); }
+    if (R.slopeBy === 'h' && +R.rise > 0 && +R.L4 > 0) R.deg = simpSlopeDeg(R);
+    re();
+  });
+  $$('#dsg-body .simp-roof [data-rw]').forEach(el => el.onchange = () => {
+    const R = roofOf(el), k = el.dataset.rw; R.wind = Object.assign(simpWindDef(), R.wind || {});
+    if (k === 'terrain' || k === 'imp' || k === 'pzone') R.wind[k] = el.value;
+    else { const n = simpNum(el.value); R.wind[k] = n === '' ? simpWindDef()[k] : Math.abs(n); }
     re();
   });
   $$('#dsg-body [data-rm]').forEach(el => el.onchange = () => {
@@ -410,7 +460,10 @@ function simpCover() {
   ${d.roofs.map(R => { const A = S.simpOut[R.id] || simpRoofRun(R), g = A.g; return `<h4>${esc(R.name)} — ${SR_SHAPE[R.shape]}</h4><div class="simp-figs simp-figs-print">${simpFigs(R, g)}</div><table class="dsg-calc">
     ${row('รูปทรง', `L ช่วงราบด้านใน ${df2(R.L4)} · e ยื่น ${df2(R.L3)} · θ ${df2(R.deg, 2)}° · h ${df2(g.rise, 3)}`, '', 'ม.')}
     ${row('ระยะ', `จันทัน D ${df2(R.D)} · แป s ${df2(R.s)}`, '', 'ม.')}
-    ${row('น้ำหนัก', `DL ${df2(R.DL)} · SDL ${df2(R.SDL)} · Lr ${df2(R.Lr)} · ลมกด ${df2(R.Wd)} · ลมยก ${df2(R.Wu)}`, '', 'กก./ตร.ม.')}
+    ${row('น้ำหนัก', `DL ${df2(R.DL)} · SDL ${df2(R.SDL)} · Lr ${df2(R.Lr)}`, '', 'กก./ตร.ม.')}
+    ${row('ลม โครงหลัก', `Wd ${df2(A.wMain.Wd, 2)} · Wu ${df2(A.wMain.Wu, 2)}${A.wsrc.Wd || A.wsrc.Wu ? ' (กรอกเอง)' : A.wind.ok ? ` — ${esc(A.wind.main.dWhy)} / ${esc(A.wind.main.uWhy)}` : ''}`, '', 'กก./ตร.ม.')}
+    ${row('ลม แป', `Wd ${df2(A.wP.Wd, 2)} · Wu ${df2(A.wP.Wu, 2)}${A.wsrc.WdP || A.wsrc.WuP ? ' (กรอกเอง)' : A.wind.ok ? ` — ${A.wind.purlin.table} ${esc(A.wind.purlin.zoneTh)} A ${df2(A.wind.purlin.area, 2)} ตร.ม.` : ''}`, '', 'กก./ตร.ม.')}
+    ${A.wind.ok ? row('ลม ข้อมูล', `มยผ.1311 ภาคผนวก ค · V50 ${A.wind.V} ม./วินาที · ภูมิประเทศ ${A.wind.terrain} · ความสำคัญ${esc(A.wind.impTh)} Iw ${A.wind.Iw} · ${esc(Wind1311.CPI_TH[A.wind.cpi])} · h ${df2(A.wind.h, 2)} ม. · Ce ${df2(A.wind.ce, 2)}`, '', '') : ''}
     ${row('เกณฑ์', `${esc(SteelASD.material(R.grade).grade)} · การโก่ง L/${esc(R.n)} · แป wL²/${esc(R.coef)}`, '', '')}
     ${A.keys.filter(k => A.res[k]).map(k => { const x = A.res[k]; return row(SR_TH[k], esc(x.p.sec) + (x.sug && x.sug.name !== x.o.sec ? ` · เสนอ ${esc(x.sug.name)}` : ''), df2(x.o.ratio, 3), '', okTag(x.o.ok)); }).join('')}
   </table>`; }).join('')}
