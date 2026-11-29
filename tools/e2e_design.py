@@ -142,6 +142,20 @@ def test_simple(br):
     if b:
         want = b.get_attribute('data-sec'); key = b.get_attribute('data-suse').split(':')[1]; b.click(); pg.wait_for_timeout(400)
         chk(pg.evaluate(f"document.querySelector('#dsg-body [data-rm={key}][data-rk=sec]').value") == want, f'ปุ่ม "ใช้" หน้าตัดเสนอ → {key} = {want}')
+    # ช่องเลือกหน้าตัด 2 ขั้น (ตระกูล → ขนาด)
+    n_cl = pg.evaluate("document.querySelectorAll('.simp-roof select.simp-size[data-rm=purlin] option').length")
+    chk(n_cl == 46, f'แป C-Lip → เห็นทุกขนาด 45 + กรอกเอง ({n_cl})')
+    chk(pg.evaluate("[...document.querySelectorAll('.simp-roof select[data-sfam=ridge] option')].some(o => o.value === 'C2' && o.selected)"), 'อกไก่ 2C → ตระกูล 2C ถูกเลือก')
+    pg.select_option('.simp-roof select[data-sfam=purlin]', 'BOX'); pg.dispatch_event('.simp-roof select[data-sfam=purlin]', 'change'); pg.wait_for_timeout(400)
+    v = pg.evaluate("document.querySelector('.simp-roof select.simp-size[data-rm=purlin]').value")
+    chk(v.startswith('BOX'), f'เปลี่ยนตระกูลแปเป็นท่อกล่อง → {v}')
+    pg.select_option('.simp-roof select.simp-size[data-rm=purlin]', '__c'); pg.dispatch_event('.simp-roof select.simp-size[data-rm=purlin]', 'change'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("!!document.querySelector('.simp-roof input.simp-sec[data-rm=purlin]')"), 'เลือก "กรอกขนาดเอง" → มีช่องพิมพ์')
+    setf('.simp-roof input.simp-sec[data-rm=purlin]', 'C100x50x20x1.2')
+    chk(pg.evaluate("document.querySelector('.simp-roof select[data-sfam=purlin]').value") == 'CL' and pg.evaluate("document.querySelector('.simp-roof input.simp-sec[data-rm=purlin]').value") == 'C100x50x20x1.2'
+        and pg.evaluate("!!document.querySelector('#dsg-body tr[data-sr=\"R1:purlin\"] .pill')"), 'พิมพ์ C100x50x20x1.2 (ไม่มีในตาราง) → ตระกูล C-Lip คำนวณได้')
+    pg.select_option('.simp-roof select.simp-size[data-rm=purlin]', 'C100x50x20x2.3'); pg.dispatch_event('.simp-roof select.simp-size[data-rm=purlin]', 'change'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("!document.querySelector('.simp-roof input.simp-sec[data-rm=purlin]')"), 'เลือกขนาดจากรายการ → ช่องพิมพ์หาย')
     # สร้างโครงการ → บันทึกคลาวด์
     pg.fill('#simp-newname', 'ทดสอบหลังคา'); pg.click('#simp-create'); pg.wait_for_timeout(600)
     mem = pg.evaluate("Object.values((window.__mem.designs) || {}).map(v => JSON.parse(v.json))")

@@ -5,7 +5,7 @@
  * ใช้ตัวแปรร่วมจาก app.js / design.js: S, $, $$, esc, toast, df2, okTag, DSG_DEF, STL_GRADES, dsgDrawer, dsgDrawerBind, renderDesign
  */
 'use strict';
-const SIMP = { data: null, id: '', n: 0, auth: null, list: null, busy: '', msg: '', dirty: false, savedAt: 0, timer: 0, sel: '', delAsk: false, newName: '' };
+const SIMP = { data: null, id: '', n: 0, auth: null, list: null, busy: '', msg: '', dirty: false, savedAt: 0, timer: 0, sel: '', delAsk: false, newName: '', custom: {} };
 const SR_KEYS = ['purlin', 'rafter', 'hip', 'valley', 'ridge', 'high', 'plate'];
 const SR_TH = { purlin: 'แป', rafter: 'จันทัน', hip: 'ตะเฆ่สัน', valley: 'ตะเฆ่ราง', ridge: 'อกไก่', high: 'คานรับปลายบน (เพิง)', plate: 'อะเส' };
 const SR_SHAPE = { gable: 'จั่ว', hip: 'ปั้นหยา', shed: 'เพิงแหงน' };
@@ -141,8 +141,31 @@ function dsgModeBar() {
 function bindModeBar() {
   $$('#dsg-body [data-dmode]').forEach(b => b.onclick = () => { S.dmode = b.dataset.dmode; renderDesign(); });
 }
-let SIMP_SECS = null;
-const simpSecList = () => SIMP_SECS || (SIMP_SECS = Object.keys(SteelSec.FAMS).flatMap(f => SteelSec.family(f).map(x => x.name)));
+// ------------------------------------------------------------------ ช่องเลือกหน้าตัด 2 ขั้น (ตระกูล → ขนาด) — Earth 29 พ.ย. 2569
+/** ตระกูลที่เหมาะกับแต่ละชิ้น (แสดงก่อน) — ตระกูลอื่นยังเลือกได้ในกลุ่ม "อื่น ๆ" */
+const SR_FAMS = { purlin: ['CL', 'BOX', 'C2'], rafter: ['CL', 'C2', 'BOX', 'CH'], hip: ['CL', 'C2', 'BOX', 'CH'], valley: ['CL', 'C2', 'BOX', 'CH'],
+  ridge: ['C2', 'CL', 'BOX', 'CH'], high: ['C2', 'CL', 'BOX', 'CH', 'WF'], plate: ['C2', 'CL', 'BOX', 'CH', 'WF'] };
+const SR_FAM_SHORT = { CL: 'C-Lip', C2: '2C ประกบ', BOX: 'ท่อกล่อง', CH: 'รางน้ำ', WF: 'WF/H', I: 'I', L: 'ฉาก', PIPE: 'ท่อกลม' };
+const SIMP_FAMLIST = {};
+/** หน้าตัดในตารางของตระกูล เรียงตามขนาด (สูง → กว้าง → ขอบ → หนา) */
+function simpFamList(fam) {
+  if (SIMP_FAMLIST[fam]) return SIMP_FAMLIST[fam];
+  const dim = x => [x.H, x.B, x.C || 0, x.t || x.tw || 0, x.tf || 0];
+  return (SIMP_FAMLIST[fam] = SteelSec.family(fam).slice().sort((a, b) => { const A = dim(a), B = dim(b); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return A[i] - B[i]; return 0; })
+    .map(x => ({ name: x.name, w: x.w })));
+}
+const simpSecOf = sec => SteelSec.props(String(sec || '').replace(/^\[\]-?/, 'BOX'));
+/** HTML ช่องเลือก: ตระกูล + ขนาด (+ ช่องพิมพ์เมื่อกรอกขนาดเอง หรือหน้าตัดไม่อยู่ในตาราง) */
+function simpSecPick(R, k) {
+  const cur = R.m[k].sec, s = simpSecOf(cur), fam = s ? s.fam : (SR_FAMS[k] || ['CL'])[0], list = simpFamList(fam);
+  const custom = !!SIMP.custom[R.id + ':' + k] || !s || !list.some(x => x.name === cur);
+  const pref = SR_FAMS[k] || ['CL'], other = Object.keys(SteelSec.FAMS).filter(f => !pref.includes(f));
+  const fo = f => `<option value="${f}" ${f === fam ? 'selected' : ''} title="${esc(SteelSec.FAMS[f])}">${esc(SR_FAM_SHORT[f] || f)}</option>`;
+  const famSel = `<select class="simp-fam" data-sfam="${k}" title="ตระกูลหน้าตัด: ${esc(SteelSec.FAMS[fam])}">${pref.map(fo).join('')}<optgroup label="อื่น ๆ">${other.map(fo).join('')}</optgroup></select>`;
+  const sizeSel = `<select class="simp-size" data-rm="${k}" data-rk="sec" title="ขนาด (กก./ม.)">${list.map(x => `<option value="${esc(x.name)}" ${!custom && x.name === cur ? 'selected' : ''}>${esc(x.name.replace(/^(2C|BOX|PIPE|CH|WF|C|I|L)/, ''))} (${df2(x.w)} กก./ม.)</option>`).join('')}<option value="__c" ${custom ? 'selected' : ''}>กรอกขนาดเอง…</option></select>`;
+  const txt = custom ? `<input class="simp-sec" data-rm="${k}" data-rk="sec" value="${esc(cur)}" placeholder="เช่น ${esc(list[0] ? list[0].name : 'C100x50x20x2.3')}" title="พิมพ์ชื่อหน้าตัด — ไม่มีในตารางระบบคำนวณคุณสมบัติจากขนาด (ยกเว้นเหล็กฉาก)">${s ? '' : '<span class="warnline">อ่านชื่อหน้าตัดไม่ได้</span>'}` : '';
+  return `<div class="simp-secpick">${famSel}${sizeSel}${txt}</div>`;
+}
 function simpProjBar() {
   const s = SIMP.auth, d = simp();
   let h = '<div class="card simp-proj"><h2>โครงการออกแบบ</h2>';
@@ -170,7 +193,7 @@ function simpRoofCard(R, A) {
   const rows = A.keys.map(k => {
     const x = A.res[k], on = simpOn(R, k), sel = SIMP.sel === `sr:${R.id}:${k}`;
     const tog = k === 'purlin' || k === 'rafter' ? '' : `<input type="checkbox" data-rm="${k}" data-rk="on" ${on ? 'checked' : ''} title="ใช้ชิ้นนี้"> `;
-    const sec = `<input class="simp-sec" list="simp-secs" data-rm="${k}" data-rk="sec" value="${esc(M[k].sec)}">`;
+    const sec = simpSecPick(R, k);
     const span = ['ridge', 'high', 'plate'].includes(k) ? `<input class="price" data-rm="${k}" data-rk="L" inputmode="decimal" value="${esc(M[k].L ?? '')}" title="ช่วงระหว่างจุดรองรับ (เสา/ค้ำ)">`
       : k === 'purlin' ? df2(R.D) : k === 'rafter' ? (x ? df2(x.o.l) + (x.o.a ? ` + ยื่น ${df2(x.o.a)}` : '') : '-') : x ? df2(x.o.l) + (x.o.a ? ` + ยื่น ${df2(x.o.a)}` : '') : '-';
     if (!on || !x) return `<tr class="${on ? 'row' : ''}"><td class="c-name">${tog}<b>${SR_TH[k]}</b></td><td data-l="หน้าตัด">${sec}</td><td data-l="ช่วง (ม.)">${span}</td><td colspan="5"><span class="hint">${on ? '-' : 'ไม่ใช้'}</span></td></tr>`;
@@ -220,7 +243,6 @@ function renderSimple(box) {
   if ((SIMP.sel || '').startsWith('rc:')) { const [, k, id] = SIMP.sel.split(':'), x = (d.rc[k] || []).find(y => y.id === id); if (x) rep = simpRcReport(k, x, S.simpRc[k][id]); }
   else { const [rid, mk] = (SIMP.sel || '').replace(/^sr:/, '').split(':'), R0 = d.roofs.find(R => R.id === rid), x0 = R0 && S.simpOut[rid].res[mk]; if (x0) rep = simpMemReport(R0, mk, x0); }
   box.innerHTML = dsgModeBar() + simpProjBar()
-    + `<datalist id="simp-secs">${simpSecList().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`
     + d.roofs.map(R => simpRoofCard(R, S.simpOut[R.id])).join('')
     + `<div class="card dsg-actions"><div class="btn-row"><button class="btn" id="simp-addroof">+ เพิ่มชุดหลังคาเหล็ก</button><button class="btn" id="simp-print">พิมพ์รายการคำนวณ</button></div>
       <p class="hint">แตะแถวเพื่อดูรายการคำนวณในแผงด้านขวา · พิมพ์: เลือกแถวไว้ = พิมพ์ชิ้นนั้น · ไม่เลือก = ข้อมูลหลังคาและตารางสรุป + รายการคำนวณทุกชิ้น (หลังคาและ คสล.)</p></div>`
@@ -257,11 +279,23 @@ function simpBind() {
   });
   $$('#dsg-body [data-rm]').forEach(el => el.onchange = () => {
     const R = roofOf(el), m = R.m[el.dataset.rm], k = el.dataset.rk;
+    const ck = R.id + ':' + el.dataset.rm;
+    if (k === 'sec' && el.value === '__c') { SIMP.custom[ck] = true; renderDesign(); return; }
+    if (k === 'sec' && el.tagName === 'SELECT') delete SIMP.custom[ck];
     if (k === 'on') m.on = el.checked; else if (k === 'sec') m.sec = el.value.replace(/\s+/g, '') || m.sec; else if (k === 'rod') m.rod = el.value;
     else { const n = simpNum(el.value); if (n === '') delete m[k]; else m[k] = Math.abs(n); }
     re();
   });
-  $$('#dsg-body [data-suse]').forEach(b => b.onclick = e => { e.stopPropagation(); const [rid, k] = b.dataset.suse.split(':'), R = d.roofs.find(x => x.id === rid); R.m[k].sec = b.dataset.sec; re(); });
+  // เปลี่ยนตระกูล → เลือกขนาดที่น้ำหนักใกล้หน้าตัดเดิมที่สุด
+  $$('#dsg-body [data-sfam]').forEach(el => el.onchange = () => {
+    const R = roofOf(el), k = el.dataset.sfam, m = R.m[k], s = simpSecOf(m.sec), list = simpFamList(el.value);
+    if (!list.length) return;
+    const w0 = s ? s.w : list[0].w;
+    m.sec = list.reduce((b, x) => Math.abs(x.w - w0) < Math.abs(b.w - w0) ? x : b, list[0]).name;
+    delete SIMP.custom[R.id + ':' + k];
+    re();
+  });
+  $$('#dsg-body [data-suse]').forEach(b => b.onclick = e => { e.stopPropagation(); const [rid, k] = b.dataset.suse.split(':'), R = d.roofs.find(x => x.id === rid); R.m[k].sec = b.dataset.sec; delete SIMP.custom[rid + ':' + k]; re(); });
   $$('#dsg-body tr[data-sr]').forEach(tr => tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return; SIMP.sel = 'sr:' + tr.dataset.sr; renderDesign(); }));
   simpRcBind(re);
   $$('#dsg-body [data-rdel]').forEach(b => b.onclick = () => { d.roofs = d.roofs.filter(R => R.id !== b.dataset.rdel); SIMP.sel = ''; re(); });
