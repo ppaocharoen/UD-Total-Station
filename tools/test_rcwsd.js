@@ -192,5 +192,29 @@ check('พื้นบางเกิน', !W.slabDesign('one', { L: 4.5, t: 0.1
     check(`PM ${ax}: เส้นตั้ง Mo ลงถึง P = 0`, JSON.stringify(q.pts.slice(-1)[0]) === JSON.stringify([Mo, 0]) && q.pts.length === 5);
   }
 }
+{ // แก้สูตรเสาไขว้แกน (29 พ.ย. 2569): ex (จาก My) คู่ eay/eby · ey (จาก Mx) คู่ eax/ebx · Rd/Pb แกนเดียวกัน — excel: true คงตามชีต
+  const fx = require('./rcwsd_colfix_cases.json'), c0 = W.criteria({ fcp: 192, F: 0, mode: 1, fy: 4000, fyv: 2400 });
+  fx.cases.forEach((cs, i) => {
+    const r = W.columnCheck(cs.input, c0), e = cs.expect;
+    check(`colfix${i} zone`, r.zone === e.zone, r.zone + ' ' + e.zone);
+    ['ratio', 'Pbx', 'Pby', 'Mbx', 'Mby'].forEach(k => check(`colfix${i} ${k}`, near(r[k], e[k], 1e-9), `${r[k]} ${e[k]}`));
+    check(`colfix${i} e/ea/eb`, near(r.eUse, e.e, 1e-9) && near(r.eaUse, e.ea, 1e-9) && near(r.ebUse, e.eb, 1e-9));
+  });
+  // หมุนเสา 90° (สลับ Bx↔By, nX↔nY, Mx↔My) ต้องได้ผลเท่ากัน — ฉบับแก้เท่านั้น
+  const rot = p => Object.assign({}, p, { Bx: p.By, By: p.Bx, nX: p.nY, nY: p.nX, Mx: p.My, My: p.Mx });
+  let sym = true, diff = 0;
+  for (const [Bx, By] of [[20, 30], [20, 40], [25, 50], [30, 60]]) for (const P of [6000, 15000, 30000]) for (const [Mx, My] of [[100, 800], [1500, 200], [600, 600]]) for (const d of [12, 16, 20]) {
+    const p = { L: 3, Bx, By, cov: 3, P, Mx, My, dMain: d, nX: 4, nY: 6, dTie: 6, case: 2 };
+    const a = W.columnCheck(p, c0), b = W.columnCheck(rot(p), c0);
+    if (a.zone !== b.zone || !near(a.ratio, b.ratio, 1e-9) || a.ok !== b.ok) sym = false;
+    const x = W.columnCheck(Object.assign({ excel: true }, p), c0); if (x.zone !== a.zone) diff++;
+  }
+  check('เสาหมุน 90° ผลเท่ากัน (ฉบับแก้)', sym);
+  check('เสาผืนผ้า: ฉบับแก้จัดกรณีต่างจาก Excel อย่างน้อย 1 ชุด', diff > 0, diff);
+  // เสาจัตุรัส เหล็กเท่ากันทุกด้าน: ฉบับแก้ = Excel
+  const sq = { L: 3, Bx: 30, By: 30, cov: 3, P: 12000, Mx: 900, My: 400, dMain: 16, nX: 6, nY: 6, dTie: 6, case: 2 };
+  const s1 = W.columnCheck(sq, c0), s2 = W.columnCheck(Object.assign({ excel: true }, sq), c0);
+  check('เสาจัตุรัส ฉบับแก้ = Excel', s1.zone === s2.zone && near(s1.ratio, s2.ratio, 1e-12) && near(s1.Pbx, s2.Pbx, 1e-12));
+}
 console.log((ok ? 'PASS' : 'FAIL') + ` rcwsd ${n} ข้อ`);
 process.exit(ok ? 0 : 1);
