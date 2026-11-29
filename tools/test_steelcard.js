@@ -86,5 +86,32 @@ check('Lb ปีกล่างสั้นลง → อัตราส่ว�
 // เกรด SS400
 run(`dsgStl().over = {}; dsgStl().grade = 'SS400'`);
 check('เกรด SS400 Fy 2450', run('dsgSteelRun()').members[0].res.worst.Fy === 2450);
+// ตัวเลือกหน้าตัดจากรายการ (29 พ.ย. 2569): รายชิ้น/รายประเภท · ข้ามตระกูล · อัตราส่วน = trySec
+run(`dsgStl().grade = 'Fe-24'; dsgStl().over = {}; dsgStl().byType = {}`);
+{
+  const A2 = run('dsgSteelRun()'), e = A2.byId['RF-03c'];
+  const m0 = ctx.stlPickCalc(A2, 'm:RF-03c', e.sec);
+  check('รายชิ้น หน้าตัดเดิม = ผลตรวจเดิม', Math.abs(m0.ratio - e.ratio) < 1e-9 && m0.ok === e.ok, [m0.ratio, e.ratio]);
+  const mb = ctx.stlPickCalc(A2, 'm:RF-03c', 'BOX100x50x3.2');
+  check('รายชิ้น ข้ามตระกูล BOX = trySec ตรง', Math.abs(mb.ratio - ctx.SteelChk.trySec(e, 'BOX100x50x3.2').ratio) < 1e-9, mb);
+  const tN = ctx.stlPickCalc(A2, 't:rafter', 'C100x50x20x2.3');
+  check('รายประเภท จันทัน C100 ไม่ผ่าน → หยุดที่ชิ้นวิกฤต (อัตราส่วนสูงสุดเดิม)', !tN.ok && tN.cut && tN.by === A2.members.filter(x => x.type === 'rafter').sort((a, b) => b.ratio - a.ratio)[0].id, tN);
+  const tY = ctx.stlPickCalc(A2, 't:rafter', 'C150x65x20x2.3'), rs = A2.members.filter(x => x.type === 'rafter' && x.res && x.res.rows);
+  const mx = Math.max(...rs.map(x => ctx.SteelChk.trySec(x, 'C150x65x20x2.3').ratio));
+  check('รายประเภท ผ่าน → อัตราส่วนมากสุดทุกชิ้น (52)', tY.ok && tY.n === 52 && Math.abs(tY.ratio - mx) < 1e-9, [tY, mx]);
+  run(`S.stlPick = { key: 't:rafter' }`);
+  const P = run(`stlPickPanel(dsgSteelRun(), 't:rafter')`);
+  check('แผงเลือก: ตระกูลเดิม C-Lip ขึ้นก่อน + มีทุกตระกูล + ปุ่มใช้ + ในโมเดล', /data-spfam="CL"[^>]*>[^<]*ตระกูลเดิม/.test(P) && /data-spfam="C2"/.test(P) && /data-spfam="BOX"/.test(P) && /data-spuse="C150x65x20x2.3"/.test(P) && /ในโมเดล/.test(P));
+  check('แผงเลือก: เรียงเบา→หนัก', (() => { const w = [...P.matchAll(/<td class="r">([\d.,]+)<\/td>/g)].map(m => +m[1].replace(/,/g, '')); return w.length > 10 && w.every((v, i) => !i || v >= w[i - 1]); })());
+  check('แผงเลือก: แสดงผลที่คิดแล้ว (C150 ผ่าน ชิ้นคุม)', /data-spr="C150x65x20x2.3">[\d.]+ <span class="hint">คุม/.test(P));
+  run(`S.stlPick = { key: 't:rafter', fam: 'C2' }`);
+  check('แผงเลือก: สลับตระกูล 2C', /data-spuse="2C100x50x20x2.3"/.test(run(`stlPickPanel(dsgSteelRun(), 't:rafter')`)));
+  const card = run('stlCard(dsgSteelRun(), dsgSteelGroups(dsgSteelRun()))');
+  check('การ์ด: ปุ่มเลือกในตารางรายประเภท + แถวแผงเปิดอยู่', /data-spick="t:rafter"/.test(card) && /class="stl-pickrow"/.test(card));
+  run(`S.stlPick = { key: 'm:RF-03c' }`);
+  check('รายการคำนวณชิ้น: ปุ่มเลือก + แผงเลือก', /data-spick="m:RF-03c"/.test(run(`stlReport(dsgSteelRun().byId['RF-03c'])`)) && /data-spk="m:RF-03c"/.test(run(`stlReport(dsgSteelRun().byId['RF-03c'])`)));
+  check('พิมพ์: ไม่มีแผงเลือก', !/stl-pick/.test(run(`stlReport(dsgSteelRun().byId['RF-03c'], true)`)));
+  run(`S.stlPick = null`);
+}
 console.log(`PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

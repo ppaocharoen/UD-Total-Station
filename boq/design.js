@@ -1706,10 +1706,11 @@ function stlCard(A, R) {
   const mem = A.members.slice().sort((a, b) => ord(a.type) - ord(b.type) || nat(a.id, b.id));
   const chk = mem.filter(e => e.res && e.res.rows), nOk = chk.filter(e => e.ok).length, nNg = chk.length - nOk;
   const types = [...new Set(mem.map(e => e.type))];
-  const tCell = (t, k) => { const v = (T.byType[t] || {})[k]; return `<input class="price${v !== undefined && v !== '' ? ' ov' : ''}" data-stt="${esc(t)}" data-sk="${k}" ${k === 'sec' ? '' : 'inputmode="decimal"'} value="${v !== undefined ? esc(v) : ''}" placeholder="${k === 'sec' ? 'ตามโมเดล' : 'อัตโนมัติ'}">`; };
+  const tCell = (t, k) => { const v = (T.byType[t] || {})[k]; return `${k === 'sec' ? '<span class="stl-secw">' : ''}<input class="price${v !== undefined && v !== '' ? ' ov' : ''}" data-stt="${esc(t)}" data-sk="${k}" ${k === 'sec' ? '' : 'inputmode="decimal"'} value="${v !== undefined ? esc(v) : ''}" placeholder="${k === 'sec' ? 'ตามโมเดล' : 'อัตโนมัติ'}">${k === 'sec' ? stlPickBtn('t:' + t) + '</span>' : ''}`; };
   const typeRows = types.map(t => {
     const es = mem.filter(e => e.type === t), secs = [...new Set(es.map(e => dsgStlModelSec(e.id)))];
-    return `<tr><td class="c-name"><b>${esc(SteelChk.TYPE_TH[t] || t)}</b></td><td class="r">${es.length}</td><td>${esc(secs.join(', '))}</td>${STL_KEYS.map(([k]) => `<td data-l="${k}">${tCell(t, k)}</td>`).join('')}</tr>`;
+    return `<tr><td class="c-name"><b>${esc(SteelChk.TYPE_TH[t] || t)}</b></td><td class="r">${es.length}</td><td>${esc(secs.join(', '))}</td>${STL_KEYS.map(([k]) => `<td data-l="${k}">${tCell(t, k)}</td>`).join('')}</tr>`
+      + (S.stlPick && S.stlPick.key === 't:' + t ? `<tr class="stl-pickrow"><td colspan="${3 + STL_KEYS.length}">${stlPickPanel(A, 't:' + t)}</td></tr>` : '');
   }).join('');
   const show = T.onlyFail ? mem.filter(e => e.res && e.ok === false) : mem;
   const rows = show.map(e => {
@@ -1755,7 +1756,7 @@ function stlReport(e, print) {
   const pj = S.boq.project || {}, p = e.p, T = dsgStl(), u = T.over[e.id] || {};
   const row = (a, eq, v, un = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${un}</td><td>${tag}</td></tr>`;
   const head = `<div class="card dsg-rep"><div class="dsg-head"><b>Steel Member Check — ASD (AISC 1989)</b> · ${esc(dsgPjName(pj))}<br>ชิ้น <b>${esc(e.mark)}</b> (${esc(e.id)}) · ${esc(e.typeTh)} · ${esc(e.sec)}${e.ov && e.ov.sec ? ' (หน้าตัดแทน — ในโมเดล ' + esc(dsgStlModelSec(e.id)) + ')' : ''}</div>`;
-  const ovf = print ? '' : `<div class="dsg-crit form-grid stl-ov">${STL_KEYS.map(([k, t]) => `<label>${t}${k === 'sec' ? '' : ' (ม.)'}<input class="${u[k] !== undefined ? 'ov' : ''}" data-smo="${esc(e.id)}" data-sk="${k}" ${k === 'sec' ? '' : 'inputmode="decimal"'} value="${u[k] !== undefined ? esc(u[k]) : ''}" placeholder="${k === 'sec' ? esc(e.sec) : k === 'Lb' || k === 'LbNeg' ? 'อัตโนมัติ' : df2(e.br[k], 2)}"></label>`).join('')}</div><p class="hint">แก้ค่ารายชิ้น (ว่าง = ใช้ค่ารายประเภท/อ่านจากโมเดล) · Lb ที่กรอกเองใช้ Cb = 1</p>`;
+  const ovf = print ? '' : `<div class="dsg-crit form-grid stl-ov">${STL_KEYS.map(([k, t]) => `<label>${t}${k === 'sec' ? '' : ' (ม.)'}${k === 'sec' ? '<span class="stl-secw">' : ''}<input class="${u[k] !== undefined ? 'ov' : ''}" data-smo="${esc(e.id)}" data-sk="${k}" ${k === 'sec' ? '' : 'inputmode="decimal"'} value="${u[k] !== undefined ? esc(u[k]) : ''}" placeholder="${k === 'sec' ? esc(e.sec) : k === 'Lb' || k === 'LbNeg' ? 'อัตโนมัติ' : df2(e.br[k], 2)}">${k === 'sec' ? stlPickBtn('m:' + e.id) + '</span>' : ''}</label>`).join('')}</div>${S.stlPick && S.stlPick.key === 'm:' + e.id && S._stl ? stlPickPanel(S._stl.A, 'm:' + e.id) : ''}<p class="hint">แก้ค่ารายชิ้น (ว่าง = ใช้ค่ารายประเภท/อ่านจากโมเดล) · Lb ที่กรอกเองใช้ Cb = 1</p>`;
   if (!p) return head + ovf + `<p class="d-ng">อ่านหน้าตัด "${esc(e.sec)}" ไม่ได้</p></div>`;
   if (!e.res || !e.res.rows) return head + ovf + '<p class="hint">ไม่มีแรงจาก SAP ของชิ้นนี้</p></div>';
   const w = e.res.worst, f = e.fl[e.res.rows.indexOf(w)] || {}, mat = SteelASD.material(T.grade);
@@ -1802,6 +1803,64 @@ function stlReport(e, print) {
   const sum = `<h4>สรุป ${okTag(e.ok)}</h4><p class="dsg-sum">อัตราส่วนสูงสุด ${df2(e.ratio, 3)} (${esc(stlEq(e))}) · ${e.sug ? `หน้าตัดเบาสุดที่ผ่าน ${esc(e.sug.name)} ${df2(e.sug.w)} กก./ม. อัตราส่วน ${df2(e.sug.ratio, 3)}` : 'ไม่มีหน้าตัดในตระกูลที่ผ่าน'}${S._stlG && S._stlG.R ? (g => g ? ` · ชนิด ${esc(g.name)} ใช้ ${esc(g.cand)} (${df2(g.util[e.id], 3)})` : '')(S._stlG.R.groups.find(g => g.ids.includes(e.id))) : ''}</p>`;
   return head + ovf + s1 + s2 + s3 + s4 + s5 + sum + '</div>';
 }
+/**
+ * ตัวเลือกหน้าตัดเหล็ก (29 พ.ย. 2569): รายชิ้น key 'm:<id>' · รายประเภท key 't:<type>'
+ * ทุกตระกูลใน SteelSec.FAMS (ตระกูลปัจจุบันขึ้นก่อน · ข้ามตระกูลได้) เรียงเบา→หนัก · กก./ม. + อัตราส่วน + ผ่าน/ไม่ผ่าน
+ * อัตราส่วนคิดทีละช่วง (trySec ≈ 4 ms/ครั้ง) เก็บแคชไว้ในผลตรวจ A (A ใหม่ = แคชใหม่)
+ * รายประเภท: อัตราส่วนมากสุดของทุกชิ้นในประเภท (ยกเว้นชิ้นที่แก้หน้าตัดรายชิ้น) · ไล่ชิ้นวิกฤตก่อน พบชิ้นไม่ผ่าน = หยุด บอกชิ้นนั้น
+ */
+const stlPickBtn = key => `<button type="button" class="btn small no-print" data-spick="${esc(key)}" title="เลือกจากรายการ (ทุกตระกูล)">${S.stlPick && S.stlPick.key === key ? '▴' : 'เลือก ▾'}</button>`;
+function stlPickMembers(A, key) {
+  const [k, v] = [key.slice(0, 1), key.slice(2)], T = dsgStl();
+  if (k === 'm') return A.byId[v] ? [A.byId[v]] : [];
+  return A.members.filter(e => e.type === v && e.res && e.res.rows && !(T.over[e.id] && T.over[e.id].sec)).sort((a, b) => (b.ratio || 0) - (a.ratio || 0));
+}
+function stlPickCalc(A, key, name) {
+  const C = A._pick = A._pick || {}, ck = key + '|' + name;
+  if (C[ck]) return C[ck];
+  const es = stlPickMembers(A, key), T = A._try = A._try || {};
+  if (!es.length) return (C[ck] = { ratio: NaN, ok: false, n: 0 });
+  let mx = 0, by = '';
+  for (const e of es) {
+    const tk = e.id + '|' + name, r = T[tk] || (T[tk] = (q => ({ ratio: q.ratio, ok: q.ok }))(SteelChk.trySec(e, name)));
+    if (!(r.ratio <= mx)) { mx = r.ratio; by = e.id; }
+    if (!r.ok) return (C[ck] = { ratio: r.ratio, ok: false, by: e.id, cut: es.length > 1, n: es.length });
+  }
+  return (C[ck] = { ratio: mx, ok: true, by, n: es.length });
+}
+function stlPickCell(r, multi) {
+  if (!r) return '<span class="hint">…</span>';
+  if (!isFinite(r.ratio)) return '<span class="hint">ตรวจไม่ได้</span>';
+  return `${df2(r.ratio, 3)}${multi && r.by ? ` <span class="hint">${r.cut ? 'ชิ้น ' : 'คุม '}${esc(r.by)}</span>` : ''} ${r.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>'}`;
+}
+function stlPickPanel(A, key) {
+  if (!A) return '';
+  const T = dsgStl(), P = S.stlPick, multi = key[0] === 't', es = stlPickMembers(A, key);
+  const cur = multi ? ((T.byType[key.slice(2)] || {}).sec || '') : ((T.over[key.slice(2)] || {}).sec || '');
+  const base = multi ? (es[0] ? dsgStlModelSec(es[0].id) : '') : dsgStlModelSec(key.slice(2));
+  const f0 = (SteelSec.parse(cur || (multi ? base : (A.byId[key.slice(2)] || {}).sec) || '') || {}).fam || 'CL';
+  const fams = [f0].concat(Object.keys(SteelSec.FAMS).filter(f => f !== f0)), fam = P.fam && fams.includes(P.fam) ? P.fam : f0;
+  const list = SteelSec.family(fam), C = A._pick || {};
+  const rows = list.map(q => `<tr${q.name === (cur || base) ? ' class="sel"' : ''}><td><b>${esc(q.name)}</b>${q.name === base ? ' <span class="hint">ในโมเดล</span>' : ''}</td><td class="r">${df2(q.w)}</td><td data-spr="${esc(q.name)}">${stlPickCell(C[key + '|' + q.name], multi)}</td><td><button type="button" class="btn small" data-spuse="${esc(q.name)}">ใช้</button></td></tr>`).join('');
+  return `<div class="stl-pick no-print" data-spk="${esc(key)}"><div class="stl-pickh">${fams.map(f => `<button type="button" class="btn small${f === fam ? '' : ' ghost'}" data-spfam="${f}">${esc(SteelSec.FAMS[f])}${f === f0 ? ' ·ตระกูลเดิม' : ''}</button>`).join(' ')}
+    <button type="button" class="btn small ghost" data-spuse="" title="กลับไปใช้ตามโมเดล/ค่ารายประเภท">ตามโมเดล</button> <button type="button" class="btn small ghost" data-spick="${esc(key)}" title="ปิด">✕</button></div>
+    <p class="hint">${multi ? `อัตราส่วนมากสุดของ ${es.length} ชิ้นในประเภท (ไม่นับชิ้นที่แก้หน้าตัดรายชิ้น) · ไล่ชิ้นวิกฤตก่อน พบชิ้นไม่ผ่านหยุดและบอกชิ้นนั้น` : 'อัตราส่วนของชิ้นนี้ด้วยแรงชุดเดิม'} · เปลี่ยนตระกูลแล้วการตรวจเปลี่ยนตามชนิดหน้าตัด (เช่น ท่อกล่องไม่มี LTB) · วางแกนตามหน้าตัดในโมเดล · ไม่มีในรายการ พิมพ์ชื่อในช่องได้</p>
+    <div class="table-wrap"><table class="boq dsg-tab"><tr><th>หน้าตัด</th><th>กก./ม.</th><th>อัตราส่วน</th><th></th></tr>${rows}</table></div></div>`;
+}
+/** คิดอัตราส่วนในตัวเลือกทีละช่วง (≈ 40 ms) แล้วเติมช่อง · หยุดเมื่อปิด/เปลี่ยนตระกูล/วาดใหม่ */
+function stlPickFill() {
+  const P = S.stlPick, box = typeof document !== 'undefined' && document.querySelector && document.querySelector('#dsg-body .stl-pick');
+  if (!P || !box || !S._stl) return;
+  const A = S._stl.A, key = box.dataset.spk, tok = P.tok = (P.tok || 0) + 1, multi = key[0] === 't';
+  const cells = [...box.querySelectorAll('[data-spr]')];
+  const step = () => {
+    if (S.stlPick !== P || P.tok !== tok || !box.isConnected) return;
+    const t0 = Date.now();
+    while (cells.length && Date.now() - t0 < 40) { const c = cells.shift(); c.innerHTML = stlPickCell(stlPickCalc(A, key, c.dataset.spr), multi); }
+    if (cells.length) setTimeout(step, 0);
+  };
+  step();
+}
 /** ตารางสรุปสำหรับพิมพ์ */
 function stlSumReport(A, R) {
   const pj = S.boq.project || {}, T = dsgStl();
@@ -1837,8 +1896,26 @@ function bindSteel() {
     const id = el.dataset.smo, o = T.over[id] = T.over[id] || {};
     if (setOv(o, el.dataset.sk, el)) { if (!Object.keys(o).length) delete T.over[id]; D.sel = 'stl:' + id; re(); }
   });
+  $$('#dsg-body [data-spick]').forEach(b => b.onclick = ev => {
+    ev.preventDefault(); ev.stopPropagation(); const k = b.dataset.spick;
+    S.stlPick = S.stlPick && S.stlPick.key === k ? null : { key: k };
+    if (k[0] === 'm') D.sel = 'stl:' + k.slice(2);
+    renderDesign();
+  });
+  $$('#dsg-body .stl-pick').forEach(box => {
+    const key = box.dataset.spk, id = key.slice(2);
+    box.querySelectorAll('[data-spfam]').forEach(b => b.onclick = ev => { ev.stopPropagation(); S.stlPick = { key, fam: b.dataset.spfam }; renderDesign(); });
+    box.querySelectorAll('[data-spuse]').forEach(b => b.onclick = ev => {
+      ev.stopPropagation(); const nm = b.dataset.spuse, O = key[0] === 't' ? T.byType : T.over, o = O[id] = O[id] || {};
+      if (nm) o.sec = nm; else delete o.sec;
+      if (!Object.keys(o).length) delete O[id];
+      if (key[0] === 'm') D.sel = 'stl:' + id;
+      S.stlPick = null; re();
+    });
+  });
+  stlPickFill();
   $$('#dsg-body tr[data-sm]').forEach(tr => tr.addEventListener('click', e => {
-    if (['INPUT', 'SELECT', 'OPTION', 'LABEL'].includes(e.target.tagName)) return;
+    if (['INPUT', 'SELECT', 'OPTION', 'LABEL', 'BUTTON'].includes(e.target.tagName)) return;
     D.sel = 'stl:' + tr.dataset.sm; renderDesign();
   }));
 }

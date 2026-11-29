@@ -806,3 +806,7 @@ html.hp-lock body{overflow:hidden}
 .hp-fig .hz-c{fill:var(--red-dim);stroke:var(--red);stroke-width:.6}.hp-fig .hz-l{stroke:var(--text2);stroke-dasharray:4 3}.hp-fig .hz-t{fill:var(--text);font-size:10px;text-anchor:middle}.hp-fig .hz-t2{fill:var(--text3);font-size:10px;text-anchor:middle}
 @media print{.ib,.hp-pop{display:none!important}}
 .hl{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0}
+/* ตัวเลือกหน้าตัดเหล็ก (v8.6) */
+.stl-pick{border:1px solid var(--line,#333);border-radius:6px;padding:6px 8px;margin:6px 0;max-width:640px;white-space:normal}.stl-pickh{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.stl-pick .table-wrap{max-height:320px;overflow:auto}.stl-pick tr.sel td{background:var(--accent-dim,rgba(0,255,100,.08))}.stl-pickrow td{white-space:normal}
+.stl-secw{display:flex;gap:4px;align-items:center}.stl-secw input{flex:1;min-width:6em}.stl-secw .btn{flex:none;width:auto;white-space:nowrap}
