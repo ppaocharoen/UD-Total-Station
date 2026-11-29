@@ -116,6 +116,12 @@ def test_simple(br):
     chk('ร่าง' in html and pg.evaluate("!document.querySelector('#simp-create') && !!document.querySelector('#simp-in')"), 'ไม่ล็อกอิน → ร่าง มีปุ่มเข้าสู่ระบบ ไม่มีปุ่มสร้างโครงการ')
     chk(pg.evaluate("document.querySelector('[data-dmode=model]').disabled"), 'ไม่มีโมเดล → ปุ่ม "จากโมเดล" ปิด')
     chk(pg.evaluate("document.querySelectorAll('#dsg-body tr[data-sr]').length") == 4, 'จั่วตั้งต้น 4 ชิ้น (แป จันทัน อกไก่ อะเส)')
+    for shp in ['gable', 'hip', 'shed']:
+        pg.select_option('.simp-roof select[data-rf=shape]', shp); pg.dispatch_event('.simp-roof select[data-rf=shape]', 'change'); pg.wait_for_timeout(300)
+        t = pg.evaluate("[...document.querySelectorAll('.simp-roof svg.rfig')].map(s => s.textContent).join(' ')")
+        need = ['θ', 'e ', 'L ', 'h ', 'D ', 'Ls ', 'Wd'] + (['ตะเฆ่สัน'] if shp == 'hip' else []) + (['คานบน'] if shp == 'shed' else ['อกไก่'])
+        chk(pg.evaluate("document.querySelectorAll('.simp-roof svg.rfig').length") == 2 and all(n in t for n in need), f'รูปตัด + แปลน ({shp}) มีตัวย่อครบ')
+    pg.select_option('.simp-roof select[data-rf=shape]', 'gable'); pg.dispatch_event('.simp-roof select[data-rf=shape]', 'change'); pg.wait_for_timeout(300)
     chk(not errs, f'ไม่มี error (ไม่ล็อกอิน) {errs[:3]}')
     ctx.close()
     # ล็อกอิน (อนุมัติ) + ที่เก็บจำลอง

@@ -516,6 +516,28 @@ table.dsg-tab input.simp-sec{width:170px;font-size:12px}
 .simp-pgrid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 table.dsg-tab input.simp-mark{width:70px}.simp-4{display:flex;gap:4px}.simp-4 input{min-width:0;flex:1}
 .simp-sec-h{margin:18px 4px 6px;color:var(--green2)}
+/* รูปประกอบหลังคาอย่างง่าย (boq/simpfig.js) */
+.simp-geo{display:flex;flex-wrap:wrap;flex-direction:row-reverse;gap:10px 16px;align-items:flex-start}
+.simp-geo>.simp-figs{flex:999 1 560px;min-width:0}.simp-geo>.dsg-crit{flex:1 1 260px;max-width:420px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.simp-figs{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.simp-figs figure{margin:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg3);padding:4px 6px}
+.simp-figs figcaption{font-size:12px;color:var(--text2)}
+.simp-grp{margin:14px 0 4px;font-size:14px;color:var(--green2)}
+svg.rfig{width:100%;height:auto;display:block;font-family:var(--f-th);font-size:11px}
+.rfig line,.rfig polyline,.rfig path,.rfig rect,.rfig polygon{vector-effect:non-scaling-stroke}
+.rfig .rf-t{fill:var(--text)}.rfig .rf-t2{fill:var(--text3);font-size:10px}.rfig .rf-dl{fill:var(--text);font-weight:700}
+.rfig .rf-dim,.rfig .rf-dim2{stroke:var(--text2);stroke-width:.8;fill:none}.rfig .rf-dim2{stroke-dasharray:2 2}
+.rfig .rf-col{stroke:var(--text3);stroke-width:2;stroke-dasharray:5 3}.rfig .rf-gnd{stroke:var(--text3);stroke-width:1}
+.rfig .rf-raf{stroke:var(--accent);stroke-width:3.2;fill:none;stroke-linejoin:round}.rfig .rf-rafl{stroke:var(--accent);stroke-width:1.4}
+.rfig .rf-pur{fill:var(--amber);stroke:none}.rfig .rf-purl{stroke:var(--amber);stroke-width:.9;stroke-dasharray:4 2}
+.rfig .rf-plt{fill:#8b5cf6}.rfig .rf-pltl{stroke:#8b5cf6;stroke-width:2.6}
+.rfig .rf-rdg{fill:var(--cyan)}.rfig .rf-rdgl{stroke:var(--cyan);stroke-width:3}
+.rfig .rf-hipl{stroke:var(--red);stroke-width:2.6}.rfig .rf-post{fill:var(--text2)}
+.rfig .rf-eave{fill:var(--accent-dim);stroke:var(--text3);stroke-width:1;stroke-dasharray:4 3}
+.rfig .rf-wd,.rfig .rf-wu,.rfig .rf-g{stroke-width:1.4}.rfig .rf-wd{stroke:var(--red)}.rfig .rf-wdf{fill:var(--red)}.rfig .rf-wu{stroke:var(--cyan)}.rfig .rf-wuf{fill:var(--cyan)}
+.rfig .rf-g{stroke:var(--text2)}.rfig .rf-gf{fill:var(--text2)}.rfig .rf-twd{fill:var(--red);font-weight:700}.rfig .rf-twu{fill:var(--cyan);font-weight:700}.rfig .rf-tg{fill:var(--text2)}
+svg.rf-icon{width:22px;height:22px;flex:none}.rf-icon .rf-sec{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
+.simp-figs-print{grid-template-columns:1fr 1fr;margin-bottom:8px}
+@media print{.simp-figs figure{background:none}}
 /* แผงรายการคำนวณด้านขวา (v7.29) */
 .dsg-drawer{position:fixed;top:48px;right:0;bottom:0;width:min(46vw,860px);overflow:auto;z-index:45;background:var(--solid);border-left:1px solid var(--border2);box-shadow:-6px 0 22px rgba(0,0,0,.5);padding:0 10px 24px}
 .dsg-drawer>.card{margin-top:6px}

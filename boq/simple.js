@@ -164,7 +164,7 @@ function simpSecPick(R, k) {
   const famSel = `<select class="simp-fam" data-sfam="${k}" title="ตระกูลหน้าตัด: ${esc(SteelSec.FAMS[fam])}">${pref.map(fo).join('')}<optgroup label="อื่น ๆ">${other.map(fo).join('')}</optgroup></select>`;
   const sizeSel = `<select class="simp-size" data-rm="${k}" data-rk="sec" title="ขนาด (กก./ม.)">${list.map(x => `<option value="${esc(x.name)}" ${!custom && x.name === cur ? 'selected' : ''}>${esc(x.name.replace(/^(2C|BOX|PIPE|CH|WF|C|I|L)/, ''))} (${df2(x.w)} กก./ม.)</option>`).join('')}<option value="__c" ${custom ? 'selected' : ''}>กรอกขนาดเอง…</option></select>`;
   const txt = custom ? `<input class="simp-sec" data-rm="${k}" data-rk="sec" value="${esc(cur)}" placeholder="เช่น ${esc(list[0] ? list[0].name : 'C100x50x20x2.3')}" title="พิมพ์ชื่อหน้าตัด — ไม่มีในตารางระบบคำนวณคุณสมบัติจากขนาด (ยกเว้นเหล็กฉาก)">${s ? '' : '<span class="warnline">อ่านชื่อหน้าตัดไม่ได้</span>'}` : '';
-  return `<div class="simp-secpick">${famSel}${sizeSel}${txt}</div>`;
+  return `<div class="simp-secpick">${typeof SimpFig !== 'undefined' ? SimpFig.secIcon(fam) : ''}${famSel}${sizeSel}${txt}</div>`;
 }
 function simpProjBar() {
   const s = SIMP.auth, d = simp();
@@ -186,16 +186,22 @@ function simpProjBar() {
   return h + '</div>';
 }
 
+/** รูปตัด + แปลนหลังคา (boq/simpfig.js) */
+function simpFigs(R, g) {
+  if (typeof SimpFig === 'undefined') return '';
+  return `<figure>${SimpFig.section(R, g)}<figcaption>รูปตัด — L ช่วงราบด้านใน · e ยื่นชายคา · θ มุม · h สูงอะเส→${R.shape === 'shed' ? 'คานบน' : 'สัน'} · s ระยะแปตามลาด · Wd/Wu ลมตั้งฉากหลังคา</figcaption></figure>`
+    + `<figure>${SimpFig.plan(R, g)}<figcaption>แปลน — D ระยะจันทัน · Ls ช่วงอกไก่/อะเสระหว่างเสา (กรอกในตารางชิ้น) · ความยาวอาคารในรูปเป็นตัวอย่าง</figcaption></figure>`;
+}
 const srIn = (R, k, ph = '', w = '') => `<input data-rf="${k}" inputmode="decimal" value="${esc(R[k] ?? '')}" placeholder="${esc(ph)}"${w}>`;
 function simpRoofCard(R, A) {
   const opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`, g = A.g, M = R.m;
-  const L4t = R.shape === 'shed' ? 'ช่วงราบด้านใน อะเส→คานบน (ม.)' : 'ครึ่งช่วงราบด้านใน อะเส→สัน (ม.)';
+  const L4t = R.shape === 'shed' ? 'L ช่วงราบด้านใน อะเส→คานบน (ม.)' : 'L ครึ่งช่วงราบด้านใน อะเส→สัน (ม.)';
   const rows = A.keys.map(k => {
     const x = A.res[k], on = simpOn(R, k), sel = SIMP.sel === `sr:${R.id}:${k}`;
     const tog = k === 'purlin' || k === 'rafter' ? '' : `<input type="checkbox" data-rm="${k}" data-rk="on" ${on ? 'checked' : ''} title="ใช้ชิ้นนี้"> `;
     const sec = simpSecPick(R, k);
-    const span = ['ridge', 'high', 'plate'].includes(k) ? `<input class="price" data-rm="${k}" data-rk="L" inputmode="decimal" value="${esc(M[k].L ?? '')}" title="ช่วงระหว่างจุดรองรับ (เสา/ค้ำ)">`
-      : k === 'purlin' ? df2(R.D) : k === 'rafter' ? (x ? df2(x.o.l) + (x.o.a ? ` + ยื่น ${df2(x.o.a)}` : '') : '-') : x ? df2(x.o.l) + (x.o.a ? ` + ยื่น ${df2(x.o.a)}` : '') : '-';
+    const span = ['ridge', 'high', 'plate'].includes(k) ? `<span class="hint">Ls</span> <input class="price" data-rm="${k}" data-rk="L" inputmode="decimal" value="${esc(M[k].L ?? '')}" title="Ls ช่วงระหว่างจุดรองรับ (เสา/ค้ำ)">`
+      : k === 'purlin' ? '<span class="hint">D</span> ' + df2(R.D) : k === 'rafter' ? (x ? df2(x.o.l) + (x.o.a ? ` + ยื่น ${df2(x.o.a)}` : '') : '-') : x ? df2(x.o.l) + (x.o.a ? ` + ยื่น ${df2(x.o.a)}` : '') : '-';
     if (!on || !x) return `<tr class="${on ? 'row' : ''}"><td class="c-name">${tog}<b>${SR_TH[k]}</b></td><td data-l="หน้าตัด">${sec}</td><td data-l="ช่วง (ม.)">${span}</td><td colspan="5"><span class="hint">${on ? '-' : 'ไม่ใช้'}</span></td></tr>`;
     const o = x.o, w = o.res && o.res.worst, dw = o.defl && o.ratio === o.dRatio && o.dRatio > (o.res ? o.res.ratio : 0);
     return `<tr class="row ${sel ? 'sel' : ''}" data-sr="${esc(R.id)}:${k}"><td class="c-name">${tog}<b>${SR_TH[k]}</b>${Object.keys(M[k].q || {}).length ? '<span class="src">แรงกรอกเอง</span>' : ''}</td>
@@ -208,19 +214,28 @@ function simpRoofCard(R, A) {
   }).join('');
   return `<div class="card simp-roof"><h2>หลังคาเหล็ก <input class="simp-rname" data-rf="name" value="${esc(R.name)}"> <span class="hint">ผ่าน ${A.nOk}/${A.n} ชิ้น</span>
       <button class="btn small ghost" data-rdel="${esc(R.id)}" title="ลบชุดหลังคานี้">ลบ</button></h2>
+    <h4 class="simp-grp">รูปทรง</h4>
+    <div class="simp-geo">
+    <div class="simp-figs">${simpFigs(R, g)}</div>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
       <label>รูปหลังคา<select data-rf="shape">${Object.entries(SR_SHAPE).map(([v, t]) => opt(v, R.shape, t)).join('')}</select></label>
       <label>${L4t}${srIn(R, 'L4')}</label>
-      <label>ยื่นชายคา ราบ (ม.)${srIn(R, 'L3')}</label>
-      <label>มุมหลังคา (องศา)${srIn(R, 'deg')}</label>
-      <label>หรือ สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (ม.)<input data-rf="rise" inputmode="decimal" value="${df2(g.rise, 3)}"></label>
-      <label>ระยะจันทัน D (ม.)${srIn(R, 'D')}</label>
-      <label>ระยะแป s (ม.)${srIn(R, 's')}</label>
+      <label>e ยื่นชายคา ราบ (ม.)${srIn(R, 'L3')}</label>
+      <label>θ มุมหลังคา (องศา)${srIn(R, 'deg')}</label>
+      <label>หรือ h สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (ม.)<input data-rf="rise" inputmode="decimal" value="${df2(g.rise, 3)}"></label>
+      <label>D ระยะจันทัน (ม.)${srIn(R, 'D')}</label>
+      <label>s ระยะแป ตามลาด (ม.)${srIn(R, 's')}</label>
+    </div></div>
+    <h4 class="simp-grp">น้ำหนัก (ต่อ ตร.ม. ผิวหลังคา)</h4>
+    <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
       <label>DL วัสดุมุง (กก./ตร.ม.)${srIn(R, 'DL', 'เมทัลชีท = หนา มม. × 7.85')}</label>
       <label>SDL อื่น ๆ เช่น ฉนวน ฝ้าแขวน (กก./ตร.ม.)${srIn(R, 'SDL')}</label>
       <label>Lr น้ำหนักจรหลังคา (กก./ตร.ม.)${srIn(R, 'Lr')}</label>
       <label>Wd ลมกด ตั้งฉากหลังคา (กก./ตร.ม.)${srIn(R, 'Wd', 'จาก มยผ.1311')}</label>
       <label>Wu ลมยก ตั้งฉากหลังคา (กก./ตร.ม. ใส่ค่าบวก)${srIn(R, 'Wu', 'จาก มยผ.1311')}</label>
+    </div>
+    <h4 class="simp-grp">เกณฑ์ออกแบบ</h4>
+    <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
       <label>เกรดเหล็ก<select data-rf="grade">${STL_GRADES.map(([v, t]) => opt(v, R.grade, t)).join('')}</select></label>
       <label>การโก่งตัวยอมให้ L/n<select data-rf="n">${[180, 240, 360].map(v => opt(v, R.n, 'L/' + v + (v === 240 ? ' (ตั้งต้น)' : ''))).join('')}</select></label>
       <label>โมเมนต์แป<select data-rf="coef">${opt(8, R.coef, 'wL²/8 ช่วงเดียว')}${opt(10, R.coef, 'wL²/10 แปต่อเนื่อง')}</select></label>
@@ -392,8 +407,8 @@ function simpCover() {
   const d = simp(), RS = RoofSimple;
   const row = (a, eq, v, un = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${un}</td><td>${tag}</td></tr>`;
   return `<div class="card dsg-rep"><div class="dsg-head"><b>รายการคำนวณโครงหลังคาเหล็ก (ออกแบบอย่างง่าย) — ASD (AISC 1989)</b> · ${esc(d.name || 'ร่าง')}<br>ชุดน้ำหนัก กฎกระทรวง 2566 ข้อ 6: ${RS.COMBOS.map(c => esc(c.id)).join(' · ')}</div>
-  ${d.roofs.map(R => { const A = S.simpOut[R.id] || simpRoofRun(R), g = A.g; return `<h4>${esc(R.name)} — ${SR_SHAPE[R.shape]}</h4><table class="dsg-calc">
-    ${row('รูปทรง', `ช่วงราบด้านใน ${df2(R.L4)} · ยื่น ${df2(R.L3)} · มุม ${df2(R.deg, 2)}° · สูงจากอะเส ${df2(g.rise, 3)}`, '', 'ม.')}
+  ${d.roofs.map(R => { const A = S.simpOut[R.id] || simpRoofRun(R), g = A.g; return `<h4>${esc(R.name)} — ${SR_SHAPE[R.shape]}</h4><div class="simp-figs simp-figs-print">${simpFigs(R, g)}</div><table class="dsg-calc">
+    ${row('รูปทรง', `L ช่วงราบด้านใน ${df2(R.L4)} · e ยื่น ${df2(R.L3)} · θ ${df2(R.deg, 2)}° · h ${df2(g.rise, 3)}`, '', 'ม.')}
     ${row('ระยะ', `จันทัน D ${df2(R.D)} · แป s ${df2(R.s)}`, '', 'ม.')}
     ${row('น้ำหนัก', `DL ${df2(R.DL)} · SDL ${df2(R.SDL)} · Lr ${df2(R.Lr)} · ลมกด ${df2(R.Wd)} · ลมยก ${df2(R.Wu)}`, '', 'กก./ตร.ม.')}
     ${row('เกณฑ์', `${esc(SteelASD.material(R.grade).grade)} · การโก่ง L/${esc(R.n)} · แป wL²/${esc(R.coef)}`, '', '')}
