@@ -514,8 +514,9 @@ function simpRcRun(kind, x) {
       const F = simpBeamForces(x); if (!(+x.b > 0 && +x.h > 0 && +x.L > 0)) return { need: 'ใส่ b h L' };
       const crit = simpCritOf(+c.fy), g = { b: +x.b, h: +x.h, L: +x.L, type: +x.type || 1, cov: +c.cov };
       const src = F.own.length === 4 ? 'กรอกเอง' : `w = ${df2(F.w)} กก./ม. (น้ำหนักคาน ${df2(F.sw)} + DL ${df2(+x.DL || 0)} + LL ${df2(+x.LL || 0)}) · ${F.coef}${F.own.length ? ' · กรอกเอง ' + F.own.join(', ') : ''}`;
-      const d = RcWsd.beamDesign(F.f, g, crit, { dias: (c.dias || []).map(Number).sort((a, b) => a - b) });
-      return Object.assign(d, { crit, g, inp: { f: F.f, type: g.type, src, has: true }, F });
+      const auto = RcWsd.beamDesign(F.f, g, crit, { dias: (c.dias || []).map(Number).sort((a, b) => a - b) });
+      const d = x.rb && x.rb.on ? simpBeamPick(F.f, g, crit, x.rb, auto) : auto;
+      return Object.assign(d, { auto, crit, g, inp: { f: F.f, type: g.type, src: src + (d.manual ? ' · เหล็กเลือกเอง' : ''), has: true }, F });
     }
     if (kind === 'slabs') {
       if (!rcHas(x, 'LL')) return { need: 'ใส่น้ำหนักบรรทุกจร (LL)' };
@@ -567,6 +568,37 @@ function simpColPick(p, crit, rb, auto) {
   if (!r.ok && auto && auto.ok) d.sug = `แนะนำ ${simpColRbText(auto, crit.fy)}`;
   return d;
 }
+/** เหล็กคานที่เลือกเอง (ก้อน 7b): rb {on, top, bot, et, eb, side: [n, d], st: [d, s ปลาย, s กลาง], dbl: '' | 'all' | 'end', de (ม. จากศูนย์ที่รองรับ)} */
+const BEAM_PICK_DIAS = [12, 16, 20, 25, 28], BEAM_SIDE_DIAS = [9, 10, 12, 16], BEAM_PICK_N = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+function simpBeamRb(u) {
+  const rb = { top: [+u.top[0], +u.top[1]], bot: [+u.bot[0], +u.bot[1]], stirrup: [+u.st[0], +u.st[1] || 0, +u.st[2] || +u.st[1] || 0] };
+  if (u.et && +u.et[0]) rb.extra_top = [+u.et[0], +u.et[1]];
+  if (u.eb && +u.eb[0]) rb.extra_bot = [+u.eb[0], +u.eb[1]];
+  if (u.side && +u.side[0]) rb.side = [+u.side[0], +u.side[1]];
+  if (u.dbl === 'all') rb.double_stirrup = true; else if (u.dbl === 'end') rb.double_end = +u.de || 0;
+  return rb;
+}
+function simpBeamPickOf(rb) {
+  const two = a => a ? [+a[0], +a[1]] : [0, 16];
+  return { on: true, top: two(rb.top), bot: two(rb.bot), et: two(rb.extra_top), eb: two(rb.extra_bot), side: rb.side ? two(rb.side) : [0, 12],
+    st: [+rb.stirrup[0], +rb.stirrup[1], +(rb.stirrup[2] || rb.stirrup[1])], dbl: rb.double_stirrup ? 'all' : rb.double_end ? 'end' : '', de: rb.double_end || '' };
+}
+function simpBeamPick(f, g, crit, u, auto) {
+  const rb = simpBeamRb(u), fy = crit.fy;
+  if (!(rb.top[0] >= 2 && rb.bot[0] >= 2)) return { ok: false, manual: true, rebar: rb, error: 'เหล็กบนและล่างอย่างน้อย 2 เส้น', stir: { d: rb.stirrup[0], sets: 1, s: rb.stirrup[1] } };
+  if (!(rb.stirrup[1] > 0)) return { ok: false, manual: true, rebar: rb, error: 'ใส่ระยะปลอก', stir: { d: rb.stirrup[0], sets: 1, s: 0 } };
+  const r = RcWsd.beamCheckRebar(f, g, crit, rb);
+  const d = { ok: r.ok, manual: true, rebar: rb, mid: r.mid, sup: r.sup, vmid: r.vmid, ratio: r.ratio, stir: { d: rb.stirrup[0], sets: rb.double_stirrup || rb.double_end ? 2 : 1, s: rb.stirrup[1] } };
+  if (r.error) { d.error = r.error; d.ok = false; }
+  else {
+    const bad = [];
+    const add = (o, where, codes) => o && o.checks.forEach(k => { if (!k.ok && (!codes || codes.includes(k.code)) && !bad.includes(where + k.label)) bad.push(where + k.label); });
+    add(r.sup, 'ที่ฐานรองรับ: '); add(r.mid, 'กลางช่วง: '); add(r.vmid, 'ปลอกช่วงกลาง: ', ['vmax', 'avmin', 's']);
+    if (bad.length) d.error = 'ไม่ผ่าน: ' + bad.join(' · ');
+  }
+  if (!d.ok && auto && auto.ok && auto.rebar) d.sug = 'แนะนำ ' + rbText(auto.rebar, fy);
+  return d;
+}
 function simpColRbText(d, fy) { return `${d.nX + d.nY - 4}-${RcWsd.barName(d.dMain, fy)} · ปลอก ${colTieText(d)}`; }
 function simpRbFromAuto(a) { return { on: true, d: a.dMain, nx: a.nX / 2, ny: a.nY / 2, dt: a.dTie, s: a.sTie, nt: a.nTie || 1 }; }
 /** ชิ้นเทียม (รูปแบบเดียวกับชิ้นจากโมเดล) สำหรับรายการคำนวณเดิม */
@@ -581,7 +613,7 @@ function simpRcElem(kind, x) {
 }
 function simpRcReport(kind, x, o) {
   const e = simpRcElem(kind, x);
-  if (!o || !(o.r || kind === 'beams' && o.rebar)) return '';
+  if (!o || !(o.r || kind === 'beams' && o.rebar && o.sup)) return '';
   return kind === 'beams' ? beamReport(e, o) : kind === 'slabs' ? slabReport(e, o) : kind === 'cols' ? colReport(e, o) : kind === 'foots' ? footReport(e, o) : stairReport(e, o);
 }
 function simpRcText(kind, o) {
@@ -589,7 +621,7 @@ function simpRcText(kind, o) {
   if (!o) return '';
   if (o.need) return `<span class="hint">${esc(o.need)}</span>`;
   let t = '';
-  if (kind === 'beams') t = o.rebar ? esc(rbText(o.rebar, +c.fy)) : '';
+  if (kind === 'beams') t = o.rebar ? esc(rbText(o.rebar, +c.fy)) + (o.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
   else if (kind === 'slabs') t = esc(slabRbText(o, +c.slabFy));
   else if (kind === 'cols') t = o.r ? esc(simpColRbText(o.d, +c.fy)) + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
   else if (kind === 'foots') t = o.r ? `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}` : '';
@@ -617,7 +649,7 @@ function simpRcCard(kind) {
     return `<tr class="row ${sel ? 'sel' : ''}" data-rc="${kind}:${esc(x.id)}"><td class="c-name"><input class="simp-mark" data-rcf="mark" value="${esc(x.mark || '')}"></td>
       ${RC_COLS[kind].map(([k, t]) => `<td data-l="${t}">${cell(x, k, o)}</td>`).join('')}
       <td class="dsg-rb">${simpRcText(kind, o)}</td><td>${o && (o.r || o.rebar) ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td>
-      <td><button class="btn small ghost" data-rcdel="${kind}:${esc(x.id)}" title="ลบ">✕</button></td></tr>${kind === 'cols' ? simpColPickRow(x, o) : ''}`;
+      <td><button class="btn small ghost" data-rcdel="${kind}:${esc(x.id)}" title="ลบ">✕</button></td></tr>${kind === 'cols' ? simpColPickRow(x, o) : kind === 'beams' ? simpBeamPickRow(x, o) : ''}`;
   }).join('');
   const hint = kind === 'beams' ? 'DL/LL = น้ำหนักแผ่บนคาน ไม่รวมน้ำหนักคาน (ระบบบวก 2,400·b·h ให้) · M/V คิดจาก w ตามประเภท: ช่วงเดียว wL²/8 · ต่อเนื่อง ACI แบบประมาณ (ปลายเดียว M+ wL²/11 M− wL²/9 · สองปลาย M+ wL²/16 M− wL²/11) · ยื่น wL²/2 — กรอก M/V/T เองแทนได้ (ค่าจาง = ที่ระบบคิด)'
     : kind === 'slabs' ? 'ทางเดียว/ยื่น ใช้ช่วงสั้นเป็นช่วงพื้น · น้ำหนักพื้นคิดจาก t ให้เอง' : kind === 'cols' ? 'แรงใช้งาน (ไม่คูณตัวคูณ) · กรณีเซได้ที่ต้องใช้สติฟเนสคาน ทำในโหมดจากโมเดล'
@@ -629,7 +661,7 @@ function simpRcCard(kind) {
 function simpColPickRow(x, o) {
   const rb = x.rb || {}, on = !!rb.on, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`, fy = +simp().crit.fy;
   const n = RC_COLS.cols.length + 4, id = esc(x.id);
-  let h = `<tr class="rc-pick" data-rcp="cols:${id}"><td colspan="${n}"><label class="ck"><input type="checkbox" data-rbf="on" ${on ? 'checked' : ''}> เลือกเหล็กเอง</label>`;
+  let h = `<tr class="rc-pick" data-rcp="cols:${id}"><td colspan="${n}"><div class="rc-pickw"><label class="ck"><input type="checkbox" data-rbf="on" ${on ? 'checked' : ''}> เลือกเหล็กเอง</label>`;
   if (on) {
     h += ` <span class="rc-pickf">เหล็กยืน <select data-rbf="d">${COL_PICK_DIAS.map(d => opt(d, rb.d, RcWsd.barName(d, fy))).join('')}</select>
       ด้าน Bx <select data-rbf="nx">${COL_PICK_N.map(k => opt(k, rb.nx, k + ' เส้น')).join('')}</select>
@@ -641,7 +673,28 @@ function simpColPickRow(x, o) {
     if (o && o.auto && o.auto.r) h += ` <button class="btn small" data-rbuse="1" ${o.ok ? '' : 'style="border-color:var(--amber)"'}>ใช้เหล็กที่แนะนำ (${esc(simpColRbText(o.auto, fy))})</button>`;
     if (o && o.r) h += `<div class="rc-figbox">${colFig(x, o)}</div>`;
   }
-  return h + '</td></tr>';
+  return h + '</div></td></tr>';
+}
+/** แถวเลือกเหล็กคานเอง: บน ล่าง เสริมบน เสริมล่าง (ขนาดต่างจากเหล็กหลักได้) ข้าง ปลอกช่วงปลาย/กลาง ปลอกคู่ + รูปหน้าตัด 2 จุด + รูปตัดตามยาว */
+function simpBeamPickRow(x, o) {
+  const u = x.rb || {}, on = !!u.on, fy = +simp().crit.fy, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
+  const n = RC_COLS.beams.length + 4, id = esc(x.id);
+  const pair = (k, lab, dias, name) => `${lab} <select data-rbf="${k}:0">${BEAM_PICK_N.map(v => opt(v, (u[k] || [])[0], v)).join('')}</select>-<select data-rbf="${k}:1">${dias.map(v => opt(v, (u[k] || [])[1], name(v))).join('')}</select>`;
+  const bn = v => RcWsd.barName(v, fy);
+  let h = `<tr class="rc-pick" data-rcp="beams:${id}"><td colspan="${n}"><div class="rc-pickw"><label class="ck"><input type="checkbox" data-rbf="on" ${on ? 'checked' : ''}> เลือกเหล็กเอง</label>`;
+  if (on) {
+    const st = u.st || [6, 0.15, 0.15];
+    h += ` <span class="rc-pickf">${pair('top', 'บน', BEAM_PICK_DIAS, bn)} · ${pair('bot', 'ล่าง', BEAM_PICK_DIAS, bn)} · ${pair('et', 'เสริมบน', BEAM_PICK_DIAS, bn)} · ${pair('eb', 'เสริมล่าง', BEAM_PICK_DIAS, bn)} · ${pair('side', 'ข้าง', BEAM_SIDE_DIAS, tieName)}<br>
+      ปลอก <select data-rbf="st:0">${RcWsd.TIE_DIAS.map(v => opt(v, st[0], tieName(v))).join('')}</select>
+      ช่วงปลาย @ <input class="price" data-rbf="st:1" inputmode="decimal" value="${esc(st[1] ?? '')}" placeholder="ม." style="width:4.5em">
+      ช่วงกลาง @ <input class="price" data-rbf="st:2" inputmode="decimal" value="${esc(st[2] ?? '')}" placeholder="ม." style="width:4.5em">
+      <select data-rbf="dbl">${opt('', u.dbl, 'ปลอกเดี่ยว')}${opt('all', u.dbl, 'ปลอกคู่ทั้งตัว')}${opt('end', u.dbl, 'ปลอกคู่ช่วงหัวเสา')}</select>
+      ${u.dbl === 'end' ? `ยาว <input class="price" data-rbf="de" inputmode="decimal" value="${esc(u.de ?? '')}" placeholder="ม." style="width:4.5em"> จากศูนย์เสา` : ''}</span>
+      <span class="hint">เสริมบนยาว L/3 จากศูนย์ที่รองรับแต่ละปลาย · เสริมล่าง 0.75L กลางช่วง · ปลอกช่วงปลาย ¼ ช่วงแต่ละข้าง ช่วงกลาง ½ ช่วง (ตรวจแรงเฉือนช่วงกลางที่ V/2) · เหล็กข้างไม่นับรับแรง</span>`;
+    if (o && o.auto && o.auto.rebar) h += ` <button class="btn small" data-rbuse="1" ${o.ok ? '' : 'style="border-color:var(--amber)"'}>ใช้เหล็กที่แนะนำ (${esc(rbText(o.auto.rebar, fy))})</button>`;
+    if (o && o.sup && typeof RcFig !== 'undefined') h += beamFigs(x, o);
+  }
+  return h + '</div></td></tr>';
 }
 function simpCritCard() {
   const c = simp().crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`, fcp = simpFcp(), cr = simpCritOf(+c.fy);
@@ -691,12 +744,19 @@ function simpRcBind(re) {
     const [k, id] = tr.dataset.rcp.split(':'), x = d.rc[k].find(y => y.id === id), o = (S.simpRc[k] || {})[id];
     tr.querySelectorAll('[data-rbf]').forEach(el => el.onchange = () => {
       const f = el.dataset.rbf;
-      if (f === 'on') { if (el.checked) x.rb = Object.assign(x.rb || {}, o && o.auto && o.auto.r ? simpRbFromAuto(o.auto) : { d: 16, nx: 2, ny: 2, dt: 6, s: 0.15, nt: 1 }, { on: true }); else if (x.rb) x.rb.on = false; }
-      else if (f === 's') { const n = simpNum(el.value); x.rb.s = n === '' ? '' : Math.abs(n); }
+      if (f === 'on') {
+        if (!el.checked) { if (x.rb) x.rb.on = false; }
+        else if (k === 'beams') x.rb = o && o.auto && o.auto.rebar ? simpBeamPickOf(o.auto.rebar) : simpBeamPickOf({ top: [2, 16], bot: [2, 16], stirrup: [6, 0.15, 0.15] });
+        else x.rb = Object.assign(x.rb || {}, o && o.auto && o.auto.r ? simpRbFromAuto(o.auto) : { d: 16, nx: 2, ny: 2, dt: 6, s: 0.15, nt: 1 }, { on: true });
+      } else if (f.includes(':')) {   // คาน: คู่ [จำนวน, ขนาด] หรือ ปลอก [ขนาด, s ปลาย, s กลาง]
+        const [a, i] = f.split(':'), arr = (x.rb[a] = (x.rb[a] || []).slice());
+        if (a === 'st' && +i > 0) { const n = simpNum(el.value); arr[+i] = n === '' ? '' : Math.abs(n); } else arr[+i] = +el.value;
+      } else if (f === 's' || f === 'de') { const n = simpNum(el.value); x.rb[f] = n === '' ? '' : Math.abs(n); }
+      else if (f === 'dbl') x.rb.dbl = el.value;
       else x.rb[f] = +el.value;
       SIMP.sel = `rc:${k}:${id}`; re();
     });
     const u = tr.querySelector('[data-rbuse]');
-    if (u) u.onclick = () => { if (o && o.auto) x.rb = simpRbFromAuto(o.auto); SIMP.sel = `rc:${k}:${id}`; re(); };
+    if (u) u.onclick = () => { if (o && o.auto) x.rb = k === 'beams' ? simpBeamPickOf(o.auto.rebar) : simpRbFromAuto(o.auto); SIMP.sel = `rc:${k}:${id}`; re(); };
   });
 }

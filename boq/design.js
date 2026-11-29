@@ -405,6 +405,17 @@ function secSvg(r, title) {
   side(r.bars.tens, tensTop); side(r.bars.comp, !tensTop);
   return `<figure class="dsg-sec"><svg viewBox="0 0 ${W + pad * 2} ${H + pad * 2 + 4}" width="${W + pad * 2}"><rect x="${pad}" y="${pad}" width="${W}" height="${H}" class="con"/><rect x="${pad + cov}" y="${pad + cov}" width="${W - 2 * cov}" height="${H - 2 * cov}" rx="3" class="stp"/>${dots.join('')}</svg><figcaption>${esc(title)}</figcaption></figure>`;
 }
+/** รูปคาน (boq/rcfig.js): หน้าตัด ก-ก ที่ฐานรองรับ · ข-ข กลางช่วง · รูปตัดตามยาว */
+function beamFigs(bm, d) {
+  const g = d.g, rb = d.rebar, fy = d.crit.fy;
+  if (!g || !rb || !rb.stirrup) return '';
+  const lt = ls => (ls || []).map(l => RcWsd.layerText(l, fy)).filter(Boolean).join(' / ') || '-';
+  const dbl = !!rb.double_stirrup, de = +rb.double_end > 0, st = rb.stirrup;
+  const sec = (r, title, top, sets, s) => r ? RcFig.beamSec({ b: g.b, h: g.h, cov: g.cov, stirD: st[0], sets, tens: r.input.tens, comp: r.input.comp, tensTop: top, side: rb.side, fy, title,
+    lab: [`บน ${lt(top ? r.input.tens : r.input.comp)}`, `ล่าง ${lt(top ? r.input.comp : r.input.tens)}`, `ปลอก${sets > 1 ? 'คู่' : ''} ${tieName(st[0])} @${s}${rb.side && +rb.side[0] ? ` · ข้าง ${rb.side[0]}-${tieName(rb.side[1])}` : ''}`] }) : '';
+  return `<div class="rc-figbox">${sec(d.sup, 'ก-ก ที่ฐานรองรับ', true, dbl || de ? 2 : 1, st[1])}${d.mid ? sec(d.mid, 'ข-ข กลางช่วง', false, dbl ? 2 : 1, st[2] || st[1]) : ''}</div>
+    <div class="rc-figbox">${RcFig.beamElev({ L: g.L, h: g.h, cov: g.cov, type: g.type, rb, fy, mark: bm.mark })}</div>`;
+}
 function beamReport(bm, d) {
   if (!bm || !d) return '';
   const C = d.crit, g = d.g, f = d.inp.f, fy = C.fy, pj = S.boq.project || {};
@@ -454,10 +465,11 @@ function beamReport(bm, d) {
       ${row('At/s', 'T/(Ac·fsv) · Ac = x1·y1 = ' + df2(sh.Ac, 2), df2(sh.At_s, 5), 'ตร.ซม./ซม.')}${row('Ast', 'เหล็กยืนรับแรงบิดต่อมุม', df2(sh.Ast, 4), 'ตร.ซม.')}
       ${row('s max', sh.zone === 0 ? "ไม่ต้องคำนวณปลอก → d/2 ≤ 0.60 ม." : sh.zone === 3 ? "V' > Vc1 → d/4 ≤ 0.30 ม." : 'Av/(Av/s + At/s) ≤ d/2', df2(sh.smax, 3), 'ม.')}
       ${row('Av min', '0.0015·b·s', df2(sh.Avmin, 3), 'ตร.ซม.', `Av = ${df2(sh.Avprov, 2)} ${okTag((sh.checks.find(x => x.code === 'avmin') || {}).ok)}`)}
-      ${row('ปลอก', `${d.stir.sets > 1 ? d.stir.sets + ' ชุด ' : ''}RB ${d.stir.d} @ ${d.stir.s} ม.`, '', '', okTag((sh.checks.find(x => x.code === 's') || {}).ok))}
+      ${row('ปลอก' + (d.vmid ? 'ช่วงปลาย' : ''), `${d.stir.sets > 1 ? d.stir.sets + ' ชุด ' : ''}${tieName(d.stir.d)} @ ${d.stir.s} ม.`, '', '', okTag((sh.checks.find(x => x.code === 's') || {}).ok))}
+      ${d.vmid ? row('ปลอกช่วงกลาง', `V ที่ ¼ ช่วง ≈ V/2 = ${df2(d.vmid.input.V, 0)} กก. · s max ${df2(d.vmid.smax, 3)} ม.`, `${d.vmid.input.stir.sets > 1 ? '2 ชุด ' : ''}${tieName(d.vmid.input.stir.d)} @ ${d.vmid.input.stir.s}`, 'ม.', okTag(['vmax', 'avmin', 's'].every(k => (d.vmid.checks.find(x => x.code === k) || { ok: true }).ok))) : ''}
     </table>
     <h4>สรุป ${okTag(d.ok)}</h4><p class="dsg-sum">${esc(rbText(d.rebar, fy))}</p>
-    <div class="dsg-secs">${d.mid ? secSvg(d.mid, 'กลางช่วง') : ''}${secSvg(d.sup, 'ที่ฐานรองรับ')}</div>
+    ${typeof RcFig !== 'undefined' ? beamFigs(bm, d) : `<div class="dsg-secs">${d.mid ? secSvg(d.mid, 'กลางช่วง') : ''}${secSvg(d.sup, 'ที่ฐานรองรับ')}</div>`}
     ${d.error ? `<p class="d-ng">${esc(d.error)}</p>` : ''}${C.note ? `<p class="d-note">${esc(C.note)}</p>` : ''}
   </div>`;
 }

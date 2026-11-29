@@ -181,5 +181,31 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('7a หน้าจอ: แถวเลือกเหล็กเอง + ปุ่มใช้เหล็กที่แนะนำ + ช่องติ๊กเหล็กเสา/ฐาน', /data-rcp="cols:C2"/.test(ctx.__box.innerHTML) && /ใช้เหล็กที่แนะนำ/.test(ctx.__box.innerHTML) && /colDias:16/.test(ctx.__box.innerHTML) && /ftDias:12/.test(ctx.__box.innerHTML));
   D2.rc.cols.pop(); run(`SIMP.sel = ''`);
 }
+
+// ก้อน 7b: คาน — เลือกเหล็กเอง (เสริมต่างขนาด ข้าง ปลอกปลาย/กลาง ปลอกคู่) + รูปหน้าตัด 2 จุด + รูปตัดตามยาว
+{
+  const x = { id: 'B9', mark: 'B9', b: 0.2, h: 0.4, L: 4, type: 1, DL: 800, LL: 0 };
+  const a = ctx.simpRcRun('beams', x);
+  check('7b คานอัตโนมัติผ่าน + รายการคำนวณมีรูป ก-ก ข-ข และรูปตัดตามยาว', a.ok && (() => { const r = ctx.simpRcReport('beams', x, a); return /ก-ก ที่ฐานรองรับ/.test(r) && /ข-ข กลางช่วง/.test(r) && /rc-wide/.test(r) && /หน่วย: ม\./.test(r) && /หุ้ม 2.5 ซม\./.test(r); })(), a.error);
+  x.rb = run('simpBeamPickOf')(a.rebar);
+  let o = ctx.simpRcRun('beams', x);
+  check('7b เลือกเองเท่าที่แนะนำ → ผลเท่ากัน', o.manual && o.ok === a.ok && near(o.ratio, a.ratio, 1e-9), [o.ratio, a.ratio, o.error]);
+  x.rb.bot = [2, 12]; x.rb.eb = [1, 16]; o = ctx.simpRcRun('beams', x);
+  const mb = o.mid && o.mid.input.tens[0];
+  check('7b เสริมล่างคนละขนาด (2-DB12 + 1-DB16) จัดชั้นได้', !/จัดเหล็กไม่ลง/.test(o.error || '') && mb && mb.main.d === 12 && mb.sp.d === 16 && mb.sp.n === 1, [o.error, mb]);
+  x.rb.bot = [2, 12]; x.rb.eb = [0, 16]; o = ctx.simpRcRun('beams', x);
+  check('7b เหล็กน้อยเกิน → ไม่ผ่าน บอกข้อ + แนะนำ', !o.ok && /ไม่ผ่าน/.test(o.error) && /แนะนำ/.test(o.sug || ''), [o.error, o.sug]);
+  x.rb = run('simpBeamPickOf')(a.rebar); x.rb.st = [6, 0.1, 0.3]; o = ctx.simpRcRun('beams', x);
+  check('7b ปลอกกลางช่วงต่างระยะ → ตรวจ V/2', o.vmid && near(o.vmid.input.V, o.F.f.V / 2) && o.vmid.input.stir.s === 0.3, o.vmid && o.vmid.input);
+  x.rb.dbl = 'end'; x.rb.de = 0.6; x.rb.side = [2, 12]; o = ctx.simpRcRun('beams', x);
+  check('7b ปลอกคู่ช่วงหัวเสา: ปลาย 2 ชุด กลาง 1 ชุด · เหล็กข้างใน rebar', o.sup.input.stir.sets === 2 && o.vmid.input.stir.sets === 1 && o.rebar.double_end === 0.6 && o.rebar.side[0] === 2);
+  const rep = ctx.simpRcReport('beams', x, o);
+  check('7b รูปตัดตามยาว: เสริมบน L/3 = 1.33 · ปลอกช่วงกลาง · ข้าง', /L\/3 = 1.33/.test(rep) && /@0.3/.test(rep) && /ข้าง 2-DB12/.test(rep) && /rc-side/.test(rep), rep.length);
+  x.rb.dbl = 'all'; o = ctx.simpRcRun('beams', x);
+  check('7b ปลอกคู่ทั้งตัว: หน้าตัดมีปลอก 2 วง', (ctx.simpRcReport('beams', x, o).match(/class="rc-tie/g) || []).length >= 4);
+  D2.rc.beams.push(x); run(`renderSimple(__box)`);
+  check('7b หน้าจอ: แถวเลือกเหล็กคาน', /data-rcp="beams:B9"/.test(ctx.__box.innerHTML) && /data-rbf="et:0"/.test(ctx.__box.innerHTML));
+  D2.rc.beams.pop();
+}
 console.log(`simple: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);
