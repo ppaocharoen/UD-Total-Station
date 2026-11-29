@@ -213,7 +213,7 @@ function simpWindBlock(R, A) {
     : `<span class="warnline">${esc(W.error || '')}</span>`;
   return `<h4 class="simp-grp">ลม — มยผ.1311 ${W.fig ? 'รูป ข.7 (หลังคาลาดชันด้านเดียว)' : 'ภาคผนวก ค (ตารางสำเร็จรูป อาคารเตี้ย)'}</h4>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
-      <label><span class="hl">ความเร็วลมอ้างอิง V50${hb('wV50')}</span>${sel('V', [[25, 'กลุ่ม 1 · 25 ม./วินาที (อุดรธานี)'], [27, 'กลุ่ม 2 · 27 ม./วินาที'], [29, 'กลุ่ม 3 · 29 ม./วินาที'], [30, 'กลุ่ม 4 · 30 ม./วินาที']])}</label>
+      <label><span class="hl">ความเร็วลมอ้างอิง V50${hb('wV50')}</span>${sel('V', [[25, 'กลุ่ม 1 · 25 ม./วินาที (อุดรธานี) · 4A/4B ไม่ใช้ TF'], [27, 'กลุ่ม 2 · 27 ม./วินาที · 4B ใช้ TF 1.08'], [29, 'กลุ่ม 3 · 29 ม./วินาที'], [30, 'กลุ่ม 4A ใช้ TF 1.2 · 30 ม./วินาที']])}</label>
       <label><span class="hl">สภาพภูมิประเทศ${hb('wTerrain')}</span>${sel('terrain', [['A', 'A — พื้นที่โล่ง'], ['B', 'B — ชานเมือง/มีสิ่งกีดขวาง']])}</label>
       <label><span class="hl">ความสำคัญของอาคาร (Iw)${hb('wImp')}</span>${sel('imp', Object.entries(Wind1311.IMP).map(([k, v]) => [k, `${v[0]} (Iw ${v[1]})`]))}</label>
       <label><span class="hl">แรงดันภายใน${hb('wCpi')}</span>${sel('cpi', [1, 2, 3].map(c => [c, Wind1311.CPI_TH[c]]))}</label>
@@ -224,6 +224,7 @@ function simpWindBlock(R, A) {
       <label>Wd ลมกด แป (กก./ตร.ม.)${auto('WdP', W.ok && W.purlin.Wd)}</label>
       <label>Wu ลมยก แป (กก./ตร.ม.)${auto('WuP', W.ok && W.purlin.Wu)}</label>
     </div>
+    ${+w.V <= 25 && w.terrain === 'B' ? '<p class="warnline">มยผ.1311 ข้อ 2.4.1 ข้อยกเว้น: อาคารสูงไม่เกิน 80 ม. ที่ V ≤ 25 ม./วินาที ให้ใช้ภูมิประเทศแบบ A เท่านั้น</p>' : ''}
     <p class="hint">${info}<br>ช่อง Wd/Wu ว่าง = ใช้ค่าจากตาราง · พิมพ์ทับ = ใช้ค่าที่พิมพ์ (ลบออกเพื่อกลับเป็นอัตโนมัติ) · ค่าตั้งฉากหลังคา ลมยกเป็นค่าบวก</p>`;
 }
 /** รูปตัด + แปลนหลังคา (boq/simpfig.js) */
