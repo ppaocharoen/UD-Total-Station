@@ -39,7 +39,7 @@ def open_page(br, w=1440, h=900, auth=True):
     def local(route):
         rel = route.request.url.split('http://ts.test/', 1)[1].split('?')[0]
         if rel.endswith('lib/auth.js'):
-            return route.fulfill(status=200, body=AUTH_STUB if auth else 'window.dispatchEvent(new Event("udauth-loaded"));', headers={'content-type': 'application/javascript'})
+            return route.fulfill(status=200, body=AUTH_STUB if auth else AUTH_STUB.replace("user:{uid:'t', email:'t@test'}", 'user:null').replace("access:{status:'approved', role:'admin'}", 'access:null'), headers={'content-type': 'application/javascript'})
         if rel.endswith('lib/matfs.js'): return route.fulfill(status=200, body=MATFS_STUB, headers={'content-type': 'application/javascript'})
         f = REPO / rel
         if not f.is_file(): return route.fulfill(status=404, body='')
@@ -106,6 +106,84 @@ def test_drawer(br):
     chk(pg.evaluate("!document.querySelector('#dsg-report') && getComputedStyle(document.body).overflow !== 'hidden'"), 'ปุ่มปิด → กลับหน้าตาราง เลื่อนได้')
     chk(not errs, f'ไม่มี error ในหน้า (มือถือ) {errs[:3]}')
     ctx.close()
+
+
+def test_simple(br):
+    # ไม่ล็อกอิน: ร่างอย่างเดียว
+    ctx, pg, errs = open_page(br, auth=False)
+    go_design(pg)
+    html = pg.evaluate("document.querySelector('#dsg-body').innerText")
+    chk('ร่าง' in html and pg.evaluate("!document.querySelector('#simp-create') && !!document.querySelector('#simp-in')"), 'ไม่ล็อกอิน → ร่าง มีปุ่มเข้าสู่ระบบ ไม่มีปุ่มสร้างโครงการ')
+    chk(pg.evaluate("document.querySelector('[data-dmode=model]').disabled"), 'ไม่มีโมเดล → ปุ่ม "จากโมเดล" ปิด')
+    chk(pg.evaluate("document.querySelectorAll('#dsg-body tr[data-sr]').length") == 4, 'จั่วตั้งต้น 4 ชิ้น (แป จันทัน อกไก่ อะเส)')
+    chk(not errs, f'ไม่มี error (ไม่ล็อกอิน) {errs[:3]}')
+    ctx.close()
+    # ล็อกอิน (อนุมัติ) + ที่เก็บจำลอง
+    ctx, pg, errs = open_page(br)
+    go_design(pg)
+    def setf(sel, v):
+        pg.fill(sel, str(v)); pg.dispatch_event(sel, 'change'); pg.wait_for_timeout(250)
+    chk(pg.evaluate("!!document.querySelector('#simp-create')"), 'ล็อกอิน → มีปุ่มสร้างโครงการออกแบบ')
+    setf('.simp-roof [data-rf=Wd]', 10); setf('.simp-roof [data-rf=Wu]', 50)
+    pg.select_option('.simp-roof select[data-rf=shape]', 'hip'); pg.dispatch_event('.simp-roof select[data-rf=shape]', 'change'); pg.wait_for_timeout(400)
+    names = pg.evaluate("[...document.querySelectorAll('#dsg-body tr[data-sr]')].map(t => t.dataset.sr)")
+    chk('R1:hip' in names and 'R1:ridge' in names, f'ปั้นหยา → มีตะเฆ่สัน {names}')
+    setf('.simp-roof [data-rf=rise]', 1.5)
+    deg = pg.evaluate("+document.querySelector('.simp-roof [data-rf=deg]').value")
+    chk(abs(deg - 20.556) < 0.01, f'กรอกความสูง 1.5 ม. → มุม {deg}')
+    pg.click('#dsg-body tr[data-sr="R1:rafter"] td.c-name'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("!!document.querySelector('#dsg-report .dsg-rep') && /จันทัน/.test(document.querySelector('#dsg-report').innerText)"), 'แตะจันทัน → แผงรายการคำนวณ')
+    pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("document.querySelector('#dsg-body tr.row.sel').dataset.sr") == 'R1:hip', 'ลูกศรขวา → ตะเฆ่สัน')
+    pg.fill('#dsg-report [data-sq=D]', '80'); pg.dispatch_event('#dsg-report [data-sq=D]', 'change'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("/กรอกเอง/.test(document.querySelector('#dsg-report').innerText) && document.querySelector('#dsg-report [data-sq=D]').value === '80'"), 'แก้แรง D ของตะเฆ่ในแผง → ใช้ค่ากรอก แผงยังเปิด')
+    pg.screenshot(path=str(SHOTS / 'simple_wide.png'))
+    b = pg.query_selector('#dsg-body [data-suse]')
+    if b:
+        want = b.get_attribute('data-sec'); key = b.get_attribute('data-suse').split(':')[1]; b.click(); pg.wait_for_timeout(400)
+        chk(pg.evaluate(f"document.querySelector('#dsg-body [data-rm={key}][data-rk=sec]').value") == want, f'ปุ่ม "ใช้" หน้าตัดเสนอ → {key} = {want}')
+    # สร้างโครงการ → บันทึกคลาวด์
+    pg.fill('#simp-newname', 'ทดสอบหลังคา'); pg.click('#simp-create'); pg.wait_for_timeout(600)
+    mem = pg.evaluate("Object.values((window.__mem.designs) || {}).map(v => JSON.parse(v.json))")
+    chk(len(mem) == 1 and mem[0]['name'] == 'ทดสอบหลังคา' and mem[0]['roofs'][0]['shape'] == 'hip' and mem[0]['roofs'][0]['m']['hip']['q']['D'] == 80, 'สร้างโครงการ → บันทึกร่างทั้งหมดขึ้นคลาวด์')
+    setf('.simp-roof [data-rf=Lr]', 30)
+    chk('รอบันทึก' in pg.evaluate("document.querySelector('#simp-status').textContent"), 'แก้แล้วขึ้น "รอบันทึก"')
+    pg.wait_for_timeout(1700)
+    mem = pg.evaluate("Object.values(window.__mem.designs).map(v => JSON.parse(v.json))")
+    chk(mem[0]['roofs'][0]['Lr'] == 30 and 'บันทึกขึ้นคลาวด์แล้ว' in pg.evaluate("document.querySelector('#simp-status').textContent"), 'บันทึกเองหลังหยุดแก้ 1.2 วิ')
+    pg.select_option('#simp-pick', ''); pg.wait_for_timeout(500)
+    chk(pg.evaluate("+document.querySelector('.simp-roof [data-rf=Lr]').value") == 50 and pg.evaluate("!!document.querySelector('#simp-create')"), 'เลือก "ร่าง" → ร่างใหม่ค่าตั้งต้น')
+    pid = pg.evaluate("Object.keys(window.__mem.designs)[0]")
+    pg.select_option('#simp-pick', pid); pg.wait_for_timeout(500)
+    chk(pg.evaluate("+document.querySelector('.simp-roof [data-rf=Lr]').value") == 30 and pg.evaluate("document.querySelector('#simp-name').value") == 'ทดสอบหลังคา', 'เปิดโครงการกลับมาได้ค่าที่บันทึก')
+    pg.click('#simp-addroof'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("document.querySelectorAll('.simp-roof').length") == 2, 'เพิ่มชุดหลังคาที่ 2')
+    pg.click('#simp-del'); pg.wait_for_timeout(200); pg.click('#simp-del2'); pg.wait_for_timeout(500)
+    chk(pg.evaluate("Object.keys(window.__mem.designs).length") == 0 and pg.evaluate("!!document.querySelector('#simp-create')"), 'ลบโครงการ (ยืนยัน 2 ขั้น) → กลับเป็นร่าง')
+    # พิมพ์ทั้งหมด
+    pg.evaluate("window.print = () => { window.__printed = document.querySelectorAll('#dsg-printout .dsg-rep').length }")
+    pg.click('#simp-print'); pg.wait_for_timeout(600)
+    chk((pg.evaluate("window.__printed") or 0) >= 5, f'พิมพ์ทั้งหมด = ปก + ทุกชิ้น ({pg.evaluate("window.__printed")} หน้า)')
+    # มีโมเดล → สลับโหมด
+    model = (REPO / 'examples/t12/t12.bm.json').read_text(encoding='utf-8')
+    pg.evaluate('([m, n]) => loadModel(m, n)', [model, 't12.bm.json']); pg.wait_for_timeout(400)
+    go_design(pg)
+    chk(pg.evaluate("!!document.querySelector('#dsg-body tr[data-bm]')"), 'เปิดโมเดล → โหมดจากโมเดล')
+    pg.click('[data-dmode=simple]'); pg.wait_for_timeout(400)
+    chk(pg.evaluate("!!document.querySelector('.simp-roof') && !document.querySelector('#dsg-body tr[data-bm]')"), 'สลับเป็นอย่างง่ายได้ทั้งที่มีโมเดล')
+    pg.click('[data-dmode=model]'); pg.wait_for_timeout(400)
+    chk(not errs, f'ไม่มี error (ล็อกอิน) {errs[:3]}')
+    ctx.close()
+    ctx, pg, errs = open_page(br, 390, 844); go_design(pg)
+    pg.evaluate("document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-design')); renderDesign()")
+    pg.evaluate("document.querySelector('#dsg-body tr[data-sr] td.c-name').click()"); pg.wait_for_timeout(400)
+    pg.screenshot(path=str(SHOTS / 'simple_mobile.png'))
+    chk(pg.evaluate("document.querySelector('#dsg-report').getBoundingClientRect().width") >= 389, 'มือถือ → รายการคำนวณเต็มจอ')
+    chk(not errs, f'ไม่มี error (มือถือ) {errs[:3]}')
+    ctx.close()
+
+
+EXTRA_TESTS = {'simple': test_simple}
 
 
 def main():

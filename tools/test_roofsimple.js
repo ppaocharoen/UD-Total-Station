@@ -95,6 +95,19 @@ const E = ASD.material('Fe-24').E;
   check('เสนอหน้าตัดจันทัน ผ่านจริง', sg && R.rafter(Object.assign({}, p, { sec: sg.name })).ok, sg);
   check('หน้าตัดอ่านไม่ได้ → ไม่ผ่านพร้อมเตือน', (x => !x.ok && x.warn.length)(R.rafter(Object.assign({}, p, { sec: 'XYZ' }))));
 }
+{ // ก้อน 5: เพิง (คานรับปลายบนข้างเดียว) · ตะเฆ่ปั้นหยา · รูปทรง
+  const p = { sec: 'C125x50x20x2.3', mat: 'Fe-24', H: 1.5, L3: 1, L4: 5, D: 1, s: 1, DL: 5, Lr: 50, Wd: 10, Wu: 40, wp: 4.06 };
+  const r = R.rafter(p), qH = R.loadFromRafter(r, 'high'), qR = R.loadFromRafter(r, 'ridge');
+  check('เพิง: คานบน = ปลายบน 1 ข้าง / D', near(qH.D, r.R.D.top, 1e-3) && near(qH.Lr * 2, qR.Lr, 1e-3));
+  const qh = R.hipLoad(r);
+  check('ตะเฆ่ปั้นหยา q = 2R/(D√2)', near(qh.D, 2 * r.R.D.top / Math.SQRT2, 1e-3) && qh.Wu < 0);
+  const g = R.geom({ shape: 'hip', L4: 4, L3: 1, deg: 20, D: 1.2 });
+  check('รูปทรง: H = (L4+L3)·tanθ · rise = L4·tanθ', near(g.H, 5 * Math.tan(20 * Math.PI / 180), 1e-3) && near(g.rise, 4 * Math.tan(20 * Math.PI / 180), 1e-3));
+  check('รูปทรง: ตะเฆ่ราบ = จันทัน×√2 · มุมตะเฆ่น้อยกว่า', near(g.hip.L2 + g.hip.L3, 5 * Math.SQRT2, 1e-3) && g.hip.th < 20 && near(Math.tan(g.hip.th * Math.PI / 180), Math.tan(20 * Math.PI / 180) / Math.SQRT2, 1e-3));
+  check('รูปทรง: Lb ตะเฆ่ = D√2/cosθh', near(g.hip.Lb, 1.2 * Math.SQRT2 / Math.cos(g.hip.th * Math.PI / 180), 1e-3));
+  const gs = R.geom({ shape: 'shed', L4: 6, L3: 0.8, deg: 10 });
+  check('เพิง: ไม่มีตะเฆ่ · rafter() ใช้รูปเดียวกันได้', !gs.hip && near(R.rafter(Object.assign({}, p, { H: gs.H, L4: 6, L3: 0.8 })).th, 10, 1e-6));
+}
 check('NOTES ครบ ≥ 8 ข้อ', R.NOTES.length >= 8);
 console.log(`ตาม Excel ${nX} ค่า (${cases.purlin.length + cases.rafter.length + cases.hip.length + cases.valley.length + cases.ridge.length + cases.pole.length} กรณี) · รวม PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

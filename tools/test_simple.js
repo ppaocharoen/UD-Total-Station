@@ -1,0 +1,85 @@
+// M6 ก้อน 5: หน้าออกแบบอย่างง่าย (boq/simple.js) — โหลดใน vm (ไม่มี DOM) แล้วเรียกฟังก์ชันคำนวณ/รายการคำนวณตรง
+const vm = require('vm'), fs = require('fs'), path = require('path'), R0 = path.join(__dirname, '..') + '/';
+let pass = 0, fail = 0;
+const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('FAIL', name, msg === undefined ? '' : JSON.stringify(msg)); } };
+const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
+const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN };
+ctx.self = ctx; vm.createContext(ctx);
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/roofsimple.js'])
+  vm.runInContext(fs.readFileSync(R0 + f, 'utf8'), ctx, { filename: f });
+vm.runInContext(`var S = { model: null, boq: {} }, __box = { innerHTML: '' }, __out = { innerHTML: '' };
+  function $(q){ return q === '#dsg-printout' ? __out : null } function $$(){return []} function esc(s){return String(s ?? '')} function toast(){} function autosave(){}
+  var document = { body: { classList: { add(){}, remove(){}, toggle(){} } }, getElementById(){ return null } }; function setTimeout(){} function clearTimeout(){} var window = { addEventListener(){} };`, ctx);
+vm.runInContext(fs.readFileSync(R0 + 'boq/design.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'design.js' });
+vm.runInContext(fs.readFileSync(R0 + 'boq/simple.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'simple.js' });
+const run = js => vm.runInContext(js, ctx);
+const RS = ctx.RoofSimple;
+
+// จั่ว (ค่าตั้งต้น)
+const R = run('simpRoofDef(1)');
+let A = ctx.simpRoofRun(R);
+check('จั่ว: ชิ้น = แป จันทัน ตะเฆ่ราง อกไก่ อะเส', JSON.stringify(A.keys) === JSON.stringify(['purlin', 'rafter', 'valley', 'ridge', 'plate']), A.keys);
+check('จั่ว: ตะเฆ่รางปิดตั้งต้น → คำนวณ 4 ชิ้น', A.n === 4 && !A.res.valley, A.n);
+const raf = A.res.rafter.o;
+check('จันทันได้น้ำหนักแปจากหน้าตัดแป', near(A.res.rafter.p.wp, ctx.SteelSec.props('C100x50x20x2.3').w));
+check('จันทัน H จากมุม', near(raf.th, 15, 1e-3));
+const qR = RS.loadFromRafter(raf, 'ridge'), qP = RS.loadFromRafter(raf, 'plate');
+check('อกไก่ q = 2R/D อัตโนมัติ', ['D', 'Lr', 'Wd', 'Wu'].every(c => near(A.res.ridge.p.q[c], qR[c])), A.res.ridge.p.q);
+check('อะเส q = R ล่าง/D', ['D', 'Lr'].every(c => near(A.res.plate.p.q[c], qP[c])));
+check('อกไก่/อะเส Lb = D', A.res.ridge.p.Lb === 1 && A.res.plate.p.Lb === 1);
+check('เตือนยังไม่ใส่ลม', A.warn.some(w => /ลม/.test(w)));
+check('ทุกชิ้นมีผล + เสนอหน้าตัด', Object.values(A.res).every(x => x.o.res && x.sug), Object.keys(A.res));
+check('แป = RoofSimple.purlin ตรง', near(A.res.purlin.o.ratio, RS.purlin(A.res.purlin.p).ratio));
+
+// ลม + แก้แรงเอง + Lb เอง
+R.Wd = 15; R.Wu = 60; R.m.ridge.q = { D: 100 }; R.m.plate.Lb = 0.5;
+A = ctx.simpRoofRun(R);
+check('ใส่ลมแล้วไม่เตือน', !A.warn.length);
+check('แก้ D อกไก่เอง → ใช้ค่ากรอก ส่วนอื่นอัตโนมัติ', A.res.ridge.p.q.D === 100 && A.res.ridge.qSrc.D === 'กรอกเอง' && A.res.ridge.qSrc.Lr === 'อัตโนมัติ' && A.res.ridge.p.q.Wu < 0);
+check('Lb อะเสกรอกเอง', A.res.plate.p.Lb === 0.5);
+check('ลมยก → จันทันมีแถวปีกล่าง', A.res.rafter.o.res.rows.some(r => r.combo === '.6D+Wu' && /ปีกล่าง/.test(r.LbHow)));
+check('8 ชุดผสม', RS.COMBOS.length === 8 && A.res.ridge.o.res.rows.length === 8);
+
+// ปั้นหยา
+R.shape = 'hip'; delete R.m.ridge.q; delete R.m.plate.Lb;
+A = ctx.simpRoofRun(R);
+check('ปั้นหยา: มีตะเฆ่สัน', A.keys.includes('hip') && A.res.hip, A.keys);
+const hq = RS.hipLoad(A.res.rafter.o);
+check('ตะเฆ่ q = 2R/(D√2)', near(A.res.hip.p.q.Lr, hq.Lr) && near(hq.Lr, 2 * A.res.rafter.o.R.Lr.top / Math.SQRT2, 1e-3));
+check('ตะเฆ่ ช่วงราบ = จันทัน×√2', near(A.res.hip.p.L2 + A.res.hip.p.L3, (R.L4 + R.L3) * Math.SQRT2));
+check('ตะเฆ่ มุมน้อยกว่าจันทัน', A.res.hip.o.th < 15 && A.res.hip.o.th > 10, A.res.hip.o.th);
+
+// เพิง
+R.shape = 'shed'; R.L4 = 6;
+A = ctx.simpRoofRun(R);
+check('เพิง: ชิ้น = แป จันทัน ตะเฆ่ราง คานบน อะเส (ไม่มีอกไก่/ตะเฆ่สัน)', JSON.stringify(A.keys) === JSON.stringify(['purlin', 'rafter', 'valley', 'high', 'plate']), A.keys);
+check('คานบนเพิง q = R บน/D (ข้างเดียว)', near(A.res.high.p.q.Lr, A.res.rafter.o.R.Lr.top / R.D, 1e-3));
+check('เพิง จันทันช่วงใน 6 ม. ตามลาด', near(A.res.rafter.o.l, 6 / Math.cos(15 * Math.PI / 180), 1e-3), A.res.rafter.o.l);
+R.m.high.on = false;
+A = ctx.simpRoofRun(R);
+check('ปิดชิ้น → ไม่คำนวณ', !A.res.high && A.n === 3);
+
+// รายการคำนวณ + พิมพ์ + หน้าจอ
+run('SIMP.data = simpDef()');
+const d = run('simp()'); d.roofs[0].shape = 'hip'; d.roofs[0].Wd = 10; d.roofs[0].Wu = 50; d.roofs[0].m.valley.on = true;
+run('S.simpOut = {}; simp().roofs.forEach(R => { S.simpOut[R.id] = simpRoofRun(R); })');
+const A2 = ctx.S.simpOut.R1;
+for (const k of A2.keys) {
+  const h = ctx.simpMemReport(d.roofs[0], k, A2.res[k]);
+  check(`รายการคำนวณ ${k}`, /dsg-rep/.test(h) && /ชุดผสม/.test(h) && /การโก่งตัว/.test(h) && /สรุป/.test(h), k);
+}
+check('รายการคำนวณแป มี sag rod', /Sag rod/.test(ctx.simpMemReport(d.roofs[0], 'purlin', A2.res.purlin)));
+check('รายการคำนวณตะเฆ่ มีช่องแก้แรง', /data-sq="D"/.test(ctx.simpMemReport(d.roofs[0], 'hip', A2.res.hip)) && !/data-sq/.test(ctx.simpMemReport(d.roofs[0], 'hip', A2.res.hip, true)));
+check('หน้าปก มีสมมติฐาน', /สมมติฐาน/.test(run('simpCover()')));
+run('renderSimple(__box)');
+const html = ctx.__box.innerHTML;
+check('หน้าจอ: แถบโหมด + โครงการ (ร่าง) + การ์ดหลังคา', /data-dmode="simple"/.test(html) && /ร่าง/.test(html) && /simp-roof/.test(html) && /ตะเฆ่สัน/.test(html));
+check('หน้าจอ: ไม่มีโมเดล → ปุ่มจากโมเดลปิด', /data-dmode="model"[^>]*disabled/.test(html));
+run(`SIMP.sel = 'sr:R1:rafter'; renderSimple(__box)`);
+check('เลือกแถว → แผงรายการคำนวณ', /id="dsg-report"/.test(ctx.__box.innerHTML) && /จันทัน/.test(ctx.__box.innerHTML));
+run('simpPrint()');
+check('พิมพ์ชิ้นที่เลือก', (ctx.__out.innerHTML.match(/dsg-rep/g) || []).length === 1);
+run(`SIMP.sel = ''; simpPrint()`);
+check('พิมพ์ทั้งหมด = ปก + ทุกชิ้น', (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length === 1 + Object.keys(A2.res).length, (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length);
+console.log(`simple: PASS ${pass} · FAIL ${fail}`);
+process.exit(fail ? 1 : 0);

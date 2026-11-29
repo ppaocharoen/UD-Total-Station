@@ -99,6 +99,7 @@ const rbText = (rb, fy) => {
 // ------------------------------------------------------------------ หน้าจอ
 function renderDesign() {
   const box = $('#dsg-body'); if (!box) return;
+  if (typeof renderSimple === 'function' && (!S.model || S.dmode === 'simple')) { renderSimple(box); return; }   // M6 ก้อน 5: โหมดอย่างง่าย (boq/simple.js)
   if (!S.model) { box.innerHTML = '<div class="card hint">เปิดโมเดลก่อน</div>'; return; }
   const D = dsg(), c = D.crit, beams = dsgBeamList(), fcp = beams[0] ? beams[0].fcp : dsgFcp(''), cr = dsgCrit(fcp);
   S.dsgOut = {};
@@ -118,7 +119,7 @@ function renderDesign() {
   const opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const done = beams.filter(b => S.dsgOut[b.id]), pass = done.filter(b => S.dsgOut[b.id].ok).length;
   const dScroll = ($('#dsg-report') || {}).scrollTop || 0;
-  box.innerHTML = `
+  box.innerHTML = `${typeof dsgModeBar === 'function' ? dsgModeBar() : ''}
   <div class="card"><h2>เกณฑ์ออกแบบ (WSD)</h2>
     <div class="form-grid dsg-crit">
       <label>f'c คอนกรีต ทรงกระบอก (จากวัสดุในโมเดล · ค่าลูกบาศก์แปลงตามบัญชีคอนกรีตผสมเสร็จ เช่น 240 → 210)<input value="${fcp} ksc" disabled></label>
@@ -181,6 +182,7 @@ function renderDesign() {
     : D.sel && D.sel.startsWith('slab:') && S.dsgSlab[D.sel.slice(5)] && S.dsgSlab[D.sel.slice(5)].r ? slabReport(slabs.find(x => x.id === D.sel.slice(5)), S.dsgSlab[D.sel.slice(5)])
     : D.sel && S.dsgOut[D.sel] ? beamReport(beams.find(b => b.id === D.sel), S.dsgOut[D.sel]) : '<div class="card hint">แตะแถวคาน พื้น เสา ฐานราก หรือชิ้นเหล็กเพื่อดูรายการคำนวณ</div>')}`;
   bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains);
+  if (typeof bindModeBar === 'function') bindModeBar();
   dsgDrawerBind(dScroll);
 }
 function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
