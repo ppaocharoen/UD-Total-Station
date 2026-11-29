@@ -1,6 +1,6 @@
 {
  "model": "t12.bm.json",
- "model_hash": "9e22ce850c5c9911",
+ "model_hash": "e4b3ba350c0d3520",
  "quantities": {
   "excav": {
    "group_code": "1.1.2",
@@ -3208,8 +3208,5 @@
    "note": "28 พ.ย. 2569 Earth รับรอง (v7.20: M5 กฎหมาย clash + เหล็กรูปพรรณปัดท่อนเต็ม)"
   }
  ],
- "certified": {
-  "by": "Earth",
-  "note": "28 พ.ย. 2569 Earth รับรอง (v7.20: M5 กฎหมาย clash + เหล็กรูปพรรณปัดท่อนเต็ม)"
- }
+ "certified": null
 }
