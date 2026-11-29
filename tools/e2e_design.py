@@ -62,6 +62,10 @@ def go_design(pg):
     pg.wait_for_timeout(300)
 
 
+def tab(pg, k):
+    pg.click(f'[data-dtab={k}]'); pg.wait_for_timeout(300)
+
+
 def test_drawer(br):
     model = (REPO / 'examples/t12/t12.bm.json').read_text(encoding='utf-8')
     ctx, pg, errs = open_page(br)
@@ -85,9 +89,21 @@ def test_drawer(br):
     pg.click('#dsg-report [data-dnav="-1"]'); pg.wait_for_timeout(300)
     chk(pg.evaluate("document.querySelector('#dsg-body tr.row.sel').dataset.bm") == sel0, 'ปุ่ม ◀ กลับชิ้นเดิม')
     # แก้ค่าในการ์ดเหล็ก (อยู่ในแผง) แล้วแผงยังอยู่
+    chk(pg.evaluate("!document.querySelector('#dsg-body tr[data-sm]') && !!document.querySelector('[data-dtab=rc].on')"), 'แท็บ คสล. (ตั้งต้น) ไม่มีชิ้นเหล็ก')
+    tab(pg, 'steel')
+    chk(pg.evaluate("!document.querySelector('#dsg-report') && !document.querySelector('#dsg-body tr[data-bm]') && !!document.querySelector('#dsg-body tr[data-sm]') && !!document.querySelector('[data-dc=plateFy]') && !document.querySelector('[data-dc=colCov]')"), 'สลับแท็บเหล็ก → ปิดแผงคาน · มีชิ้นเหล็ก+Fy เพลท ไม่มีเกณฑ์ คสล.')
+    pg.screenshot(path=str(SHOTS / 'tab_steel.png'))
     pg.click('#dsg-body tr[data-sm] td.c-name'); pg.wait_for_timeout(500)
     chk(pg.evaluate("!!document.querySelector('#dsg-report .stl-ov')"), 'แตะชิ้นเหล็ก → แผงแสดงรายการคำนวณเหล็ก')
     pg.screenshot(path=str(SHOTS / 'drawer_wide.png'))
+    pg.evaluate("window.print = () => { window.__pr = [...document.querySelectorAll('#dsg-printout .dsg-rep')].map(e => e.innerText.slice(0, 40)) }")
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.click('#dsg-print'); pg.wait_for_timeout(600)
+    pr = pg.evaluate("window.__pr") or []
+    chk(pr and not any('Beams' in x or 'คาน คสล' in x for x in pr), f'พิมพ์แท็บเหล็ก → ไม่มีคาน คสล. ({len(pr)} หน้า)')
+    pg.click('#dsg-print-all'); pg.wait_for_timeout(600)
+    chk(len(pg.evaluate("window.__pr") or []) > len(pr), 'พิมพ์ทั้งหมด > พิมพ์แท็บเหล็ก')
+    tab(pg, 'rc')
     # ก้อน 7a-3: เสาจากโมเดล → แผนภูมิ P–M พลอตทุกชุดผสม
     if pg.evaluate("!!document.querySelector('#dsg-body tr[data-cl]')"):
         pg.evaluate("document.querySelector('#dsg-body tr[data-cl] td.c-name').click()"); pg.wait_for_timeout(400)
@@ -123,7 +139,7 @@ def test_drawer(br):
 def test_simple(br):
     # ไม่ล็อกอิน: ร่างอย่างเดียว
     ctx, pg, errs = open_page(br, auth=False)
-    go_design(pg)
+    go_design(pg); tab(pg, 'steel')
     html = pg.evaluate("document.querySelector('#dsg-body').innerText")
     chk('ร่าง' in html and pg.evaluate("!document.querySelector('#simp-create') && !!document.querySelector('#simp-in')"), 'ไม่ล็อกอิน → ร่าง มีปุ่มเข้าสู่ระบบ ไม่มีปุ่มสร้างโครงการ')
     chk(pg.evaluate("document.querySelector('[data-dmode=model]').disabled"), 'ไม่มีโมเดล → ปุ่ม "จากโมเดล" ปิด')
@@ -139,6 +155,8 @@ def test_simple(br):
     # ล็อกอิน (อนุมัติ) + ที่เก็บจำลอง
     ctx, pg, errs = open_page(br)
     go_design(pg)
+    tab(pg, 'steel'); pg.reload(); pg.wait_for_timeout(800); go_design(pg)
+    chk(pg.evaluate("!!document.querySelector('[data-dtab=steel].on')"), 'โหลดหน้าใหม่ → จำแท็บที่เปิดล่าสุด (เหล็ก)')
     def setf(sel, v):
         pg.fill(sel, str(v)); pg.dispatch_event(sel, 'change'); pg.wait_for_timeout(250)
     chk(pg.evaluate("!!document.querySelector('#simp-create')"), 'ล็อกอิน → มีปุ่มสร้างโครงการออกแบบ')
@@ -214,15 +232,15 @@ def test_simple(br):
     # มีโมเดล → สลับโหมด
     model = (REPO / 'examples/t12/t12.bm.json').read_text(encoding='utf-8')
     pg.evaluate('([m, n]) => loadModel(m, n)', [model, 't12.bm.json']); pg.wait_for_timeout(400)
-    go_design(pg)
+    go_design(pg); tab(pg, 'rc')
     chk(pg.evaluate("!!document.querySelector('#dsg-body tr[data-bm]')"), 'เปิดโมเดล → โหมดจากโมเดล')
-    pg.click('[data-dmode=simple]'); pg.wait_for_timeout(400)
+    pg.click('[data-dmode=simple]'); pg.wait_for_timeout(400); tab(pg, 'steel')
     chk(pg.evaluate("!!document.querySelector('.simp-roof') && !document.querySelector('#dsg-body tr[data-bm]')"), 'สลับเป็นอย่างง่ายได้ทั้งที่มีโมเดล')
     pg.click('[data-dmode=model]'); pg.wait_for_timeout(400)
     chk(not errs, f'ไม่มี error (ล็อกอิน) {errs[:3]}')
     ctx.close()
     ctx, pg, errs = open_page(br, 390, 844); go_design(pg)
-    pg.evaluate("document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-design')); renderDesign()")
+    pg.evaluate("document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-design')); S.dtab = 'steel'; renderDesign()")
     pg.evaluate("document.querySelector('#dsg-body tr[data-sr] td.c-name').click()"); pg.wait_for_timeout(400)
     pg.screenshot(path=str(SHOTS / 'simple_mobile.png'))
     chk(pg.evaluate("document.querySelector('#dsg-report').getBoundingClientRect().width") >= 389, 'มือถือ → รายการคำนวณเต็มจอ')
@@ -298,7 +316,7 @@ EXTRA_TESTS = {'simple': test_simple, 'rc': test_rc, 'help': lambda br: test_hel
 def test_help(br):
     """ปุ่มคำอธิบาย ⓘ (help.js): จอกว้าง = แผงใกล้ปุ่ม · มือถือ = เต็มจอ · Esc/✕ ปิด · ทุกข้อมีที่มา"""
     ctx, pg, errs = open_page(br, auth=False)
-    go_design(pg)
+    go_design(pg); tab(pg, 'steel')
     n = pg.evaluate("document.querySelectorAll('#dsg-body [data-help]').length")
     chk(n >= 15, f'หน้าอย่างง่ายมีปุ่ม ⓘ ({n})')
     pg.click('.simp-roof [data-help=wZone]'); pg.wait_for_timeout(200)
@@ -314,7 +332,7 @@ def test_help(br):
     chk(not errs, f'ไม่มี error (ⓘ) {errs[:3]}')
     ctx.close()
     ctx, pg, errs = open_page(br, 390, 844, auth=False)
-    go_design(pg)
+    go_design(pg); tab(pg, 'steel')
     pg.evaluate("document.querySelector('.simp-roof [data-help=wCpi]').click()"); pg.wait_for_timeout(200)
     st = pg.evaluate("(() => { const r = document.querySelector('#hp-pop').getBoundingClientRect(); return [r.left, r.top, r.width]; })()")
     chk(st[0] == 0 and st[1] == 0 and st[2] >= 389, f'มือถือ ⓘ → เต็มจอ {st}')

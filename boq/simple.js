@@ -149,13 +149,29 @@ function simpStatus() {
 
 // ------------------------------------------------------------------ หน้าจอ
 const simpMode = () => !S.model || S.dmode === 'simple';
-function dsgModeBar() {
-  const sm = simpMode();
-  return `<div class="card dsg-modebar"><div class="seg"><button class="btn small ${sm ? '' : 'on'}" data-dmode="model" ${S.model ? '' : 'disabled title="เปิดโมเดลก่อน"'}>จากโมเดล${S.model ? '' : ' (ยังไม่เปิดโมเดล)'}</button><button class="btn small ${sm ? 'on' : ''}" data-dmode="simple">อย่างง่าย (ไม่ต้องมีโมเดล)</button></div></div>`;
+function dsgModeBar(badge) {
+  const sm = simpMode(), t = dsgTab(), b = badge || {};
+  const tb = (k, label) => `<button class="btn small ${t === k ? 'on' : ''}" data-dtab="${k}">${label}${b[k] && b[k].n ? ` <span class="pill ${b[k].fail ? 'err' : 'ok'}">${b[k].fail ? 'ไม่ผ่าน ' + b[k].fail : b[k].n}</span>` : ''}</button>`;
+  return `<div class="card dsg-modebar"><div class="seg"><button class="btn small ${sm ? '' : 'on'}" data-dmode="model" ${S.model ? '' : 'disabled title="เปิดโมเดลก่อน"'}>จากโมเดล${S.model ? '' : ' (ยังไม่เปิดโมเดล)'}</button><button class="btn small ${sm ? 'on' : ''}" data-dmode="simple">อย่างง่าย (ไม่ต้องมีโมเดล)</button></div>
+    <div class="seg dsg-tabs">${tb('steel', 'โครงสร้างเหล็ก')}${tb('rc', 'คสล.')}</div></div>`;
+}
+/** แท็บย่อยในหน้าออกแบบ (Earth 29 พ.ย. 2569): steel = หลังคา ชิ้นเหล็กจาก SAP เพลท (ต่อไป เสา/คานเหล็ก รอยต่อ) · rc = คาน พื้น เสา ฐาน บันได ฐานเข็ม กำแพงกันดิน */
+function dsgTab() {
+  if (!S.dtab) { let v = ''; try { v = localStorage.getItem('ud-dtab') || ''; } catch (e) { /* ไม่มี storage */ } S.dtab = v === 'steel' ? 'steel' : 'rc'; }
+  return S.dtab;
+}
+/** sel ของรายการคำนวณเป็นของแท็บไหน (โหมดโมเดล: stl: pl: = เหล็ก · โหมดง่าย: rc: = คสล. ที่เหลือ = หลังคา) */
+function dsgSelTab(sel, simple) {
+  if (!sel) return '';
+  if (simple) return sel.startsWith('rc:') ? 'rc' : 'steel';
+  return /^(stl|pl):/.test(sel) ? 'steel' : 'rc';
 }
 function bindModeBar() {
   $$('#dsg-body [data-dmode]').forEach(b => b.onclick = () => { S.dmode = b.dataset.dmode; renderDesign(); });
+  $$('#dsg-body [data-dtab]').forEach(b => b.onclick = () => { S.dtab = b.dataset.dtab; try { localStorage.setItem('ud-dtab', S.dtab); } catch (e) { /* ไม่มี storage */ } renderDesign(); });
 }
+/** ปุ่มพิมพ์: แท็บนี้ / ทั้งหมด (เลือกแถวไว้ = พิมพ์ชิ้นนั้น) */
+const dsgPrintBtns = id => `<button class="btn" id="${id}">พิมพ์รายการคำนวณ (แท็บนี้)</button><button class="btn" id="${id}-all">พิมพ์ทั้งหมด (เหล็ก + คสล.)</button>`;
 // ------------------------------------------------------------------ ช่องเลือกหน้าตัด 2 ขั้น (ตระกูล → ขนาด) — Earth 29 พ.ย. 2569
 /** ตระกูลที่เหมาะกับแต่ละชิ้น (แสดงก่อน) — ตระกูลอื่นยังเลือกได้ในกลุ่ม "อื่น ๆ" */
 const SR_FAMS = { purlin: ['CL', 'BOX', 'C2'], rafter: ['CL', 'C2', 'BOX', 'CH'], hip: ['CL', 'C2', 'BOX', 'CH'], valley: ['CL', 'C2', 'BOX', 'CH'],
@@ -296,14 +312,19 @@ function renderSimple(box) {
   S.simpOut = {};
   d.roofs.forEach(R => { S.simpOut[R.id] = simpRoofRun(R); });
   const rcHtml = simpRcRender();
+  const tab = dsgTab();
+  if (SIMP.sel && dsgSelTab(SIMP.sel, true) !== tab) SIMP.sel = '';   // สลับแท็บ → ปิดรายการคำนวณของอีกแท็บ
   let rep = '';
   if ((SIMP.sel || '').startsWith('rc:')) { const [, k, id] = SIMP.sel.split(':'), x = (d.rc[k] || []).find(y => y.id === id); if (x) rep = simpRcReport(k, x, S.simpRc[k][id]); }
   else { const [rid, mk] = (SIMP.sel || '').replace(/^sr:/, '').split(':'), R0 = d.roofs.find(R => R.id === rid), x0 = R0 && S.simpOut[rid].res[mk]; if (x0) rep = simpMemReport(R0, mk, x0); }
-  box.innerHTML = dsgModeBar() + simpProjBar()
-    + d.roofs.map(R => simpRoofCard(R, S.simpOut[R.id])).join('')
-    + `<div class="card dsg-actions"><div class="btn-row"><button class="btn" id="simp-addroof">+ เพิ่มชุดหลังคาเหล็ก</button><button class="btn" id="simp-print">พิมพ์รายการคำนวณ</button></div>
-      <p class="hint">แตะแถวเพื่อดูรายการคำนวณในแผงด้านขวา · พิมพ์: เลือกแถวไว้ = พิมพ์ชิ้นนั้น · ไม่เลือก = ข้อมูลหลังคาและตารางสรุป + รายการคำนวณทุกชิ้น (หลังคาและ คสล.)</p></div>`
-    + rcHtml + dsgDrawer(rep);
+  const rcN = Object.keys(RC_TH).reduce((a, k) => { Object.values(S.simpRc[k] || {}).forEach(o => { if (o && o.r) { a.n++; if (!o.ok) a.fail++; } }); return a; }, { n: 0, fail: 0 });
+  const stN = d.roofs.reduce((a, R) => { const A = S.simpOut[R.id] || {}; a.n += A.n || 0; a.fail += (A.n || 0) - (A.nOk || 0); return a; }, { n: 0, fail: 0 });
+  const steelHtml = d.roofs.map(R => simpRoofCard(R, S.simpOut[R.id])).join('')
+    + `<div class="card dsg-actions"><div class="btn-row"><button class="btn" id="simp-addroof">+ เพิ่มชุดหลังคาเหล็ก</button>${dsgPrintBtns('simp-print')}</div>
+      <p class="hint">แตะแถวเพื่อดูรายการคำนวณในแผงด้านขวา · พิมพ์: เลือกแถวไว้ = พิมพ์ชิ้นนั้น · ไม่เลือก = ข้อมูลหลังคาและตารางสรุป + รายการคำนวณทุกชิ้นของแท็บ (หรือทั้งหมด)</p></div>`;
+  const rcTail = `<div class="card dsg-actions"><div class="btn-row">${dsgPrintBtns('simp-print')}</div><p class="hint">พิมพ์: เลือกแถวไว้ = พิมพ์ชิ้นนั้น · ไม่เลือก = ทุกชิ้นของแท็บ (หรือทั้งหมด)</p></div>`;
+  box.innerHTML = dsgModeBar({ steel: stN, rc: rcN }) + simpProjBar()
+    + (tab === 'steel' ? steelHtml : rcHtml + rcTail) + dsgDrawer(rep);
   simpBind();
   simpStatus();
   dsgDrawerBind(dScroll, () => { SIMP.sel = ''; renderDesign(); });
@@ -366,7 +387,8 @@ function simpBind() {
   simpRcBind(re);
   $$('#dsg-body [data-rdel]').forEach(b => b.onclick = () => { d.roofs = d.roofs.filter(R => R.id !== b.dataset.rdel); SIMP.sel = ''; re(); });
   if (g('simp-addroof')) g('simp-addroof').onclick = () => { let n = d.roofs.length + 1; while (d.roofs.some(R => R.id === 'R' + n)) n++; d.roofs.push(simpRoofDef(n)); re(); };
-  if (g('simp-print')) g('simp-print').onclick = simpPrint;
+  if (g('simp-print')) g('simp-print').onclick = () => simpPrint('tab');
+  if (g('simp-print-all')) g('simp-print-all').onclick = () => simpPrint('all');
   // แก้ค่าในรายการคำนวณ (แผงขวา): แรงที่ถ่ายมา / Lb
   $$('#dsg-report [data-sq]').forEach(el => el.onchange = () => {
     const [rid, k] = SIMP.sel.replace(/^sr:/, '').split(':'), R = d.roofs.find(x => x.id === rid), m = R.m[k], c = el.dataset.sq, n = simpNum(el.value);
@@ -470,13 +492,16 @@ function simpCover() {
   </table>`; }).join('')}
   <h4>สมมติฐาน / ต่างจากชีต RC_Design</h4><p class="d-note">${RS.NOTES.map(esc).join('<br>')}</p></div>`;
 }
-function simpPrint() {
+function simpPrint(scope) {
   const d = simp(), sel = SIMP.sel || '';
   let html = '';
   const rcAll = () => Object.keys(RC_TH).map(k => d.rc[k].map(x => simpRcReport(k, x, S.simpRc[k][x.id])).join('')).join('');
   if (sel.startsWith('rc:')) { const [, k, id] = sel.split(':'), x = (d.rc[k] || []).find(y => y.id === id); if (x) html = simpRcReport(k, x, S.simpRc[k][id]); }
   else if (sel) { const [rid, k] = sel.replace(/^sr:/, '').split(':'), R = d.roofs.find(x => x.id === rid), x = R && S.simpOut[rid] && S.simpOut[rid].res[k]; if (x) html = simpMemReport(R, k, x, true); }
-  else html = (d.roofs.length ? simpCover() : '') + d.roofs.map(R => { const A = S.simpOut[R.id]; return A.keys.filter(k => A.res[k]).map(k => simpMemReport(R, k, A.res[k], true)).join(''); }).join('') + rcAll();
+  else {
+    const st = scope === 'all' || dsgTab() === 'steel', rc = scope === 'all' || dsgTab() === 'rc';
+    html = (st ? (d.roofs.length ? simpCover() : '') + d.roofs.map(R => { const A = S.simpOut[R.id]; return A.keys.filter(k => A.res[k]).map(k => simpMemReport(R, k, A.res[k], true)).join(''); }).join('') : '') + (rc ? rcAll() : '');
+  }
   if (!html) return toast('ยังไม่มีรายการคำนวณ');
   $('#dsg-printout').innerHTML = html;
   document.body.classList.add('print-dsg');

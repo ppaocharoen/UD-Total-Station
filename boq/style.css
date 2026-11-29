@@ -510,7 +510,7 @@ html.dos .dsg-sec .pc-cap{fill:#fff;stroke:#000}html.dos .dsg-sec .pc-pile{strok
 html.dos .dsg-sec .con{fill:#fff;stroke:#000}html.dos .dsg-sec .stp{stroke:#0000a8}html.dos .dsg-sec circle{fill:#000}html.dos .dsg-sec circle.sp{fill:#a80000}
 #dsg-printout{display:none}
 /* ออกแบบอย่างง่าย (v7.30) */
-.dsg-modebar{padding:8px 12px}.dsg-modebar .seg{max-width:560px}
+.dsg-modebar{padding:8px 12px}.dsg-modebar .seg{max-width:560px}.dsg-modebar .dsg-tabs{margin-top:8px}.dsg-tabs .btn{font-weight:bold}.dsg-tabs .pill{margin-left:4px}
 .simp-roof h2 input.simp-rname{font:inherit;width:min(240px,50vw);background:transparent;border:none;border-bottom:1px dashed var(--border2);color:inherit}
 table.dsg-tab input.simp-sec{width:170px;font-size:12px}
 .simp-secpick{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:200px}.simp-secpick select{font-size:12px;max-width:100%}.simp-secpick .simp-fam{width:auto;min-width:88px}.simp-secpick .simp-size{width:auto;min-width:200px}

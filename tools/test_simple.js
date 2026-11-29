@@ -102,7 +102,7 @@ for (const k of A2.keys) {
 check('รายการคำนวณแป มี sag rod', /Sag rod/.test(ctx.simpMemReport(d.roofs[0], 'purlin', A2.res.purlin)));
 check('รายการคำนวณตะเฆ่ มีช่องแก้แรง', /data-sq="D"/.test(ctx.simpMemReport(d.roofs[0], 'hip', A2.res.hip)) && !/data-sq/.test(ctx.simpMemReport(d.roofs[0], 'hip', A2.res.hip, true)));
 check('หน้าปก มีสมมติฐาน', /สมมติฐาน/.test(run('simpCover()')));
-run('renderSimple(__box)');
+run(`S.dtab = 'steel'; renderSimple(__box)`);
 const html = ctx.__box.innerHTML;
 check('หน้าจอ: แถบโหมด + โครงการ (ร่าง) + การ์ดหลังคา', /data-dmode="simple"/.test(html) && /ร่าง/.test(html) && /simp-roof/.test(html) && /ตะเฆ่สัน/.test(html));
 check('หน้าจอ: ไม่มีโมเดล → ปุ่มจากโมเดลปิด', /data-dmode="model"[^>]*disabled/.test(html));
@@ -110,7 +110,7 @@ run(`SIMP.sel = 'sr:R1:rafter'; renderSimple(__box)`);
 check('เลือกแถว → แผงรายการคำนวณ', /id="dsg-report"/.test(ctx.__box.innerHTML) && /จันทัน/.test(ctx.__box.innerHTML));
 run('simpPrint()');
 check('พิมพ์ชิ้นที่เลือก', (ctx.__out.innerHTML.match(/dsg-rep/g) || []).length === 1);
-run(`SIMP.sel = ''; simpPrint()`);
+run(`SIMP.sel = ''; simpPrint('tab')`);
 check('พิมพ์ทั้งหมด = ปก + ทุกชิ้น', (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length === 1 + Object.keys(A2.res).length, (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length);
 // ---------- RC รายชิ้น (ก้อน 5b)
 run('SIMP.data = simpDef(); SIMP.sel = ""');
@@ -147,14 +147,21 @@ const ost = ctx.simpRcRun('stairs', { id: 'ST1', L: 3, t: 0.15, b: 0.25, h: 0.17
 check('บันได', ost.r && /Stairs Design/.test(ctx.simpRcReport('stairs', { id: 'ST1', mark: 'ST1', L: 3, t: 0.15, b: 0.25, h: 0.175 }, ost)), ost.need || ost.error);
 D2.rc.beams.push(bm); D2.rc.slabs.push(sl); D2.crit.qa = 10000;
 D2.rc.foots.push({ id: 'F1', mark: 'F1', Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2, P: 15000 });
-run('renderSimple(__box)');
+run(`S.dtab = 'rc'; renderSimple(__box)`);
 check('หน้าจอ RC: การ์ดเกณฑ์ + คาน พื้น เสา ฐาน บันได', ['เกณฑ์ออกแบบ คสล.', 'คาน คสล.', 'พื้น คสล.', 'เสา คสล.', 'ฐานแผ่', 'บันได'].every(t => ctx.__box.innerHTML.includes(t)));
 run(`SIMP.sel = 'rc:beams:B1'; renderSimple(__box)`);
 check('เลือกคาน → แผงรายการคำนวณคาน', /id="dsg-report"/.test(ctx.__box.innerHTML) && /Beams Design/.test(ctx.__box.innerHTML));
-run(`SIMP.sel = ''; simpPrint()`);
+run(`SIMP.sel = ''; simpPrint('all')`);
 const nrep = (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length;
 check('พิมพ์ทั้งหมดรวม คสล.', nrep === 1 + 4 + 3, nrep);
-D2.roofs = []; run(`renderSimple(__box); simpPrint()`);
+run(`simpPrint('tab')`);
+check('แท็บ คสล. พิมพ์เฉพาะ คสล.', (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length === 3);
+run(`S.dtab = 'steel'; renderSimple(__box)`);
+check('แท็บเหล็ก: มีหลังคา ไม่มีการ์ด คสล. · ปุ่มแท็บบอกจำนวน', /simp-roof/.test(ctx.__box.innerHTML) && !/เกณฑ์ออกแบบ คสล./.test(ctx.__box.innerHTML) && /data-dtab="rc">คสล. <span class="pill/.test(ctx.__box.innerHTML));
+run(`SIMP.sel = 'rc:beams:B1'; renderSimple(__box)`);
+check('สลับแท็บ → ปิดรายการคำนวณของอีกแท็บ', run('SIMP.sel') === '' && !/id="dsg-report"[^>]*>[\s\S]*Beams Design/.test(ctx.__box.innerHTML));
+run(`S.dtab = 'rc'`);
+D2.roofs = []; run(`renderSimple(__box); simpPrint('all')`);
 check('ไม่มีหลังคา (คสล. อย่างเดียว) ได้', (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length === 3);
 
 // ก้อน 7a: เสา — หน่วย ซม. ถูกต้อง · เลือกเหล็กเอง · ปลอกซ้อน · รูปหน้าตัด
