@@ -8,11 +8,13 @@
   const n1 = v => (+v).toFixed(1);
   const line = (x1, y1, x2, y2, c) => `<line class="${c}" x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}"/>`;
   const txt = (x, y, s, c = 'rf-t', a = 'middle', extra = '') => `<text class="${c}" x="${n1(x)}" y="${n1(y)}" text-anchor="${a}"${extra}>${s}</text>`;
-  function dim(x1, y1, x2, y2, label, off) {
+  /** เส้นบอกระยะ: ป้ายไม่ทับเส้น — แนวนอนอยู่เหนือเส้น · แนวตั้งอยู่ซ้ายเส้น (หมุน) · below = ป้ายใต้เส้นแนวนอน */
+  function dim(x1, y1, x2, y2, label, below) {
     const L = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / L, ny = (x2 - x1) / L, k = 4, v = Math.abs(x2 - x1) < 1e-6;
-    const mx = (x1 + x2) / 2 + nx * off, my = (y1 + y2) / 2 + ny * off;
-    return line(x1, y1, x2, y2, 'rf-dim') + line(x1 - nx * k, y1 - ny * k, x1 + nx * k, y1 + ny * k, 'rf-dim') + line(x2 - nx * k, y2 - ny * k, x2 + nx * k, y2 + ny * k, 'rf-dim')
-      + txt(mx, my + 4, label, 'rf-dl', 'middle', v ? ` transform="rotate(-90 ${n1(mx)} ${n1(my + 4)})"` : '');
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const t = v ? txt(mx - 5, my, label, 'rf-dl', 'middle', ` transform="rotate(-90 ${n1(mx - 5)} ${n1(my)})"`)
+      : txt(mx, below ? my + 12 : my - 4, label, 'rf-dl');
+    return line(x1, y1, x2, y2, 'rf-dim') + line(x1 - nx * k, y1 - ny * k, x1 + nx * k, y1 + ny * k, 'rf-dim') + line(x2 - nx * k, y2 - ny * k, x2 + nx * k, y2 + ny * k, 'rf-dim') + t;
   }
   const svg = (w, h, body, title, cls = '') => `<svg class="rfig rcfig${cls}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${title}"><title>${title}</title>${body}</svg>`;
 
@@ -39,9 +41,9 @@
     // ระยะหุ้ม (ถึงผิวปลอก) ด้านล่าง
     const cv = +c.cov || 0;
     if (cv > 0) b += line(x0 + w - 3, Y(0), x0 + w - 3, Y(cv), 'rc-cov') + line(x0 + w - 3, Y(cv / 2), x0 + w + 6, Y(cv / 2), 'rc-lead') + txt(x0 + w + 8, Y(cv / 2) + 3, `หุ้ม ${f2(cv)} ซม.`, 'rf-t2', 'start');
-    b += dim(x0, y0 + h + 14, x0 + w, y0 + h + 14, `Bx ${f2(Bx / 100)}`, 0) + dim(x0 - 14, y0 + h, x0 - 14, y0, `By ${f2(By / 100)}`, 0);
+    b += dim(x0, y0 + h + 10, x0 + w, y0 + h + 10, `Bx ${f2(Bx / 100)}`, true) + dim(x0 - 10, y0 + h, x0 - 10, y0, `By ${f2(By / 100)}`);
     // ป้าย
-    const yl = mT + box + 34;
+    const yl = mT + box + 40;
     b += txt(W / 2, yl, c.main || '', 'rc-lab') + txt(W / 2, yl + 16, c.tie || '', 'rc-lab2');
     if (c.mark) b += txt(W / 2, 16, c.mark, 'rf-dl');
     b += unitTag(W);
@@ -99,9 +101,9 @@
       const k = Math.max(1, Math.round(+c.side[0] / 2)), dd = +c.side[1] / 10, u = cov + ds + dd / 2;
       for (let i = 1; i <= k; i++) { const v = (cov + ds) + (hcm - 2 * (cov + ds)) * i / (k + 1); [u, bcm - u].forEach(q => { b += `<circle class="rc-bar rc-side" cx="${n1(X(q))}" cy="${n1(Yt(v))}" r="${n1(Math.max(1.8, dd / 2 * sc))}"/>`; }); }
     }
-    b += dim(x0, y0 + h + 12, x0 + w, y0 + h + 12, f2(+c.b), 0) + dim(x0 - 12, y0 + h, x0 - 12, y0, f2(+c.h), 0);
+    b += dim(x0, y0 + h + 10, x0 + w, y0 + h + 10, f2(+c.b), true) + dim(x0 - 10, y0 + h, x0 - 10, y0, f2(+c.h));
     b += line(x0 + w - 3, y0 + h, x0 + w - 3, Yt(hcm - cov), 'rc-cov') + line(x0 + w - 3, y0 + h - cov * sc / 2, x0 + w + 6, y0 + h - cov * sc / 2, 'rc-lead') + txt(x0 + w + 8, y0 + h - cov * sc / 2 + 3, `หุ้ม ${f2(cov)} ซม.`, 'rf-t2', 'start');
-    let yl = y0 + h + 34;
+    let yl = y0 + h + 40;
     if (c.title) b += txt(W / 2, 16, c.title, 'rf-dl');
     (c.lab || []).forEach((t, i) => { b += txt(W / 2, yl + i * 14, t, i ? 'rc-lab2' : 'rc-lab'); });
     yl += (c.lab || []).length * 14;
@@ -142,11 +144,11 @@
     const lead = (u, v1, v2, t, a = 'start') => line(u, v1, u, v2, 'rc-lead') + txt(u + (a === 'start' ? 3 : a === 'end' ? -3 : 0), v2 + (v2 < v1 ? -3 : 11), t, 'rc-lab2', a);
     let top = '', bot = '';
     top += lead(X(L * 0.5), yT, y0 - 12, `บน ${rb.top[0]}-${bn(rb.top[1], fy)} ตลอด`, 'middle');
-    bot += lead(X(L * 0.5), yB, y0 + hp + 8, `ล่าง ${rb.bot[0]}-${bn(rb.bot[1], fy)} ตลอด`, 'middle');
+    bot += lead(X(L * 0.5), yB, y0 + hp + 12, `ล่าง ${rb.bot[0]}-${bn(rb.bot[1], fy)} ตลอด`, 'middle');
     if (rb.extra_top && +rb.extra_top[0]) {
       const e = rb.extra_top, yE = yT + 5, segs = type === 4 ? [[0, 2 * L / 3]] : [[0, L / 3], [L - L / 3, L]];
       segs.forEach(([a, z]) => { b += line(X(a) + (a === 0 && freeL ? 5 : 0), yE, X(z) - (z === L && freeR ? 5 : 0), yE, 'rc-lbar rc-ex'); });
-      top += lead(X(segs[0][1] * 0.55), yE, y0 - 30, `เสริมบน ${e[0]}-${bn(e[1], fy)}`);
+      top += lead(X(segs[0][1] * 0.3), yE, y0 - 30, `เสริมบน ${e[0]}-${bn(e[1], fy)}`);
       top += dim(X(segs[0][0]), y0 - 52, X(segs[0][1]), y0 - 52, `${type === 4 ? '2L/3' : 'L/3'} = ${f2(segs[0][1] - segs[0][0])}`, 0);
       if (segs[1]) top += dim(X(segs[1][0]), y0 - 52, X(segs[1][1]), y0 - 52, `L/3 = ${f2(L / 3)}`, 0);
     }
@@ -154,8 +156,8 @@
     if (rb.extra_bot && +rb.extra_bot[0]) {
       const e = rb.extra_bot, yE = yB - 5, a = 0.125 * L, z = 0.875 * L;
       b += line(X(a), yE, X(z), yE, 'rc-lbar rc-ex');
-      bot += lead(X(L * 0.3), yE, y0 + hp + 24, `เสริมล่าง ${e[0]}-${bn(e[1], fy)}`);
-      yy = y0 + hp + 52; bot += dim(X(a), yy, X(z), yy, `0.75L = ${f2(0.75 * L)}`, 0);
+      bot += lead(X(L * 0.3), yE, y0 + hp + 28, `เสริมล่าง ${e[0]}-${bn(e[1], fy)}`);
+      yy = y0 + hp + 58; bot += dim(X(a), yy, X(z), yy, `0.75L = ${f2(0.75 * L)}`, 0);
     }
     if (rb.side && +rb.side[0]) b += txt(X(L * 0.82), yM + 4, `ข้าง ${rb.side[0]}-${tn(rb.side[1])}`, 'rc-lab2');
     // ระยะปลอก + ช่วง
@@ -165,8 +167,8 @@
     if (de > 0 && !dbl) bot += txt(X(L / 2), yS + 15, `ปลอกคู่ ${f2(de)} จากศูนย์เสา`, 'rf-t2');
     const yLd = yS + 36; bot += dim(X(0), yLd, X(L), yLd, `L = ${f2(L)}`, 0);
     // ตำแหน่งรูปตัด ก (ที่ฐานรองรับ) · ข (กลางช่วง)
-    const cut = (u, t) => line(X(u), y0 - 6, X(u), y0 + hp + 6, 'rc-cut') + txt(X(u) + 4, y0 - 1, t, 'rf-dl', 'start') + txt(X(u) + 4, y0 + hp + 1 + 8, t, 'rf-dl', 'start');
-    b += cut(L * 0.2, 'ก') + (type === 4 ? '' : cut(L * 0.62, 'ข'));
+    const cut = (u, t) => line(X(u), y0 - 4, X(u), y0 + hp + 4, 'rc-cut') + txt(X(u) + 3, y0 - 5, t, 'rf-dl', 'start') + txt(X(u) + 3, y0 + hp + 13, t, 'rf-dl', 'start');
+    b += cut(L * 0.2, 'ก') + (type === 4 ? '' : cut(L * 0.7, 'ข'));
     b += top + bot;
     let yN = yLd + 22;
     if (freeL || freeR) { b += txt(W / 2, yN, 'ปลายที่ไม่มีคานต่อ: เหล็กบนงอลง เหล็กล่างงอขึ้น ชนกันกลางความลึก', 'rf-t2'); yN += 14; }

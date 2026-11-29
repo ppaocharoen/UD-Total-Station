@@ -495,7 +495,8 @@ html.dos table.dsg-tab tr.sel td{background:#ffff55}
 .dsg-head{font-size:13px;line-height:1.6;border-bottom:1px solid var(--border);padding-bottom:6px}
 table.dsg-calc{width:100%;border-collapse:collapse;font-size:13px}
 table.dsg-calc td{padding:3px 6px;border-bottom:1px dotted var(--border);vertical-align:top}
-table.dsg-calc td:first-child{white-space:nowrap;font-family:var(--f-mono);width:92px}
+table.dsg-calc td:first-child{white-space:normal;overflow-wrap:anywhere;font-family:var(--f-mono);width:92px}
+table.dsg-calc td{overflow-wrap:anywhere}
 table.dsg-calc td.eq{color:var(--text2);font-family:var(--f-mono);font-size:12px}
 table.dsg-calc td.r{font-family:var(--f-mono);overflow-wrap:anywhere}
 .dsg-sum{font-size:14px;margin:2px 0 8px}
