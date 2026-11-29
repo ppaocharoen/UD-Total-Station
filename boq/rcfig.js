@@ -347,6 +347,180 @@
   }
 
 
+  // ---------------------------------------------------------------- ฐานเข็ม (M6 ก้อน 7e · Earth 29 พ.ย. 2569)
+  // หัวเข็มฝังในฐาน 7.5 ซม. · ตะแกรงงอขึ้นเต็มความหนา (3 ต้น = แถบตรงเหนือหัวเข็ม) · เหล็กรัดรอบกลางขา (ตามรูปชีต 4 pile)
+  const PILE_EMBED = 0.075;
+  /** รูปฐาน (ม. · จุดศูนย์ = ศูนย์กลุ่มเข็ม · ทวนเข็มนาฬิกา): 3 ต้น = สามเหลี่ยมตัดมุม · อื่น ๆ = สี่เหลี่ยม Bx × By */
+  function pcPoly(c) {
+    if (+c.n === 3) {
+      const s = +c.side, rc = +c.height / 3, k = +c.clip, A = [-s / 2, -rc], B = [s / 2, -rc], T = [0, 2 * rc];
+      const cut = (P, Q) => { const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]); return [P[0] + (Q[0] - P[0]) * k / L, P[1] + (Q[1] - P[1]) * k / L]; };
+      return [cut(A, B), cut(B, A), cut(B, T), cut(T, B), cut(T, A), cut(A, T)];
+    }
+    const x = +c.Bx / 2, y = +c.By / 2;
+    return [[-x, -y], [x, -y], [x, y], [-x, y]];
+  }
+  /** หดรูปเหลี่ยมนูน (ทวนเข็ม) เข้าใน d ม. */
+  function inset(P, d) {
+    const n = P.length, E = P.map((a, i) => { const b = P[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [[a[0] - dy / l * d, a[1] + dx / l * d], [dx, dy]]; });
+    return E.map((e, i) => {
+      const [p, r] = E[(i + n - 1) % n], [q, s] = e, cr = r[0] * s[1] - r[1] * s[0];
+      if (Math.abs(cr) < 1e-12) return q;
+      const k = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / cr;
+      return [p[0] + r[0] * k, p[1] + r[1] * k];
+    });
+  }
+  const perim = P => P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
+  /** ยาวต่อวงเหล็กรัดรอบ (ม.) = เส้นรอบรูปที่หดเข้าเท่าระยะหุ้ม · สี่เหลี่ยม = 2(Bx + By) − 8·หุ้ม · สามเหลี่ยมตัดมุม = 3(ด้าน − ตัดมุม) − 4√3·หุ้ม */
+  const pcRingLen = c => perim(inset(pcPoly(c), (+c.cov || 7.5) / 100));
+  /** ช่วงที่เส้นตัดผ่านรูป: แนว x (y = at) → [x ซ้าย, x ขวา] · แนว y (x = at) → [y ล่าง, y บน] */
+  function chord(P, dir, at) {
+    const i = dir === 'x' ? 1 : 0, j = 1 - i, us = [];
+    P.forEach((a, k) => { const b = P[(k + 1) % P.length]; if (a[i] !== b[i] && (a[i] - at) * (b[i] - at) <= 0) us.push(a[j] + (b[j] - a[j]) * (at - a[i]) / (b[i] - a[i])); });
+    return us.length ? [Math.min(...us), Math.max(...us)] : null;
+  }
+  const poly = (P, X, Y, cls) => `<polygon class="${cls}" points="${P.map(p => n1(X(p[0])) + ',' + n1(Y(p[1]))).join(' ')}"/>`;
+  /** แถบเหล็กฐาน 3 ต้น: [ศูนย์ x, y, ทิศ ux, uy, ทิศตั้งฉาก nx, ny] ต่อคู่เข็ม · ระยะระหว่างเส้นในแถบ */
+  const bands = pts => [[0, 1], [1, 2], [2, 0]].map(([i, j]) => { const a = pts[i], q = pts[j], dx = q[0] - a[0], dy = q[1] - a[1], l = Math.hypot(dx, dy) || 1; return [(a[0] + q[0]) / 2, (a[1] + q[1]) / 2, dx / l, dy / l, -dy / l, dx / l]; });
+  const bandGap = (nb, w) => nb > 1 ? Math.min(0.1, w * 0.9 / (nb - 1)) : 0;
+
+  /**
+   * แปลนฐานเข็ม · c {n, Bx, By | side, height, clip, pts [[x,y]] ตำแหน่งเข็ม, Dnx, Dny, w, bored, pname, bx, by, cov,
+   *   dL, sL, nL, dS, sS, nS (สี่เหลี่ยม) | nBand, bandL (3 ต้น), rn, rd (เหล็กรัดรอบ), hoops, dH (1 ต้น ปลอกรอบ), fy, mark}
+   */
+  function pilePlan(c) {
+    const n = +c.n, P = pcPoly(c), pts = c.pts || [];
+    if (!n || !P.every(p => isFinite(p[0]) && isFinite(p[1])) || !pts.length) return '';
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), xa = Math.min(...xs), xb = Math.max(...xs), ya = Math.min(...ys), yb = Math.max(...ys);
+    const W = 330, mL = 50, mT = n >= 2 ? 66 : 46, box = 190, sc = box / Math.max(xb - xa, yb - ya);
+    const ox = mL + (box - (xb - xa) * sc) / 2, oy = mT + (box - (yb - ya) * sc) / 2, X = u => ox + (u - xa) * sc, Y = v => oy + (yb - v) * sc;
+    const cv = (+c.cov || 7.5) / 100, w = +c.w || 0.25;
+    let b = poly(P, X, Y, 'rc-con');
+    // เข็ม (อยู่ใต้ฐาน = เส้นประ)
+    pts.forEach(p => { b += c.bored ? `<circle class="rc-pile" cx="${n1(X(p[0]))}" cy="${n1(Y(p[1]))}" r="${n1(w / 2 * sc)}"/>` : `<rect class="rc-pile" x="${n1(X(p[0] - w / 2))}" y="${n1(Y(p[1] + w / 2))}" width="${n1(w * sc)}" height="${n1(w * sc)}"/>`; });
+    let lab1 = '', lab2 = '';
+    if (n === 3) {
+      const nb = +c.nBand || 0, BL = +c.bandL || 0, g = bandGap(nb, w);
+      bands(pts).forEach(([mx, my, ux, uy, nx, ny]) => { for (let k = 0; k < nb; k++) { const o = (k - (nb - 1) / 2) * g, cx = mx + nx * o, cy = my + ny * o; b += line(X(cx - ux * BL / 2), Y(cy - uy * BL / 2), X(cx + ux * BL / 2), Y(cy + uy * BL / 2), 'rc-mat'); } });
+      lab1 = `3 แถบเหนือหัวเข็ม แถบละ ${nb}-${bn(c.dL, c.fy)} ยาว ${f2(BL)}`;
+    } else {
+      const nL = +c.nL || nBars(yb - ya, +c.sL), nS = +c.nS || nBars(xb - xa, +c.sS);
+      const pos = (lo, hi, k) => Array.from({ length: k }, (_, i) => lo + cv + (k > 1 ? i * (hi - lo - 2 * cv) / (k - 1) : (hi - lo - 2 * cv) / 2));
+      pos(ya, yb, nL).forEach(v => { b += line(X(xa + cv), Y(v), X(xb - cv), Y(v), 'rc-mat'); });
+      pos(xa, xb, nS).forEach(u => { b += line(X(u), Y(ya + cv), X(u), Y(yb - cv), 'rc-mat rc-mat2'); });
+      lab1 = `แนว x (ล่าง) ${nL}-${bn(c.dL, c.fy)} @${f3(c.sL)}`; lab2 = `แนว y (บน) ${nS}-${bn(n === 1 ? c.dL : c.dS, c.fy)} @${f3(n === 1 ? c.sL : c.sS)}`;
+    }
+    const rn = n === 1 ? +c.hoops || 0 : +c.rn || 0;
+    if (rn > 0) b += poly(inset(P, cv + 0.025), X, Y, 'rc-ring');
+    const bx = +c.bx || 0, by = +c.by || 0;
+    if (bx > 0 && by > 0) b += `<rect class="rc-ped" x="${n1(X(-bx / 2))}" y="${n1(Y(by / 2))}" width="${n1(bx * sc)}" height="${n1(by * sc)}"/>`;
+    // เส้นตัด ก-ก (3 ต้น: ผ่านแถวเข็มฐาน) · ข-ข ผ่านศูนย์
+    const yc = Y(n === 3 ? pts[0][1] : 0), xc = X(0);
+    b += line(X(xa) - 14, yc, X(xb) + 14, yc, 'rc-cut') + txt(X(xa) - 18, yc + 4, 'ก', 'rf-dl', 'end') + txt(X(xb) + 18, yc + 4, 'ก', 'rf-dl', 'start');
+    b += line(xc, Y(yb) - 12, xc, Y(ya) + 12, 'rc-cut') + txt(xc, Y(yb) - 15, 'ข', 'rf-dl') + txt(xc, Y(ya) + 24, 'ข', 'rf-dl');
+    const yD = Y(ya) + 34;
+    if (n === 3) b += dim(X(xa), yD, X(xb), yD, `ด้าน ${f2(+c.side)} ตัดมุม ${f2(+c.clip)}`, true);
+    else b += dim(X(xa), yD, X(xb), yD, `Bx ${f2(xb - xa)}`, true) + dim(X(xa) - 28, Y(ya), X(xa) - 28, Y(yb), `By ${f2(yb - ya)}`);
+    if (n >= 2) {   // ระยะเข็ม: ระหว่างสองต้นแรกตามแนว x (เหนือรูป)
+      const ux = [...new Set(pts.map(p => +p[0].toFixed(4)))].sort((p, q) => p - q);
+      if (ux.length >= 2) b += dim(X(ux[0]), Y(yb) - 30, X(ux[1]), Y(yb) - 30, `ระยะเข็ม ${f2(ux[1] - ux[0])}`);
+    }
+    const yl = mT + box + 66;
+    let yx = yl;
+    b += txt(W / 2, yx, lab1, 'rc-lab'); yx += 16;
+    if (lab2) { b += txt(W / 2, yx, lab2, 'rc-lab'); yx += 16; }
+    b += txt(W / 2, yx, `เสาเข็ม ${n} ต้น ${c.pname || ''} (เส้นประ)`, 'rc-lab2'); yx += 16;
+    if (bx > 0) { b += txt(W / 2, yx, `ตอม่อ ${f2(bx)} × ${f2(by)} (เส้นประ)`, 'rc-lab2'); yx += 16; }
+    if (rn > 0) { b += txt(W / 2, yx, n === 1 ? `ปลอกรอบ ${rn}-${tn(c.dH)} (เส้นประส้ม)` : `เหล็กรัดรอบ ${rn} วง ${tn(c.rd)} (เส้นประส้ม)`, 'rc-lab2'); yx += 16; }
+    b += txt(W / 2, 16, `แปลนฐานเข็ม ${c.mark || ''}`, 'rf-dl') + unitTag(W);
+    return svg(W, yx + 10, b, `แปลนฐานเข็ม ${c.mark || ''}`);
+  }
+  /**
+   * รูปตัดฐานเข็ม · c เหมือน pilePlan + {dir 'x' (ก-ก) | 'y' (ข-ข), t, Df, sand, lean (ม.), dD, nD (เดือย)}
+   * เข็มที่เส้นตัดผ่าน = แรเงา · เข็มแถวหลัง = เส้นบาง · หัวเข็มฝัง 7.5 ซม.
+   */
+  function pileSec(c) {
+    const n = +c.n, X_ = c.dir !== 'y', P = pcPoly(c), pts = c.pts || [], t = +c.t, Df = +c.Df;
+    const at = X_ && n === 3 && pts.length ? pts[0][1] : 0, ch = chord(P, X_ ? 'x' : 'y', at);
+    if (!ch || !(t > 0) || !(Df >= t)) return '';
+    const [a0, a1] = ch, L = a1 - a0, cv = (+c.cov || 7.5) / 100, sand = +c.sand || 0, lean = +c.lean || 0, up = 0.35, pl = 0.5, w = +c.w || 0.25;
+    const H = Df + up + sand + lean + pl, W = 380, mL = 66, mR = 140, run = W - mL - mR, sc = Math.min(run / L, 250 / H);
+    const x0 = mL + (run - L * sc) / 2, top = 52, X = u => x0 + (u - a0) * sc, Y = z => top + (Df + up - z) * sc;
+    let b = '';
+    if (lean > 0) b += `<rect class="rc-lean" x="${n1(X(a0))}" y="${n1(Y(0))}" width="${n1(L * sc)}" height="${n1(lean * sc)}"/>`;
+    if (sand > 0) b += `<rect class="rc-sand" x="${n1(X(a0))}" y="${n1(Y(-lean))}" width="${n1(L * sc)}" height="${n1(sand * sc)}"/>`;
+    b += `<rect class="rc-con" x="${n1(X(a0))}" y="${n1(Y(t))}" width="${n1(L * sc)}" height="${n1(t * sc)}"/>`;
+    // เข็ม: ฉายลงระนาบตัด · ต้นที่เส้นตัดผ่าน (ห่างไม่เกินครึ่งหน้าเข็ม) แรเงา · ต้นแถวหลังเส้นบาง
+    const seen = new Map();
+    pts.forEach(p => { const u = X_ ? p[0] : p[1], off = Math.abs((X_ ? p[1] : p[0]) - at), k = u.toFixed(3), on = off <= w / 2 + 1e-6; if (!seen.has(k) || on) seen.set(k, { u, on: on || (seen.get(k) || {}).on }); });
+    const zB = -lean - sand - pl;
+    seen.forEach(({ u, on }) => {
+      b += `<rect class="${on ? 'rc-pilec' : 'rc-pileb'}" x="${n1(X(u - w / 2))}" y="${n1(Y(PILE_EMBED))}" width="${n1(w * sc)}" height="${n1((PILE_EMBED - zB) * sc)}"/>`;
+      const yy = Y(zB), xa = X(u - w / 2) - 3, xb = X(u + w / 2) + 3, m = (xa + xb) / 2;
+      b += `<polyline class="rc-brk" points="${n1(xa)},${n1(yy)} ${n1(m - 4)},${n1(yy)} ${n1(m - 1)},${n1(yy - 5)} ${n1(m + 2)},${n1(yy + 5)} ${n1(m + 5)},${n1(yy)} ${n1(xb)},${n1(yy)}"/>`;
+    });
+    // ตอม่อ
+    const pb = (X_ ? +c.bx : +c.by) || 0, pa = -pb / 2, zTop = Df + up * 0.8;
+    if (pb > 0) {
+      b += `<rect class="rc-con" x="${n1(X(pa))}" y="${n1(Y(zTop))}" width="${n1(pb * sc)}" height="${n1((zTop - t) * sc)}"/>`;
+      const zz = Y(zTop), xa = X(pa) - 4, xb = X(pa + pb) + 4, m = (xa + xb) / 2;
+      b += `<polyline class="rc-brk" points="${n1(xa)},${n1(zz)} ${n1(m - 4)},${n1(zz)} ${n1(m - 1)},${n1(zz - 5)} ${n1(m + 2)},${n1(zz + 5)} ${n1(m + 5)},${n1(zz)} ${n1(xb)},${n1(zz)}"/>`;
+    }
+    const yG = Y(Df);
+    b += line(X(a0) - 16, yG, X(pa), yG, 'rc-gl') + line(X(pa + pb), yG, X(a1) + 16, yG, 'rc-gl');
+    for (let u = X(a0) - 14; u < X(a1) + 14; u += 9) if (u < X(pa) - 2 || u > X(pa + pb) + 2) b += line(u, yG, u - 5, yG + 5, 'rc-gl2');
+    b += txt(X(a0) - 16, yG - 4, 'ระดับดิน', 'rf-t2', 'start');
+    // เหล็ก
+    const dL = (+c.dL || 12) / 1000, dS = ((n === 1 ? +c.dL : +c.dS) || 12) / 1000, zHook = t - cv;
+    let zLine, ua = a0 + cv, ub = a1 - cv, txtBar = '', txtDot = '';
+    if (n === 3) {
+      const nb = +c.nBand || 0, BL = +c.bandL || 0, g = bandGap(nb, w), B0 = bands(pts)[0];
+      zLine = cv + dL / 2;
+      if (X_) { b += line(X(B0[0] - BL / 2), Y(zLine), X(B0[0] + BL / 2), Y(zLine), 'rc-lbar'); txtBar = `แถบเหนือเข็มแถวฐาน ${nb}-${bn(c.dL, c.fy)} ยาว ${f2(BL)} (เส้นตรง)`; }
+      else { for (let k = 0; k < nb; k++) b += `<circle class="rc-bar" cx="${n1(X(B0[1] + (k - (nb - 1) / 2) * g))}" cy="${n1(Y(zLine))}" r="${n1(Math.max(1.8, dL / 2 * sc))}"/>`; txtBar = `จุด = แถบเหนือเข็มแถวฐาน ${nb}-${bn(c.dL, c.fy)}`; }
+      ua = a0 + cv; ub = a1 - cv;
+    } else {
+      const zLow = cv + dL / 2, zUp = cv + dL + dS / 2, zDot = X_ ? zUp : zLow;
+      zLine = X_ ? zLow : zUp;
+      b += `<polyline class="rc-lbar" points="${n1(X(ua))},${n1(Y(zHook))} ${n1(X(ua))},${n1(Y(zLine))} ${n1(X(ub))},${n1(Y(zLine))} ${n1(X(ub))},${n1(Y(zHook))}"/>`;
+      const nLine = X_ ? (+c.nL || nBars(L, +c.sL)) : (+c.nS || nBars(L, +c.sS)), nDot = X_ ? (+c.nS || nBars(L, +c.sS)) : (+c.nL || nBars(L, +c.sL)), dDot = X_ ? dS : dL;
+      for (let i = 0; i < nDot; i++) { const u = a0 + cv + (nDot > 1 ? i * (L - 2 * cv) / (nDot - 1) : (L - 2 * cv) / 2); b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zDot))}" r="${n1(Math.max(1.8, dDot / 2 * sc))}"/>`; }
+      const dA = n === 1 ? c.dL : X_ ? c.dL : c.dS, sA = n === 1 ? c.sL : X_ ? c.sL : c.sS, dB = n === 1 ? c.dL : X_ ? c.dS : c.dL, sB = n === 1 ? c.sL : X_ ? c.sS : c.sL;
+      txtBar = `แนว ${X_ ? 'x (ล่าง)' : 'y (บน)'} ${nLine}-${bn(dA, c.fy)} @${f3(sA)} งอขึ้นเต็มความหนา`; txtDot = `จุด = แนว ${X_ ? 'y' : 'x'} ${nDot}-${bn(dB, c.fy)} @${f3(sB)}`;
+    }
+    // เหล็กรัดรอบ (2–9 ต้น: กลางขา เรียงเท่ากัน) · ปลอกรอบ (1 ต้น: ทุกระยะตามความหนา)
+    const ring1 = n === 1, rn = ring1 ? +c.hoops || 0 : +c.rn || 0, rD = ((ring1 ? +c.dH : +c.rd) || 9) / 1000;
+    for (let i = 0; i < rn; i++) {
+      const z = ring1 ? (rn > 1 ? cv + i * (t - 2 * cv) / (rn - 1) : t / 2) : zLine + (zHook - zLine) * (i + 1) / (rn + 1);
+      [ua + dL / 2 + rD / 2, ub - dL / 2 - rD / 2].forEach(u => { b += `<circle class="rc-bar rc-ringd" cx="${n1(X(u))}" cy="${n1(Y(z))}" r="${n1(Math.max(1.6, rD / 2 * sc))}"/>`; });
+    }
+    // เหล็กเดือย/เหล็กยืนตอม่อ: ลงถึงบนตะแกรง งอฉากออกนอก
+    if (pb > 0) {
+      const ci = 0.04 + (+c.dD || 12) / 2000, zMat = (n === 3 ? cv + dL : cv + dL + dS) + (+c.dD || 12) / 2000, leg = Math.min(0.25, Math.max(0.08, (L - pb) / 2 - cv));
+      [[pa + ci, -1], [pa + pb - ci, 1]].forEach(([u, s]) => { b += `<polyline class="rc-lbar rc-dow" points="${n1(X(u))},${n1(Y(zTop))} ${n1(X(u))},${n1(Y(zMat))} ${n1(X(u + s * leg))},${n1(Y(zMat))}"/>`; });
+    }
+    // ระยะ + ป้ายชี้
+    const xr = X(a1) + 8;
+    b += dim(X(a0) - 24, Y(0), X(a0) - 24, Y(t), `t ${f2(t)}`) + dim(X(a0) - 46, Y(0), X(a0) - 46, yG, `Df ${f2(Df)}`);
+    const yBot = Y(zB) + 22;
+    b += dim(X(a0), yBot, X(a1), yBot, `${f2(L)}`, true);
+    if (pb > 0) b += dim(X(pa), Y(zTop) - 10, X(pa + pb), Y(zTop) - 10, `${X_ ? 'bx' : 'by'} ${f2(pb)}`);
+    const lx = xr + 22, labs = [[Y(t - cv / 2), `หุ้ม ${f2(cv * 100)} ซม.`], [Y(PILE_EMBED / 2), `หัวเข็มฝัง ${f2(PILE_EMBED * 100)} ซม.`]];
+    if (lean > 0) labs.push([Y(-lean / 2), `คอนกรีตหยาบ ${f2(lean * 100)} ซม.`]);
+    if (sand > 0) labs.push([Y(-lean - sand / 2), `ทรายรอง ${f2(sand * 100)} ซม.`]);
+    labs.push([Y(-lean - sand - pl / 2), `เสาเข็ม ${c.pname || ''}`]);
+    let yPrev = -1e9;
+    labs.forEach(([y, s]) => { const yt = Math.max(y, yPrev + 13); yPrev = yt; b += `<polyline class="rc-lead" fill="none" points="${n1(X(a1) + 2)},${n1(y)} ${n1(xr + 4)},${n1(y)} ${n1(lx - 2)},${n1(yt)}"/>` + txt(lx, yt + 3, s, 'rf-t2', 'start'); });
+    let yl = yBot + 30;
+    b += txt(W / 2, yl, txtBar, 'rc-lab'); yl += 16;
+    if (txtDot) { b += txt(W / 2, yl, txtDot, 'rc-lab2'); yl += 16; }
+    if (pb > 0) { b += txt(W / 2, yl, +c.nD > 0 ? `เหล็กเดือยตอม่อ ${c.nD}-${bn(c.dD, c.fy)} ลงถึงตะแกรง งอฉาก` : 'เหล็กเดือยตอม่อ ตามเหล็กยืนเสา/ตอม่อ (ไม่ได้ระบุ)', 'rc-lab2'); yl += 16; }
+    if (rn > 0) { b += txt(W / 2, yl, ring1 ? `จุดส้ม = ปลอกรอบ ${rn}-${tn(c.dH)}` : `จุดส้มกลางขา = เหล็กรัดรอบ ${rn} วง ${tn(c.rd)}`, 'rc-lab2'); yl += 16; }
+    b += txt(W / 2, 16, `รูปตัด ${X_ ? 'ก-ก (ตามแนว x)' : 'ข-ข (ตามแนว y)'}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 10, b, `รูปตัดฐานเข็ม ${X_ ? 'ก-ก' : 'ข-ข'} ${c.mark || ''}`, ' rc-ft');
+  }
+
+
   // ------------------------------------------------------------------ พื้น / บันได (M6 ก้อน 7d · Earth 29 พ.ย. 2569)
   // แบบเหล็กพื้น: bent = ดัดคอม้าสลับเส้น (ดัดขึ้นที่ k·ช่วง จากศูนย์คาน ข้ามคานไปอีก k·ช่วงแผ่นข้างเคียง) · top = ตะแกรงล่าง + เหล็กบนแยก k·ช่วง
   // ขอบไม่ต่อเนื่อง: เหล็กบนงอลงในคาน ½ ความลึกคาน · k = ตามช่วงที่เหล็กเส้นนั้นวิ่ง วัดจากศูนย์คาน
@@ -571,5 +745,5 @@
     return svg(W, yl + 10, g, `รูปตัดขวางบันได ${c.mark || ''}`, ' rc-ft');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, slabEdges, slabPlan, slabSec, stairSec, stairCross };
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, slabEdges, slabPlan, slabSec, stairSec, stairCross };
 })(typeof self !== 'undefined' ? self : this);

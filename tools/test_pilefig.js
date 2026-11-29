@@ -1,0 +1,57 @@
+// ก้อน 7e (29 พ.ย. 2569): ฐานเข็ม — เหล็กรัดรอบ 2–9 ต้น (ตั้งต้น 1 วง RB9) · ตะแกรงงอขึ้นเต็มความหนา · รูปแปลน/รูปตัด · เขียนลงโมเดลคงเดือย · BOQ
+// ใช้สำเนา ท12 ในหน่วยความจำ เปลี่ยนฐานแผ่เป็นฐานเข็ม 1–9 ต้น (ไม่แตะไฟล์ golden)
+const vm = require('vm'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..') + '/';
+let pass = 0, fail = 0;
+const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('FAIL', name, msg === undefined ? '' : JSON.stringify(msg)); } };
+const model = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
+model.design = model.design || {}; model.design.supports = model.design.supports || {};
+const NS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+model.supports.forEach((f, i) => { f.kind = 'pile_cap'; f.piles = { n: NS[i % NS.length], type: 'S-18', length: 12, capacity: 6000 }; });
+const dowelId = model.supports[1].id;   // ฐาน 2 ต้น มีเดือยตามแบบ
+model.design.supports[dowelId] = { status: 'from_drawing', rebar: { bars_x: [7, 12], bars_y: [7, 12], dowel: [4, 16, 1.1] } };
+const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN, Promise };
+ctx.self = ctx; vm.createContext(ctx);
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/rebartk.js', 'boq/rcfig.js'])
+  vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
+ctx.__model = model;
+vm.runInContext(`var S = { model: __model, boq: { project: {} } }; function $(){return null} function $$(){return []} function esc(s){return String(s ?? '')} function toast(){} function autosave(){}
+  var document = { body: { classList: { add(){}, remove(){} } } }; function setTimeout(){}`, ctx);
+vm.runInContext(fs.readFileSync(R + 'boq/design.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'design.js' });
+const run = js => vm.runInContext(js, ctx);
+const redo = () => run(`S.dsgPile = {}; __P.forEach(x => { S.dsgPile[x.id] = dsgPileRun(x); })`);
+run(`dsg().crit.qa = 10000; var __P = dsgFootList().filter(x => x.kind === 'pile_cap');`); redo();
+const P = run('__P'), O = id => ctx.S.dsgPile[id];
+check('มีฐานเข็มครบ 1–9 ต้น', new Set(P.map(x => O(x.id).r && O(x.id).r.n)).size === 9, P.map(x => O(x.id).r && O(x.id).r.n));
+for (const x of P) {
+  const o = O(x.id), n = o.r.n, rb = o.rebar;
+  if (n === 1) check(`1 ต้น: ปลอกรอบตามชีต 1 Pile + งอขึ้น (${x.id})`, rb.rings[0] === o.r.nRing && rb.bend_up === Math.round(o.p.t * 1000) / 1000, rb);
+  else if (n === 3) {
+    const L = 3 * (o.r.side - o.r.clip) - 4 * Math.sqrt(3) * o.p.cov / 100;
+    const cf = { n: 3, side: o.r.side, height: o.r.height, clip: o.r.clip, cov: o.p.cov };
+    check(`3 ต้น: rings [1, 9, ยาวต่อวง] ไม่งอขึ้น (${x.id})`, rb.rings[0] === 1 && rb.rings[1] === 9 && Math.abs(rb.rings[2] - L) < 0.001 && !rb.bend_up, rb);
+    check('3 ต้น: สูตรยาวต่อวง = เส้นรอบรูปหดเข้า (RcFig.pcRingLen)', Math.abs(ctx.RcFig.pcRingLen(cf) - L) < 1e-9, [ctx.RcFig.pcRingLen(cf), L]);
+  } else check(`${n} ต้น: rings [1, 9] + bend_up = t (${x.id})`, JSON.stringify(rb.rings) === '[1,9]' && rb.bend_up === Math.round(o.p.t * 1000) / 1000, rb);
+  const h = run(`pileReport(__P.find(x => x.id === '${x.id}'), S.dsgPile['${x.id}'])`);
+  check(`${n} ต้น: รายงานมีแปลน + รูปตัด 2 รูป ไม่มี NaN`, (h.match(/<svg class="rfig/g) || []).length === 3 && !/NaN|undefined/.test(h), (h.match(/NaN|undefined/) || [])[0]);
+  check(`${n} ต้น: รูปตัดมีหัวเข็มฝัง 7.5 ซม. + เข็มที่เส้นตัดผ่าน/แถวหลัง`, /หัวเข็มฝัง 7.5 ซม./.test(h) && /rc-pile[cb]/.test(h));
+  if ([1, 2, 5, 9].includes(n)) check(`${n} ต้น: เข็มที่เส้นตัดผ่านแรเงา`, /rc-pilec/.test(h));
+  if (n > 1) check(`${n} ต้น: รายการคำนวณ + รูปมีเหล็กรัดรอบ`, /เหล็กรัดรอบ/.test(h) && /rc-ring"/.test(h) && /rc-ringd/.test(h));
+}
+// เขียนลงโมเดล: คงเดือยเดิม · BOQ มีรัดรอบ
+run(`S.dsgGrp = null; dsgWrite([], [], [], [], [], [], __P, [])`);
+const w = model.design.supports[dowelId].rebar;
+check('เขียนลงโมเดล: คงเหล็กเดือยตามแบบ', JSON.stringify(w.dowel) === '[4,16,1.1]', w);
+check('เขียนลงโมเดล: rings + bend_up', JSON.stringify(w.rings) === '[1,9]' && w.bend_up > 0, w);
+const T = JSON.stringify(ctx.RebarTk.compute(model));
+check('BOQ: รัดรอบฐานเข็ม (ปลอกรอบ 1 วง)', (T.match(/ปลอกรอบ 1 วง/g) || []).length >= 7);
+const tri = P.find(x => O(x.id).r.n === 3);
+check('BOQ: ฐาน 3 ต้นใช้ยาวต่อวงสามเหลี่ยม', T.includes(`ปลอกรอบ 1 วง × ${(Math.round(O(tri.id).rebar.rings[2] * 100) / 100)} ม.`));
+// ตั้ง "ไม่มี" / 2 วง DB12
+run(`dsg().crit.pcRingN = 0`); redo();
+check('ไม่มีรัดรอบ → ไม่เขียน rings (2–9 ต้น)', P.filter(x => O(x.id).r.n > 1).every(x => !O(x.id).rebar.rings));
+run(`dsg().crit.pcRingN = 2; dsg().crit.pcRingD = 12`); redo();
+const x4 = P.find(x => O(x.id).r.n === 4);
+check('2 วง DB12 → rings [2, 12]', JSON.stringify(O(x4.id).rebar.rings) === '[2,12]');
+check('2 วง: รูปตัดมีจุดรัดรอบ 4 จุด', (run(`pileFigs(__P.find(x => x.id === '${x4.id}'), S.dsgPile['${x4.id}'])`).split('รูปตัด ก-ก')[1] || '').match(/rc-ringd/g).length === 4);
+console.log(`pilefig: PASS ${pass} · FAIL ${fail}`);
+process.exit(fail ? 1 : 0);

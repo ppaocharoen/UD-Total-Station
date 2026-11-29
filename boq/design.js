@@ -3,7 +3,7 @@
  * ใช้ตัวแปรร่วมจาก app.js: S, $, $$, esc, fmt, toast, download, autosave, buildLayers
  */
 'use strict';
-const DSG_DEF = () => ({ crit: { F: 0.45, mode: 1, fy: 4000, fyv: 2400, cov: 2.5, dias: [12, 16, 20, 25], slabFy: 2400, slabCov: 2, slabDias: [9, 12], colCov: 3, colDias: [12, 16, 20], ftCov: 7.5, qa: '', gamma: 1800, ftDias: [12, 16], plateFy: 2400, pileFc: 350, gbNoT: 0, slabStyle: 'bent', slabTopK: 0.25, ftRingN: 1, ftRingD: 9, stStepD: 9, stStepS: 0.2, stNoseD: 9 }, beams: {}, slabs: {}, cols: {}, foots: {}, piles: {}, plates: {}, stairs: {}, stairsManual: [], retains: {}, retainsManual: [], sel: '' });
+const DSG_DEF = () => ({ crit: { F: 0.45, mode: 1, fy: 4000, fyv: 2400, cov: 2.5, dias: [12, 16, 20, 25], slabFy: 2400, slabCov: 2, slabDias: [9, 12], colCov: 3, colDias: [12, 16, 20], ftCov: 7.5, qa: '', gamma: 1800, ftDias: [12, 16], plateFy: 2400, pileFc: 350, gbNoT: 0, slabStyle: 'bent', slabTopK: 0.25, ftRingN: 1, ftRingD: 9, pcRingN: 1, pcRingD: 9, stStepD: 9, stStepS: 0.2, stNoseD: 9 }, beams: {}, slabs: {}, cols: {}, foots: {}, piles: {}, plates: {}, stairs: {}, stairsManual: [], retains: {}, retainsManual: [], sel: '' });
 const SLAB_DIAS = fy => fy <= 2400 ? [9, 12, 15] : [10, 12, 16];
 function dsg() {
   const b = S.boq; if (!b.dsg) b.dsg = DSG_DEF();
@@ -141,6 +141,7 @@ function renderDesign() {
       <label><span class="hl">เหล็กขั้นบันได: ตามขั้น @ระยะ · มุมจมูก${hb('stStep')}</span><span class="stl-secw"><select data-dc="stStepD">${ST_STEP_D.map(d => opt(d, stStep(c).d, d ? tieName(d) : 'ไม่มี')).join('')}</select><input data-dc="stStepS" inputmode="decimal" value="${esc(stStep(c).s)}" style="width:4.5em"><select data-dc="stNoseD">${ST_STEP_D.map(d => opt(d, stStep(c).nd, d ? tieName(d) : 'ไม่มี')).join('')}</select></span></label>
       <label>กำลังรับน้ำหนักดินปลอดภัย qa (กก./ตร.ม.)<input data-dc="qa" inputmode="decimal" value="${esc(c.qa)}" placeholder="ใส่ตามผลเจาะสำรวจ"></label>
       <label>หน่วยน้ำหนักดินถม γ (กก./ลบ.ม.)<input data-dc="gamma" inputmode="decimal" value="${esc(c.gamma)}"></label>
+      <label><span class="hl">เหล็กรัดรอบฐานเข็ม 2–9 ต้น (ทุกฐาน)${hb('pRing')}</span><span class="stl-secw"><select data-dc="pcRingN">${FT_RING_N.map(k => opt(k, pcRing(c).n, k ? k + ' วง' : 'ไม่มี')).join('')}</select><select data-dc="pcRingD">${FT_RING_D.map(d => opt(d, pcRing(c).d, tieName(d))).join('')}</select></span></label>
       <label>f'c เสาเข็ม (ksc)<input data-dc="pileFc" inputmode="decimal" value="${esc(c.pileFc || 350)}"></label>
       <label>แรงบิดคานคอดิน (T จาก SAP)<select data-dc="gbNoT">${opt(0, +c.gbNoT || 0, 'คิด')}${opt(1, +c.gbNoT || 0, 'ไม่คิด (แรงบิดจากความต่อเนื่อง)')}</select></label>
       <div class="dsg-dias"><span>ขนาดเหล็กหลักที่ใช้</span>${[12, 16, 20, 25, 28].map(d => `<label class="ck"><input type="checkbox" data-dia="${d}" ${(c.dias || []).map(Number).includes(d) ? 'checked' : ''}>DB${d}</label>`).join('')}</div>
@@ -304,7 +305,8 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   (piles || []).forEach(x => {
     const o = S.dsgPile[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     D.appliedPiles = D.appliedPiles || {}; D.appliedPiles[x.id] = o.spec; dsgPileSpec(m, x.id, o.spec, o.r.n, o.r.pileInfo.code);
-    const g = gOf(x.id), gr = g && dsgPileChk(x, o, g.cand).r, rb = g ? pileRebar(gr, Object.assign({}, o.p, g.cand)).rebar : o.rebar;
+    const g = gOf(x.id), gr = g && dsgPileChk(x, o, g.cand).r, rb = Object.assign({}, g ? pileRebar(gr, Object.assign({}, o.p, g.cand)).rebar : o.rebar);
+    const old = ((m.design.supports || {})[x.id] || {}).rebar; if (old && old.dowel) rb.dowel = old.dowel.slice();   // คงเหล็กเดือยตามแบบ (เลือกเดือยในโหมดโมเดล = 7a-2)
     m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: rb, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov}) · ${o.label}` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
       src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานรากเสาเข็ม WSD (${o.r.n} ต้น ${o.r.pileInfo.code} รับ ${df2(o.p.cap, 0)} กก./ต้น, ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)` };
     nf++;
@@ -889,6 +891,13 @@ function stStep(c, rb) {
   const has = (o, k) => o && o[k] !== undefined && o[k] !== '' && o[k] !== null, v = (k, ck, d) => has(rb, k) ? +rb[k] : has(c, ck) ? +c[ck] : d;
   return { d: v('sd', 'stStepD', 9), s: v('ss', 'stStepS', 0.2) || 0.2, nd: v('nd', 'stNoseD', 9) };
 }
+/** เหล็กรัดรอบฐานเข็ม 2–9 ต้น (7e · ชีต 2–9 pile ช่อง "เหล็กรัดรอบ" · Earth 29 พ.ย. 2569 ตั้งต้น 1 วง RB9) — ฐาน 1 ต้นใช้ปลอกรอบตามชีต 1 Pile */
+function pcRing(c) {
+  const has = k => c && c[k] !== undefined && c[k] !== '' && c[k] !== null;
+  return { n: has('pcRingN') ? +c.pcRingN : 1, d: has('pcRingD') ? +c.pcRingD : 9 };
+}
+/** ยาวต่อวงเหล็กรัดรอบฐานเข็ม (ม.): สี่เหลี่ยม 2(Bx + By) − 8·หุ้ม · สามเหลี่ยมตัดมุม 3(ด้าน − ตัดมุม) − 4√3·หุ้ม (= RcFig.pcRingLen) */
+function pcRingLen(r, cov) { const c = +cov / 100; return r.n === 3 ? 3 * (r.side - r.clip) - 4 * Math.sqrt(3) * c : 2 * (r.Bx + r.By) - 8 * c; }
 function ftRing(c, rb) {
   const has = (o, k) => o && o[k] !== undefined && o[k] !== '' && o[k] !== null;
   return { n: has(rb, 'rn') ? +rb.rn : has(c, 'ftRingN') ? +c.ftRingN : 1, d: has(rb, 'rd') ? +rb.rd : has(c, 'ftRingD') ? +c.ftRingD : 9 };
@@ -1398,13 +1407,27 @@ function pileRebar(r, p) {
   const bandL = n === 3 ? Math.round((r.Dnx + 2 * 1.3 * r.pileInfo.w) * 100) / 100 : 0;   // แถบ 3 ต้น: ระยะเข็ม + 2×1.3D
   const rebar = n === 3 ? { bands: [3, r.nL, dl, bandL] } : { bars_x: [r.nL, dl], bars_y: [n === 1 ? r.nL : r.nS, ds] };
   if (n === 1 && r.nRing) rebar.rings = [r.nRing, p.dS || 12];   // ปลอกรอบ (ชีต 1 Pile)
+  if (n !== 3 && +p.t > 0) rebar.bend_up = Math.round(+p.t * 1000) / 1000;   // 7e: ปลายตะแกรงงอขึ้นเต็มความหนา (รูปชีต pile · กติกา BOQ ฐานราก) · 3 ต้น = แถบตรง
+  const rg = n > 1 ? pcRing(dsg().crit) : null;
+  if (rg && rg.n > 0) rebar.rings = n === 3 ? [rg.n, rg.d, Math.round(pcRingLen(r, p.cov) * 1000) / 1000] : [rg.n, rg.d];   // 3 ต้น: [วง, ขนาด, ยาวต่อวง]
   return { rebar, bandL };
 }
 function pileRbText(o, fy) {
-  const r = o.r, p = o.p, bn = d => RcWsd.barName(d, fy);
+  const r = o.r, p = o.p, bn = d => RcWsd.barName(d, fy), rg = r.n > 1 ? pcRing(dsg().crit) : null, rt = rg && rg.n > 0 ? ` · รัดรอบ ${rg.n} วง ${tieName(rg.d)}` : '';
   if (r.n === 1) return `ตะแกรง ${r.nL}-${bn(p.dL)} @${p.sL} สองทาง · ปลอกรอบ ${r.nRing}-${bn(p.dS || 12)} @${p.sS}`;
-  if (r.n === 3) return `3 แถบ แถบละ ${r.nL}-${bn(p.dL)} ยาว ${df2(o.bandL)} ม.`;
-  return `แนว x ${r.nL}-${bn(p.dL)} @${p.sL} · แนว y ${r.nS}-${bn(p.dS)} @${p.sS}`;
+  if (r.n === 3) return `3 แถบ แถบละ ${r.nL}-${bn(p.dL)} ยาว ${df2(o.bandL)} ม.${rt}`;
+  return `แนว x ${r.nL}-${bn(p.dL)} @${p.sL} · แนว y ${r.nS}-${bn(p.dS)} @${p.sS}${rt}`;
+}
+/** รูปฐานเข็ม (7e): แปลน + รูปตัด ก-ก ข-ข · ชั้นรองจากโมเดล (sand/lean) หรือค่าตั้งต้น BOQ 5 ซม. · เดือยจากเหล็กในโมเดล */
+function pileFigs(x, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.pilePlan || !o || !o.r || !o.p) return '';
+  const r = o.r, p = o.p, n = r.n, rg = n > 1 ? pcRing(dsg().crit) : null, m = S.model || {};
+  const sup = (m.supports || []).find(f => f.id === (x && x.id)) || {}, dw = ((((m.design || {}).supports || {})[x && x.id] || {}).rebar || {}).dowel;
+  const c = { n, Bx: r.Bx, By: r.By, side: r.side, height: r.height, clip: r.clip, Dnx: r.Dnx, Dny: r.Dny, pts: PileCap.layout(n, r.Dnx, r.Dny), w: r.pileInfo.w, bored: r.pileInfo.kind === 'bored', pname: r.pileInfo.name,
+    bx: r.bx, by: r.by, t: p.t, Df: p.Df, cov: p.cov, dL: p.dL, sL: p.sL, nL: r.nL, dS: n === 1 ? p.dL : p.dS, sS: n === 1 ? p.sL : p.sS, nS: n === 1 ? r.nL : r.nS,
+    nBand: r.nL, bandL: o.bandL, rn: rg ? rg.n : 0, rd: rg ? rg.d : 9, hoops: n === 1 ? r.nRing : 0, dH: p.dS || 12,
+    sand: sup.sand !== undefined ? +sup.sand : 0.05, lean: sup.lean !== undefined ? +sup.lean : 0.05, dD: dw ? dw[1] : 0, nD: dw ? dw[0] : 0, fy: o.crit.fy, mark: x && x.mark };
+  return RcFig.pilePlan(c) + RcFig.pileSec(Object.assign({ dir: 'x' }, c)) + RcFig.pileSec(Object.assign({ dir: 'y' }, c));
 }
 function pileCard(piles) {
   const D = dsg(), c = D.crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
@@ -1471,6 +1494,7 @@ function pileReport(x, o) {
       ${row('ตะแกรง', 'As ≥ 0.002·B·t', df2(r.Asmin, 2), 'ตร.ซม.', `${r.nL}-${bn(p.dL)} @${p.sL} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
       ${row('ปลอกรอบ', '', `${r.nRing}-${bn(p.dS || 12)} @${p.sS}`, '')}
     </table>${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}
+    <h4>รูปขยาย ${hb('pFig')}</h4><div class="rc-figbox">${pileFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(pileRbText(o, fy))}</p>${o.error || o.sug ? `<p class="d-ng">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</p>` : ''}</div>`;
   const s3 = `<h4>3. โมเมนต์และแรงเฉือน</h4><table class="dsg-calc">
       ${row('d', n <= 3 ? 't − หุ้ม − ½D' : 'แนว x / แนว y', n <= 3 ? df2(r.d1) : `${df2(r.d1)} / ${df2(r.d2)}`, 'ซม.')}
@@ -1490,7 +1514,9 @@ function pileReport(x, o) {
       ${row('ยึดหน่วง แนว x' + (n > 2 ? ' / y' : ''), 'Σo = V/(u·j·d)', n > 2 ? `${df2(r.perReqL, 1)} / ${df2(r.perReqS, 1)}` : df2(r.perReqL, 1), 'ซม.', okTag(ck('bondL') && (n === 2 || ck('bondS'))))}
       ${row('ระยะฝัง แนว x' + (n > 2 ? ' / y' : ''), 'D·fs/(4u) ≤ ระยะที่มี', n > 2 ? `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}` : df2(r.ldL, 1), 'ซม.', okTag(ck('ldL') && (n === 2 || ck('ldS'))))}
     </table>`;
-  return head + s1 + s2 + s3 + s4 + `${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}
+  const rg = pcRing(dsg().crit), s5 = rg.n > 0 ? `<table class="dsg-calc">${row(`เหล็กรัดรอบ ${hb('pRing')}`, n === 3 ? 'กลางความหนา · ยาวต่อวง 3(ด้าน − ตัดมุม) − 4√3·หุ้ม' : 'กลางขาที่งอขึ้น · ยาวต่อวง 2(Bx+By) − 8·หุ้ม', df2(pcRingLen(r, p.cov), 2), 'ม.', `${rg.n} วง ${tieName(rg.d)}`)}</table>` : '';
+  return head + s1 + s2 + s3 + s4 + s5 + `${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}
+    <h4>รูปขยาย ${hb('pFig')}</h4><div class="rc-figbox">${pileFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เสาเข็ม ${n} ต้น ${esc(pl.name)} · ${esc(pileRbText(o, fy))}</p>${o.error || o.sug ? `<p class="d-ng">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</p>` : ''}</div>`;
 }
 

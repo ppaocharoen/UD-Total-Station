@@ -464,8 +464,8 @@ class Takeoff:
                 n, dia = rb["bars_y"]; self.rebar(f["id"], dia, n * (d - 2 * c + 2 * bu), f"แนว y {n} เส้น × ({d - 2*c:.2f}{bt}) ม." if bu else f"แนว y {n} เส้น × {d - 2*c:.2f} ม.")
             if rb.get("dowel"):   # เหล็กเดือย (Dowel) จากฐานรากต่อเข้าตอม่อ: [จำนวน, ขนาด, ยาวต่อเส้น ม.]
                 n, dia, ln = rb["dowel"]; self.rebar(f["id"], dia, n * ln, f"เหล็กเดือย {n:g} เส้น × {ln:.2f} ม.")
-            if rb.get("rings"):   # ฐานเข็ม 1 ต้น: ปลอกรอบ / ฐานแผ่: เหล็กรัดรอบ
-                k, dia = rb["rings"]; per = 2 * (b + d) - 8 * c
+            if rb.get("rings"):   # ฐานเข็ม 1 ต้น: ปลอกรอบ / ฐานแผ่ + ฐานเข็ม 2–9 ต้น: เหล็กรัดรอบ
+                k, dia = rb["rings"][:2]; per = rb["rings"][2] if len(rb["rings"]) > 2 and rb["rings"][2] > 0 else 2 * (b + d) - 8 * c   # [2] = ยาวต่อวง (ฐานเข็ม 3 ต้น)
                 self.rebar(f["id"], dia, int(k) * per, f"ปลอกรอบ {int(k)} วง × {per:.2f} ม.")
             if rb.get("bands"):   # ฐานเข็ม 3 ต้น: แถบเหล็กเหนือหัวเข็มแต่ละคู่
                 k, n, dia, ln = rb["bands"]; k, n = int(k), int(n)

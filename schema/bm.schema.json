@@ -2771,8 +2771,11 @@
           "$ref": "#/$defs/bars"
         },
         "rings": {
-          "$ref": "#/$defs/bars",
-          "description": "ฐานเข็ม 1 ต้น: ปลอกรอบ / ฐานแผ่: เหล็กรัดรอบ [จำนวนวง, ขนาด มม.]"
+          "type": "array",
+          "description": "ฐานเข็ม 1 ต้น: ปลอกรอบ / ฐานแผ่ + ฐานเข็ม 2–9 ต้น: เหล็กรัดรอบ [จำนวนวง, ขนาด มม., ยาวต่อวง ม. (ไม่ใส่ = 2(b+d) − 8·หุ้ม · ฐานเข็ม 3 ต้นสามเหลี่ยมใส่เสมอ)]",
+          "prefixItems": [{ "type": "integer", "minimum": 1 }, { "type": "number", "exclusiveMinimum": 0 }, { "type": "number", "exclusiveMinimum": 0 }],
+          "minItems": 2,
+          "maxItems": 3
         },
         "bands": {
           "type": "array",

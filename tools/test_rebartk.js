@@ -54,6 +54,9 @@ async function cmp(label, m) {
   const m6b = clone(m); m6b.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [9, 0.15], y: [12, 0.2] }, detail: det }; await cmp('พื้นคอม้า', m6b);
   const m6t = clone(m6b); m6t.design.slabs[m.slabs[0].id].rebar.detail = Object.assign({}, det, { style: 'top' }); await cmp('พื้นเหล็กบนแยก', m6t);
   const m6c = clone(m); m6c.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [12, 0.15], y: [9, 0.2] }, detail: { style: 'cant', dir: 'x', anch: 1.2, down: 0.08 } }; await cmp('พื้นยื่น', m6c);
+  // ก้อน 7e: เหล็กรัดรอบระบุยาวต่อวง (ฐานเข็ม 3 ต้นสามเหลี่ยม: rings[2])
+  const m7r = clone(m), sid = Object.keys(m7r.design.supports)[0]; m7r.design.supports[sid].rebar.rings = [2, 9, 3.241]; await cmp('รัดรอบยาวต่อวงกำหนด', m7r);
+  check('rings[2] ใช้ยาวต่อวงตามที่ระบุ', JSON.stringify(T.compute(m7r)).includes('ปลอกรอบ 2 วง × 3.24 ม.'));
   {
     const js = T.compute(m6b), r9 = js.find(r => /9/.test(r.key)), base9 = T.compute(m4).find(r => /9/.test(r.key));
     check('คอม้าเพิ่มความยาวเหล็กแนว x', r9 && base9 && r9.qty > base9.qty, [r9 && r9.qty, base9 && base9.qty]);
