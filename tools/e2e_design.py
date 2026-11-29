@@ -183,7 +183,33 @@ def test_simple(br):
     ctx.close()
 
 
-EXTRA_TESTS = {'simple': test_simple}
+def test_rc(br):
+    ctx, pg, errs = open_page(br); go_design(pg)
+    def setf(sel, v):
+        pg.fill(sel, str(v)); pg.dispatch_event(sel, 'change'); pg.wait_for_timeout(250)
+    for k in ['beams', 'slabs', 'cols', 'foots', 'stairs']:
+        pg.click(f'[data-rcadd={k}]'); pg.wait_for_timeout(300)
+    chk(pg.evaluate("document.querySelectorAll('#dsg-body tr[data-rc]').length") == 5, 'เพิ่มคาน พื้น เสา ฐาน บันได อย่างละ 1')
+    chk(pg.evaluate("/ใส่น้ำหนักบรรทุกจร/.test(document.querySelector('tr[data-rc=\"stairs:ST1\"]').innerText) && document.querySelector('tr[data-rc=\"stairs:ST1\"]').classList.contains('sel')"), 'เพิ่มบันได → เลือกแถวใหม่ บอกให้ใส่ LL')
+    setf('tr[data-rc="beams:B1"] [data-rcf=DL]', 1200)
+    chk(pg.evaluate("/w = /.test(document.querySelector('#dsg-report').innerText)") and pg.evaluate("/DB|RB/.test(document.querySelector('tr[data-rc=\"beams:B1\"] .dsg-rb').innerText)"), 'คาน w → เหล็กเสริม + แผงแสดงที่มาแรง')
+    setf('tr[data-rc="slabs:S1"] [data-rcf=LL]', 200)
+    chk(pg.evaluate("/@/.test(document.querySelector('tr[data-rc=\"slabs:S1\"] .dsg-rb').innerText)"), 'พื้นใส่ LL → เหล็ก')
+    setf('tr[data-rc="cols:C1"] [data-rcf=P]', 12000)
+    setf('.simp-crit [data-scc=qa]', 10000); setf('tr[data-rc="foots:F1"] [data-rcf=P]', 12000)
+    setf('tr[data-rc="stairs:ST1"] [data-rcf=LL]', 300)
+    n = pg.evaluate("[...document.querySelectorAll('#dsg-body tr[data-rc] .pill')].length")
+    chk(n == 5, f'ทุกชิ้นมีผล ผ่าน/ไม่ผ่าน ({n}/5)')
+    pg.click('tr[data-rc="foots:F1"] td.c-name', position={'x': 2, 'y': 2}); pg.wait_for_timeout(300)
+    chk(pg.evaluate("/Spread footings/.test(document.querySelector('#dsg-report').innerText)"), 'แตะฐานราก → รายการคำนวณฐาน')
+    pg.screenshot(path=str(SHOTS / 'rc_wide.png'))
+    pg.click('[data-rcdel="stairs:ST1"]'); pg.wait_for_timeout(300)
+    chk(pg.evaluate("document.querySelectorAll('#dsg-body tr[data-rc]').length") == 4, 'ลบบันได')
+    chk(not errs, f'ไม่มี error (RC) {errs[:3]}')
+    ctx.close()
+
+
+EXTRA_TESTS = {'simple': test_simple, 'rc': test_rc}
 
 
 def main():

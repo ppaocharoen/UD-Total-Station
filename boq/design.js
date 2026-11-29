@@ -10,6 +10,8 @@ function dsg() {
   const d = b.dsg; d.crit = Object.assign(DSG_DEF().crit, d.crit || {}); d.beams = d.beams || {}; d.slabs = d.slabs || {}; d.cols = d.cols || {}; d.foots = d.foots || {}; d.plates = d.plates || {}; d.stairs = d.stairs || {}; d.stairsManual = d.stairsManual || []; return d;
 }
 const df2 = (x, n = 2) => (x === null || x === undefined || Number.isNaN(+x)) ? '-' : (+x).toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n });
+/** ชื่อโครงการในหัวรายการคำนวณ (โหมดอย่างง่าย = ชื่อโครงการออกแบบ) */
+const dsgPjName = pj => (typeof simpMode === 'function' && simpMode() ? (simp().name || 'ร่าง') : (pj.name || (S.model && S.model.meta.name) || ''));
 const okTag = ok => ok ? '<b class="d-ok">[Ok.]</b>' : '<b class="d-ng">[Fail]</b>';
 
 /* แผงรายการคำนวณ (Earth 29 พ.ย. 2569): จอกว้าง = แผงด้านขวาค้างไว้ ตารางยังแตะแถวอื่นได้ · มือถือ = เต็มจอ · ◀ ▶ เลื่อนชิ้น · Esc ปิด */
@@ -428,7 +430,7 @@ function beamReport(bm, d) {
   const hm = r.checks.find(x => x.code === 'hmin'), dp = r.checks.find(x => x.code === 'deep');
   const div = { 1: 16, 2: 18.5, 3: 21, 4: 8 }[d.inp.type];
   return `<div class="card dsg-rep">
-    <div class="dsg-head"><b>Beams Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>คาน <b>${esc(bm.mark)}</b> (${esc(bm.id)}) ${bm.level ? 'ชั้น ' + esc(bm.level) : ''} · ${RcWsd.BEAM_TYPES_TH[d.inp.type]} (${RcWsd.BEAM_TYPES[d.inp.type]}) · แรงจาก${esc(d.inp.src || '-')}</div>
+    <div class="dsg-head"><b>Beams Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>คาน <b>${esc(bm.mark)}</b> (${esc(bm.id)}) ${bm.level ? 'ชั้น ' + esc(bm.level) : ''} · ${RcWsd.BEAM_TYPES_TH[d.inp.type]} (${RcWsd.BEAM_TYPES[d.inp.type]}) · แรงจาก${esc(d.inp.src || '-')}</div>
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c", '', df2(C.fcp, 0), 'ksc')}${row('fc', `${C.F} f'c${C.capped ? ' ≤ 65 (ประกาศ มท. 2567)' : ''}`, df2(C.fc, 2), 'ksc')}
       ${row('fy / fs', C.main.grade, `${df2(fy, 0)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('fys / fsv', C.stir.grade, `${df2(C.fyv, 0)} / ${df2(C.stir.fs, 0)}`, 'ksc')}
@@ -565,7 +567,7 @@ function slabReport(sl, o) {
   const r = o.r, C = o.crit, p = o.p, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(x => x.code === k) || {}).ok;
-  const head = `<div class="dsg-head"><b>${o.kind === 'two' ? 'Two-way slabs' : o.kind === 'one' ? 'One-way slabs' : 'Cantilever slabs'} Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>พื้น <b>${esc(sl.mark)}</b> (${esc(sl.id)}) ${sl.level ? 'ชั้น ' + esc(sl.level) : ''} · ${esc(o.label)} · น้ำหนักบรรทุกจาก${esc(o.inp.src || '-')}</div>`;
+  const head = `<div class="dsg-head"><b>${o.kind === 'two' ? 'Two-way slabs' : o.kind === 'one' ? 'One-way slabs' : 'Cantilever slabs'} Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>พื้น <b>${esc(sl.mark)}</b> (${esc(sl.id)}) ${sl.level ? 'ชั้น ' + esc(sl.level) : ''} · ${esc(o.label)} · น้ำหนักบรรทุกจาก${esc(o.inp.src || '-')}</div>`;
   const data = `<h4>1. ข้อมูล</h4><table class="dsg-calc">
     ${row("f'c / fc", `fc = ${C.F} f'c${C.capped ? ' ≤ 65' : ''}`, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)}`, 'ksc')}${row('fy / fs', C.main.grade, `${df2(fy, 0)} / ${df2(C.main.fs, 0)}`, 'ksc')}
     ${row('n, k, j, R', '', `${df2(C.n, 3)} · ${df2(C.main.k, 4)} · ${df2(C.main.j, 4)} · ${df2(C.main.R, 3)}`, '', okTag(C.nOk))}
@@ -618,7 +620,7 @@ function groundReport(sl, o) {
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(x => x.code === k) || {}).ok;
   const m = o.mesh;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Slab on Grade: Westergaard's Method (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>พื้น <b>${esc(sl.mark)}</b> (${esc(sl.id)}) · ${esc(o.label)}</div>
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Slab on Grade: Westergaard's Method (WSD)</b> · ${esc(dsgPjName(pj))}<br>พื้น <b>${esc(sl.mark)}</b> (${esc(sl.id)}) · ${esc(o.label)}</div>
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / ที่ยอมให้", "0.13 f'c", `${df2(C.fcp, 0)} / ${df2(r.fa, 2)}`, 'ksc')}${row('fs เหล็ก', C.main.grade, df2(C.main.fs, 0), 'ksc')}
       ${row('S × L (ระยะรอยต่อ)', `≤ ${df2(GroundSlab.JOINT_MAX)} ม.`, `${df2(p.S)} × ${df2(p.L)}`, 'ม.', okTag(ck('joint')))}${row('ความหนา', '', df2(p.t, 1), 'ซม.')}
@@ -731,7 +733,7 @@ function colReport(x, o) {
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
   const zoneTh = { 1: 'กรณี I: e < ea (แรงอัดตามแกน)', 2: 'กรณี II: ea ≤ e ≤ eb (แรงอัดเป็นหลัก)', 3: 'กรณี III: e > eb (แรงดึงเป็นหลัก)' }[r.zone] || '-';
   const main = r.checks.find(c => ['pa', 'inter'].includes(c.code)) || {};
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Tied Columns Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>เสา <b>${esc(x.mark)}</b> (${esc(x.id)}) ${x.level ? 'ชั้น ' + esc(x.level) : ''} · ${esc(o.label)} · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) + ` (ผ่าน ${o.d.nSets - o.d.nFail}/${o.d.nSets} ชุด)` : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Tied Columns Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>เสา <b>${esc(x.mark)}</b> (${esc(x.id)}) ${x.level ? 'ชั้น ' + esc(x.level) : ''} · ${esc(o.label)} · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) + ` (ผ่าน ${o.d.nSets - o.d.nFail}/${o.d.nSets} ชุด)` : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fy", C.main.grade, `${df2(C.fcp, 0)} / ${df2(fy, 0)}`, 'ksc')}${row('fs', '0.4 fy', df2(r.fs, 0), 'ksc')}${row('n', 'Es/Ec', df2(C.n, 3), '', okTag(C.nOk))}
       ${row('Bx × By × L', '', `${df2(p.Bx, 0)} × ${df2(p.By, 0)} ซม. × ${df2(p.L)} ม.`, '')}${row('P / Mx / My', '', `${df2(p.P, 0)} / ${df2(p.Mx, 0)} / ${df2(p.My, 0)}`, 'กก., กก.-ม.')}
@@ -832,7 +834,7 @@ function footReport(x, o) {
   const r = o.r, C = o.crit, p = o.p, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Spread footings Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === 'SAP' ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Spread footings Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === 'SAP' ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('R, j', '', `${df2(C.main.R, 3)} · ${df2(C.main.j, 4)}`, '')}
       ${row('Bx × By × t', '', `${df2(p.Bx)} × ${df2(p.By)} × ${df2(p.t)}`, 'ม.')}${row('Df / ตอม่อ', '', `${df2(p.Df)} / ${df2(p.bx)}×${df2(p.by)}`, 'ม.')}
@@ -1044,7 +1046,7 @@ function strapReport(o) {
   const r = o.r, q = o.p, C = o.crit, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Strap Footing Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>ฐานชิดเขต <b>${esc(o.e.mark)}</b> (${esc(o.e.id)}) ยึดกับฐาน <b>${esc(o.i.mark)}</b> (${esc(o.i.id)}) · คาน${o.beamId ? ' ' + esc(o.beamId) : 'ยึดฐาน (ไม่พบในโมเดล — ใช้ขนาดตั้งต้น)'}</div>
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Strap Footing Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐานชิดเขต <b>${esc(o.e.mark)}</b> (${esc(o.e.id)}) ยึดกับฐาน <b>${esc(o.i.mark)}</b> (${esc(o.i.id)}) · คาน${o.beamId ? ' ' + esc(o.beamId) : 'ยึดฐาน (ไม่พบในโมเดล — ใช้ขนาดตั้งต้น)'}</div>
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fs / R", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.main.fs, 0)} / ${df2(C.main.R, 3)}`, 'ksc')}${row('ระยะเสา L', '', df2(q.L), 'ม.')}
       ${row('P เสาริม / เสาใน', '', `${df2(q.P1, 0)} / ${df2(q.P2, 0)}`, 'กก.')}${row('qa', '', df2(q.qa, 0), 'กก./ตร.ม.')}
@@ -1118,7 +1120,7 @@ function retainReport(x, o) {
   const r = o.r, q = o.p, C = o.crit, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Cantilever Retaining Wall Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>กำแพง <b>${esc(x.mark)}</b> ยาว ${df2(q.Lw)} ม.</div>
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Cantilever Retaining Wall Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>กำแพง <b>${esc(x.mark)}</b> ยาว ${df2(q.Lw)} ม.</div>
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fs / R", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.main.fs, 0)} / ${df2(C.main.R, 3)}`, 'ksc')}
       ${row('H / Hs / น้ำ', '', `${df2(q.H)} / ${df2(q.Hs)} / ${df2(q.hw)}`, 'ม.')}${row('ผนัง / ฐาน หนา', '', `${df2(q.tw)} / ${df2(q.tb)}`, 'ม.')}${row('ปลายเท้า B1 / ส้น B2', '', `${df2(q.B1)} / ${df2(q.B2)}`, 'ม.', okTag(ck('B1') && ck('B2')))}
@@ -1264,7 +1266,7 @@ function pileReport(x, o) {
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
   const pl = r.pileInfo, size = n === 3 ? `สามเหลี่ยมด้าน ${df2(r.side)} ตัดมุม ${df2(r.clip)}` : `${df2(r.Bx)} × ${df2(r.By)}`;
-  const head = `<div class="card dsg-rep"><div class="dsg-head"><b>${n} pile footings Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === 'SAP' ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}`;
+  const head = `<div class="card dsg-rep"><div class="dsg-head"><b>${n} pile footings Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === 'SAP' ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}`;
   const s1 = `<h4>1. ข้อมูล</h4><div class="dsg-sec-row">${pileSvg(r)}<table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('R, j', '', `${df2(C.main.R, 3)} · ${df2(C.main.j, 4)}`, '')}
       ${row('เสาเข็ม', `${pl.name} ยาว ${df2(p.len, 1)} ม. · f'c ${df2(p.fcPile, 0)} ksc`, `${n} ต้น`, '')}
@@ -1359,7 +1361,7 @@ function plateReport(x, o) {
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
   const M = !!p.M;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Design Column-Base For Axial-Force And Bending-Moment</b> · ${esc(pj.name || S.model.meta.name || '')}<br>จุด <b>${esc(x.id)}</b> บนเสา ${esc(x.col)} · ${esc(x.section)} (${esc(SteelConn.TYPES[p.type][1])})</div>
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Design Column-Base For Axial-Force And Bending-Moment</b> · ${esc(dsgPjName(pj))}<br>จุด <b>${esc(x.id)}</b> บนเสา ${esc(x.col)} · ${esc(x.section)} (${esc(SteelConn.TYPES[p.type][1])})</div>
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row('P / M', '', `${df2(p.P, 0)} / ${df2(p.M, 0)}`, 'กก., กก.-ม.')}${row('เสาเหล็ก', 'กว้าง × ลึก', `${df2(p.wide, 0)} × ${df2(p.depth, 0)}`, 'มม.')}
       ${row('Fy / Fb', `${r.grade} · Fb = 0.75 Fy`, `${df2(p.Fy, 0)} / ${df2(r.Fb, 0)}`, 'ksc')}${row("f'c / Fp", "Fp = 0.25 f'c", `${df2(p.fcp, 0)} / ${df2(r.Fp, 2)}`, 'ksc')}
@@ -1434,7 +1436,7 @@ function stairReport(x, o) {
   const r = o.r, C = o.crit, p = o.p, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Stairs Design (WSD)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>บันได <b>${esc(x.mark)}</b> (${x.manual ? 'เพิ่มเอง' : esc(x.id)}) · ท้องเรียบ ช่วงเดียว</div>
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Stairs Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>บันได <b>${esc(x.mark)}</b> (${x.manual ? 'เพิ่มเอง' : esc(x.id)}) · ท้องเรียบ ช่วงเดียว</div>
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('k, j, R', '', `${df2(C.main.k, 4)} · ${df2(C.main.j, 4)} · ${df2(C.main.R, 3)}`, '')}
       ${row('L / t', '', `${df2(p.L)} / ${df2(p.t)}`, 'ม.')}${row('ลูกนอน / ลูกตั้ง', '', `${df2(p.b, 3)} / ${df2(p.h, 3)}`, 'ม.')}
@@ -1571,7 +1573,7 @@ function stlReport(e, print) {
   if (!e) return '';
   const pj = S.boq.project || {}, p = e.p, T = dsgStl(), u = T.over[e.id] || {};
   const row = (a, eq, v, un = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${un}</td><td>${tag}</td></tr>`;
-  const head = `<div class="card dsg-rep"><div class="dsg-head"><b>Steel Member Check — ASD (AISC 1989)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>ชิ้น <b>${esc(e.mark)}</b> (${esc(e.id)}) · ${esc(e.typeTh)} · ${esc(e.sec)}${e.ov && e.ov.sec ? ' (หน้าตัดแทน — ในโมเดล ' + esc(dsgStlModelSec(e.id)) + ')' : ''}</div>`;
+  const head = `<div class="card dsg-rep"><div class="dsg-head"><b>Steel Member Check — ASD (AISC 1989)</b> · ${esc(dsgPjName(pj))}<br>ชิ้น <b>${esc(e.mark)}</b> (${esc(e.id)}) · ${esc(e.typeTh)} · ${esc(e.sec)}${e.ov && e.ov.sec ? ' (หน้าตัดแทน — ในโมเดล ' + esc(dsgStlModelSec(e.id)) + ')' : ''}</div>`;
   const ovf = print ? '' : `<div class="dsg-crit form-grid stl-ov">${STL_KEYS.map(([k, t]) => `<label>${t}${k === 'sec' ? '' : ' (ม.)'}<input class="${u[k] !== undefined ? 'ov' : ''}" data-smo="${esc(e.id)}" data-sk="${k}" ${k === 'sec' ? '' : 'inputmode="decimal"'} value="${u[k] !== undefined ? esc(u[k]) : ''}" placeholder="${k === 'sec' ? esc(e.sec) : k === 'Lb' || k === 'LbNeg' ? 'อัตโนมัติ' : df2(e.br[k], 2)}"></label>`).join('')}</div><p class="hint">แก้ค่ารายชิ้น (ว่าง = ใช้ค่ารายประเภท/อ่านจากโมเดล) · Lb ที่กรอกเองใช้ Cb = 1</p>`;
   if (!p) return head + ovf + `<p class="d-ng">อ่านหน้าตัด "${esc(e.sec)}" ไม่ได้</p></div>`;
   if (!e.res || !e.res.rows) return head + ovf + '<p class="hint">ไม่มีแรงจาก SAP ของชิ้นนี้</p></div>';
@@ -1623,7 +1625,7 @@ function stlReport(e, print) {
 function stlSumReport(A, R) {
   const pj = S.boq.project || {}, T = dsgStl();
   const mem = A.members.filter(e => e.res && e.res.rows);
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>สรุปตรวจเหล็กรูปพรรณ ASD (AISC 1989)</b> · ${esc(pj.name || S.model.meta.name || '')}<br>${esc(SteelASD.material(T.grade).grade)} · การโก่งตัว L/${esc(T.n)} · ${mem.length} ชิ้น ผ่าน ${mem.filter(e => e.ok).length}</div>
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>สรุปตรวจเหล็กรูปพรรณ ASD (AISC 1989)</b> · ${esc(dsgPjName(pj))}<br>${esc(SteelASD.material(T.grade).grade)} · การโก่งตัว L/${esc(T.n)} · ${mem.length} ชิ้น ผ่าน ${mem.filter(e => e.ok).length}</div>
     <table class="dsg-calc"><tr><td>ชิ้น</td><td>ประเภท · หน้าตัด</td><td class="r">อัตราส่วน</td><td>ชุดวิกฤต</td><td></td></tr>
     ${mem.map(e => `<tr><td>${esc(e.mark)} ${esc(e.id)}</td><td class="eq">${esc(e.typeTh)} · ${esc(e.sec)} · ${esc(stlEq(e))}</td><td class="r">${df2(e.ratio, 3)}</td><td>${esc(e.res.worst.combo || '')}</td><td>${okTag(e.ok)}</td></tr>`).join('')}</table>
     ${R && R.groups.length ? `<h4>ชนิดเหล็ก</h4><table class="dsg-calc"><tr><td>ชนิด</td><td>ประเภท · ชิ้น</td><td class="r">หน้าตัด</td><td>ใช้งานสูงสุด</td><td></td></tr>

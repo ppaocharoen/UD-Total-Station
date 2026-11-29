@@ -18,10 +18,10 @@ function simpRoofDef(n) {
       valley: { sec: 'C150x50x20x2.3', on: false }, ridge: { sec: '2C125x50x20x2.3', L: 3, on: true }, high: { sec: '2C125x50x20x2.3', L: 3, on: true },
       plate: { sec: '2C125x50x20x2.3', L: 3, on: true } } };
 }
-function simpDef() { return { format: 'ud-dsg', version: 1, name: '', crit: DSG_DEF().crit, roofs: [simpRoofDef(1)], rc: { beams: [], slabs: [], cols: [], foots: [], stairs: [] }, createdAt: Date.now(), updatedAt: 0 }; }
+function simpDef() { return { format: 'ud-dsg', version: 1, name: '', crit: Object.assign(DSG_DEF().crit, { fcCube: 240 }), roofs: [simpRoofDef(1)], rc: { beams: [], slabs: [], cols: [], foots: [], stairs: [] }, createdAt: Date.now(), updatedAt: 0 }; }
 function simp() {
   if (!SIMP.data) SIMP.data = simpDef();
-  const d = SIMP.data; d.roofs = d.roofs || []; d.rc = Object.assign({ beams: [], slabs: [], cols: [], foots: [], stairs: [] }, d.rc || {}); d.crit = Object.assign(DSG_DEF().crit, d.crit || {});
+  const d = SIMP.data; d.roofs = d.roofs || []; d.rc = Object.assign({ beams: [], slabs: [], cols: [], foots: [], stairs: [] }, d.rc || {}); d.crit = Object.assign(DSG_DEF().crit, { fcCube: 240 }, d.crit || {});
   d.roofs.forEach(R => { const def = simpRoofDef(1); for (const k in def) if (R[k] === undefined) R[k] = def[k]; for (const k of SR_KEYS) R.m[k] = Object.assign({}, def.m[k], R.m[k] || {}); });
   return d;
 }
@@ -215,13 +215,16 @@ function renderSimple(box) {
   const d = simp(), dScroll = ($('#dsg-report') || {}).scrollTop || 0;
   S.simpOut = {};
   d.roofs.forEach(R => { S.simpOut[R.id] = simpRoofRun(R); });
-  const [rid, mk] = (SIMP.sel || '').replace(/^sr:/, '').split(':'), R0 = d.roofs.find(R => R.id === rid), x0 = R0 && S.simpOut[rid].res[mk];
+  const rcHtml = simpRcRender();
+  let rep = '';
+  if ((SIMP.sel || '').startsWith('rc:')) { const [, k, id] = SIMP.sel.split(':'), x = (d.rc[k] || []).find(y => y.id === id); if (x) rep = simpRcReport(k, x, S.simpRc[k][id]); }
+  else { const [rid, mk] = (SIMP.sel || '').replace(/^sr:/, '').split(':'), R0 = d.roofs.find(R => R.id === rid), x0 = R0 && S.simpOut[rid].res[mk]; if (x0) rep = simpMemReport(R0, mk, x0); }
   box.innerHTML = dsgModeBar() + simpProjBar()
     + `<datalist id="simp-secs">${simpSecList().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`
     + d.roofs.map(R => simpRoofCard(R, S.simpOut[R.id])).join('')
-    + `<div class="card dsg-actions"><div class="btn-row"><button class="btn" id="simp-addroof">+ เพิ่มชุดหลังคา</button><button class="btn" id="simp-print">พิมพ์รายการคำนวณ</button></div>
-      <p class="hint">แตะแถวเพื่อดูรายการคำนวณในแผงด้านขวา · พิมพ์: เลือกแถวไว้ = พิมพ์ชิ้นนั้น · ไม่เลือก = ข้อมูลและตารางสรุปทุกชุด + รายการคำนวณทุกชิ้น</p></div>`
-    + (x0 ? dsgDrawer(simpMemReport(R0, mk, x0)) : '');
+    + `<div class="card dsg-actions"><div class="btn-row"><button class="btn" id="simp-addroof">+ เพิ่มชุดหลังคาเหล็ก</button><button class="btn" id="simp-print">พิมพ์รายการคำนวณ</button></div>
+      <p class="hint">แตะแถวเพื่อดูรายการคำนวณในแผงด้านขวา · พิมพ์: เลือกแถวไว้ = พิมพ์ชิ้นนั้น · ไม่เลือก = ข้อมูลหลังคาและตารางสรุป + รายการคำนวณทุกชิ้น (หลังคาและ คสล.)</p></div>`
+    + rcHtml + dsgDrawer(rep);
   simpBind();
   simpStatus();
   dsgDrawerBind(dScroll, () => { SIMP.sel = ''; renderDesign(); });
@@ -260,7 +263,8 @@ function simpBind() {
   });
   $$('#dsg-body [data-suse]').forEach(b => b.onclick = e => { e.stopPropagation(); const [rid, k] = b.dataset.suse.split(':'), R = d.roofs.find(x => x.id === rid); R.m[k].sec = b.dataset.sec; re(); });
   $$('#dsg-body tr[data-sr]').forEach(tr => tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return; SIMP.sel = 'sr:' + tr.dataset.sr; renderDesign(); }));
-  $$('#dsg-body [data-rdel]').forEach(b => b.onclick = () => { if (d.roofs.length <= 1) return toast('ต้องมีอย่างน้อย 1 ชุดหลังคา'); d.roofs = d.roofs.filter(R => R.id !== b.dataset.rdel); SIMP.sel = ''; re(); });
+  simpRcBind(re);
+  $$('#dsg-body [data-rdel]').forEach(b => b.onclick = () => { d.roofs = d.roofs.filter(R => R.id !== b.dataset.rdel); SIMP.sel = ''; re(); });
   if (g('simp-addroof')) g('simp-addroof').onclick = () => { let n = d.roofs.length + 1; while (d.roofs.some(R => R.id === 'R' + n)) n++; d.roofs.push(simpRoofDef(n)); re(); };
   if (g('simp-print')) g('simp-print').onclick = simpPrint;
   // แก้ค่าในรายการคำนวณ (แผงขวา): แรงที่ถ่ายมา / Lb
@@ -366,10 +370,182 @@ function simpCover() {
 function simpPrint() {
   const d = simp(), sel = SIMP.sel || '';
   let html = '';
-  if (sel) { const [rid, k] = sel.replace(/^sr:/, '').split(':'), R = d.roofs.find(x => x.id === rid), x = R && S.simpOut[rid] && S.simpOut[rid].res[k]; if (x) html = simpMemReport(R, k, x, true); }
-  else html = simpCover() + d.roofs.map(R => { const A = S.simpOut[R.id]; return A.keys.filter(k => A.res[k]).map(k => simpMemReport(R, k, A.res[k], true)).join(''); }).join('');
+  const rcAll = () => Object.keys(RC_TH).map(k => d.rc[k].map(x => simpRcReport(k, x, S.simpRc[k][x.id])).join('')).join('');
+  if (sel.startsWith('rc:')) { const [, k, id] = sel.split(':'), x = (d.rc[k] || []).find(y => y.id === id); if (x) html = simpRcReport(k, x, S.simpRc[k][id]); }
+  else if (sel) { const [rid, k] = sel.replace(/^sr:/, '').split(':'), R = d.roofs.find(x => x.id === rid), x = R && S.simpOut[rid] && S.simpOut[rid].res[k]; if (x) html = simpMemReport(R, k, x, true); }
+  else html = (d.roofs.length ? simpCover() : '') + d.roofs.map(R => { const A = S.simpOut[R.id]; return A.keys.filter(k => A.res[k]).map(k => simpMemReport(R, k, A.res[k], true)).join(''); }).join('') + rcAll();
   if (!html) return toast('ยังไม่มีรายการคำนวณ');
   $('#dsg-printout').innerHTML = html;
   document.body.classList.add('print-dsg');
   setTimeout(() => { window.print(); document.body.classList.remove('print-dsg'); }, 300);
+}
+
+// ================================================================== RC รายชิ้นอย่างง่าย (ก้อน 5b) — ใช้ RcWsd ชุดเดียวกับโหมดจากโมเดล + รายการคำนวณเดิม
+const RC_TH = { beams: 'คาน คสล.', slabs: 'พื้น คสล.', cols: 'เสา คสล.', foots: 'ฐานแผ่', stairs: 'บันได (ท้องเรียบ ช่วงเดียว)' };
+const RC_PRE = { beams: 'B', slabs: 'S', cols: 'C', foots: 'F', stairs: 'ST' };
+const RC_NEW = {
+  beams: { b: 0.2, h: 0.4, L: 4, type: 1, DL: 0, LL: 0 },
+  slabs: { t: 0.1, S: 3, L: 4, type: 'two:1', SDL: 50, LL: '' },
+  cols: { Bx: 0.2, By: 0.2, L: 3, case: 2, P: '', Mx: 0, My: 0 },
+  foots: { Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2, P: '', Mx: 0, My: 0 },
+  stairs: { L: 3, t: 0.15, b: 0.25, h: 0.175, SDL: 0, LL: '' }
+};
+/** สัมประสิทธิ์โมเมนต์/แรงเฉือนจาก w (ตกลงกับ Earth 29 พ.ย. 2569: ช่วงเดียว wL²/8 · ต่อเนื่อง ACI แบบประมาณ ใช้ค่าปลอดภัย · ยื่น wL²/2)
+ *  M+ = wL²/p · M− = wL²/n · V = v·wL/2 */
+const SB_COEF = { 1: { p: 8, n: 0, v: 1, t: 'M+ wL²/8 · V wL/2' }, 2: { p: 11, n: 9, v: 1.15, t: 'ACI: M+ wL²/11 · M− wL²/9 (ฐานรองรับในตัวแรก) · V 1.15wL/2' },
+  3: { p: 16, n: 11, v: 1, t: 'ACI: M+ wL²/16 · M− wL²/11 · V wL/2' }, 4: { p: 0, n: 2, v: 2, t: 'M− wL²/2 · V wL' } };
+const rcHas = (u, k) => u[k] !== undefined && u[k] !== '' && u[k] !== null;
+function simpFcp() { const c = simp().crit; return Math.round(RcWsd.cubeToCyl(+c.fcCube || 240)); }
+function simpCritOf(fy) { const c = simp().crit; return RcWsd.criteria({ fcp: simpFcp(), F: +c.F, mode: +c.mode, fy, fyv: +c.fyv }); }
+/** แรงคานจาก w หรือที่กรอกเอง */
+function simpBeamForces(x) {
+  const sw = 2400 * (+x.b || 0) * (+x.h || 0), w = sw + (+x.DL || 0) + (+x.LL || 0), L = +x.L || 0, k = SB_COEF[+x.type || 1];
+  const auto = { Mpos: k.p ? w * L * L / k.p : 0, Mneg: k.n ? w * L * L / k.n : 0, V: k.v * w * L / 2, T: 0 };
+  const f = {}, own = [];
+  for (const q of ['Mpos', 'Mneg', 'V', 'T']) { if (rcHas(x, q)) { f[q] = Math.abs(+x[q]); own.push(q); } else f[q] = auto[q]; }
+  return { f, auto, w, sw, own, coef: k.t };
+}
+function simpRcRun(kind, x) {
+  const c = simp().crit, fcp = simpFcp();
+  try {
+    if (kind === 'beams') {
+      const F = simpBeamForces(x); if (!(+x.b > 0 && +x.h > 0 && +x.L > 0)) return { need: 'ใส่ b h L' };
+      const crit = simpCritOf(+c.fy), g = { b: +x.b, h: +x.h, L: +x.L, type: +x.type || 1, cov: +c.cov };
+      const src = F.own.length === 4 ? 'กรอกเอง' : `w = ${df2(F.w)} กก./ม. (น้ำหนักคาน ${df2(F.sw)} + DL ${df2(+x.DL || 0)} + LL ${df2(+x.LL || 0)}) · ${F.coef}${F.own.length ? ' · กรอกเอง ' + F.own.join(', ') : ''}`;
+      const d = RcWsd.beamDesign(F.f, g, crit, { dias: (c.dias || []).map(Number).sort((a, b) => a - b) });
+      return Object.assign(d, { crit, g, inp: { f: F.f, type: g.type, src, has: true }, F });
+    }
+    if (kind === 'slabs') {
+      if (!rcHas(x, 'LL')) return { need: 'ใส่น้ำหนักบรรทุกจร (LL)' };
+      const crit = simpCritOf(+c.slabFy), [k2, cs] = String(x.type || 'two:1').split(':');
+      const base = { t: +x.t, cov: +c.slabCov, unitW: 2400, SDL: +x.SDL || 0, LL: +x.LL };
+      const S2 = Math.min(+x.S, +x.L || +x.S), L2 = Math.max(+x.S, +x.L || +x.S);
+      const p = k2 === 'two' ? Object.assign(base, { S: S2, L: L2, case: +cs }) : k2 === 'one' ? Object.assign(base, { L: +x.S, type: +cs }) : Object.assign(base, { L: +x.S, P: +x.P || 0, a: +x.a || 0 });
+      const d = RcWsd.slabDesign(k2, p, crit, (c.slabDias || []).map(Number));
+      return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp: { type: x.type, SDL: +x.SDL || 0, LL: +x.LL, src: 'กรอกเอง' }, kind: k2, p, label: slabTypeTh(x.type) };
+    }
+    if (kind === 'cols') {
+      if (!(+x.P > 0)) return { need: 'ใส่แรงอัด P' };
+      const crit = simpCritOf(+c.fy), cs = +x.case || 2;
+      const p = { L: +x.L, Bx: +x.Bx, By: +x.By, cov: +c.colCov, P: +x.P, Mx: +x.Mx || 0, My: +x.My || 0, case: cs, rT: 0, rB: 0 };
+      const d = RcWsd.columnDesign(p, crit, (c.colDias || []).map(Number));
+      return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp: { f: { P: p.P, Mx: p.Mx, My: p.My }, case: cs, src: 'กรอกเอง' }, p, label: RcWsd.COL_CASE_TH[cs] + (d.r && d.r.slender ? ' · เสายาว' : ' · เสาสั้น') };
+    }
+    if (kind === 'foots') {
+      if (!(+c.qa > 0)) return { need: 'ใส่ qa ในเกณฑ์ออกแบบ' };
+      if (!(+x.P > 0)) return { need: 'ใส่แรง P' };
+      const crit = simpCritOf(+c.fy), dias = (c.ftDias || []).map(Number);
+      const p = { cov: +c.ftCov, t: +x.t, Bx: +x.Bx, By: +x.By, Df: +x.Df, P: +x.P, Mx: +x.Mx || 0, My: +x.My || 0, qa: +c.qa, gamma: +c.gamma, pier: 1, bx: +x.bx, by: +x.by };
+      const d = RcWsd.footingDesign(p, crit, { dias });
+      let sug = '';
+      if (!d.ok && /ฐานเล็ก|ฐานบาง/.test(d.error || '')) { const z = RcWsd.footingDesign(p, crit, { dias, resize: true }); if (z.ok) sug = `แนะนำขนาด ${df2(z.p.Bx)}×${df2(z.p.By)}×${df2(z.p.t)} ม.`; }
+      return { r: d.r, ok: d.ok, error: d.error || '', sug, d, crit, inp: { f: { P: p.P, Mx: p.Mx, My: p.My }, src: 'กรอกเอง' }, p: d.p, label: 'ฐานแผ่' };
+    }
+    if (kind === 'stairs') {
+      if (!rcHas(x, 'LL')) return { need: 'ใส่น้ำหนักบรรทุกจร (LL)' };
+      const crit = simpCritOf(+c.slabFy), p = { L: +x.L, t: +x.t, b: +x.b, h: +x.h, cov: +c.slabCov, unitW: 2400, SDL: +x.SDL || 0, LL: +x.LL };
+      const d = RcWsd.slabDesign('stair', p, crit, (c.slabDias || []).map(Number));
+      return { r: d.r, ok: d.ok, error: d.error || '', d, crit, inp: { L: p.L, t: p.t, b: p.b, h: p.h, SDL: p.SDL, LL: p.LL }, p };
+    }
+  } catch (e) { return { need: 'คำนวณไม่ได้: ' + (e.message || e) }; }
+  return null;
+}
+/** ชิ้นเทียม (รูปแบบเดียวกับชิ้นจากโมเดล) สำหรับรายการคำนวณเดิม */
+function simpRcElem(kind, x) {
+  const e = { id: x.id, mark: x.mark || x.id, level: '' };
+  if (kind === 'beams') Object.assign(e, { b: +x.b, h: +x.h, L: +x.L });
+  if (kind === 'slabs') Object.assign(e, { t: +x.t, S: Math.min(+x.S, +x.L || +x.S), L: Math.max(+x.S, +x.L || +x.S), shortX: true, fcp: simpFcp() });
+  if (kind === 'cols') Object.assign(e, { L: +x.L, Bx: +x.Bx, By: +x.By, fcp: simpFcp() });
+  if (kind === 'foots') Object.assign(e, { t: +x.t, Bx: +x.Bx, By: +x.By, Df: +x.Df, bx: +x.bx, by: +x.by });
+  if (kind === 'stairs') Object.assign(e, { manual: true, L: +x.L, t: +x.t, b: +x.b, h: +x.h });
+  return e;
+}
+function simpRcReport(kind, x, o) {
+  const e = simpRcElem(kind, x);
+  if (!o || !(o.r || kind === 'beams' && o.rebar)) return '';
+  return kind === 'beams' ? beamReport(e, o) : kind === 'slabs' ? slabReport(e, o) : kind === 'cols' ? colReport(e, o) : kind === 'foots' ? footReport(e, o) : stairReport(e, o);
+}
+function simpRcText(kind, o) {
+  const c = simp().crit;
+  if (!o) return '';
+  if (o.need) return `<span class="hint">${esc(o.need)}</span>`;
+  let t = '';
+  if (kind === 'beams') t = o.rebar ? esc(rbText(o.rebar, +c.fy)) : '';
+  else if (kind === 'slabs') t = esc(slabRbText(o, +c.slabFy));
+  else if (kind === 'cols') t = o.r ? `${o.d.nX + o.d.nY - 4}-${RcWsd.barName(o.d.dMain, +c.fy)} · ปลอก RB ${o.d.dTie} @${o.d.sTie}` : '';
+  else if (kind === 'foots') t = o.r ? `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}` : '';
+  else if (kind === 'stairs') t = o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB}` : '';
+  return t + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '');
+}
+const RC_COLS = {
+  beams: [['b', 'b (ม.)'], ['h', 'h (ม.)'], ['L', 'L (ม.)'], ['type', 'ประเภท'], ['DL', 'DL (กก./ม.)'], ['LL', 'LL (กก./ม.)'], ['Mpos', 'M+ กก.-ม.'], ['Mneg', 'M− กก.-ม.'], ['V', 'V กก.'], ['T', 'T กก.-ม.']],
+  slabs: [['t', 't (ม.)'], ['S', 'ช่วงสั้น (ม.)'], ['L', 'ช่วงยาว (ม.)'], ['type', 'ประเภท'], ['SDL', 'SDL (กก./ตร.ม.)'], ['LL', 'LL (กก./ตร.ม.)']],
+  cols: [['Bx', 'Bx (ม.)'], ['By', 'By (ม.)'], ['L', 'สูง (ม.)'], ['case', 'กรณี'], ['P', 'P (กก.)'], ['Mx', 'Mx กก.-ม.'], ['My', 'My กก.-ม.']],
+  foots: [['Bx', 'Bx (ม.)'], ['By', 'By (ม.)'], ['t', 't (ม.)'], ['Df', 'Df (ม.)'], ['bx', 'เสา bx'], ['by', 'เสา by'], ['P', 'P (กก.)'], ['Mx', 'Mx กก.-ม.'], ['My', 'My กก.-ม.']],
+  stairs: [['L', 'L ราบ (ม.)'], ['t', 't ท้อง (ม.)'], ['b', 'ลูกนอน (ม.)'], ['h', 'ลูกตั้ง (ม.)'], ['SDL', 'SDL (กก./ตร.ม.)'], ['LL', 'LL (กก./ตร.ม.)']]
+};
+function simpRcCard(kind) {
+  const list = simp().rc[kind], opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
+  const cell = (x, k, o) => {
+    if (k === 'type' && kind === 'beams') return `<select data-rcf="type">${[1, 2, 3, 4].map(t => opt(t, x.type, RcWsd.BEAM_TYPES_TH[t])).join('')}</select>`;
+    if (k === 'type' && kind === 'slabs') return `<select data-rcf="type">${SLAB_TYPES.map(([v, t]) => opt(v, x.type, t)).join('')}</select>`;
+    if (k === 'case') return `<select data-rcf="case">${[2, 1, 5].map(t => opt(t, x.case, RcWsd.COL_CASE_TH[t])).join('')}</select>`;
+    const ph = kind === 'beams' && ['Mpos', 'Mneg', 'V', 'T'].includes(k) ? df2(simpBeamForces(x).auto[k], 0).replace(/,/g, '') : '';
+    return `<input class="price${ph && rcHas(x, k) ? ' ov' : ''}" data-rcf="${k}" inputmode="decimal" value="${esc(x[k] ?? '')}" placeholder="${ph || '-'}">`;
+  };
+  const rows = list.map(x => {
+    const o = (S.simpRc[kind] || {})[x.id], sel = SIMP.sel === `rc:${kind}:${x.id}`;
+    return `<tr class="row ${sel ? 'sel' : ''}" data-rc="${kind}:${esc(x.id)}"><td class="c-name"><input class="simp-mark" data-rcf="mark" value="${esc(x.mark || '')}"></td>
+      ${RC_COLS[kind].map(([k, t]) => `<td data-l="${t}">${cell(x, k, o)}</td>`).join('')}
+      <td class="dsg-rb">${simpRcText(kind, o)}</td><td>${o && (o.r || o.rebar) ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td>
+      <td><button class="btn small ghost" data-rcdel="${kind}:${esc(x.id)}" title="ลบ">✕</button></td></tr>`;
+  }).join('');
+  const hint = kind === 'beams' ? 'DL/LL = น้ำหนักแผ่บนคาน ไม่รวมน้ำหนักคาน (ระบบบวก 2,400·b·h ให้) · M/V คิดจาก w ตามประเภท: ช่วงเดียว wL²/8 · ต่อเนื่อง ACI แบบประมาณ (ปลายเดียว M+ wL²/11 M− wL²/9 · สองปลาย M+ wL²/16 M− wL²/11) · ยื่น wL²/2 — กรอก M/V/T เองแทนได้ (ค่าจาง = ที่ระบบคิด)'
+    : kind === 'slabs' ? 'ทางเดียว/ยื่น ใช้ช่วงสั้นเป็นช่วงพื้น · น้ำหนักพื้นคิดจาก t ให้เอง' : kind === 'cols' ? 'แรงใช้งาน (ไม่คูณตัวคูณ) · กรณีเซได้ที่ต้องใช้สติฟเนสคาน ทำในโหมดจากโมเดล'
+      : kind === 'foots' ? 'qa และ γ ดินถมในเกณฑ์ออกแบบ · ไม่ผ่านเพราะฐานเล็ก/บาง ระบบแนะนำขนาด' : 'L = ช่วงราบระหว่างที่รองรับ · น้ำหนักบันได = γ·t·√(h²+b²)/b + ½·h·γ';
+  return `<div class="card simp-rc"><h2>${RC_TH[kind]} <span class="hint">${list.length} ชิ้น</span> <button class="btn small" data-rcadd="${kind}">+ เพิ่ม</button></h2>
+    ${list.length ? `<p class="hint">${hint}</p><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชื่อ</th>${RC_COLS[kind].map(([, t]) => `<th>${t}</th>`).join('')}<th>เหล็กเสริม</th><th></th><th></th></tr>${rows}</table></div>` : ''}</div>`;
+}
+function simpCritCard() {
+  const c = simp().crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`, fcp = simpFcp(), cr = simpCritOf(+c.fy);
+  const inp = (k, ph = '') => `<input data-scc="${k}" inputmode="decimal" value="${esc(c[k] ?? '')}" placeholder="${ph}">`;
+  return `<div class="card simp-crit"><h2>เกณฑ์ออกแบบ คสล. (WSD)</h2><div class="form-grid dsg-crit">
+    <label>f'c ลูกบาศก์ (ksc) → ทรงกระบอก ${fcp}${inp('fcCube', '240')}</label>
+    <label>หน่วยแรงอัดที่ยอมให้ fc<select data-scc="mode">${opt(1, c.mode, '0.45 f\'c ไม่เกิน 65 ksc (ตามกฎหมาย)')}${opt(2, c.mode, '0.45 f\'c (มีการควบคุมคุณภาพ)')}</select></label>
+    <label>เหล็กหลัก<select data-scc="fy">${opt(3000, c.fy, 'SD30')}${opt(4000, c.fy, 'SD40')}${opt(5000, c.fy, 'SD50')}</select></label>
+    <label>เหล็กพื้น/บันได<select data-scc="slabFy">${opt(2400, c.slabFy, 'SR24')}${opt(3000, c.slabFy, 'SD30')}${opt(4000, c.slabFy, 'SD40')}</select></label>
+    <label>ระยะหุ้มคาน / พื้น / เสา / ฐาน (ซม.)<span class="simp-4">${inp('cov')}${inp('slabCov')}${inp('colCov')}${inp('ftCov')}</span></label>
+    <label>qa ดิน (กก./ตร.ม.)${inp('qa', 'ตามผลเจาะสำรวจ')}</label>
+    <label>γ ดินถม (กก./ลบ.ม.)${inp('gamma')}</label>
+    <div class="dsg-dias"><span>เหล็กหลักคาน</span>${[12, 16, 20, 25, 28].map(d => `<label class="ck"><input type="checkbox" data-sdia2="dias:${d}" ${(c.dias || []).map(Number).includes(d) ? 'checked' : ''}>DB${d}</label>`).join('')}</div>
+    <div class="dsg-dias"><span>เหล็กพื้น</span>${SLAB_DIAS(+c.slabFy).map(d => `<label class="ck"><input type="checkbox" data-sdia2="slabDias:${d}" ${(c.slabDias || []).map(Number).includes(d) ? 'checked' : ''}>${RcWsd.barName(d, +c.slabFy)}</label>`).join('')}</div>
+  </div><p class="hint">fc ${df2(cr.fc)} ksc${cr.capped ? ' (จำกัด 65)' : ''} · fs ${df2(cr.main.fs, 0)} ksc · n ${df2(cr.n, 2)} · สูตรเดียวกับโหมดจากโมเดล (RC_Design_WSD)</p></div>`;
+}
+function simpRcRender() {
+  S.simpRc = {};
+  for (const k of Object.keys(RC_TH)) { S.simpRc[k] = {}; simp().rc[k].forEach(x => { S.simpRc[k][x.id] = simpRcRun(k, x); }); }
+  return `<h3 class="simp-sec-h">ออกแบบ คสล. รายชิ้น</h3>` + simpCritCard() + Object.keys(RC_TH).map(simpRcCard).join('');
+}
+function simpRcBind(re) {
+  const d = simp(), c = d.crit;
+  $$('#dsg-body [data-scc]').forEach(el => el.onchange = () => {
+    const k = el.dataset.scc, n = simpNum(el.value);
+    if (k === 'qa') c.qa = n === '' ? '' : Math.abs(n);
+    else if (['mode', 'fy', 'slabFy'].includes(k)) { c[k] = +el.value; if (k === 'slabFy') c.slabDias = SLAB_DIAS(+el.value).slice(0, 2); }
+    else c[k] = n === '' ? (k === 'fcCube' ? 240 : DSG_DEF().crit[k]) : Math.abs(n);
+    re();
+  });
+  $$('#dsg-body [data-sdia2]').forEach(el => el.onchange = () => { const [k, v] = el.dataset.sdia2.split(':'), s = new Set((c[k] || []).map(Number)); el.checked ? s.add(+v) : s.delete(+v); if (!s.size) { el.checked = true; return toast('ต้องเลือกอย่างน้อย 1 ขนาด'); } c[k] = [...s].sort((a, b) => a - b); re(); });
+  $$('#dsg-body [data-rcadd]').forEach(b => b.onclick = () => { const k = b.dataset.rcadd, L = d.rc[k]; let n = L.length + 1; while (L.some(x => x.id === RC_PRE[k] + n)) n++; L.push(Object.assign({ id: RC_PRE[k] + n, mark: RC_PRE[k] + n }, RC_NEW[k])); SIMP.sel = `rc:${k}:${RC_PRE[k] + n}`; re(); });
+  $$('#dsg-body [data-rcdel]').forEach(b => b.onclick = e => { e.stopPropagation(); const [k, id] = b.dataset.rcdel.split(':'); d.rc[k] = d.rc[k].filter(x => x.id !== id); if (SIMP.sel === `rc:${k}:${id}`) SIMP.sel = ''; re(); });
+  $$('#dsg-body tr[data-rc]').forEach(tr => {
+    const [k, id] = tr.dataset.rc.split(':'), x = d.rc[k].find(y => y.id === id);
+    tr.querySelectorAll('[data-rcf]').forEach(el => el.onchange = () => {
+      const f = el.dataset.rcf;
+      if (f === 'mark') x.mark = el.value.trim() || x.id; else if (f === 'type' && k === 'slabs') x.type = el.value;
+      else { const n = simpNum(el.value); if (n === '') delete x[f]; else x[f] = ['Mx', 'My'].includes(f) ? n : Math.abs(n); }
+      SIMP.sel = `rc:${k}:${id}`; re();
+    });
+    tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'BUTTON', 'LABEL'].includes(e.target.tagName)) return; SIMP.sel = `rc:${k}:${id}`; renderDesign(); });
+  });
 }

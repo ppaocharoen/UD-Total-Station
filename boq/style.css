@@ -513,6 +513,8 @@ html.dos .dsg-sec .con{fill:#fff;stroke:#000}html.dos .dsg-sec .stp{stroke:#0000
 .simp-roof h2 input.simp-rname{font:inherit;width:min(240px,50vw);background:transparent;border:none;border-bottom:1px dashed var(--border2);color:inherit}
 table.dsg-tab input.simp-sec{width:170px;font-size:12px}
 .simp-pgrid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+table.dsg-tab input.simp-mark{width:70px}.simp-4{display:flex;gap:4px}.simp-4 input{min-width:0;flex:1}
+.simp-sec-h{margin:18px 4px 6px;color:var(--green2)}
 /* แผงรายการคำนวณด้านขวา (v7.29) */
 .dsg-drawer{position:fixed;top:48px;right:0;bottom:0;width:min(46vw,860px);overflow:auto;z-index:45;background:var(--solid);border-left:1px solid var(--border2);box-shadow:-6px 0 22px rgba(0,0,0,.5);padding:0 10px 24px}
 .dsg-drawer>.card{margin-top:6px}
