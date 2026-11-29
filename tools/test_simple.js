@@ -236,6 +236,16 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   st.rb = { on: true, dA: os.d.dm, sA: 0.5, dB: os.d.dt, sB: os.d.sB };
   const ms = ctx.simpRcRun('stairs', st);
   check('7d บันไดเลือกเองห่างเกิน ไม่ผ่าน', ms.d.manual && !ms.ok && /แนะนำ/.test(ms.sug), ms.error);
+  const F = ctx.RcFig, e3 = F.slabEdges('two:3', true), e1 = F.slabEdges('one:2', true), ec = F.slabEdges('cant', true);
+  check('7d ขอบจากประเภท: สองทางกรณี 3 = ไม่ต่อเนื่อง ล่าง+ซ้าย', !e3.y0 && !e3.x0 && e3.y1 && e3.x1 && F.slabEdges('two:1').x0 && !Object.values(F.slabEdges('two:5')).some(Boolean));
+  check('7d ขอบจากประเภท: ทางเดียวต่อเนื่องปลายเดียว · ยื่น = ซ้าย', e1.x1 && !e1.x0 && ec.x0 && !ec.x1);
+  const rep2 = ctx.simpRcReport('slabs', x, ctx.simpRcRun('slabs', x));
+  check('7d รายการคำนวณพื้นมีแปลน + รูปตัด 2 แนว', (rep2.match(/<svg class="rfig rcfig/g) || []).length === 3 && /แปลนพื้น/.test(rep2) && /รูปตัด ข-ข/.test(rep2));
+  const xc = { id: 'S8', mark: 'S8', t: 0.12, S: 1.2, L: 3, type: 'cant', SDL: 50, LL: 300 }, rc = ctx.simpRcReport('slabs', xc, ctx.simpRcRun('slabs', xc));
+  check('7d พื้นยื่น: รูปตัดเหล็กหลักบนยึดเข้าพื้นด้านใน', /ยึดเข้าพื้นด้านใน/.test(rc) && (rc.match(/<svg class="rfig rcfig/g) || []).length === 3);
+  const rs = ctx.simpRcReport('stairs', st, ctx.simpRcRun('stairs', Object.assign({}, st, { rb: null })));
+  check('7d รายการคำนวณบันไดมีรูปตัดตามยาว + ขวาง', (rs.match(/<svg class="rfig rcfig/g) || []).length === 2 && /รูปตัดขวางบันได/.test(rs));
+  check('7d รูปไม่มี NaN/undefined', !/NaN|undefined/.test(rep2 + rc + rs));
   D2.rc.slabs.push(x); D2.rc.stairs.push(st); run(`renderSimple(__box)`);
   const H = ctx.__box.innerHTML;
   check('7d หน้าจอ: แถวพื้น/บันได มีแบบเหล็ก + เลือกเอง', /data-rcp="slabs:S7"/.test(H) && /data-rbf="style"/.test(H) && /data-rcp="stairs:ST7"/.test(H) && /data-rbf="dA"/.test(H) && /data-scc="slabStyle"/.test(H));

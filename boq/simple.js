@@ -624,6 +624,7 @@ function simpSlabPickRow(kind, x, o) {
   if (on) {
     h += ` <span class="rc-pickf">${nA} ${dsel('dA')} @ ${sp('sA', rb.sA)} · ${nB} ${dsel('dB')} @ ${sp('sB', rb.sB)}</span>${hb('sRebar')}`;
     if (o && o.auto && o.auto.ok) h += ` <button class="btn small" data-rbuse="1" ${o.ok ? '' : 'style="border-color:var(--amber)"'}>ใช้เหล็กที่แนะนำ (${esc(simpSlabRbText(k2, o.auto, fy))})</button>`;
+    if (o && o.r) h += kind === 'stairs' ? stairFigs(simpRcElem(kind, x), o) : slabFigs(simpRcElem(kind, x), o);
   }
   return h + '</div></td></tr>';
 }

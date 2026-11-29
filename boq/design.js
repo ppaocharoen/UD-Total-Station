@@ -657,7 +657,7 @@ function slabReport(sl, o) {
       ${row('ยึดหน่วง U', 'V/(Σo·N·j·d)', df2(r.U, 2), 'ksc', `≤ ${df2(Math.min(r.Ua, r.Ucap), 2)} ${okTag(ck('bond'))}`)}
     </table>`;
   }
-  return `<div class="card dsg-rep">${head}${data}${body}<h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(slabRbText(o, fy))}</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}${C.note ? `<p class="d-note">${esc(C.note)}</p>` : ''}</div>`;
+  return `<div class="card dsg-rep">${head}${data}${body}<h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(slabRbText(o, fy))}</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}${C.note ? `<p class="d-note">${esc(C.note)}</p>` : ''}${slabFigs(sl, o)}</div>`;
 }
 
 /** รายการคำนวณพื้นวางบนดิน */
@@ -957,6 +957,31 @@ function footFigs(x, o) {
   const c = { Bx: p.Bx, By: p.By, bx: r.bx, by: r.by, t: p.t, Df: p.Df, cov: p.cov, dL: p.dLong, sL: p.sLong, dS: p.dShort, sS: p.sShort, nL: r.nL, nS: r.nS,
     dD: p.dDowel, nD: p.nDowel, sand: lay.sand, lean: lay.lean, fy: o.crit.fy, mark: x && x.mark };
   return RcFig.footPlan(c) + RcFig.footSec(Object.assign({ dir: 'x' }, c)) + RcFig.footSec(Object.assign({ dir: 'y' }, c));
+}
+/** รูปพื้น (boq/rcfig.js · ก้อน 7d): แปลน + รูปตัดตามเหล็กหลัก/ช่วงสั้น (ก-ก) + อีกแนว (ข-ข) · ขอบต่อเนื่อง: โมเดล = พื้นข้างเคียงจริง · อย่างง่าย = จากประเภทพื้น */
+function slabFigs(sl, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.slabPlan || !sl || !o || !o.r || !o.d || o.kind === 'ground' || (o.mesh && o.mesh.ok)) return '';
+  const p = o.p, d = o.d, fy = o.crit.fy, kind = o.kind, cant = kind === 'cant', shortX = sl.shortX !== false;
+  const type = cant ? 'cant' : (o.inp && o.inp.type) || 'two:1';
+  const cont = sl.cont && !sl.manual && !cant ? sl.cont : RcFig.slabEdges(type, shortX);
+  const S0 = +sl.S, L0 = +sl.L, Lx = sl.Lx || (shortX ? S0 : L0), Ly = sl.Ly || (shortX ? L0 : S0);
+  const k = o.topK || 0.25, style = cant ? '' : o.style || '', base = { t: p.t, cov: p.cov, k, style, fy };
+  const [cA, cB, oA, oB] = shortX ? [cont.x0, cont.x1, cont.y0, cont.y1] : [cont.y0, cont.y1, cont.x0, cont.x1];
+  const nA = kind === 'two' ? 'ช่วงสั้น' : 'เหล็กหลัก', nB = kind === 'two' ? 'ช่วงยาว' : 'เหล็กกันร้าว';
+  const plan = RcFig.slabPlan({ Lx: cant && shortX ? +p.L : Lx, Ly: cant && !shortX ? +p.L : Ly, kind, shortX, cont, style, k, dA: d.dm, sA: d.sA, dB: d.dt, sB: d.sB, fy, mark: sl.mark });
+  const secA = RcFig.slabSec(Object.assign({}, base, { span: cant ? +p.L : S0, contA: cA, contB: cB, role: cant ? 'cant' : 'main', d: d.dm, s: d.sA, dDot: d.dt, sDot: d.sB, low: true, name: nA, dotName: nB,
+    title: `รูปตัด ก-ก (ตาม${nA}) ${sl.mark || ''}` }));
+  const secB = RcFig.slabSec(Object.assign({}, base, { span: L0, contA: oA, contB: oB, role: kind === 'two' ? 'main' : 'temp', d: d.dt, s: d.sB, dDot: d.dm, sDot: d.sA, low: false, name: nB, dotName: nA,
+    title: `รูปตัด ข-ข (ตาม${nB}) ${sl.mark || ''}` }));
+  return `<div class="rc-figbox">${plan}${secA}${secB}</div>`;
+}
+/** รูปบันได: รูปตัดตามยาว + รูปตัดขวาง (ช่วงปลาย) */
+function stairFigs(x, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.stairSec || !x || !o || !o.r || !o.d) return '';
+  const p = o.p, d = o.d, u = (!x.manual && x.id && typeof dsg === 'function' && S.model ? (dsg().stairs || {})[x.id] : null) || {};
+  const land = +u.lA > 0 && +u.lt > 0 ? +u.lA : 0;
+  const c = { L: p.L, b: p.b, h: p.h, t: p.t, cov: p.cov, d: d.dm, s: d.sA, dT: d.dt, sT: d.sB, k: o.topK || 0.25, land, lt: +u.lt || 0, fy: o.crit.fy, mark: x.mark, Wd: +x.width || 0 };
+  return `<div class="rc-figbox">${RcFig.stairSec(c)}${RcFig.stairCross(c)}</div>`;
 }
 // ------------------------------------------------------------------ จัดกลุ่มชนิด (M4b · Earth 28 พ.ย. 2569)
 // ออกแบบรายชิ้นจากแรงของตัวเอง (ข้างบน) → จัดเป็นชนิด: ชื่อในแบบ = กลุ่ม (ตรวจเหล็กในแบบด้วย) · ไม่มีชื่อ = ตามขนาด ≤ maxTypes ชนิด (lib/dsggroup.js)
@@ -1552,7 +1577,7 @@ function stairReport(x, o) {
       ${row('แรงลงที่รองรับ', 'w·L/2', df2(r.Vb, 1), 'กก./ม.')}
       ${row('เหล็กบนสองปลาย', `ขนาด/ระยะเท่าเหล็กหลัก ยาว ${df2(o.topK || 0.25, 2)}·L จากศูนย์คาน งอยึดเข้าคาน + กันร้าวใต้เหล็กบน`, df2((o.topK || 0.25) * p.L, 2), 'ม. (ราบ)', `${bn(o.d.dm)} @${o.d.sA}`)}
     </table>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กหลัก ${bn(o.d.dm)} @${o.d.sA} ม. · เหล็กกันร้าว ${bn(o.d.dt)} @${o.d.sB} ม. · เหล็กบนสองปลาย ${bn(o.d.dm)} @${o.d.sA} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กหลัก ${bn(o.d.dm)} @${o.d.sA} ม. · เหล็กกันร้าว ${bn(o.d.dt)} @${o.d.sB} ม. · เหล็กบนสองปลาย ${bn(o.d.dm)} @${o.d.sA} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${stairFigs(x, o)}</div>`;
 }
 
 // ------------------------------------------------------------------ เหล็กรูปพรรณ ASD (M6 ก้อน 3c · AISC 89 · ตรวจซ้ำจากผล SAP)
