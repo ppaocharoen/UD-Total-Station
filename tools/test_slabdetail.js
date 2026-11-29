@@ -1,0 +1,67 @@
+// M6 ก้อน 7d (29 พ.ย. 2569): รายละเอียดเหล็กพื้น/บันไดจากโมเดล → ถอดปริมาณ (เว็บ = Python)
+// โมเดลทดสอบ: ท12 + พื้นหล่อในที่ 2 แผ่นติดกันบนคาน 0.20×0.40 (ขอบบนของแผ่นขวาไม่มีคาน) + บันได 1 ช่วงมีคานรับสองปลาย
+const vm = require('vm'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
+const R = path.join(__dirname, '..') + '/', T = require('../lib/rebartk.js');
+let pass = 0, fail = 0;
+const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('FAIL', name, msg === undefined ? '' : JSON.stringify(msg)); } };
+const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
+const m = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
+const z = 3.3, N = (id, x, y, zz = z) => m.nodes.push({ id, x, y, z: zz }), B = (id, i, j) => m.members.push({ id, type: 'beam', i, j, section: 'RC-20x40', material: 'C' });
+N('T-a', 10, 0); N('T-b', 13, 0); N('T-c', 16, 0); N('T-d', 10, 4); N('T-e', 13, 4); N('T-f', 16, 4);
+B('TB-1', 'T-a', 'T-b'); B('TB-2', 'T-b', 'T-c'); B('TB-3', 'T-a', 'T-d'); B('TB-4', 'T-b', 'T-e'); B('TB-5', 'T-c', 'T-f'); B('TB-6', 'T-d', 'T-e');   // ไม่มีคาน T-e → T-f
+m.slabs.push({ id: 'TS-A', mark: 'S1', kind: 'cast', t: 0.12, top: z, polygon: [[10, 0], [13, 0], [13, 4], [10, 4]] });
+m.slabs.push({ id: 'TS-B', mark: 'S1', kind: 'cast', t: 0.12, top: z, polygon: [[13, 0], [16, 0], [16, 4], [13, 4]] });
+N('T-s1', 20, -0.2, 0); N('T-s2', 21.2, -0.2, 0); N('T-s3', 20, 2.6, 1.7); N('T-s4', 21.2, 2.6, 1.7);
+B('TB-7', 'T-s1', 'T-s2'); B('TB-8', 'T-s3', 'T-s4');
+m.stairs = [{ id: 'TST', mark: 'ST1', flights: [{ start: [21.2, 0], dir: '+Y', width: 1.2, bottom: 0, top: 1.7, risers: 10, going: 0.26, waist: 0.15 }] }];
+
+const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN };
+ctx.self = ctx; vm.createContext(ctx);
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js'])
+  vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
+ctx.__model = m;
+vm.runInContext(`var S = { model: __model, boq: {} }, __out = { innerHTML: '' }; function $(){ return null } function $$(){return []} function esc(s){return String(s)} function toast(){} function autosave(){}
+  var document = { body: { classList: { add(){}, remove(){} } } }; function setTimeout(){}`, ctx);
+vm.runInContext(fs.readFileSync(R + 'boq/design.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'design.js' });
+const run = js => vm.runInContext(js, ctx);
+run(`dsg().slabs['TS-A'] = { LL: 300 }; dsg().slabs['TS-B'] = { LL: 300 }; dsg().stairs = { TST: { LL: 300 } };`);
+const L = run('dsgSlabList()'), a = L.find(s => s.id === 'TS-A'), b = L.find(s => s.id === 'TS-B');
+check('ขอบต่อเนื่อง: A ขวา · B ซ้าย', a.cont.x1 && !a.cont.x0 && b.cont.x0 && !b.cont.x1 && !a.cont.y0 && !a.cont.y1, [a.cont, b.cont]);
+check('ช่วงแผ่นข้างเคียง (ตามแนวเหล็กที่ชนขอบ)', near(a.span.x1, 3) && b.span.x0 === 3 && a.span.y0 === null, a.span);
+check('ความลึกคานที่ขอบ 0.40 · ขอบบน B ไม่มีคาน', a.beamH.x0 === 0.4 && a.beamH.y1 === 0.4 && b.beamH.y1 === null && b.beamH.y0 === 0.4, [a.beamH, b.beamH]);
+const oa = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-A'))`), ob = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B'))`);
+const da = oa.rebar.detail;
+check('A ค่าตั้งต้นคอม้า · two:4 (ไม่ต่อเนื่อง 3 ด้าน) · detail สองแนว', oa.style === 'bent' && oa.inp.type === 'two:4' && da.style === 'bent' && da.x && da.y && near(da.k, 0.25), [oa.style, oa.inp.type]);
+check('A ขอบซ้ายงอ ½ ลึกคาน 0.20 · ขวายื่น k × 3 = 0.75', da.x[0].c === 0 && near(da.x[0].hook, 0.2) && da.x[1].c === 1 && near(da.x[1].ext, 0.75), da.x);
+check('ส่วนเพิ่มเอียง = (t − 2·หุ้ม)(√2 − 1)', near(da.inc, Math.round((0.12 - 0.04) * (Math.SQRT2 - 1) * 1000) / 1000), da.inc);
+check('B ขอบบนไม่พบคาน → งอเต็มความหนา + เตือน', near(ob.rebar.detail.y[1].hook, 0.08) && ob.nob.includes('y1'), [ob.rebar.detail.y, ob.nob]);
+check('การ์ดพื้นเตือนไม่พบคาน', /ไม่พบคานที่ขอบ y1/.test(run(`(() => { S.dsgSlab = { 'TS-B': dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B')) }; return slabCard(dsgSlabList().filter(s => s.id === 'TS-B')); })()`)));
+run(`dsg().slabs['TS-B'].style = 'top'`);
+const ot = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B'))`);
+check('B เลือกเหล็กบนแยก → detail top', ot.style === 'top' && ot.rebar.detail.style === 'top', ot.style);
+run(`dsg().slabs['TS-B'] = { LL: 300, type: 'cant', Lc: 1.2 }`);
+const oc = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B'))`);
+check('พื้นยื่น: ยึด = ช่วงยื่น 1.2 · งอปลาย t − 2·หุ้ม', oc.rebar.detail.style === 'cant' && near(oc.rebar.detail.anch, 1.2) && near(oc.rebar.detail.down, 0.08) && oc.rebar.detail.dir === 'x', oc.rebar.detail);
+check('ตะแกรงสำเร็จรูป → ไม่มี detail', !run(`(() => { dsg().slabs['TS-A'].wm = 4; const o = dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-A')); delete dsg().slabs['TS-A'].wm; return o.rebar.detail; })()`));
+const hk = run(`dsgStairHooks(dsgStairList().find(x => x.stair === 'TST'), 0.15, 2)`);
+check('บันได: คานรับสองปลาย → งอ 0.20 ทั้งสองปลาย', near(hk.hook[0], 0.2) && near(hk.hook[1], 0.2) && !hk.nob.length, hk);
+m.members = m.members.filter(x => x.id !== 'TB-8');
+const hk2 = run(`dsgStairHooks(dsgStairList().find(x => x.stair === 'TST'), 0.15, 2)`);
+check('บันได: ปลายบนไม่มีคาน → งอ t − 2·หุ้ม 0.11', near(hk2.hook[1], 0.11) && hk2.nob.includes(1), hk2);
+
+// ถอดปริมาณ: เว็บ = Python
+m.design.slabs = Object.assign(m.design.slabs || {}, { 'TS-A': { rebar: oa.rebar }, 'TS-B': { rebar: ot.rebar } });
+const so = run(`dsgStairRun(dsgStairList().find(x => x.stair === 'TST'))`);
+m.design.stairs = { TST: { main_bar: [so.d.dm, so.d.sA], dist_bar: [so.d.dt, so.d.sB], top_bar: { k: 0.25, hook: hk2.hook } } };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-')), f = path.join(dir, 'm.bm.json');
+fs.writeFileSync(f, JSON.stringify(m));
+execFileSync('python3', [path.join(__dirname, 'takeoff.py'), f, '--write'], { stdio: 'pipe' });
+const py = JSON.parse(fs.readFileSync(f, 'utf8')).quantities.items.filter(r => r.group_code === '1.1.9'), js = T.compute(m);
+const canon = v => JSON.stringify(v, (k, val) => (val && typeof val === 'object' && !Array.isArray(val)) ? Object.fromEntries(Object.keys(val).sort().map(kk => [kk, val[kk]])) : val);
+const strip = r => { const x = Object.assign({}, r); delete x.price_ref; return x; };
+check('เว็บ = Python จำนวนแถว', py.length === js.length, [py.length, js.length]);
+py.forEach((r, i) => check(`เว็บ = Python ${r.key}`, canon(strip(r)) === canon(strip(js[i] || {}))));
+const calc = js.flatMap(r => Object.values(r.calc || {}).flat()).join('\n');
+check('มีแถวคอม้า เหล็กบนแยก และเหล็กบนบันได', /แนว x คอม้า/.test(calc) && /เหล็กบนแยกขอบ/.test(calc) && /TST เหล็กบนปลาย 1/.test(calc) && /กันร้าวใต้เหล็กบน/.test(calc), calc.slice(0, 300));
+console.log(`slabdetail: PASS ${pass} · FAIL ${fail}`);
+process.exit(fail ? 1 : 0);

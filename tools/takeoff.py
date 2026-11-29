@@ -669,6 +669,31 @@ class Takeoff:
                 self.add("1.1.4", "pe_sheet", "แผ่นพลาสติกรองใต้พื้น (Polyethylene)", "ตร.ม.", A, s["id"], task=lt,
                          calc=f"พื้นที่ {A:.2f} ตร.ม. (ไม่คิดเผื่อทับซ้อน)")
 
+    def _slab_detail(self, s, dt, mx, Lx, Ly):
+        """เหล็กพื้นตามรูปขยาย (= rebartk.js slabDetail · M6 ก้อน 7d · Earth 29 พ.ย. 2569)
+        คอม้า: ครึ่งหนึ่งของจำนวนเส้น (ปัดลง) เพิ่ม Σ(เอียง + ยื่นเข้าแผ่นข้างเคียง / งอลง) · เหล็กบนแยก: ทุกเส้นที่ขอบ ยาว k·ช่วง (+ งอ ขอบไม่ต่อเนื่อง)
+        พื้นยื่น: ยึดเข้าพื้นใน (= ช่วงยื่น) + ปลายอิสระงอลง"""
+        if dt.get("style") == "cant":
+            k = dt["dir"]; bar = mx.get(k)
+            if bar:
+                dia, sp = bar; Lp = Ly if k == "x" else Lx; n = math.floor(Lp / sp) + 1; L1 = dt["anch"] + dt["down"]
+                self.rebar(s["id"], dia, n * L1, f"แนว {k} พื้นยื่น ยึดเข้าพื้นใน {dt['anch']:g} + งอปลาย {dt['down']:g} × {n} เส้น = {n * L1:.2f} ม.")
+            return
+        for k, Ls, Lp in (("x", Lx, Ly), ("y", Ly, Lx)):
+            e, bar = dt.get(k), mx.get(k)
+            if not e or not bar:
+                continue
+            dia, sp = bar; n = math.floor(Lp / sp) + 1
+            if dt["style"] == "bent":
+                nb = n // 2; ex = 0
+                for q in e:
+                    ex += dt["inc"] + (q["ext"] if q["c"] else q["hook"])
+                self.rebar(s["id"], dia, nb * ex, f"แนว {k} คอม้า {nb} เส้น × ส่วนเพิ่ม {ex:.3f} ม. (เอียง {dt['inc']:g}×2 + ยื่น/งอ) = {nb * ex:.2f} ม.")
+            elif dt["style"] == "top":
+                for i, q in enumerate(e):
+                    L1 = dt["k"] * Ls + (0 if q["c"] else q["hook"])
+                    self.rebar(s["id"], dia, n * L1, f"แนว {k} เหล็กบนแยกขอบ {i + 1} {n} เส้น × {L1:.2f} ม.")
+
     def _slab_rebar(self, s, A, lt):
         if s.get("work") in WORK_NAME: self.src_work[s["id"]] = s["work"]
         rb = self.rebar_of("slabs", s["id"])
@@ -695,6 +720,8 @@ class Takeoff:
             if mx.get("y"):
                 dia, sp = mx["y"]; L = (math.floor(Lx / sp) + 1) * Ly * layers * fill
                 self.rebar(s["id"], dia, L, f"แนว y @{sp:g} {math.floor(Lx / sp) + 1} เส้น × {Ly:.2f} ม. = {L:.2f} ม.")
+            if rb.get("detail"):
+                self._slab_detail(s, rb["detail"], mx, Lx, Ly)
         elif rb.get("wire_mesh"):
             self.add("1.1.9", f"wiremesh_{rb['wire_mesh']}", f"ตะแกรงเหล็กสำเร็จรูป {rb['wire_mesh']}", "ตร.ม.", A, s["id"], task=lt, work=s.get("work"))
         elif not rb.get("extra_bars"):
@@ -1282,6 +1309,15 @@ class Takeoff:
                 if d.get("dist_bar"):
                     dia, sp = d["dist_bar"]; n = math.floor(Li / sp) + 1
                     self.rebar(st["id"], dia, n * (W - 2 * c), f"{fid} เหล็กกันร้าว @{sp:g} {n} เส้น × {W - 2 * c:.2f} ม.")
+                tb = d.get("top_bar")   # ก้อน 7d: เหล็กบนสองปลาย k·Li + งอลง · กันร้าวใต้เหล็กบน
+                if tb and d.get("main_bar"):
+                    dia, sp = d["main_bar"]; n = math.floor(W / sp) + 1
+                    for i, hk in enumerate(tb["hook"]):
+                        L1 = tb["k"] * Li + hk
+                        self.rebar(st["id"], dia, n * L1, f"{fid} เหล็กบนปลาย {i + 1} {n} เส้น × ({tb['k']:g}×{Li:.2f} + งอ {hk:g}) = {n * L1:.2f} ม.")
+                    if d.get("dist_bar"):
+                        dia2, sp2 = d["dist_bar"]; n2 = math.floor(tb["k"] * Li / sp2) + 1
+                        self.rebar(st["id"], dia2, 2 * n2 * (W - 2 * c), f"{fid} กันร้าวใต้เหล็กบน 2 ปลาย × {n2} เส้น × {W - 2 * c:.2f} ม.")
             # ชานพัก: จากโมเดล (landings) หรือจากแท็บออกแบบ (design.stairs[ช่วง].landing = [ยาวตามแนวบันได, กว้าง, หนา]) — เหล็กต่อเนื่องจากช่วงที่ชานพักอยู่บน
             lands = []
             for j, ld in enumerate(st.get("landings") or []):

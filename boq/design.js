@@ -328,7 +328,8 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   (stairs || []).filter(x => !x.manual).forEach(x => {
     const o = S.dsgStair[x.id]; if (!o || !o.d) return; if (!o.ok) { skip++; return; }
     const u = D.stairs[x.id] || {}, land = +u.lA > 0 && +u.lW > 0 && +u.lt > 0 && !x.hasLandings ? { landing: [+u.lA, +u.lW, +u.lt] } : {};
-    m.design.stairs[x.id] = D.appliedStairs[x.id] = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], waist: o.inp.t, ...land, pass: true, status: 'computed',
+    const hk = dsgStairHooks(x, o.inp.t, +c.slabCov);
+    m.design.stairs[x.id] = D.appliedStairs[x.id] = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, waist: o.inp.t, ...land, pass: true, status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} บันไดท้องเรียบ WSD (${o.crit.main.grade}, หุ้ม ${c.slabCov} ซม.)` };
     nst++;
   });
@@ -508,19 +509,43 @@ const slabStyleTh = v => (SLAB_STYLES.find(x => x[0] === v) || [, ''])[1];
 const slabTopK = v => { const k = +v; return k >= 0.15 && k <= 0.5 ? k : 0.25; };
 const GS_TYPES = [['gs:ll', 'วางบนดิน · ไม่มีรถ'], ['gs:car', 'วางบนดิน · มีรถ']];
 const slabTypeTh = t => (SLAB_TYPES.concat(GS_TYPES).find(x => x[0] === t) || [, t])[1];
+/** คานในโมเดล (คาน/คานคอดิน หน้าตัด คสล.) พิกัดปลาย + ความลึก h — ใช้หาความลึกคานที่ขอบพื้น/ปลายบันได (ก้อน 7d) */
+function dsgBeamLines() {
+  const m = S.model; if (!m) return [];
+  const nd = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sc = Object.fromEntries((m.sections || []).map(x => [x.id, x]));
+  return (m.members || []).filter(x => ['beam', 'tie_beam'].includes(x.type) && nd[x.i] && nd[x.j] && sc[x.section] && +sc[x.section].h > 0)
+    .map(x => ({ id: x.id, a: nd[x.i], b: nd[x.j], h: +sc[x.section].h }));
+}
+/** ความลึกคานมากสุดที่วิ่งตามขอบ: แกน ax ('x' = ขอบตั้ง x = v) ช่วง [r0, r1] · หลังคานอยู่ระหว่าง z − 0.6 ถึง z + 0.05 → h หรือ null */
+function dsgEdgeBeamH(B, ax, v, r0, r1, z) {
+  let h = null;
+  for (const q of B) {
+    const [pa, pb, qa, qb] = ax === 'x' ? [q.a.x, q.b.x, q.a.y, q.b.y] : [q.a.y, q.b.y, q.a.x, q.b.x];
+    if (Math.abs(pa - v) > 0.06 || Math.abs(pb - v) > 0.06) continue;
+    if (Math.min(r1, Math.max(qa, qb)) - Math.max(r0, Math.min(qa, qb)) < 0.1) continue;
+    const zt = Math.max(q.a.z, q.b.z); if (zt < z - 0.6 || zt > z + 0.05) continue;
+    h = Math.max(h || 0, q.h);
+  }
+  return h;
+}
 /** พื้นในโมเดล + ช่วงสั้น/ยาว + ด้านที่ต่อเนื่อง (มีพื้นหล่อในที่ระดับเดียวกันชิดขอบ) + น้ำหนักบรรทุกจาก area_loads */
 function dsgSlabList() {
   const m = S.model; if (!m) return [];
   const ms = m.materials || [], L = m.loads || {}, pats = Object.fromEntries((L.patterns || []).map(p => [p.id, p.kind]));
   const bb = s => { const xs = s.polygon.map(p => p[0]), ys = s.polygon.map(p => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
   const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0), near = (a, b) => Math.abs(a - b) < 0.02;
-  const all = m.slabs || [];
+  const all = m.slabs || []; dsgSlabList._B = null;
   return all.map(s => {
     const b = bb(s), Lx = b.x1 - b.x0, Ly = b.y1 - b.y0, shortX = Lx <= Ly;
     const mt = ms.find(y => y.id === s.material && y.kind === 'concrete') || ms.find(y => y.kind === 'concrete') || {};
     const oth = all.filter(o => o !== s && o.kind === 'cast' && Math.abs(o.top - s.top) <= 0.02).map(bb);
-    const cont = { x0: oth.some(o => near(o.x1, b.x0) && ov(o.y0, o.y1, b.y0, b.y1) > 0.1), x1: oth.some(o => near(o.x0, b.x1) && ov(o.y0, o.y1, b.y0, b.y1) > 0.1),
-      y0: oth.some(o => near(o.y1, b.y0) && ov(o.x0, o.x1, b.x0, b.x1) > 0.1), y1: oth.some(o => near(o.y0, b.y1) && ov(o.x0, o.x1, b.x0, b.x1) > 0.1) };
+    const nb = { x0: oth.find(o => near(o.x1, b.x0) && ov(o.y0, o.y1, b.y0, b.y1) > 0.1), x1: oth.find(o => near(o.x0, b.x1) && ov(o.y0, o.y1, b.y0, b.y1) > 0.1),
+      y0: oth.find(o => near(o.y1, b.y0) && ov(o.x0, o.x1, b.x0, b.x1) > 0.1), y1: oth.find(o => near(o.y0, b.y1) && ov(o.x0, o.x1, b.x0, b.x1) > 0.1) };
+    const cont = { x0: !!nb.x0, x1: !!nb.x1, y0: !!nb.y0, y1: !!nb.y1 };
+    // ก้อน 7d: ช่วงแผ่นข้างเคียงตามแนวเหล็กที่ชนขอบนั้น (ขอบ x → ช่วง x) · ความลึกคานที่ขอบ (null = ไม่พบคาน)
+    const span = { x0: nb.x0 ? nb.x0.x1 - nb.x0.x0 : null, x1: nb.x1 ? nb.x1.x1 - nb.x1.x0 : null, y0: nb.y0 ? nb.y0.y1 - nb.y0.y0 : null, y1: nb.y1 ? nb.y1.y1 - nb.y1.y0 : null };
+    const BL = dsgSlabList._B || (dsgSlabList._B = dsgBeamLines());
+    const beamH = { x0: dsgEdgeBeamH(BL, 'x', b.x0, b.y0, b.y1, s.top), x1: dsgEdgeBeamH(BL, 'x', b.x1, b.y0, b.y1, s.top), y0: dsgEdgeBeamH(BL, 'y', b.y0, b.x0, b.x1, s.top), y1: dsgEdgeBeamH(BL, 'y', b.y1, b.x0, b.x1, s.top) };
     const S0 = Math.min(Lx, Ly), L0 = Math.max(Lx, Ly), nCont = Object.values(cont).filter(Boolean).length;
     const ends = (shortX ? [cont.x0, cont.x1] : [cont.y0, cont.y1]).filter(Boolean).length;
     const auto = S0 / L0 < 0.5 ? 'one:' + (ends === 2 ? 3 : ends === 1 ? 2 : 1) : 'two:' + (5 - nCont);
@@ -530,7 +555,7 @@ function dsgSlabList() {
       if (k === 'live' || k === 'roof_live') ll = (ll || 0) + (+a.value || 0); else if (k && k !== 'wind' && k !== 'dead') sdl = (sdl || 0) + (+a.value || 0);
     });
     const rect = s.polygon.length === 4 && Math.abs(Lx * Ly - Math.abs(s.polygon.reduce((a, p, i) => { const q = s.polygon[(i + 1) % 4]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2) < 0.01;
-    return { id: s.id, mark: s.mark || '', kind: s.kind, level: s.level || '', t: +s.t, Lx, Ly, S: S0, L: L0, shortX, auto, cont, rect, unitW: +mt.unit_weight || 2400, fcp: RcWsd.fcCyl(mt), sdl, ll, use: s.use || '' };
+    return { id: s.id, mark: s.mark || '', kind: s.kind, level: s.level || '', t: +s.t, Lx, Ly, S: S0, L: L0, shortX, auto, cont, span, beamH, rect, unitW: +mt.unit_weight || 2400, fcp: RcWsd.fcCyl(mt), sdl, ll, use: s.use || '' };
   });
 }
 function dsgSlabInput(sl) {
@@ -553,7 +578,21 @@ function dsgSlabRun(sl) {
   const d = RcWsd.slabDesign(kind, p, crit, (c.slabDias || []).map(Number));
   const main = [d.dm, d.sA], sec = [d.dt, d.sB];   // main = เหล็กวางตามช่วงสั้น (หรือแนวยื่น)
   const rebar = { mesh_xy: sl.shortX ? { x: main, y: sec } : { x: sec, y: main } };
-  return dsgMesh({ r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, kind, p, rebar, style, topK: slabTopK(c.slabTopK), label: slabTypeTh(inp.type) }, inp);
+  const det = dsgSlabDetail(sl, kind, style, +c.slabCov, slabTopK(c.slabTopK), inp.Lc);
+  if (det) rebar.detail = det.detail;
+  return dsgMesh({ r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, kind, p, rebar, style, topK: slabTopK(c.slabTopK), label: slabTypeTh(inp.type), nob: det ? det.nob : [] }, inp);
+}
+/** รายละเอียดเหล็กพื้นสำหรับถอดปริมาณ (ก้อน 7d · Earth 29 พ.ย. 2569) → {detail, nob: ขอบที่ไม่พบคาน}
+ *  คอม้า/เหล็กบนแยก: ปลายต่อเนื่อง {c 1, ext = k × ช่วงแผ่นข้างเคียง} · ไม่ต่อเนื่อง {c 0, hook = ½ ลึกคานที่ขอบ (ไม่พบคาน = t − 2·หุ้ม)}
+ *  inc = ส่วนเพิ่มเอียง 45° ต่อจุดดัด = (t − 2·หุ้ม)(√2 − 1) · ทางเดียว: เฉพาะแนวเหล็กหลัก · ยื่น: ยึดเข้าพื้นใน = ช่วงยื่น + ปลายงอลง t − 2·หุ้ม */
+function dsgSlabDetail(sl, kind, style, covCm, k, Lc) {
+  const r3 = v => Math.round(v * 1000) / 1000, hp = Math.max(0, sl.t - 2 * covCm / 100), mainAx = sl.shortX ? 'x' : 'y';
+  if (kind === 'cant') return { detail: { style: 'cant', dir: mainAx, anch: r3(+Lc || sl.S), down: r3(hp) }, nob: [] };
+  if (!style) return null;
+  const nob = [], dt = { style, k, inc: r3(hp * (Math.SQRT2 - 1)) };
+  const end = q => sl.cont[q] ? { c: 1, ext: r3(k * (sl.span[q] || (q[0] === 'x' ? sl.Lx : sl.Ly))) } : (sl.beamH[q] ? { c: 0, hook: r3(sl.beamH[q] / 2) } : (nob.push(q), { c: 0, hook: r3(hp) }));
+  for (const ax of kind === 'two' ? ['x', 'y'] : [mainAx]) dt[ax] = [end(ax + '0'), end(ax + '1')];
+  return { detail: dt, nob };
 }
 /** พื้นวางบนดิน (Westergaard — ชีต Ground Slab ของ Neo RC) */
 function dsgGroundRun(sl, inp) {
@@ -599,7 +638,7 @@ function slabCard(slabs) {
           ${cast && inp.type !== 'cant' && !inp.wm ? `<div class="dsg-cant">แบบ <select data-sf="style">${SLAB_STYLES.map(([v, t]) => opt(v, inp.style, t + (inp.ownStyle ? '' : v === inp.style ? ' *' : ''))).join('')}</select></div>` : ''}
           ${cast || gs ? `<div class="dsg-cant">เหล็ก <select data-sf="wm">${opt('', inp.wm || '', 'เหล็กเสริม')}${GroundSlab.WIRE.map(w => opt(w, inp.wm || '', 'ตะแกรงสำเร็จรูป Ø' + w)).join('')}</select></div>` : ''}</td>
         <td data-l="SDL กก./ตร.ม.">${cast ? cell('SDL', sl.sdl) : ''}</td><td data-l="LL กก./ตร.ม.">${cast ? cell('LL', sl.ll) : gs && inp.type !== 'gs:car' ? cell('LL', inp.LL) : ''}</td>
-        <td class="dsg-rb">${o.r ? esc(slabRbText(o, +c.slabFy)) + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.skip || o.need || '')}</span>`}</td>
+        <td class="dsg-rb">${o.r ? esc(slabRbText(o, +c.slabFy)) + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') + (o.nob && o.nob.length && !(o.mesh && o.mesh.ok) ? `<span class="warnline">ไม่พบคานที่ขอบ ${esc(o.nob.join(', '))} — เหล็กบนงอลงเต็มความหนาพื้น</span>` : '') : `<span class="hint">${esc(o.skip || o.need || '')}</span>`}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีพื้นในโมเดล</p>'}
     <p class="hint">* = ประเภทที่ระบบเดา · เหล็กพื้นเขียนลงโมเดลเป็นเหล็กสองแนว (ช่วงสั้น/ยาว หรือ หลัก/กันร้าว) ใช้ถอดปริมาณ</p>
@@ -1520,6 +1559,24 @@ function dsgStairList() {
 function dsgStairInput(x) {
   const u = dsg().stairs[x.id] || {}, has = k => u[k] !== undefined && u[k] !== '', v = k => has(k) ? +u[k] : x[k];
   return { L: v('L'), t: v('t'), b: v('b'), h: v('h'), SDL: has('SDL') ? +u.SDL : 0, LL: has('LL') ? +u.LL : null };
+}
+/** งอเหล็กบนบันไดที่ปลายล่าง/บน (ก้อน 7d): ½ ลึกคานที่รับปลายนั้น (คานตั้งฉากทิศขึ้น ผ่านจุดปลาย หลังคานใกล้ระดับปลาย) · ไม่พบ = t − 2·หุ้ม */
+function dsgStairHooks(x, t, covCm) {
+  const m = S.model, st = m && (m.stairs || []).find(y => y.id === x.stair), fl = st ? st.flights || [] : [];
+  const k = fl.length === 1 ? 0 : +(String(x.id).split('#')[1] || 1) - 1, f = fl[k], r3 = v => Math.round(v * 1000) / 1000, hp = r3(Math.max(0, t - 2 * covCm / 100));
+  if (!f || !f.start) return { hook: [hp, hp], nob: [0, 1] };
+  const d = { '+X': [1, 0], '-X': [-1, 0], '+Y': [0, 1], '-Y': [0, -1] }[f.dir] || [1, 0], v = [-d[1], d[0]], L = f.risers * f.going, B = dsgBeamLines();
+  const ax = d[0] ? 'x' : 'y', hook = [], nob = [];
+  [[0, f.bottom], [L, f.top]].forEach(([a, z], i) => {
+    const px = f.start[0] + d[0] * a, py = f.start[1] + d[1] * a, wx = [px, px + v[0] * f.width], wy = [py, py + v[1] * f.width];
+    let h = null;
+    for (const off of [0, -0.1, 0.1, -0.2, 0.2]) {   // คานอาจเยื้องจากจุดปลายเล็กน้อย
+      h = ax === 'x' ? dsgEdgeBeamH(B, 'x', px + off, Math.min(...wy), Math.max(...wy), z) : dsgEdgeBeamH(B, 'y', py + off, Math.min(...wx), Math.max(...wx), z);
+      if (h) break;
+    }
+    if (h) hook.push(r3(h / 2)); else { hook.push(hp); nob.push(i); }
+  });
+  return { hook, nob };
 }
 function dsgStairRun(x) {
   const c = dsg().crit, inp = dsgStairInput(x);

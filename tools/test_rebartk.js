@@ -49,6 +49,15 @@ async function cmp(label, m) {
   const m3 = clone(m); m3.design = {}; await cmp('ไม่มี design', m3);
   const m4 = clone(m); m4.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [9, 0.15], y: [12, 0.2] } }; await cmp('พื้นเหล็กสองแนว', m4);
   const m5 = clone(m); m5.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [9, 0.125], y: [9, 0.25], layers: 2 } }; await cmp('พื้นเหล็กสองแนว 2 ชั้น', m5);
+  // ก้อน 7d: คอม้า / เหล็กบนแยก / พื้นยื่น (detail จากหน้าออกแบบ)
+  const det = { style: 'bent', k: 0.25, inc: 0.033, x: [{ c: 0, hook: 0.2 }, { c: 1, ext: 0.875 }], y: [{ c: 0, hook: 0.08 }, { c: 0, hook: 0.2 }] };
+  const m6b = clone(m); m6b.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [9, 0.15], y: [12, 0.2] }, detail: det }; await cmp('พื้นคอม้า', m6b);
+  const m6t = clone(m6b); m6t.design.slabs[m.slabs[0].id].rebar.detail = Object.assign({}, det, { style: 'top' }); await cmp('พื้นเหล็กบนแยก', m6t);
+  const m6c = clone(m); m6c.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [12, 0.15], y: [9, 0.2] }, detail: { style: 'cant', dir: 'x', anch: 1.2, down: 0.08 } }; await cmp('พื้นยื่น', m6c);
+  {
+    const js = T.compute(m6b), r9 = js.find(r => /9/.test(r.key)), base9 = T.compute(m4).find(r => /9/.test(r.key));
+    check('คอม้าเพิ่มความยาวเหล็กแนว x', r9 && base9 && r9.qty > base9.qty, [r9 && r9.qty, base9 && base9.qty]);
+  }
   const m6 = clone(m), sp = m6.supports;
   sp[0].kind = 'pile_cap'; sp[0].piles = { n: 4, type: 'I-0.22x0.22', length: 21 };
   sp[1].kind = 'pile_cap'; sp[1].piles = { n: 3, type: 'เข็มเจาะ', kind: 'bored', size: 0.35, length: 18, bars: [6, 16], tie: [6, 0.2], dowel: [4, 16, 1.0] };
@@ -60,7 +69,7 @@ async function cmp(label, m) {
   const m7 = clone(m6);
   m7.stairs = [{ id: 'ST1', mark: 'ST-1', flights: [{ start: [0, 0], dir: '+X', width: 1.2, bottom: 0, top: 1.6, risers: 9, going: 0.25, waist: 0.15 }, { start: [2.25, 1.3], dir: '-X', width: 1.2, bottom: 1.6, top: 3.2, risers: 9, going: 0.25 }] },
     { id: 'ST2', flights: [{ start: [5, 0], dir: '+Y', width: 1.0, bottom: 0, top: 1.5, risers: 8, going: 0.27 }] }];
-  m7.design.stairs = { 'ST1#1': { main_bar: [12, 0.15], dist_bar: [9, 0.2] }, 'ST1#2': { main_bar: [12, 0.125], dist_bar: [9, 0.25] }, ST2: { main_bar: [16, 0.2] } };
+  m7.design.stairs = { 'ST1#1': { main_bar: [12, 0.15], dist_bar: [9, 0.2], top_bar: { k: 0.25, hook: [0.2, 0.11] } }, 'ST1#2': { main_bar: [12, 0.125], dist_bar: [9, 0.25] }, ST2: { main_bar: [16, 0.2], top_bar: { k: 0.25, hook: [0.2, 0.2] } } };
   m7.design.plates = { 'N-1': { node: 'N-1', plate: [250, 300, 12], bolts: [4, 16, 33] }, 'N-2': { plate: [250, 300, 12], bolts: [4, 16, 33] }, 'N-3': { plate: [200, 200, 9], bolts: [4, 12, 25] } };
   await cmp('บันได + เพลท/สลัก', m7);
   const m8 = clone(m7); m8.retaining_walls = [{ id: 'RW-1', mark: 'RW-1', length: 12.5, H: 3, tb: 0.4, tw: 0.25, B1: 0.8, B2: 1.8, material: m8.materials.find(x => x.kind === 'concrete').id, rebar: { wall: [16, 0.15], base: [16, 0.2], temp: [12, 0.25] } },
