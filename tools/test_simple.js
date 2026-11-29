@@ -5,7 +5,7 @@ const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('F
 const near = (a, b, t = 1e-6) => Math.abs(a - b) <= t;
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/roofsimple.js', 'lib/wind1311_data.js', 'lib/wind1311.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/roofsimple.js', 'lib/wind1311_data.js', 'lib/wind1311.js', 'boq/rcfig.js'])
   vm.runInContext(fs.readFileSync(R0 + f, 'utf8'), ctx, { filename: f });
 vm.runInContext(`var S = { model: null, boq: {} }, __box = { innerHTML: '' }, __out = { innerHTML: '' };
   function $(q){ return q === '#dsg-printout' ? __out : null } function $$(){return []} function esc(s){return String(s ?? '')} function toast(){} function autosave(){}
@@ -154,5 +154,32 @@ const nrep = (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length;
 check('พิมพ์ทั้งหมดรวม คสล.', nrep === 1 + 4 + 3, nrep);
 D2.roofs = []; run(`renderSimple(__box); simpPrint()`);
 check('ไม่มีหลังคา (คสล. อย่างเดียว) ได้', (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length === 3);
+
+// ก้อน 7a: เสา — หน่วย ซม. ถูกต้อง · เลือกเหล็กเอง · ปลอกซ้อน · รูปหน้าตัด
+{
+  const W = ctx.RcWsd, cc = ctx.simpCritOf(4000), base = { L: 3, Bx: 20, By: 20, cov: 3, P: 15000, Mx: 500, My: 0, case: 2, rT: 0, rB: 0 };
+  const ref = W.columnDesign(base, cc, [12, 16, 20]);
+  check('7a เสาอย่างง่าย = columnDesign หน่วย ซม. (เดิมส่ง ม.)', oc.d.dMain === ref.dMain && oc.d.nX === ref.nX && near(oc.r.Ag, 400), [oc.r.Ag, oc.d.dMain]);
+  check('7a ค่าตั้งต้นปลอก 1 วงพอสำหรับ 4 เส้น', oc.d.nTie === 1 && oc.d.ties.ok);
+  const x = { id: 'C2', mark: 'C2', Bx: 0.2, By: 0.2, L: 3, case: 2, P: 15000, Mx: 500, My: 0, rb: { on: true, d: 16, nx: 2, ny: 2, dt: 6, s: 0.15, nt: 1 } };
+  let o = ctx.simpRcRun('cols', x);
+  check('7a เลือกเอง 4-DB16 ปลอก RB6@0.15 ผ่าน', o.d.manual && o.ok && o.d.dMain === 16 && o.r.checks.some(k => k.code === 'tie' && k.ok) && o.r.checks.some(k => k.code === 'lat'), o.error);
+  x.rb.s = 0.25; o = ctx.simpRcRun('cols', x);
+  check('7a ระยะปลอกเกิน 16D/ด้านแคบ → ไม่ผ่าน + แนะนำ', !o.ok && /ระยะปลอกเกิน/.test(o.error) && /แนะนำ/.test(o.sug), [o.error, o.sug]);
+  x.rb.s = 0.15; x.rb.d = 12; x.Bx = 0.5; x.By = 0.5; x.P = 200000; o = ctx.simpRcRun('cols', x);
+  check('7a เหล็กน้อยเกิน (ρ < 1%) → ไม่ผ่าน', !o.ok && /ปริมาณเหล็ก/.test(o.error), o.error);
+  x.rb = { on: true, d: 20, nx: 4, ny: 4, dt: 9, s: 0.2, nt: 1 }; o = ctx.simpRcRun('cols', x);
+  check('7a 12 เส้น 50×50 ปลอกเดี่ยว → ยึดด้านข้างไม่ครบ', !o.ok && /ยึดด้านข้าง/.test(o.error), o.error);
+  x.rb.nt = 3; o = ctx.simpRcRun('cols', x);
+  check('7a ปลอก 3 วง → ยึดครบ ผ่าน', o.d.ties.ok && o.d.nTie === 3 && o.d.ties.hoops.length === 3, [o.error, o.d.ties.worst]);
+  const rep = ctx.simpRcReport('cols', x, o);
+  check('7a รายการคำนวณมีรูปหน้าตัด + ระยะปลอก + การยึดด้านข้าง', /<svg class="rfig rcfig"/.test(rep) && /การยึดด้านข้าง/.test(rep) && /RB9 @0.2 \(3 วง\)/.test(rep), rep.length);
+  check('7a รูปมีเหล็ก 12 เส้น ปลอก 3 วง', (rep.match(/class="rc-bar/g) || []).length === 12 && (rep.match(/class="rc-tie/g) || []).length === 3);
+  const t2 = W.tieLayout({ Bx: 40, By: 30, cov: 3, dMain: 16, dTie: 6, nX: 8, nY: 4, nTie: 2 });
+  check('7a ปลอก 2 วง วางด้านที่ต้องการ (ด้าน Bx 4 เส้น)', t2.hoops[1].dir === 'x' && t2.ok);
+  D2.rc.cols.push(x); run(`SIMP.sel = 'rc:cols:C2'; renderSimple(__box)`);
+  check('7a หน้าจอ: แถวเลือกเหล็กเอง + ปุ่มใช้เหล็กที่แนะนำ + ช่องติ๊กเหล็กเสา/ฐาน', /data-rcp="cols:C2"/.test(ctx.__box.innerHTML) && /ใช้เหล็กที่แนะนำ/.test(ctx.__box.innerHTML) && /colDias:16/.test(ctx.__box.innerHTML) && /ftDias:12/.test(ctx.__box.innerHTML));
+  D2.rc.cols.pop(); run(`SIMP.sel = ''`);
+}
 console.log(`simple: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

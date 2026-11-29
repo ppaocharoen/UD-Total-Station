@@ -748,10 +748,23 @@ function colReport(x, o) {
       ${row(zoneTh, r.zone === 1 ? 'Pa ≥ P/R' : r.zone === 2 ? 'fa/Fa + fbx/Fb + fby/Fb' : 'Mx/Mox + My/Moy', r.zone === 1 ? `${df2(r.Pa, 0)} ≥ ${df2(r.Pd, 0)}` : df2(r.ratio, 3), r.zone === 1 ? 'กก.' : '≤ 1.00', okTag(main.ok))}
     </table>
     <h4>3. เหล็กปลอก</h4><table class="dsg-calc">
-      ${row('ระยะ', 'min(16·Dยืน, 48·Dปลอก, ด้านแคบ)', df2(r.sTie, 1), 'ซม.', `ใช้ RB ${o.d.dTie} @${o.d.sTie}`)}
+      ${row('ระยะที่ยอมให้', 'min(16·Dยืน, 48·Dปลอก, ด้านแคบ)', df2(r.sTie, 1), 'ซม.', `ใช้ ${colTieText(o.d)}${r.checks.some(c => c.code === 'tie') ? ' ' + okTag(ck('tie')) : ''}`)}
       ${r.gapX !== undefined ? row('ช่องว่างเหล็กยืน', '≥ max(1.5D, 4 ซม.)', df2(Math.min(r.gapX, r.gapY), 1), 'ซม.', okTag(ck('gap'))) : ''}
+      ${o.d.ties ? row('การยึดด้านข้าง', 'มุม + เว้นเส้นอยู่ที่มุมปลอก · ช่องว่างถึงเส้นที่ยึด ≤ 15 ซม.', df2(o.d.ties.worst, 1), 'ซม.', `${o.d.ties.nTie} วง${o.d.ties.alt ? ' · มีเหล็กไม่ถูกยึดติดกัน 2 เส้น' : ''} ${okTag(o.d.ties.ok)}`) : ''}
     </table>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กยืน ${r.nbars}-${RcWsd.barName(o.d.dMain, fy)} · ปลอก RB ${o.d.dTie} @${o.d.sTie} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+    <div class="rc-figbox">${colFig(x, o)}</div>
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กยืน ${r.nbars}-${RcWsd.barName(o.d.dMain, fy)} · ปลอก ${colTieText(o.d)} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+}
+/** ชื่อเหล็กปลอก: 6, 9 มม. = RB (SR24) · 10, 12 = DB */
+const tieName = d => (+d <= 9 ? 'RB' : 'DB') + (+d);
+/** ข้อความปลอกเสา: RB6 @0.15 (2 วง) */
+const colTieText = d => `${tieName(d.dTie)} @${d.sTie}${+d.nTie > 1 ? ` (${d.nTie} วง)` : ''}`;
+/** รูปหน้าตัดเสา (boq/rcfig.js) จากผลออกแบบ/ตรวจ */
+function colFig(x, o) {
+  if (typeof RcFig === 'undefined' || !o || !o.d || !o.p) return '';
+  const p = o.p, d = o.d, fy = o.crit.fy;
+  const ties = d.ties || RcWsd.tieLayout({ Bx: p.Bx, By: p.By, cov: p.cov, dMain: d.dMain, dTie: d.dTie, nX: d.nX, nY: d.nY, nTie: d.nTie || 1 });
+  return RcFig.column({ Bx: p.Bx, By: p.By, cov: p.cov, dMain: d.dMain, dTie: d.dTie, ties, mark: x && x.mark, main: `${d.nX + d.nY - 4}-${RcWsd.barName(d.dMain, fy)} (ด้าน Bx ${d.nX / 2} · ด้าน By ${d.nY / 2})`, tie: 'ปลอก ' + colTieText(d) });
 }
 
 // ------------------------------------------------------------------ ฐานแผ่ (ชีต spread footings)
