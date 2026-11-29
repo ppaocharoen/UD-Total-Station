@@ -45,7 +45,7 @@ const simpOn = (R, k) => k === 'purlin' || k === 'rafter' || R.m[k].on !== false
 /** คำนวณหลังคา 1 ชุด → {g, keys, res: {k: {p, o, sug, src}}} */
 function simpRoofRun(R) {
   const RS = RoofSimple, Sec = SteelSec, g = RS.geom(R), sq = { D: 0, Lr: 0, Wd: 0, Wu: 0 };
-  const W = Wind1311.roof(Object.assign({}, R.wind || simpWindDef(), { shape: R.shape, deg: +R.deg || 0, rise: g.rise, D: +R.D, s: +R.s }));
+  const W = Wind1311.roof(Object.assign({}, R.wind || simpWindDef(), { shape: R.shape, deg: +R.deg || 0, rise: g.rise, D: +R.D, s: +R.s, slopeLen: g.slopeLen }));
   const has = v => v !== '' && v !== undefined && v !== null;
   const wv = (ov, auto) => has(ov) ? Math.abs(+ov) : (W.ok ? auto : 0);
   const com = { mat: R.grade, n: +R.n || 240, DL: +R.DL || 0, SDL: +R.SDL || 0, Lr: +R.Lr || 0, Wd: wv(R.Wd, W.ok && W.main.Wd), Wu: wv(R.Wu, W.ok && W.main.Wu) };
@@ -208,10 +208,10 @@ function simpWindBlock(R, A) {
   const auto = (k, v) => { const ov = A.wsrc && A.wsrc[k]; return `<input data-rf="${k}" inputmode="decimal" class="${ov ? 'ov' : ''}" value="${ov ? esc(R[k]) : ''}" placeholder="${W.ok ? df2(v, 2) : 'กรอกเอง'}" title="ว่าง = ค่าอัตโนมัติจากตาราง · พิมพ์ทับ = ใช้ค่าที่พิมพ์">`; };
   const info = W.ok
     ? `h = ${df2(W.h, 2)} ม. (${esc(W.hHow)}) · Ce ${df2(W.ce, 2)} (ค-4 ภูมิประเทศ ${W.terrain}) × Iw ${df2(W.Iw, 2)} = ${df2(W.k, 3)}<br>`
-      + `โครงหลัก (ค่าสูงสุดทุกโซนรวมขอบ E): Wd ${df2(W.main.Wd, 2)} ← ${esc(W.main.dWhy)} · Wu ${df2(W.main.Wu, 2)} ← ${esc(W.main.uWhy)}<br>`
-      + `แป: ${W.purlin.table} หลังคาชัน ${W.purlin.band} · A = D × s = ${df2(W.purlin.area, 2)} ตร.ม. → แถว ${W.purlin.rowArea} ตร.ม. · ${W.purlin.all.map(z => `${z.th} ${df2(z.Wd, 1)} / −${df2(z.Wu, 1)}`).join(' · ')}`
+      + `โครงหลัก (ค่าสูงสุดทุกโซน${W.fig ? ` · A = D × ยาวลาด ${df2(W.main.area, 2)} ตร.ม.` : 'รวมขอบ E'}): Wd ${df2(W.main.Wd, 2)} ← ${esc(W.main.dWhy)} · Wu ${df2(W.main.Wu, 2)} ← ${esc(W.main.uWhy)}<br>`
+      + `แป: ${W.purlin.table} หลังคาชัน ${W.purlin.band} · A = D × s = ${df2(W.purlin.area, 2)} ตร.ม.${W.fig ? '' : ` → แถว ${W.purlin.rowArea} ตร.ม.`} · ${W.purlin.all.map(z => `${z.th} ${df2(z.Wd, 1)} / −${df2(z.Wu, 1)}`).join(' · ')}`
     : `<span class="warnline">${esc(W.error || '')}</span>`;
-  return `<h4 class="simp-grp">ลม — มยผ.1311 ภาคผนวก ค (ตารางสำเร็จรูป อาคารเตี้ย)</h4>
+  return `<h4 class="simp-grp">ลม — มยผ.1311 ${W.fig ? 'รูป ข.7 (หลังคาลาดชันด้านเดียว)' : 'ภาคผนวก ค (ตารางสำเร็จรูป อาคารเตี้ย)'}</h4>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
       <label>ความเร็วลมอ้างอิง V50${sel('V', [[25, 'กลุ่ม 1 · 25 ม./วินาที (อุดรธานี)'], [27, 'กลุ่ม 2 · 27 ม./วินาที'], [29, 'กลุ่ม 3 · 29 ม./วินาที'], [30, 'กลุ่ม 4 · 30 ม./วินาที']])}</label>
       <label>สภาพภูมิประเทศ${sel('terrain', [['A', 'A — พื้นที่โล่ง'], ['B', 'B — ชานเมือง/มีสิ่งกีดขวาง']])}</label>
@@ -463,7 +463,7 @@ function simpCover() {
     ${row('น้ำหนัก', `DL ${df2(R.DL)} · SDL ${df2(R.SDL)} · Lr ${df2(R.Lr)}`, '', 'กก./ตร.ม.')}
     ${row('ลม โครงหลัก', `Wd ${df2(A.wMain.Wd, 2)} · Wu ${df2(A.wMain.Wu, 2)}${A.wsrc.Wd || A.wsrc.Wu ? ' (กรอกเอง)' : A.wind.ok ? ` — ${esc(A.wind.main.dWhy)} / ${esc(A.wind.main.uWhy)}` : ''}`, '', 'กก./ตร.ม.')}
     ${row('ลม แป', `Wd ${df2(A.wP.Wd, 2)} · Wu ${df2(A.wP.Wu, 2)}${A.wsrc.WdP || A.wsrc.WuP ? ' (กรอกเอง)' : A.wind.ok ? ` — ${A.wind.purlin.table} ${esc(A.wind.purlin.zoneTh)} A ${df2(A.wind.purlin.area, 2)} ตร.ม.` : ''}`, '', 'กก./ตร.ม.')}
-    ${A.wind.ok ? row('ลม ข้อมูล', `มยผ.1311 ภาคผนวก ค · V50 ${A.wind.V} ม./วินาที · ภูมิประเทศ ${A.wind.terrain} · ความสำคัญ${esc(A.wind.impTh)} Iw ${A.wind.Iw} · ${esc(Wind1311.CPI_TH[A.wind.cpi])} · h ${df2(A.wind.h, 2)} ม. · Ce ${df2(A.wind.ce, 2)}`, '', '') : ''}
+    ${A.wind.ok ? row('ลม ข้อมูล', `มยผ.1311 ${A.wind.fig ? 'รูป ข.7 · q ' + df2(A.wind.q, 2) : 'ภาคผนวก ค'} · V50 ${A.wind.V} ม./วินาที · ภูมิประเทศ ${A.wind.terrain} · ความสำคัญ${esc(A.wind.impTh)} Iw ${A.wind.Iw} · ${esc(Wind1311.CPI_TH[A.wind.cpi])} · h ${df2(A.wind.h, 2)} ม. · Ce ${df2(A.wind.ce, 2)}`, '', '') : ''}
     ${row('เกณฑ์', `${esc(SteelASD.material(R.grade).grade)} · การโก่ง L/${esc(R.n)} · แป wL²/${esc(R.coef)}`, '', '')}
     ${A.keys.filter(k => A.res[k]).map(k => { const x = A.res[k]; return row(SR_TH[k], esc(x.p.sec) + (x.sug && x.sug.name !== x.o.sec ? ` · เสนอ ${esc(x.sug.name)}` : ''), df2(x.o.ratio, 3), '', okTag(x.o.ok)); }).join('')}
   </table>`; }).join('')}

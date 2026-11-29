@@ -74,7 +74,11 @@ check('ปิดชิ้น → ไม่คำนวณ', !A.res.high && A.n =
 {
   const S5 = run('simpRoofDef(2)'); S5.shape = 'shed'; S5.slopeBy = 'deg'; S5.deg = 10;
   const A5 = ctx.simpRoofRun(S5);
-  check('เพิงชัน 10° → เตือนรูป ข.7 ลม = 0 (กรอกเอง)', A5.warn.some(w => /ข\.7/.test(w)) && A5.wMain.Wd === 0 && A5.wMain.Wu === 0, A5.warn);
+  const q = ctx.Wind1311.qRef(25), k5 = q * 0.7, Am = 1 * A5.g.slopeLen;   // ชัน ≤ 10° → h = อะเส 3 ม. Ce 0.7
+  const cMin = Math.min(...['c1', 'c', 's1', 's', 'r'].map(z => { const P = ctx.Wind1311.FIG_B7.lo[z], t = Math.min(Math.max(Math.log10(Am / P[0][0]) / Math.log10(P[1][0] / P[0][0]), 0), 1); return P[0][1] + (P[1][1] - P[0][1]) * t; }));
+  check('เพิงชัน 10° → รูป ข.7 โครงหลัก Wu = q·Ce·(−CpCg min + 2×0.7) ที่ A = D × ยาวลาด + เตือนรอตรวจ', near(A5.wMain.Wu, k5 * (-cMin + 1.4), 1e-3) && A5.warn.some(w => /ข\.7/.test(w)), [A5.wMain, k5 * (-cMin + 1.4), A5.warn]);
+  check('สูตรรูป ข.7 ตรวจย้อนตาราง ค-7 กลาง A 1: (0.5+1.4)q = 75.7 · (−1.85−1.4)q = −129.5', near((0.5 + 1.4) * q, 75.7, 0.05) && near((-1.85 - 1.4) * q, -129.5, 0.1));
+  S5.deg = 35; check('เพิงชันเกิน 30° → กรอกเอง', !ctx.simpRoofRun(S5).wind.ok && ctx.simpRoofRun(S5).wMain.Wu === 0); S5.deg = 10;
   S5.deg = 3; const A3 = ctx.simpRoofRun(S5);
   check('เพิงชัน 3° → ใช้แถว 0–5° (เท่า ท12: Wd 19.53 Wu 94.78 ที่ h 3.468)', A3.wind.ok && A3.warn.some(w => /0–5/.test(w)), A3.warn);
   const t12 = ctx.Wind1311.roof({ shape: 'shed', deg: 2.96, rise: 0.3, Hp: 3.468, V: 25, terrain: 'B', imp: 'normal', cpi: 3, D: 1, s: 1 });
