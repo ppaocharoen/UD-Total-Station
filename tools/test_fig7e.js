@@ -1,4 +1,4 @@
-// ก้อน 7e (29 พ.ย. 2569): ฐานเข็ม — เหล็กรัดรอบ 2–9 ต้น (ตั้งต้น 1 วง RB9) · ตะแกรงงอขึ้นเต็มความหนา · รูปแปลน/รูปตัด · เขียนลงโมเดลคงเดือย · BOQ
+// ก้อน 7e (29 พ.ย. 2569) รูปขยาย: ฐานเข็ม — เหล็กรัดรอบ 2–9 ต้น (ตั้งต้น 1 วง RB9) · ตะแกรงงอขึ้นเต็มความหนา · รูปแปลน/รูปตัด · เขียนลงโมเดลคงเดือย · BOQ
 // ใช้สำเนา ท12 ในหน่วยความจำ เปลี่ยนฐานแผ่เป็นฐานเข็ม 1–9 ต้น (ไม่แตะไฟล์ golden)
 const vm = require('vm'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..') + '/';
 let pass = 0, fail = 0;
@@ -53,5 +53,24 @@ run(`dsg().crit.pcRingN = 2; dsg().crit.pcRingD = 12`); redo();
 const x4 = P.find(x => O(x.id).r.n === 4);
 check('2 วง DB12 → rings [2, 12]', JSON.stringify(O(x4.id).rebar.rings) === '[2,12]');
 check('2 วง: รูปตัดมีจุดรัดรอบ 4 จุด', (run(`pileFigs(__P.find(x => x.id === '${x4.id}'), S.dsgPile['${x4.id}'])`).split('รูปตัด ก-ก')[1] || '').match(/rc-ringd/g).length === 4);
-console.log(`pilefig: PASS ${pass} · FAIL ${fail}`);
+
+// ---- พื้นวางบนดิน (ท12 ต้นฉบับ: พื้นบนดินทุกแผ่น)
+{
+  const m2 = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
+  ctx.S.model = m2; run(`dsgSlabList._B = null; var __G = dsgSlabList().filter(x => x.kind === 'ground'); S.dsgSlab = {}; __G.forEach(x => { S.dsgSlab[x.id] = dsgSlabRun(x); })`);
+  const G = run('__G');
+  check('ท12 มีพื้นวางบนดิน', G.length > 5, G.length);
+  let bad = [];
+  for (const x of G) { const h = run(`groundReport(__G.find(x => x.id === '${x.id}'), S.dsgSlab['${x.id}'])`); if ((h.match(/<svg class="rfig/g) || []).length !== 3 || /NaN|undefined/.test(h) || !/ห่างผิวบน 5 ซม./.test(h)) bad.push(x.id); }
+  check('พื้นบนดินทุกแผ่น: แปลน + รูปตัด 2 รูป ไม่มี NaN + ตะแกรงห่างผิวบน 5 ซม.', !bad.length, bad);
+  const f = run(`groundFigs(__G.find(x => x.id === 'S-WCM'), S.dsgSlab['S-WCM'])`);
+  check('S-WCM: พบคานคอดินที่ขอบ + ทรายรอง 10 ซม. จากโมเดล', /คานคอดิน<\/text>/.test(f) && /ทรายรองบดอัด 10 ซม./.test(f) && /ไม่ฝังเข้าคานคอดิน/.test(f));
+  const sl = m2.slabs.find(s => s.id === 'S-WCM'); sl.pe_sheet = true; sl.lean = 0.05;
+  const f2 = run(`groundFigs(__G.find(x => x.id === 'S-WCM'), S.dsgSlab['S-WCM'])`);
+  check('แผ่นพลาสติก + คอนกรีตหยาบเมื่อโมเดลระบุ', /rc-pe/.test(f2) && /คอนกรีตหยาบ 5 ซม./.test(f2) && /แผ่นพลาสติก/.test(f2));
+  run(`dsg().slabs['S-WCM'] = { wm: 6 }; S.dsgSlab['S-WCM'] = dsgSlabRun(__G.find(x => x.id === 'S-WCM'))`);
+  const f3 = run(`groundFigs(__G.find(x => x.id === 'S-WCM'), S.dsgSlab['S-WCM'])`);
+  check('ตะแกรงสำเร็จรูป: ป้าย Ø + เส้นประ', /ตะแกรงสำเร็จรูป Ø6 มม./.test(f3) && /rc-wm/.test(f3), f3.slice(0, 0));
+}
+console.log(`fig7e: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

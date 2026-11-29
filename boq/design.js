@@ -525,19 +525,21 @@ function dsgBeamLines() {
   const m = S.model; if (!m) return [];
   const nd = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sc = Object.fromEntries((m.sections || []).map(x => [x.id, x]));
   return (m.members || []).filter(x => ['beam', 'tie_beam'].includes(x.type) && nd[x.i] && nd[x.j] && sc[x.section] && +sc[x.section].h > 0)
-    .map(x => ({ id: x.id, a: nd[x.i], b: nd[x.j], h: +sc[x.section].h }));
+    .map(x => ({ id: x.id, a: nd[x.i], b: nd[x.j], h: +sc[x.section].h, w: +sc[x.section].b || 0 }));
 }
 /** ความลึกคานมากสุดที่วิ่งตามขอบ: แกน ax ('x' = ขอบตั้ง x = v) ช่วง [r0, r1] · หลังคานอยู่ระหว่าง z − 0.6 ถึง z + 0.05 → h หรือ null */
-function dsgEdgeBeamH(B, ax, v, r0, r1, z) {
-  let h = null;
+function dsgEdgeBeamH(B, ax, v, r0, r1, z, tol = 0.06) { const e = dsgEdgeBeam(B, ax, v, r0, r1, z, tol); return e ? e.h : null; }
+/** คานที่ขอบ (ลึกสุด) → {h, b} หรือ null · tol = ระยะศูนย์คานห่างขอบได้ (ม.) */
+function dsgEdgeBeam(B, ax, v, r0, r1, z, tol = 0.06) {
+  let e = null;
   for (const q of B) {
     const [pa, pb, qa, qb] = ax === 'x' ? [q.a.x, q.b.x, q.a.y, q.b.y] : [q.a.y, q.b.y, q.a.x, q.b.x];
-    if (Math.abs(pa - v) > 0.06 || Math.abs(pb - v) > 0.06) continue;
+    if (Math.abs(pa - v) > tol || Math.abs(pb - v) > tol) continue;
     if (Math.min(r1, Math.max(qa, qb)) - Math.max(r0, Math.min(qa, qb)) < 0.1) continue;
     const zt = Math.max(q.a.z, q.b.z); if (zt < z - 0.6 || zt > z + 0.05) continue;
-    h = Math.max(h || 0, q.h);
+    if (!e || q.h > e.h) e = { h: q.h, b: q.w };
   }
-  return h;
+  return e;
 }
 /** พื้นในโมเดล + ช่วงสั้น/ยาว + ด้านที่ต่อเนื่อง (มีพื้นหล่อในที่ระดับเดียวกันชิดขอบ) + น้ำหนักบรรทุกจาก area_loads */
 function dsgSlabList() {
@@ -710,6 +712,18 @@ function slabReport(sl, o) {
   return `<div class="card dsg-rep">${head}${data}${body}<h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(slabRbText(o, fy))}</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}${C.note ? `<p class="d-note">${esc(C.note)}</p>` : ''}${slabFigs(sl, o)}</div>`;
 }
 
+/** รูปพื้นวางบนดิน (7e): แปลน + รูปตัด ก-ก ข-ข · ทราย/คอนกรีตหยาบ/พลาสติกจากโมเดล (ทรายไม่ระบุ = 5 ซม. ตามตัวถอดปริมาณ) · คานคอดินที่ขอบจากโมเดล (ศูนย์คานห่างขอบพื้นไม่เกินครึ่งกว้างคาน + 6 ซม.) */
+function groundFigs(sl, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.groundPlan || !sl || !o || !o.d) return '';
+  const m = S.model || {}, s = (m.slabs || []).find(y => y.id === sl.id); if (!s || !s.polygon) return '';
+  const mx = (o.rebar || {}).mesh_xy || {}, wm = o.mesh && o.mesh.ok ? { w: o.mesh.w, s: o.mesh.s } : null;
+  const xs = s.polygon.map(p => p[0]), ys = s.polygon.map(p => p[1]), b = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  const BL = dsgBeamLines(), eb = (ax, v, r0, r1, sg) => { const e = dsgEdgeBeam(BL, ax, v + sg * 0.1, r0, r1, s.top, 0.2); return e ? { h: e.h, b: e.b || 0.2 } : null; };
+  const beam = { x0: eb('x', b.x0, b.y0, b.y1, -1), x1: eb('x', b.x1, b.y0, b.y1, 1), y0: eb('y', b.y0, b.x0, b.x1, -1), y1: eb('y', b.y1, b.x0, b.x1, 1) };
+  const c = { poly: s.polygon, dx: (mx.x || [])[0], sx: (mx.x || [])[1], dy: (mx.y || [])[0], sy: (mx.y || [])[1], wm, cov: +dsg().crit.slabCov, fy: o.crit.fy, mark: sl.mark || sl.id,
+    t: +s.t, sand: s.sand !== undefined ? +s.sand : 0.05, lean: +s.lean || 0, pe: !!s.pe_sheet, beam, over: !!(o.r && o.r.over) };
+  return RcFig.groundPlan(c) + RcFig.groundSec(Object.assign({ dir: 'x' }, c)) + RcFig.groundSec(Object.assign({ dir: 'y' }, c));
+}
 /** รายการคำนวณพื้นวางบนดิน */
 function groundReport(sl, o) {
   const r = o.r, C = o.crit, p = o.p, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy), car = p.mode === 'vehicle';
@@ -735,6 +749,7 @@ function groundReport(sl, o) {
       ${row('As ด้านสั้น / ยาว', `max(ρ·b·t (ρ = ${r.rhoMin}), 24·t·L·1.5/(2fs))`, `${df2(r.AsS, 2)} / ${df2(r.AsL, 2)}`, 'ตร.ซม./ม.', `ใช้ ${bn(o.d.dm)} @${o.d.sA} สองทาง`)}
       ${m ? row('ตะแกรงสำเร็จรูป', `As1 = As2·${df2(m.fs2, 0)}/${df2(m.fs1, 0)} = ${df2(m.As1, 2)} · ระยะสูงสุด ${df2(m.smax, 2)}`, m.ok ? esc(m.name) : '-', '', m.ok ? '' : okTag(false)) : ''}
     </table>
+    <h4>รูปขยาย ${hb('gFig')}</h4><div class="rc-figbox">${groundFigs(sl, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(slabRbText(o, fy))} · ห้ามฝังเหล็กเข้าคานคอดิน</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
 }
 

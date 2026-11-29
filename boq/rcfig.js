@@ -521,6 +521,88 @@
   }
 
 
+  // ---------------------------------------------------------------- พื้นวางบนดิน (M6 ก้อน 7e · Earth 29 พ.ย. 2569)
+  // ตะแกรง/ตะแกรงสำเร็จรูป ห่างผิวบน 5 ซม. (Earth) · ไม่ฝังเหล็กเข้าคานคอดิน (ปลายเหล็กห่างผิวคานเท่าระยะหุ้ม) · หลังพื้น = หลังคาน
+  const GS_TOP = 0.05;
+  let clipN = 0;
+  /**
+   * แปลนพื้นวางบนดิน · c {poly [[x,y]] (ม.), dx, sx, dy, sy (เหล็กแนว x / y มม., ม.) | wm {w มม., s ม.} ตะแกรงสำเร็จรูป, cov (ซม.), fy, mark, over (ยาวเกินระยะรอยต่อ)}
+   */
+  function groundPlan(c) {
+    const P = (c.poly || []).map(p => [+p[0], +p[1]]);
+    if (P.length < 3) return '';
+    const xs = P.map(p => p[0]), ys = P.map(p => p[1]), xa = Math.min(...xs), xb = Math.max(...xs), ya = Math.min(...ys), yb = Math.max(...ys);
+    const W = 330, mL = 50, mT = 40, box = 190, sc = box / Math.max(xb - xa, yb - ya);
+    const ox = mL + (box - (xb - xa) * sc) / 2, oy = mT + (box - (yb - ya) * sc) / 2, X = u => ox + (u - xa) * sc, Y = v => oy + (yb - v) * sc;
+    const id = 'gsclip' + (++clipN), cv = (+c.cov || 2) / 100, wm = c.wm && c.wm.s > 0 ? c.wm : null;
+    const sx = wm ? wm.s : +c.sx, sy = wm ? wm.s : +c.sy;
+    let b = `<defs><clipPath id="${id}">${poly(P, X, Y, '')}</clipPath></defs>` + poly(P, X, Y, 'rc-con');
+    let g = '';
+    if (sy > 0) for (let v = ya + cv; v <= yb - cv + 1e-6; v += sy) g += line(X(xa), Y(v), X(xb), Y(v), wm ? 'rc-mat rc-wm' : 'rc-mat');
+    if (sx > 0) for (let u = xa + cv; u <= xb - cv + 1e-6; u += sx) g += line(X(u), Y(ya), X(u), Y(yb), wm ? 'rc-mat rc-wm' : 'rc-mat rc-mat2');
+    b += `<g clip-path="url(#${id})">${g}</g>` + poly(P, X, Y, 'rc-gsedge');
+    const ym = Y((ya + yb) / 2), xm = X((xa + xb) / 2);
+    b += line(X(xa) - 14, ym, X(xb) + 14, ym, 'rc-cut') + txt(X(xa) - 18, ym + 4, 'ก', 'rf-dl', 'end') + txt(X(xb) + 18, ym + 4, 'ก', 'rf-dl', 'start');
+    b += line(xm, Y(yb) - 12, xm, Y(ya) + 12, 'rc-cut') + txt(xm, Y(yb) - 15, 'ข', 'rf-dl') + txt(xm, Y(ya) + 24, 'ข', 'rf-dl');
+    b += dim(X(xa), Y(ya) + 34, X(xb), Y(ya) + 34, `${f2(xb - xa)}`, true) + dim(X(xa) - 28, Y(ya), X(xa) - 28, Y(yb), `${f2(yb - ya)}`);
+    let yl = mT + box + 62;
+    b += txt(W / 2, yl, wm ? `ตะแกรงสำเร็จรูป Ø${wm.w} มม. @${f3(wm.s)} สองทาง` : `${bn(c.dx, c.fy)} @${f3(c.sx)} แนว x · ${bn(c.dy, c.fy)} @${f3(c.sy)} แนว y`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, `ห่างผิวบน ${f2(GS_TOP * 100)} ซม. · ขอบชนคานคอดิน ไม่ฝังเหล็กเข้าคาน`, 'rc-lab2'); yl += 16;
+    if (c.over) { b += txt(W / 2, yl, `ยาวเกินระยะรอยต่อ — ทำรอยต่อเพิ่ม`, 'rc-lab2 rc-warn'); yl += 16; }
+    b += txt(W / 2, 16, `แปลนพื้นวางบนดิน ${c.mark || ''}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, `แปลนพื้นวางบนดิน ${c.mark || ''}`);
+  }
+  /**
+   * รูปตัดพื้นวางบนดิน · c เหมือน groundPlan + {dir 'x' | 'y', t, sand, lean (ม.), pe (แผ่นพลาสติก), beam {x0,x1,y0,y1: {b, h}} คานที่ขอบ (null = ไม่พบ)}
+   */
+  function groundSec(c) {
+    const P = (c.poly || []).map(p => [+p[0], +p[1]]); if (P.length < 3) return '';
+    const X_ = c.dir !== 'y', xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+    const at = X_ ? (Math.min(...ys) + Math.max(...ys)) / 2 : (Math.min(...xs) + Math.max(...xs)) / 2, ch = chord(P, X_ ? 'x' : 'y', at), t = +c.t;
+    if (!ch || !(t > 0)) return '';
+    const [a0, a1] = ch, L = a1 - a0, cv = (+c.cov || 2) / 100, sand = +c.sand || 0, lean = +c.lean || 0, bm = c.beam || {};
+    const e0 = bm[X_ ? 'x0' : 'y0'], e1 = bm[X_ ? 'x1' : 'y1'], hb = Math.max(t, e0 ? +e0.h : 0, e1 ? +e1.h : 0);
+    const b0 = e0 ? +e0.b || 0.2 : 0, b1 = e1 ? +e1.b || 0.2 : 0, U0 = a0 - b0, U1 = a1 + b1;
+    const H = hb + 0.15, W = 380, mL = 50, mR = 130, run = W - mL - mR;
+    // พื้นยาวกว่า 1.20 ม.: ตัดช่วงกลางออก เหลือข้างละ 0.30 ม. + คาน ให้เห็นความหนา/ตะแกรงชัด
+    const keep = 0.3, G = 0.15, brk = L > 1.2, Lv = brk ? b0 + b1 + 2 * keep + G : U1 - U0;
+    const sc = Math.min(run / Lv, 300 / H, 260), top = 56, x0 = mL;
+    const gapU = brk ? (a1 - keep) - (a0 + keep) - G : 0;   // ระยะที่ตัดออก (ม.)
+    const X = u => x0 + ((brk && u > a0 + keep + G / 2 ? u - gapU : u) - U0) * sc, Y = z => top + (t - z) * sc;   // z = จากท้องพื้น
+    let b = '';
+    const seg = (u0, u1) => brk ? [[u0, Math.min(u1, a0 + keep)], [Math.max(u0, a1 - keep), u1]] : [[u0, u1]];
+    seg(a0, a1).forEach(([p, q]) => {
+      if (lean > 0) b += `<rect class="rc-lean" x="${n1(X(p))}" y="${n1(Y(0))}" width="${n1((q - p) * sc)}" height="${n1(lean * sc)}"/>`;
+      if (sand > 0) b += `<rect class="rc-sand" x="${n1(X(p))}" y="${n1(Y(-lean))}" width="${n1((q - p) * sc)}" height="${n1(sand * sc)}"/>`;
+      b += `<rect class="rc-con" x="${n1(X(p))}" y="${n1(Y(t))}" width="${n1((q - p) * sc)}" height="${n1(t * sc)}"/>`;
+      if (c.pe) b += line(X(p), Y(0), X(q), Y(0), 'rc-pe');
+    });
+    if (brk) { const m = (X(a0 + keep) + X(a1 - keep)) / 2; b += `<polyline class="rc-brk" points="${n1(m - 3)},${n1(Y(t) - 8)} ${n1(m - 3)},${n1(Y(t / 2) - 4)} ${n1(m + 3)},${n1(Y(t / 2) + 4)} ${n1(m + 3)},${n1(Y(-lean - sand) + 8)}"/>` + txt(m, Y(t) - 12, 'ตัดช่วงกลาง', 'rf-t2'); }
+    // คานคอดินที่ขอบ (หลังคาน = หลังพื้น)
+    [[e0, U0, b0], [e1, a1, b1]].forEach(([e, u, bw]) => { if (!e) return; b += `<rect class="rc-con rc-gsbeam" x="${n1(X(u))}" y="${n1(Y(t))}" width="${n1(bw * sc)}" height="${n1(+e.h * sc)}"/>` + txt(X(u + bw / 2), Y(t - +e.h) + 12, 'คานคอดิน', 'rf-t2'); });
+    // ตะแกรง: แนวที่ตัดตาม = เส้น (ล่าง) · อีกแนว = จุด (บน) · ห่างผิวบน 5 ซม. · ปลายห่างผิวคาน/ขอบเท่าระยะหุ้ม
+    const wm = c.wm && c.wm.s > 0 ? c.wm : null, dA = (wm ? wm.w : X_ ? +c.dx : +c.dy) / 1000, dB = (wm ? wm.w : X_ ? +c.dy : +c.dx) / 1000, sB = wm ? wm.s : X_ ? +c.sy : +c.sx;
+    const zDot = t - GS_TOP - dB / 2, zLine = t - GS_TOP - dB - dA / 2, ua = a0 + cv, ub = a1 - cv;
+    seg(ua, ub).forEach(([p, q]) => { b += line(X(p), Y(zLine), X(q), Y(zLine), wm ? 'rc-lbar rc-wm' : 'rc-lbar'); });
+    if (sB > 0) for (let u = ua; u <= ub + 1e-6; u += sB) if (!brk || u <= a0 + keep || u >= a1 - keep) b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zDot))}" r="${n1(Math.max(1.6, dB / 2 * sc))}"/>`;
+    // ระยะ + ป้าย
+    b += dim(X(U0) - 18, Y(0), X(U0) - 18, Y(t), `t ${f2(t)}`);
+    const yBot = Math.max(Y(-lean - sand), Y(t - hb)) + 20;
+    if (!brk) b += dim(X(a0), yBot, X(a1), yBot, `${f2(L)}`, true); else b += txt((X(a0) + X(a1)) / 2, yBot + 12, `ยาว ${f2(L)} (ตัดช่วงกลาง)`, 'rf-dl');
+    const xr = X(U1) + 8, lx = xr + 18, labs = [[Y(t - GS_TOP / 2), `ห่างผิวบน ${f2(GS_TOP * 100)} ซม.`]];
+    if (c.pe) labs.push([Y(0), 'แผ่นพลาสติก']);
+    if (lean > 0) labs.push([Y(-lean / 2), `คอนกรีตหยาบ ${f2(lean * 100)} ซม.`]);
+    if (sand > 0) labs.push([Y(-lean - sand / 2), `ทรายรองบดอัด ${f2(sand * 100)} ซม.`]);
+    let yPrev = -1e9;
+    labs.forEach(([y, s]) => { const yt = Math.max(y, yPrev + 13); yPrev = yt; b += `<polyline class="rc-lead" fill="none" points="${n1(X(U1) + 2)},${n1(y)} ${n1(xr + 4)},${n1(y)} ${n1(lx - 2)},${n1(yt)}"/>` + txt(lx, yt + 3, s, 'rf-t2', 'start'); });
+    let yl = yBot + 30;
+    b += txt(W / 2, yl, wm ? `ตะแกรงสำเร็จรูป Ø${wm.w} มม. @${f3(wm.s)} สองทาง` : `เส้น = แนว ${X_ ? 'x' : 'y'} ${bn(X_ ? c.dx : c.dy, c.fy)} @${f3(X_ ? c.sx : c.sy)} · จุด = แนว ${X_ ? 'y' : 'x'} ${bn(X_ ? c.dy : c.dx, c.fy)} @${f3(sB)}`, 'rc-lab'); yl += 16;
+    b += txt(W / 2, yl, (e0 || e1) ? 'ปลายเหล็กห่างผิวคานเท่าระยะหุ้ม — ไม่ฝังเข้าคานคอดิน' : 'ไม่พบคานคอดินที่ขอบในโมเดล', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, 16, `รูปตัด ${X_ ? 'ก-ก (ตามแนว x)' : 'ข-ข (ตามแนว y)'}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, `รูปตัดพื้นวางบนดิน ${X_ ? 'ก-ก' : 'ข-ข'} ${c.mark || ''}`, ' rc-ft');
+  }
+
+
   // ------------------------------------------------------------------ พื้น / บันได (M6 ก้อน 7d · Earth 29 พ.ย. 2569)
   // แบบเหล็กพื้น: bent = ดัดคอม้าสลับเส้น (ดัดขึ้นที่ k·ช่วง จากศูนย์คาน ข้ามคานไปอีก k·ช่วงแผ่นข้างเคียง) · top = ตะแกรงล่าง + เหล็กบนแยก k·ช่วง
   // ขอบไม่ต่อเนื่อง: เหล็กบนงอลงในคาน ½ ความลึกคาน · k = ตามช่วงที่เหล็กเส้นนั้นวิ่ง วัดจากศูนย์คาน
@@ -745,5 +827,5 @@
     return svg(W, yl + 10, g, `รูปตัดขวางบันได ${c.mark || ''}`, ' rc-ft');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, slabEdges, slabPlan, slabSec, stairSec, stairCross };
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, slabEdges, slabPlan, slabSec, stairSec, stairCross };
 })(typeof self !== 'undefined' ? self : this);
