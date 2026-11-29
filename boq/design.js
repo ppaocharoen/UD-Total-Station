@@ -909,6 +909,7 @@ function footReport(x, o) {
       ${row('ยึดหน่วง แนว x / y', 'Σo ต้องการ = V/(u·j·d)', `${df2(r.perReqL, 1)} / ${df2(r.perReqS, 1)}`, 'ซม.', okTag(ck('bondL') && ck('bondS')))}
       ${row('ระยะฝัง แนว x / y', 'D·fs/(4u) ≤ ระยะที่มี', `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}`, 'ซม.', okTag(ck('ldL') && ck('ldS')))}
       ${row('แบกทานใต้ตอม่อ', "P/(bx·by) ≤ " + df2(r.fnbA, 0), df2(r.fnb, 2), 'ksc', okTag(ck('bear')))}
+      ${r.sMax !== undefined ? row('ระยะเรียงเหล็ก', `≤ min(3t, 45) = ${df2(r.sMax, 1)} ${hb('fSpace')}`, `${df2(+p.sLong * 100, 1)} / ${df2(+p.sShort * 100, 1)}`, 'ซม.', okTag(ck('smax'))) + row('ช่องว่างผิวเหล็ก s − db', '≥ max(db, 3 ซม.)', `${df2(r.gapL, 1)} / ${df2(r.gapS, 1)}`, 'ซม.', okTag(ck('sgap'))) : ''}
       ${r.perD !== undefined ? row('เหล็กเดือยตอม่อ', `${p.nDowel}-${bn(p.dDowel)} · Σo ≥ ${df2(r.perReqD, 1)}`, df2(r.perD, 1), 'ซม.', okTag(ck('dowel'))) : ''}
     </table>
     <div class="rc-figbox">${footFigs(x, o)}</div>

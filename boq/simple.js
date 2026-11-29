@@ -581,7 +581,7 @@ function simpFootPick(p, crit, rb, auto) {
   const r = RcWsd.footingCheck(pp, crit);
   Object.assign(d, { r, ok: r.ok });
   const TH = { qx: 'แรงดันดินเกิน qa', qy: 'แรงดันดินเกิน qa', qx0: 'แรงดันดินติดลบ (ฐานยก)', qy0: 'แรงดันดินติดลบ (ฐานยก)', d: 'ฐานบาง (ความลึกไม่พอ)', vb: 'เฉือนแบบคานเกิน', vp: 'เฉือนทะลุเกิน',
-    asL: 'เหล็กแนว x ไม่พอ', asS: 'เหล็กแนว y ไม่พอ', bondL: 'ยึดหน่วงแนว x ไม่พอ', bondS: 'ยึดหน่วงแนว y ไม่พอ', ldL: 'ระยะฝังแนว x ไม่พอ', ldS: 'ระยะฝังแนว y ไม่พอ', bear: 'แบกทานใต้ตอม่อเกิน', dowel: 'เหล็กเดือยไม่พอ' };
+    asL: 'เหล็กแนว x ไม่พอ', asS: 'เหล็กแนว y ไม่พอ', bondL: 'ยึดหน่วงแนว x ไม่พอ', bondS: 'ยึดหน่วงแนว y ไม่พอ', ldL: 'ระยะฝังแนว x ไม่พอ', ldS: 'ระยะฝังแนว y ไม่พอ', bear: 'แบกทานใต้ตอม่อเกิน', dowel: 'เหล็กเดือยไม่พอ', smax: 'ระยะเรียงเหล็กห่างเกิน', sgap: 'เหล็กชิดกันเกินไป' };
   const bad = [...new Set(r.checks.filter(k => !k.ok).map(k => TH[k.code] || k.label))];
   if (bad.length) d.error = 'ไม่ผ่าน: ' + bad.join(' · ');
   if (!r.ok && auto && auto.ok) d.sug = `แนะนำ แนว x ${RcWsd.barName(auto.p.dLong, crit.fy)} @${auto.p.sLong} · แนว y ${RcWsd.barName(auto.p.dShort, crit.fy)} @${auto.p.sShort}`;

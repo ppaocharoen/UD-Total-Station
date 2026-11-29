@@ -216,5 +216,16 @@ check('พื้นบางเกิน', !W.slabDesign('one', { L: 4.5, t: 0.1
   const s1 = W.columnCheck(sq, c0), s2 = W.columnCheck(Object.assign({ excel: true }, sq), c0);
   check('เสาจัตุรัส ฉบับแก้ = Excel', s1.zone === s2.zone && near(s1.ratio, s2.ratio, 1e-12) && near(s1.Pbx, s2.Pbx, 1e-12));
 }
+{ // ฐานแผ่: ระยะเรียง ≤ min(3t, 45) · ช่องว่าง s − db ≥ max(db, 3) (29 พ.ย. 2569) — excel: true ไม่ตรวจ
+  const c0 = W.criteria({ fcp: 192, F: 0.45, mode: 1, fy: 4000, fyv: 2400 });
+  const b = { cov: 7.5, t: 0.4, Bx: 1.5, By: 1.5, Df: 1.5, P: 30000, qa: 15000, gamma: 1800, pier: 1, bx: 0.3, by: 0.3, dLong: 16, dShort: 16, sLong: 0.2, sShort: 0.2 };
+  const ck = (q, c) => W.footingCheck(Object.assign({}, b, q), c0).checks.find(x => x.code === c);
+  check('ฐาน s 0.20 ผ่าน', ck({}, 'smax').ok && ck({}, 'sgap').ok);
+  check('ฐาน s 0.50 > 45 ไม่ผ่าน', !ck({ sLong: 0.5 }, 'smax').ok);
+  check('ฐาน t 0.12 → 3t = 36', ck({ t: 0.12 }, 'smax').lim === 36);
+  check('ฐาน DB20@0.045 ช่องว่าง 2.5 < 3 ไม่ผ่าน', !ck({ dShort: 20, sShort: 0.045 }, 'sgap').ok);
+  check('ฐาน DB16@0.05 ช่องว่าง 3.4 ≥ 3 ผ่าน', ck({ sShort: 0.05 }, 'sgap').ok);
+  check('ฐาน excel ไม่ตรวจระยะ', !W.footingCheck(Object.assign({ excel: true }, b, { sLong: 0.6 }), c0).checks.some(x => x.code === 'smax'));
+}
 console.log((ok ? 'PASS' : 'FAIL') + ` rcwsd ${n} ข้อ`);
 process.exit(ok ? 0 : 1);
