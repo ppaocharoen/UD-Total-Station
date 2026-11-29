@@ -245,5 +245,95 @@
     return svg(W, yl + 12, b, `แผนภูมิ P–${Mn} ${c.mark || ''}`, ' rc-pm');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM };
+  // ---------------------------------------------------------------- ฐานแผ่ (M6 ก้อน 7c · 29 พ.ย. 2569)
+  /** จำนวนเหล็กตามแนว: floor(ยาว/s + 1) — เท่ากับ footingCheck (nL, nS) */
+  const f3 = v => String(+(+v).toFixed(3));
+  const nBars = (len, s) => Math.floor(len / s + 1 + 1e-9);
+  /**
+   * แปลนฐานแผ่ · c {Bx, By, bx, by (ม.), dL, sL, dS, sS (มม., ม.), nL, nS, fy, mark}
+   * แนว x = เหล็กวางตามยาว Bx (ชั้นล่าง) เรียงตาม By · แนว y = วางตาม By (ชั้นบน) · เส้นตัด ก-ก (ตามแนว x) ข-ข (ตามแนว y)
+   */
+  function footPlan(c) {
+    const Bx = +c.Bx, By = +c.By;
+    if (!(Bx > 0 && By > 0)) return '';
+    const W = 330, mL = 50, mT = 46, box = 190, sc = box / Math.max(Bx, By), w = Bx * sc, h = By * sc;
+    const x0 = mL + (box - w) / 2, y0 = mT + (box - h) / 2, X = u => x0 + u * sc, Y = v => y0 + h - v * sc;
+    const cv = (+c.cov || 7.5) / 100, nL = +c.nL || nBars(By, +c.sL), nS = +c.nS || nBars(Bx, +c.sS);
+    let b = `<rect class="rc-con" x="${n1(x0)}" y="${n1(y0)}" width="${n1(w)}" height="${n1(h)}"/>`;
+    const pos = (len, n) => Array.from({ length: n }, (_, i) => cv + (n > 1 ? i * (len - 2 * cv) / (n - 1) : (len - 2 * cv) / 2));
+    pos(By, nL).forEach(v => { b += line(X(cv), Y(v), X(Bx - cv), Y(v), 'rc-mat'); });
+    pos(Bx, nS).forEach(u => { b += line(X(u), Y(cv), X(u), Y(By - cv), 'rc-mat rc-mat2'); });
+    const bx = +c.bx || 0, by = +c.by || 0;
+    if (bx > 0 && by > 0) b += `<rect class="rc-ped" x="${n1(X((Bx - bx) / 2))}" y="${n1(Y((By + by) / 2))}" width="${n1(bx * sc)}" height="${n1(by * sc)}"/>`;
+    // เส้นตัด
+    const ym = Y(By / 2), xm = X(Bx / 2);
+    b += line(x0 - 14, ym, x0 + w + 14, ym, 'rc-cut') + txt(x0 - 18, ym + 4, 'ก', 'rf-dl', 'end') + txt(x0 + w + 18, ym + 4, 'ก', 'rf-dl', 'start');
+    b += line(xm, y0 - 12, xm, y0 + h + 12, 'rc-cut') + txt(xm, y0 - 15, 'ข', 'rf-dl') + txt(xm, y0 + h + 24, 'ข', 'rf-dl');
+    b += dim(x0, y0 + h + 34, x0 + w, y0 + h + 34, `Bx ${f2(Bx)}`, true) + dim(x0 - 28, y0 + h, x0 - 28, y0, `By ${f2(By)}`);
+    const yl = mT + box + 66;
+    b += txt(W / 2, yl, `แนว x (ล่าง) ${nL}-${bn(c.dL, c.fy)} @${f3(c.sL)}`, 'rc-lab') + txt(W / 2, yl + 16, `แนว y (บน) ${nS}-${bn(c.dS, c.fy)} @${f3(c.sS)}`, 'rc-lab');
+    if (bx > 0) b += txt(W / 2, yl + 32, `ตอม่อ ${f2(bx)} × ${f2(by)} (เส้นประ)`, 'rc-lab2');
+    b += txt(W / 2, 16, `แปลนฐาน ${c.mark || ''}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 42, b, `แปลนฐาน ${c.mark || ''}`);
+  }
+  /**
+   * รูปตัดฐานแผ่ · c เหมือน footPlan + {dir 'x' (ก-ก) | 'y' (ข-ข), t, Df (ม.), cov (ซม.), dD, nD (เหล็กเดือยตอม่อ), sand, lean (ม.)}
+   * เหล็กตะแกรงงอขึ้นเต็มความหนา (ถึงระยะหุ้มบน) ทั้งสองปลาย = กติกาเดียวกับ BOQ · ใต้ฐาน: คอนกรีตหยาบ แล้วทรายรอง
+   */
+  function footSec(c) {
+    const X_ = c.dir !== 'y', L = X_ ? +c.Bx : +c.By, t = +c.t, Df = +c.Df, pb = X_ ? +c.bx : +c.by;
+    if (!(L > 0 && t > 0 && Df >= t)) return '';
+    const cv = (+c.cov || 7.5) / 100, sand = +c.sand || 0, lean = +c.lean || 0, up = 0.35;
+    const H = Df + up + sand + lean, W = 380, mL = 66, mR = 140, run = W - mL - mR, sc = Math.min(run / L, 230 / H);
+    const w = L * sc, x0 = mL + (run - w) / 2, top = 52, X = u => x0 + u * sc, Y = z => top + (Df + up - z) * sc;   // z = ระดับจากท้องฐาน (ขึ้น +)
+    let b = '';
+    // ชั้นรองใต้ฐาน
+    if (lean > 0) b += `<rect class="rc-lean" x="${n1(X(0))}" y="${n1(Y(0))}" width="${n1(w)}" height="${n1(lean * sc)}"/>`;
+    if (sand > 0) b += `<rect class="rc-sand" x="${n1(X(0))}" y="${n1(Y(-lean))}" width="${n1(w)}" height="${n1(sand * sc)}"/>`;
+    // ฐาน + ตอม่อ (ถึงเหนือดินแล้วเส้นตัดต่อ)
+    b += `<rect class="rc-con" x="${n1(X(0))}" y="${n1(Y(t))}" width="${n1(w)}" height="${n1(t * sc)}"/>`;
+    const pa = (L - pb) / 2, zTop = Df + up * 0.8;
+    if (pb > 0) {
+      b += `<rect class="rc-con" x="${n1(X(pa))}" y="${n1(Y(zTop))}" width="${n1(pb * sc)}" height="${n1((zTop - t) * sc)}"/>`;
+      const zz = Y(zTop), xa = X(pa) - 4, xb = X(pa + pb) + 4, m = (xa + xb) / 2;
+      b += `<polyline class="rc-brk" points="${n1(xa)},${n1(zz)} ${n1(m - 4)},${n1(zz)} ${n1(m - 1)},${n1(zz - 5)} ${n1(m + 2)},${n1(zz + 5)} ${n1(m + 5)},${n1(zz)} ${n1(xb)},${n1(zz)}"/>`;
+    }
+    // ระดับดิน
+    const yG = Y(Df);
+    b += line(X(0) - 16, yG, X(pa), yG, 'rc-gl') + line(X(pa + pb), yG, X(L) + 16, yG, 'rc-gl');
+    for (let u = X(0) - 14; u < X(L) + 14; u += 9) if (u < X(pa) - 2 || u > X(pa + pb) + 2) b += line(u, yG, u - 5, yG + 5, 'rc-gl2');
+    b += txt(X(0) - 16, yG - 4, 'ระดับดิน', 'rf-t2', 'start');
+    // เหล็กตะแกรง: ในรูปตัดนี้ เส้นต่อเนื่อง = แนวที่ตัดตาม · จุด = อีกแนว
+    const dL = (+c.dL || 12) / 1000, dS = (+c.dS || 12) / 1000, zLow = cv + dL / 2, zUp = cv + dL + dS / 2;
+    const zLine = X_ ? zLow : zUp, zDot = X_ ? zUp : zLow, dDot = X_ ? dS : dL, zHook = t - cv;
+    const ua = cv, ub = L - cv;
+    b += `<polyline class="rc-lbar" points="${n1(X(ua))},${n1(Y(zHook))} ${n1(X(ua))},${n1(Y(zLine))} ${n1(X(ub))},${n1(Y(zLine))} ${n1(X(ub))},${n1(Y(zHook))}"/>`;
+    const nDot = X_ ? (+c.nS || nBars(+c.Bx, +c.sS)) : (+c.nL || nBars(+c.By, +c.sL));
+    for (let i = 0; i < nDot; i++) { const u = cv + (nDot > 1 ? i * (L - 2 * cv) / (nDot - 1) : (L - 2 * cv) / 2); b += `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(zDot))}" r="${n1(Math.max(1.8, dDot / 2 * sc))}"/>`; }
+    // เหล็กเดือยตอม่อ: ลงถึงบนตะแกรง งอฉากออกนอก
+    if (pb > 0) {
+      const ci = 0.04 + (+c.dD || 12) / 2000, zMat = cv + dL + dS + (+c.dD || 12) / 2000, leg = Math.min(0.25, Math.max(0.08, pa - cv));
+      [[pa + ci, -1], [pa + pb - ci, 1]].forEach(([u, s]) => { b += `<polyline class="rc-lbar rc-dow" points="${n1(X(u))},${n1(Y(zTop))} ${n1(X(u))},${n1(Y(zMat))} ${n1(X(u + s * leg))},${n1(Y(zMat))}"/>`; });
+    }
+    // ระยะ: t ซ้าย · Df ขวา · ยาวล่าง · หุ้ม · ชั้นรอง
+    const xr = X(L) + 8;
+    b += dim(X(0) - 24, Y(0), X(0) - 24, Y(t), `t ${f2(t)}`) + dim(X(0) - 46, Y(0), X(0) - 46, yG, `Df ${f2(Df)}`);
+    const yBot = Y(-lean - sand) + 22;
+    b += dim(X(0), yBot, X(L), yBot, `${X_ ? 'Bx' : 'By'} ${f2(L)}`, true);
+    if (pb > 0) b += dim(X(pa), Y(zTop) - 10, X(pa + pb), Y(zTop) - 10, `${X_ ? 'bx' : 'by'} ${f2(pb)}`);
+    // ป้ายชี้: เรียงลงล่าง ห่างกันอย่างน้อย 13 px ไม่ทับกัน · เส้นชี้หักจากจุดจริงไปหาป้าย
+    const lx = xr + 22, labs = [[Y(cv / 2), `หุ้ม ${f2(cv * 100)} ซม.`]];
+    if (lean > 0) labs.push([Y(-lean / 2), `คอนกรีตหยาบ ${f2(lean * 100)} ซม.`]);
+    if (sand > 0) labs.push([Y(-lean - sand / 2), `ทรายรอง ${f2(sand * 100)} ซม.`]);
+    let yPrev = -1e9;
+    labs.forEach(([y, s]) => { const yt = Math.max(y, yPrev + 13); yPrev = yt; b += `<polyline class="rc-lead" fill="none" points="${n1(X(L) + 2)},${n1(y)} ${n1(xr + 4)},${n1(y)} ${n1(lx - 2)},${n1(yt)}"/>` + txt(lx, yt + 3, s, 'rf-t2', 'start'); });
+    const yl = yBot + 30, nLine = X_ ? (+c.nL || nBars(+c.By, +c.sL)) : (+c.nS || nBars(+c.Bx, +c.sS));
+    b += txt(W / 2, yl, `แนว ${X_ ? 'x (ล่าง)' : 'y (บน)'} ${nLine}-${bn(X_ ? c.dL : c.dS, c.fy)} @${f3(X_ ? c.sL : c.sS)} งอขึ้นเต็มความหนา`, 'rc-lab');
+    b += txt(W / 2, yl + 16, `จุด = แนว ${X_ ? 'y' : 'x'} ${nDot}-${bn(X_ ? c.dS : c.dL, c.fy)} @${f3(X_ ? c.sS : c.sL)}`, 'rc-lab2');
+    if (pb > 0) b += txt(W / 2, yl + 32, +c.nD > 0 ? `เหล็กเดือยตอม่อ ${c.nD}-${bn(c.dD, c.fy)} ลงถึงตะแกรง งอฉาก` : 'เหล็กเดือยตอม่อ ตามเหล็กยืนเสา/ตอม่อ (ไม่ได้ระบุ)', 'rc-lab2');
+    b += txt(W / 2, 16, `รูปตัด ${X_ ? 'ก-ก (ตามแนว x)' : 'ข-ข (ตามแนว y)'}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 42, b, `รูปตัดฐาน ${X_ ? 'ก-ก' : 'ข-ข'} ${c.mark || ''}`, ' rc-ft');
+  }
+
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec };
 })(typeof self !== 'undefined' ? self : this);

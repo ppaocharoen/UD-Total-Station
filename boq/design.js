@@ -903,16 +903,26 @@ function footReport(x, o) {
       ${row('เฉือนแบบคาน (ที่ d)', "v ≤ 0.29√f'c = " + df2(r.vc, 2), `${df2(r.vb2, 2)} / ${df2(r.vb1, 2)}`, 'ksc', okTag(ck('vb')))}
       ${row('เฉือนทะลุ (ที่ d/2)', `bo = ${df2(r.bo, 1)} ซม. · v ≤ 0.53√f'c = ${df2(r.vp, 2)}`, `${df2(r.vp1, 2)} / ${df2(r.vp2, 2)}`, 'ksc', okTag(ck('vp')))}
     </table>
-    <h4>4. เหล็กเสริม</h4><table class="dsg-calc">
+    <h4>4. เหล็กเสริม ${hb('fRebar')}</h4><table class="dsg-calc">
       ${row('แนว x (ล่าง)', `As = M/(fs·j·d) · As min = 14/fy·b·d`, `${df2(r.AsL, 2)} · ${df2(r.AsminL, 2)}`, 'ตร.ซม.', `${r.nL}-${bn(p.dLong)} @${p.sLong} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
       ${row('แนว y', `As · As min`, `${df2(r.AsS, 2)} · ${df2(r.AsminS, 2)}`, 'ตร.ซม.', `${r.nS}-${bn(p.dShort)} @${p.sShort} = ${df2(r.AS, 2)} ${okTag(ck('asS'))}`)}
       ${row('ยึดหน่วง แนว x / y', 'Σo ต้องการ = V/(u·j·d)', `${df2(r.perReqL, 1)} / ${df2(r.perReqS, 1)}`, 'ซม.', okTag(ck('bondL') && ck('bondS')))}
       ${row('ระยะฝัง แนว x / y', 'D·fs/(4u) ≤ ระยะที่มี', `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}`, 'ซม.', okTag(ck('ldL') && ck('ldS')))}
       ${row('แบกทานใต้ตอม่อ', "P/(bx·by) ≤ " + df2(r.fnbA, 0), df2(r.fnb, 2), 'ksc', okTag(ck('bear')))}
+      ${r.perD !== undefined ? row('เหล็กเดือยตอม่อ', `${p.nDowel}-${bn(p.dDowel)} · Σo ≥ ${df2(r.perReqD, 1)}`, df2(r.perD, 1), 'ซม.', okTag(ck('dowel'))) : ''}
     </table>
+    <div class="rc-figbox">${footFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">แนว x ${r.nL}-${bn(p.dLong)} @${p.sLong} ม. · แนว y ${r.nS}-${bn(p.dShort)} @${p.sShort} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</p>` : ''}</div>`;
 }
 
+/** รูปฐานแผ่ (M6 ก้อน 7c): แปลน + รูปตัด ก-ก (แนว x) ข-ข (แนว y) จากเหล็กที่ใช้ · ชั้นรองใต้ฐานจาก o.lay (อย่างง่าย) หรือค่าตั้งต้น BOQ 5 ซม. */
+function footFigs(x, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.footPlan || !o || !o.r || !o.p) return '';
+  const p = o.p, r = o.r, lay = o.lay || { sand: 0.05, lean: 0.05 };
+  const c = { Bx: p.Bx, By: p.By, bx: r.bx, by: r.by, t: p.t, Df: p.Df, cov: p.cov, dL: p.dLong, sL: p.sLong, dS: p.dShort, sS: p.sShort, nL: r.nL, nS: r.nS,
+    dD: p.dDowel, nD: p.nDowel, sand: lay.sand, lean: lay.lean, fy: o.crit.fy, mark: x && x.mark };
+  return RcFig.footPlan(c) + RcFig.footSec(Object.assign({ dir: 'x' }, c)) + RcFig.footSec(Object.assign({ dir: 'y' }, c));
+}
 // ------------------------------------------------------------------ จัดกลุ่มชนิด (M4b · Earth 28 พ.ย. 2569)
 // ออกแบบรายชิ้นจากแรงของตัวเอง (ข้างบน) → จัดเป็นชนิด: ชื่อในแบบ = กลุ่ม (ตรวจเหล็กในแบบด้วย) · ไม่มีชื่อ = ตามขนาด ≤ maxTypes ชนิด (lib/dsggroup.js)
 const COL_LAYOUTS = [[4, 4], [6, 4], [4, 6], [6, 6], [8, 6], [6, 8], [8, 8], [10, 8], [8, 10], [10, 10]];
