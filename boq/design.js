@@ -759,6 +759,7 @@ function colReport(x, o) {
       ${r.slender ? row('R (เสายาว)', `klu/r = ${df2(r.klr, 1)} · r = 0.3 × ด้านแคบ`, df2(r.R, 3), '', r.R > 0 ? '' : okTag(false)) : ''}
       ${row(zoneTh, r.zone === 1 ? 'Pa ≥ P/R' : r.zone === 2 ? 'fa/Fa + fbx/Fb + fby/Fb' : 'Mx/Mox + My/Moy', r.zone === 1 ? `${df2(r.Pa, 0)} ≥ ${df2(r.Pd, 0)}` : df2(r.ratio, 3), r.zone === 1 ? 'กก.' : '≤ 1.00', okTag(main.ok))}
     </table>
+    ${colPMBlock(x, o)}
     <h4>3. เหล็กปลอก</h4><table class="dsg-calc">
       ${row('ระยะที่ยอมให้', 'min(16·Dยืน, 48·Dปลอก, ด้านแคบ)', df2(r.sTie, 1), 'ซม.', `ใช้ ${colTieText(o.d)}${r.checks.some(c => c.code === 'tie') ? ' ' + okTag(ck('tie')) : ''}`)}
       ${r.gapX !== undefined ? row('ช่องว่างเหล็กยืน', '≥ max(1.5D, 4 ซม.)', df2(Math.min(r.gapX, r.gapY), 1), 'ซม.', okTag(ck('gap'))) : ''}
@@ -766,6 +767,30 @@ function colReport(x, o) {
     </table>
     <div class="rc-figbox">${colFig(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เหล็กยืน ${r.nbars}-${RcWsd.barName(o.d.dMain, fy)} · ปลอก ${colTieText(o.d)} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+}
+/**
+ * แผนภูมิ P–M แกน x และ y (M6 ก้อน 7a-3 · 29 พ.ย. 2569) — เส้นจาก RcWsd.columnPM · จุดแรง = P/R, M/R ที่ใช้ตรวจจริง
+ * โหมดจากโมเดล: ทุกชุดผสมที่เป็นแรงอัด ตรวจซ้ำด้วยเหล็กชุดเดียวกัน (ดาว = ชุดวิกฤต)
+ */
+function colPMBlock(x, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.colPM || !o || !o.r || !o.d || !o.p) return '';
+  const r = o.r, d = o.d, bars = { dMain: d.dMain, nX: d.nX, nY: d.nY, dTie: d.dTie };
+  const strong = q => q.checks.filter(k => ['pa', 'inter', 'zone', 'slender'].includes(k.code)).every(k => k.ok);
+  let pts;
+  try {
+    const sets = o.inp && o.inp.multi && o.inp.sets ? o.inp.sets.filter(s => +s.P > 0) : null;
+    pts = sets && sets.length ? sets.map(s => {
+      const q = RcWsd.columnCheck(Object.assign({}, o.p, bars, { P: +s.P, Mx: +s.Mx || 0, My: +s.My || 0 }), o.crit);
+      return { P: q.Pd, Mx: q.Mxd, My: q.Myd, ok: strong(q), gov: s.tag === o.inp.gov, tag: s.tag };
+    }) : [{ P: r.Pd, Mx: r.Mxd, My: r.Myd, ok: strong(r), gov: false, tag: '' }];
+  } catch (e) { return ''; }
+  const fig = ax => RcFig.colPM({ axis: ax, pm: RcWsd.columnPM(r, ax), mark: x && x.mark, pts: pts.map(q => ({ P: q.P, M: ax === 'x' ? q.Mx : q.My, ok: q.ok, gov: q.gov, tag: q.tag })) });
+  const bi = pts.some(q => Math.abs(q.Mx) > 1e-6 && Math.abs(q.My) > 1e-6);
+  const notes = [`หน่วย: P ตัน · M ตัน-ม. · เส้นขอบเขตตามที่โปรแกรมตรวจ — กรณี I เส้นนอนที่ Pa · กรณี II เส้น fa/Fa + fb/Fb = 1 ถึงจุดสมดุล · กรณี III เส้นตั้งที่ Mo (สูตร M/Mo ≤ 1 ไม่ขึ้นกับ P จึงมีขั้นที่ Pb)`];
+  if (r.slender) notes.push(`เสายาว: จุดแรงพลอตที่ P/R และ M/R (ชุดที่แสดงในตาราง R = ${df2(r.R, 3)})`);
+  if (bi) notes.push(`เสาดัดสองแกน: ผ่าน/ไม่ผ่านตัดสินจากสูตรรวม${r.zone === 3 ? ' Mx/Mox + My/Moy' : r.zone === 2 ? ' fa/Fa + fbx/Fb + fby/Fb' : ''} ไม่ใช่จากกราฟแกนเดียว — จุดที่อยู่ในกราฟทั้งสองรูปจึงอาจไม่ผ่าน (ชุดที่แสดงในตาราง ${r.zone === 1 ? `P/R = ${df2(r.Pd, 0)} ≤ Pa ${df2(r.Pa, 0)} กก.` : `อัตราส่วน = ${df2(r.ratio, 3)}`})`);
+  if (pts.length > 1) notes.push(`พลอต ${pts.length} ชุดผสม (ไม่ผ่าน ${pts.filter(q => !q.ok).length} ชุด)`);
+  return `<h4>แผนภูมิ P–M (Interaction diagram)</h4><div class="rc-figbox">${fig('x')}${fig('y')}</div>${notes.map(t => `<p class="dsg-pmnote">${esc(t)}</p>`).join('')}`;
 }
 /** ชื่อเหล็กปลอก: 6, 9 มม. = RB (SR24) · 10, 12 = DB */
 const tieName = d => (+d <= 9 ? 'RB' : 'DB') + (+d);

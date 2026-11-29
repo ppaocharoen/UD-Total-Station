@@ -178,5 +178,72 @@
     return svg(W, yN + 8, b, `รูปตัดตามยาวคาน ${c.mark || ''}`, ' rc-wide');
   }
 
-  root.RcFig = { column, beamSec, beamElev };
+  /** ขั้นแกนที่อ่านง่าย (1 · 2 · 2.5 · 5 × 10ⁿ) ให้ได้ราว 4–5 ช่อง */
+  function niceStep(max) {
+    const raw = max / 4.5, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    return [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw) || raw;
+  }
+  const fx = v => { const a = Math.abs(v); return a >= 100 ? String(Math.round(v)) : a >= 10 ? (Math.round(v * 10) / 10).toString() : (Math.round(v * 100) / 100).toString(); };
+  /**
+   * แผนภูมิ P–M (Interaction diagram) แกนเดียว · c {axis 'x'|'y', pm: RcWsd.columnPM (กก., กก.-ม.), pts:[{P, M (กก., กก.-ม.), ok, gov, tag}], mark}
+   * หน่วยบนรูป: P ตัน · M ตัน-ม. (เขียนกำกับที่แกน) · เส้นตามที่โปรแกรมตรวจ (กรณี I · II · III เส้นตั้ง Mo)
+   */
+  function colPM(c) {
+    const pm = c.pm; if (!pm) return '';
+    const T = v => v / 1000, ax = c.axis === 'y' ? 'y' : 'x', Mn = 'M' + ax;
+    const cur = pm.pts.map(([m, p]) => [T(m), T(p)]), pts = (c.pts || []).filter(q => q.P > 0).map(q => Object.assign({}, q, { m: T(Math.abs(q.M)), p: T(q.P) }));
+    const mMax = Math.max(...cur.map(q => q[0]), ...pts.map(q => q.m)) * 1.15 || 1, pMax = Math.max(...cur.map(q => q[1]), ...pts.map(q => q.p)) * 1.12 || 1;
+    const sM = niceStep(mMax), sP = niceStep(pMax), MM = Math.ceil(mMax / sM) * sM, PP = Math.ceil(pMax / sP) * sP;
+    const W = 310, L0 = 50, R0 = 286, T0 = 34, B0 = 212, X = m => L0 + m / MM * (R0 - L0), Y = p => B0 - p / PP * (B0 - T0);
+    let b = '';
+    for (let v = 0; v <= MM + 1e-9; v += sM) b += line(X(v), T0, X(v), B0, 'rc-grid') + txt(X(v), B0 + 13, fx(v), 'rf-t2');
+    for (let v = 0; v <= PP + 1e-9; v += sP) b += line(L0, Y(v), R0, Y(v), 'rc-grid') + txt(L0 - 4, Y(v) + 3, fx(v), 'rf-t2', 'end');
+    b += line(L0, B0, R0, B0, 'rc-axis') + line(L0, B0, L0, T0 - 6, 'rc-axis');
+    b += txt(L0 - 4, T0 - 12, 'P (ตัน)', 'rc-axt', 'end') + txt(R0, B0 + 28, `${Mn} (ตัน-ม.)`, 'rc-axt', 'end');
+    // เส้นแบ่งกรณีจากจุดกำเนิด (e = ea · e = eb) — ป้ายสั้นต่อปลายเส้น นอกพื้นที่กราฟ
+    const ray = (m, p, lab) => {
+      if (!(m > 0 && p > 0)) return '';
+      const kM = MM / m, kP = PP / p, k = Math.min(kM, kP), xe = X(m * k), ye = Y(p * k);
+      return line(X(0), Y(0), xe, ye, 'rc-pmr') + (kP <= kM ? txt(xe + 3, ye + 4, lab, 'rc-pmrl', 'start') : txt(xe + 3, ye + 3, lab, 'rc-pmrl', 'start'));
+    };
+    const hasB = pm.Pb < pm.Pa;
+    b += ray(T(pm.Ma), T(pm.Pa), 'ea');
+    if (hasB) b += ray(T(pm.Mb), T(pm.Pb), 'eb');
+    // พื้นที่ที่ยอมให้ + เส้นขอบ
+    const poly = [[0, 0]].concat(cur).map(([m, p]) => `${n1(X(m))},${n1(Y(p))}`).join(' ');
+    b += `<polygon class="rc-pmz" points="${poly}"/><polyline class="rc-pmc" points="${cur.map(([m, p]) => `${n1(X(m))},${n1(Y(p))}`).join(' ')}"/>`;
+    // ป้ายสั้นบนเส้น (ค่าตัวเลขอยู่ใต้กราฟ — ไม่ทับเส้น/จุด)
+    const pa = T(pm.Pa), mo = T(pm.Mo), pb = T(pm.Pb), mb = T(pm.Mb);
+    b += txt(X(0) + 4, Y(pa) - 4, 'Pa', 'rc-pml', 'start');
+    if (hasB) b += `<circle class="rc-pmk" cx="${n1(X(mb))}" cy="${n1(Y(pb))}" r="2.6"/>` + txt(X(mb) + 4, Y(pb) + 12, 'B', 'rc-pml', 'start');
+    // ป้าย Mo: เลือกตำแหน่งที่ไม่ทับเส้นแบ่งกรณีและจุดแรง (ขวาบน → ขวากลาง → ขวาล่าง → ซ้ายล่าง)
+    const segs = [[T(pm.Ma), T(pm.Pa)]].concat(hasB ? [[mb, pb]] : []).map(([m, p]) => { const k = Math.min(MM / m, PP / p); return [X(0), Y(0), X(m * k), Y(p * k)]; });
+    const hit = (x1, y1, x2, y2) => segs.some(([a, c, e, f]) => { for (let t = 0; t <= 1; t += 0.02) { const u = a + (e - a) * t, v = c + (f - c) * t; if (u >= x1 && u <= x2 && v >= y1 && v <= y2) return true; } return false; })
+      || pts.some(q => X(q.m) + 6 >= x1 && X(q.m) - 6 <= x2 && Y(q.p) + 6 >= y1 && Y(q.p) - 6 <= y2);
+    const yTop = Y(hasB ? pb : pa), cand = [[X(mo) + 4, yTop + 12, 'start'], [X(mo) + 4, (yTop + B0) / 2 + 4, 'start'], [X(mo) + 4, B0 - 5, 'start'], [X(mo) - 4, B0 - 5, 'end'], [X(mo) - 4, yTop + 12, 'end']];
+    const mp = cand.find(([x, y, a]) => !hit(a === 'start' ? x - 1 : x - 19, y - 10, a === 'start' ? x + 19 : x + 1, y + 2)) || cand[0];
+    b += txt(mp[0], mp[1], 'Mo', 'rc-pml', mp[2]);
+    const star = (x, y, cl, tt = '') => `<path class="${cl} rc-gov" d="M${n1(x)},${n1(y - 6)} L${n1(x + 1.8)},${n1(y - 1.9)} L${n1(x + 5.7)},${n1(y - 1.9)} L${n1(x + 2.6)},${n1(y + 0.8)} L${n1(x + 3.6)},${n1(y + 5)} L${n1(x)},${n1(y + 2.5)} L${n1(x - 3.6)},${n1(y + 5)} L${n1(x - 2.6)},${n1(y + 0.8)} L${n1(x - 5.7)},${n1(y - 1.9)} L${n1(x - 1.8)},${n1(y - 1.9)} Z">${tt}</path>`;
+    // จุดแรง: วิกฤตวาดท้ายสุด
+    pts.sort((a, z) => (a.gov ? 1 : 0) - (z.gov ? 1 : 0)).forEach(q => {
+      const x = X(q.m), y = Y(q.p), cl = q.ok ? 'rc-pt' : 'rc-pt rc-ptbad', tt = `<title>${q.tag ? q.tag + ' · ' : ''}P ${fx(q.p)} ตัน · ${Mn} ${fx(q.m)} ตัน-ม.</title>`;
+      b += q.gov ? star(x, y, cl, tt) : `<circle class="${cl}" cx="${n1(x)}" cy="${n1(y)}" r="3">${tt}</circle>`;
+    });
+    b += txt(W / 2, 14, `${c.mark ? c.mark + ' · ' : ''}แกน ${ax}: P–${Mn}`, 'rf-dl');
+    // ค่าจุดสำคัญ
+    let yv = B0 + 44;
+    b += txt(10, yv, `Pa ${fx(pa)} ตัน${hasB ? ` · B: Mb ${fx(mb)} ตัน-ม. · Pb ${fx(pb)} ตัน` : ''}`, 'rf-t2', 'start');
+    b += txt(10, yv + 13, `Mo ${fx(mo)} ตัน-ม. · ea ${fx(pm.ea)} ซม.${hasB ? ` · eb ${fx(pm.eb)} ซม.` : ''} (B = จุดสมดุล)`, 'rf-t2', 'start');
+    // คำอธิบายสัญลักษณ์
+    const yl = yv + 30, nOk = pts.filter(q => q.ok).length, nNg = pts.length - nOk;
+    let lx = 16;
+    const leg = (sym, s) => { const t = sym + txt(lx + 8, yl + 3, s, 'rf-t2', 'start'); lx += 24 + s.length * 5; return t; };
+    if (nOk) b += leg(`<circle class="rc-pt" cx="${lx}" cy="${yl}" r="3"/>`, 'ผ่าน');
+    if (nNg) b += leg(`<circle class="rc-pt rc-ptbad" cx="${lx}" cy="${yl}" r="3"/>`, 'ไม่ผ่าน');
+    if (pts.some(q => q.gov) && pts.length > 1) b += leg(star(lx, yl, 'rc-pt'), 'ชุดวิกฤต');
+    b += leg(`<rect class="rc-pmz" x="${lx - 4}" y="${yl - 4}" width="8" height="8"/>`, 'ขอบเขตที่ยอมให้');
+    return svg(W, yl + 12, b, `แผนภูมิ P–${Mn} ${c.mark || ''}`, ' rc-pm');
+  }
+
+  root.RcFig = { column, beamSec, beamElev, colPM };
 })(typeof self !== 'undefined' ? self : this);

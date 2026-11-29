@@ -182,5 +182,15 @@ check('พื้นบางเกิน', !W.slabDesign('one', { L: 4.5, t: 0.1
   check('คานลึก deepWarn ผ่าน + เตือน', b.ok && b.sup.warn.some(w => /คานลึก/.test(w)) && b.sup.checks.find(c => c.code === 'deep').warn);
   check('deepWarn เหล็กเท่าเดิม', JSON.stringify(a.rebar) === JSON.stringify(b.rebar));
 }
+{ // M6 ก้อน 7a-3: แผนภูมิ P–M — จุด B อยู่บนเส้น fa/Fa + fb/Fb = 1 · มุมกรณี I อยู่ที่ e = ea · เส้นตั้งที่ Mo
+  const c0 = W.criteria({ fcp: 192, F: 0, mode: 1, fy: 4000, fyv: 2400 });
+  const r = W.columnCheck({ L: 3, Bx: 25, By: 30, cov: 3, P: 8000, Mx: 1600, My: 300, dMain: 16, nX: 4, nY: 6, dTie: 6, case: 2 }, c0);
+  for (const ax of ['x', 'y']) {
+    const q = W.columnPM(r, ax), I = ax === 'x' ? r.Ix : r.Iy, c = (ax === 'x' ? 30 : 25) / 2, Mo = (ax === 'x' ? r.Mox : r.Moy) / 100;
+    check(`PM ${ax}: B บนเส้นกรณี II`, Math.abs(q.Pb / r.P0 + q.Mb * 100 * c / (I * r.Fb) - 1) < 1e-9);
+    check(`PM ${ax}: มุม Pa ที่ e = ea`, Math.abs(q.Ma * 100 / q.Pa - q.ea) < 1e-9 && Math.abs(q.ea - (ax === 'x' ? r.eax : r.eay)) < 1e-12);
+    check(`PM ${ax}: เส้นตั้ง Mo ลงถึง P = 0`, JSON.stringify(q.pts.slice(-1)[0]) === JSON.stringify([Mo, 0]) && q.pts.length === 5);
+  }
+}
 console.log((ok ? 'PASS' : 'FAIL') + ` rcwsd ${n} ข้อ`);
 process.exit(ok ? 0 : 1);

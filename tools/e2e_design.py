@@ -88,6 +88,13 @@ def test_drawer(br):
     pg.click('#dsg-body tr[data-sm] td.c-name'); pg.wait_for_timeout(500)
     chk(pg.evaluate("!!document.querySelector('#dsg-report .stl-ov')"), 'แตะชิ้นเหล็ก → แผงแสดงรายการคำนวณเหล็ก')
     pg.screenshot(path=str(SHOTS / 'drawer_wide.png'))
+    # ก้อน 7a-3: เสาจากโมเดล → แผนภูมิ P–M พลอตทุกชุดผสม
+    if pg.evaluate("!!document.querySelector('#dsg-body tr[data-cl]')"):
+        pg.evaluate("document.querySelector('#dsg-body tr[data-cl] td.c-name').click()"); pg.wait_for_timeout(400)
+        npm = pg.evaluate("(() => { const s = document.querySelectorAll('#dsg-report svg.rc-pm'); return [s.length, s[0] ? s[0].querySelectorAll('circle.rc-pt, path.rc-pt').length : 0]; })()")
+        chk(npm[0] == 2 and npm[1] > 2, f'เสาจากโมเดล → P–M 2 รูป หลายชุดผสม {npm}')
+        pg.evaluate("document.querySelector('#dsg-report svg.rc-pm').scrollIntoView()"); pg.wait_for_timeout(200)
+        pg.screenshot(path=str(SHOTS / 'model_colpm.png'))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     chk(pg.evaluate("!document.querySelector('#dsg-report')"), 'Esc ปิดแผง')
     chk(pg.evaluate("getComputedStyle(document.querySelector('#page-design')).marginRight") == '0px', 'ปิดแผงแล้วตารางกว้างเต็ม')
@@ -246,6 +253,9 @@ def test_rc(br):
     chk(pg.evaluate("!!document.querySelector('tr[data-rc=\"cols:C1\"] .pill.ok')"), 'ใช้เหล็กที่แนะนำ → ผ่าน')
     pg.click('tr[data-rc="cols:C1"] td.c-name', position={'x': 2, 'y': 2}); pg.wait_for_timeout(300)
     pg.screenshot(path=str(SHOTS / 'rc_colpick.png'))
+    chk(pg.evaluate("document.querySelectorAll('#dsg-report svg.rc-pm').length") == 2, 'รายการคำนวณเสา → แผนภูมิ P–M แกน x และ y')
+    pg.evaluate("document.querySelector('#dsg-report svg.rc-pm').scrollIntoView()"); pg.wait_for_timeout(200)
+    pg.screenshot(path=str(SHOTS / 'rc_colpm.png'))
     # ก้อน 7b: คาน เลือกเหล็กเอง + รูป
     pg.check('tr[data-rcp="beams:B1"] [data-rbf=on]'); pg.dispatch_event('tr[data-rcp="beams:B1"] [data-rbf=on]', 'change'); pg.wait_for_timeout(300)
     pg.select_option('tr[data-rcp="beams:B1"] [data-rbf="dbl"]', 'end'); pg.wait_for_timeout(300)
