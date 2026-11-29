@@ -157,6 +157,7 @@ def test_simple(br):
     setf('.simp-roof [data-rf=L4]', 4)
     # ลมอัตโนมัติ
     ph = lambda k: pg.evaluate(f"document.querySelector('.simp-roof [data-rf={k}]').placeholder")
+    pg.select_option('.simp-roof select[data-rw=terrain]', 'B'); pg.dispatch_event('.simp-roof select[data-rw=terrain]', 'change'); pg.wait_for_timeout(300)
     wu_b = float(ph('Wu'))
     pg.select_option('.simp-roof select[data-rw=terrain]', 'A'); pg.dispatch_event('.simp-roof select[data-rw=terrain]', 'change'); pg.wait_for_timeout(300)
     wu_a = float(ph('Wu'))

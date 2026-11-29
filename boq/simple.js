@@ -19,8 +19,8 @@ function simpRoofDef(n) {
       valley: { sec: 'C150x50x20x2.3', on: false }, ridge: { sec: '2C125x50x20x2.3', L: 3, on: true }, high: { sec: '2C125x50x20x2.3', L: 3, on: true },
       plate: { sec: '2C125x50x20x2.3', L: 3, on: true } } };
 }
-/** ลม มยผ.1311 ภาคผนวก ค (ก้อน 6c) — ค่าตั้งต้น: อุดร กลุ่ม 1 (25 ม./วินาที) · ภูมิประเทศ B · ความสำคัญปกติ · กรณี 3 · อะเสสูง 3 ม. · แปโซนขอบ */
-function simpWindDef() { return { V: 25, terrain: 'B', imp: 'normal', cpi: 3, Hp: 3, pzone: '2_edge' }; }
+/** ลม มยผ.1311 ภาคผนวก ค (ก้อน 6c) — ค่าตั้งต้น: อุดร กลุ่ม 1 (25 ม./วินาที) · ภูมิประเทศ A (ข้อ 2.4.1 ข้อยกเว้น V ≤ 25 · Earth 29 พ.ย. 2569) · ความสำคัญปกติ · กรณี 3 · อะเสสูง 3 ม. · แปโซนขอบ */
+function simpWindDef() { return { V: 25, terrain: 'A', imp: 'normal', cpi: 3, Hp: 3, pzone: '2_edge' }; }
 const simpSlopeDeg = R => Math.round(Math.atan(Math.abs(+R.rise) / +R.L4) * 180 / Math.PI * 1e4) / 1e4;
 function simpDef() { return { format: 'ud-dsg', version: 1, name: '', crit: Object.assign(DSG_DEF().crit, { fcCube: 240 }), roofs: [simpRoofDef(1)], rc: { beams: [], slabs: [], cols: [], foots: [], stairs: [] }, createdAt: Date.now(), updatedAt: 0 }; }
 function simp() {

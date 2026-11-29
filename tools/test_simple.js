@@ -17,6 +17,8 @@ const RS = ctx.RoofSimple;
 
 // จั่ว (ค่าตั้งต้น)
 const R = run('simpRoofDef(1)');
+check('ค่าตั้งต้นลม: ภูมิประเทศ A (มยผ.1311 ข้อ 2.4.1 V ≤ 25)', R.wind.terrain === 'A');
+R.wind.terrain = 'B';   // ทดสอบเดิมด้านล่างคิดที่ภูมิประเทศ B
 check('ค่าตั้งต้น: ความชันกำหนดด้วย h 1 ม. → θ = atan(1/4)', R.slopeBy === 'h' && near(R.deg, Math.atan(1 / 4) * 180 / Math.PI, 1e-3), R.deg);
 // ลมอัตโนมัติ (ก้อน 6c): โครงหลักจากตาราง ค-3 รวมขอบ E · แปจาก ค-7 โซนขอบ A = D×s
 let A = ctx.simpRoofRun(R);
@@ -72,7 +74,7 @@ check('ปิดชิ้น → ไม่คำนวณ', !A.res.high && A.n =
 
 // ลม: เพิงชันเกิน 5° ยังไม่รองรับ · ปั้นหยาใช้ตารางเดียวกับจั่ว · โครงการเก่า
 {
-  const S5 = run('simpRoofDef(2)'); S5.shape = 'shed'; S5.slopeBy = 'deg'; S5.deg = 10;
+  const S5 = run('simpRoofDef(2)'); S5.shape = 'shed'; S5.slopeBy = 'deg'; S5.deg = 10; S5.wind.terrain = 'B';
   const A5 = ctx.simpRoofRun(S5);
   const q = ctx.Wind1311.qRef(25), k5 = q * 0.7, Am = 1 * A5.g.slopeLen;   // ชัน ≤ 10° → h = อะเส 3 ม. Ce 0.7
   const cMin = Math.min(...['c1', 'c', 's1', 's', 'r'].map(z => { const P = ctx.Wind1311.FIG_B7.lo[z], t = Math.min(Math.max(Math.log10(Am / P[0][0]) / Math.log10(P[1][0] / P[0][0]), 0), 1); return P[0][1] + (P[1][1] - P[0][1]) * t; }));
