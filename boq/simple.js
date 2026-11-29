@@ -213,13 +213,13 @@ function simpWindBlock(R, A) {
     : `<span class="warnline">${esc(W.error || '')}</span>`;
   return `<h4 class="simp-grp">ลม — มยผ.1311 ${W.fig ? 'รูป ข.7 (หลังคาลาดชันด้านเดียว)' : 'ภาคผนวก ค (ตารางสำเร็จรูป อาคารเตี้ย)'}</h4>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
-      <label>ความเร็วลมอ้างอิง V50${sel('V', [[25, 'กลุ่ม 1 · 25 ม./วินาที (อุดรธานี)'], [27, 'กลุ่ม 2 · 27 ม./วินาที'], [29, 'กลุ่ม 3 · 29 ม./วินาที'], [30, 'กลุ่ม 4 · 30 ม./วินาที']])}</label>
-      <label>สภาพภูมิประเทศ${sel('terrain', [['A', 'A — พื้นที่โล่ง'], ['B', 'B — ชานเมือง/มีสิ่งกีดขวาง']])}</label>
-      <label>ความสำคัญของอาคาร (Iw)${sel('imp', Object.entries(Wind1311.IMP).map(([k, v]) => [k, `${v[0]} (Iw ${v[1]})`]))}</label>
-      <label>แรงดันภายใน${sel('cpi', [1, 2, 3].map(c => [c, Wind1311.CPI_TH[c]]))}</label>
-      <label>ความสูงพื้นดิน → อะเส (ม.)<input data-rw="Hp" inputmode="decimal" value="${esc(w.Hp)}"></label>
-      <label>โซนลมของแป${sel('pzone', Object.entries(Wind1311.ZONE_TH))}</label>
-      <label>Wd ลมกด โครงหลัก (กก./ตร.ม.)${auto('Wd', W.ok && W.main.Wd)}</label>
+      <label><span class="hl">ความเร็วลมอ้างอิง V50${hb('wV50')}</span>${sel('V', [[25, 'กลุ่ม 1 · 25 ม./วินาที (อุดรธานี)'], [27, 'กลุ่ม 2 · 27 ม./วินาที'], [29, 'กลุ่ม 3 · 29 ม./วินาที'], [30, 'กลุ่ม 4 · 30 ม./วินาที']])}</label>
+      <label><span class="hl">สภาพภูมิประเทศ${hb('wTerrain')}</span>${sel('terrain', [['A', 'A — พื้นที่โล่ง'], ['B', 'B — ชานเมือง/มีสิ่งกีดขวาง']])}</label>
+      <label><span class="hl">ความสำคัญของอาคาร (Iw)${hb('wImp')}</span>${sel('imp', Object.entries(Wind1311.IMP).map(([k, v]) => [k, `${v[0]} (Iw ${v[1]})`]))}</label>
+      <label><span class="hl">แรงดันภายใน${hb('wCpi')}</span>${sel('cpi', [1, 2, 3].map(c => [c, Wind1311.CPI_TH[c]]))}</label>
+      <label><span class="hl">ความสูงพื้นดิน → อะเส (ม.)${hb('wHp')}</span><input data-rw="Hp" inputmode="decimal" value="${esc(w.Hp)}"></label>
+      <label><span class="hl">โซนลมของแป${hb('wZone')}</span>${sel('pzone', Object.entries(Wind1311.ZONE_TH))}</label>
+      <label><span class="hl">Wd ลมกด โครงหลัก (กก./ตร.ม.)${hb('wAuto')}</span>${auto('Wd', W.ok && W.main.Wd)}</label>
       <label>Wu ลมยก โครงหลัก (กก./ตร.ม.)${auto('Wu', W.ok && W.main.Wu)}</label>
       <label>Wd ลมกด แป (กก./ตร.ม.)${auto('WdP', W.ok && W.purlin.Wd)}</label>
       <label>Wu ลมยก แป (กก./ตร.ม.)${auto('WuP', W.ok && W.purlin.Wu)}</label>
@@ -258,29 +258,29 @@ function simpRoofCard(R, A) {
     <div class="simp-geo">
     <div class="simp-figs">${simpFigs(R, g)}</div>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
-      <label>รูปหลังคา<select data-rf="shape">${Object.entries(SR_SHAPE).map(([v, t]) => opt(v, R.shape, t)).join('')}</select></label>
+      <label><span class="hl">รูปหลังคา${hb('rGeo')}</span><select data-rf="shape">${Object.entries(SR_SHAPE).map(([v, t]) => opt(v, R.shape, t)).join('')}</select></label>
       <label>${L4t}${srIn(R, 'L4')}</label>
       <label>e ยื่นชายคา ราบ (ม.)${srIn(R, 'L3')}</label>
-      <label>กำหนดความชันด้วย<select data-rf="slopeBy">${opt('h', R.slopeBy, 'h ความสูง')}${opt('deg', R.slopeBy, 'θ มุม')}</select></label>
+      <label><span class="hl">กำหนดความชันด้วย${hb('rGeo')}</span><select data-rf="slopeBy">${opt('h', R.slopeBy, 'h ความสูง')}${opt('deg', R.slopeBy, 'θ มุม')}</select></label>
       ${R.slopeBy === 'h'
     ? `<label>h สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (ม.)${srIn(R, 'rise')}</label><label>θ มุมหลังคา (คำนวณ)<input class="simp-calc" value="${df2(R.deg, 2)}°" disabled></label>`
     : `<label>θ มุมหลังคา (องศา)${srIn(R, 'deg')}</label><label>h สูงจากอะเสถึง${R.shape === 'shed' ? 'คานบน' : 'สัน'} (คำนวณ)<input class="simp-calc" value="${df2(g.rise, 3)} ม." disabled></label>`}
-      <label>D ระยะจันทัน (ม.)${srIn(R, 'D')}</label>
-      <label>s ระยะแป ตามลาด (ม.)${srIn(R, 's')}</label>
+      <label><span class="hl">D ระยะจันทัน (ม.)${hb('rDs')}</span>${srIn(R, 'D')}</label>
+      <label><span class="hl">s ระยะแป ตามลาด (ม.)${hb('rDs')}</span>${srIn(R, 's')}</label>
     </div></div>
     <h4 class="simp-grp">น้ำหนัก (ต่อ ตร.ม. ผิวหลังคา)</h4>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
-      <label>DL วัสดุมุง (กก./ตร.ม.)${srIn(R, 'DL', 'เมทัลชีท = หนา มม. × 7.85')}</label>
+      <label><span class="hl">DL วัสดุมุง (กก./ตร.ม.)${hb('rLoads')}</span>${srIn(R, 'DL', 'เมทัลชีท = หนา มม. × 7.85')}</label>
       <label>SDL อื่น ๆ เช่น ฉนวน ฝ้าแขวน (กก./ตร.ม.)${srIn(R, 'SDL')}</label>
-      <label>Lr น้ำหนักจรหลังคา (กก./ตร.ม.)${srIn(R, 'Lr')}</label>
+      <label><span class="hl">Lr น้ำหนักจรหลังคา (กก./ตร.ม.)${hb('rLoads')}</span>${srIn(R, 'Lr')}</label>
     </div>
     ${simpWindBlock(R, A)}
-    <h4 class="simp-grp">เกณฑ์ออกแบบ</h4>
+    <h4 class="simp-grp">เกณฑ์ออกแบบ ${hb('rCombos')}</h4>
     <div class="form-grid dsg-crit" data-roof="${esc(R.id)}">
       <label>เกรดเหล็ก<select data-rf="grade">${STL_GRADES.map(([v, t]) => opt(v, R.grade, t)).join('')}</select></label>
-      <label>การโก่งตัวยอมให้ L/n<select data-rf="n">${[180, 240, 360].map(v => opt(v, R.n, 'L/' + v + (v === 240 ? ' (ตั้งต้น)' : ''))).join('')}</select></label>
-      <label>โมเมนต์แป<select data-rf="coef">${opt(8, R.coef, 'wL²/8 ช่วงเดียว')}${opt(10, R.coef, 'wL²/10 แปต่อเนื่อง')}</select></label>
-      <label>sag rod ต่อช่วงแป<select data-rm="purlin" data-rk="rows">${[0, 1, 2, 3, 4].map(v => opt(v, M.purlin.rows, v ? v + ' แถว' : 'ไม่มี')).join('')}</select></label>
+      <label><span class="hl">การโก่งตัวยอมให้ L/n${hb('rDefl')}</span><select data-rf="n">${[180, 240, 360].map(v => opt(v, R.n, 'L/' + v + (v === 240 ? ' (ตั้งต้น)' : ''))).join('')}</select></label>
+      <label><span class="hl">โมเมนต์แป${hb('rCoef')}</span><select data-rf="coef">${opt(8, R.coef, 'wL²/8 ช่วงเดียว')}${opt(10, R.coef, 'wL²/10 แปต่อเนื่อง')}</select></label>
+      <label><span class="hl">sag rod ต่อช่วงแป${hb('rSag')}</span><select data-rm="purlin" data-rk="rows">${[0, 1, 2, 3, 4].map(v => opt(v, M.purlin.rows, v ? v + ' แถว' : 'ไม่มี')).join('')}</select></label>
       <label>เหล็ก sag rod<select data-rm="purlin" data-rk="rod">${RoofSimple.RODS.filter(r => /^RB/.test(r.name)).map(r => opt(r.name, M.purlin.rod, r.name)).join('')}</select></label>
       <label>เสนอหน้าตัด<select data-rf="sameShape">${opt(0, R.sameShape ? 1 : 0, 'ตระกูลเดิม ทุกขนาด')}${opt(1, R.sameShape ? 1 : 0, 'ขนาดเดิม เปลี่ยนแค่ความหนา')}</select></label>
     </div>
@@ -635,6 +635,8 @@ const RC_COLS = {
   foots: [['Bx', 'Bx (ม.)'], ['By', 'By (ม.)'], ['t', 't (ม.)'], ['Df', 'Df (ม.)'], ['bx', 'เสา bx'], ['by', 'เสา by'], ['P', 'P (กก.)'], ['Mx', 'Mx กก.-ม.'], ['My', 'My กก.-ม.']],
   stairs: [['L', 'L ราบ (ม.)'], ['t', 't ท้อง (ม.)'], ['b', 'ลูกนอน (ม.)'], ['h', 'ลูกตั้ง (ม.)'], ['SDL', 'SDL (กก./ตร.ม.)'], ['LL', 'LL (กก./ตร.ม.)']]
 };
+/** ⓘ หัวคอลัมน์ตาราง คสล. อย่างง่าย */
+const RC_HELP = { 'beams:type': 'bType', 'slabs:type': 'sType', 'cols:case': 'cCase', 'cols:L': 'cSlender' };
 function simpRcCard(kind) {
   const list = simp().rc[kind], opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const cell = (x, k, o) => {
@@ -655,7 +657,7 @@ function simpRcCard(kind) {
     : kind === 'slabs' ? 'ทางเดียว/ยื่น ใช้ช่วงสั้นเป็นช่วงพื้น · น้ำหนักพื้นคิดจาก t ให้เอง' : kind === 'cols' ? 'แรงใช้งาน (ไม่คูณตัวคูณ) · กรณีเซได้ที่ต้องใช้สติฟเนสคาน ทำในโหมดจากโมเดล'
       : kind === 'foots' ? 'qa และ γ ดินถมในเกณฑ์ออกแบบ · ไม่ผ่านเพราะฐานเล็ก/บาง ระบบแนะนำขนาด' : 'L = ช่วงราบระหว่างที่รองรับ · น้ำหนักบันได = γ·t·√(h²+b²)/b + ½·h·γ';
   return `<div class="card simp-rc"><h2>${RC_TH[kind]} <span class="hint">${list.length} ชิ้น</span> <button class="btn small" data-rcadd="${kind}">+ เพิ่ม</button></h2>
-    ${list.length ? `<p class="hint">${hint}</p><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชื่อ</th>${RC_COLS[kind].map(([, t]) => `<th>${t}</th>`).join('')}<th>เหล็กเสริม</th><th></th><th></th></tr>${rows}</table></div>` : ''}</div>`;
+    ${list.length ? `<p class="hint">${hint}</p><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชื่อ</th>${RC_COLS[kind].map(([k, t]) => `<th>${t}${RC_HELP[kind + ':' + k] ? hb(RC_HELP[kind + ':' + k]) : ''}</th>`).join('')}<th>เหล็กเสริม</th><th></th><th></th></tr>${rows}</table></div>` : ''}</div>`;
 }
 /** แถวเลือกเหล็กเสาเอง: ติ๊ก "เลือกเหล็กเอง" → ขนาด · จำนวนต่อด้าน Bx/By · ปลอก ขนาด @ระยะ จำนวนวง + รูปหน้าตัด */
 function simpColPickRow(x, o) {
@@ -669,7 +671,7 @@ function simpColPickRow(x, o) {
       · ปลอก <select data-rbf="dt">${RcWsd.TIE_DIAS.map(d => opt(d, rb.dt, tieName(d))).join('')}</select>
       @ <input class="price" data-rbf="s" inputmode="decimal" value="${esc(rb.s ?? '')}" placeholder="ม." style="width:4.5em">
       <select data-rbf="nt">${[1, 2, 3].map(k => opt(k, rb.nt || 1, k + ' วง')).join('')}</select></span>
-      <span class="hint">จำนวนต่อด้านนับเหล็กมุมด้วย · วงที่ 2–3 = ปลอกปิดซ้อนรัดเหล็กกลางด้าน</span>`;
+      <span class="hint">จำนวนต่อด้านนับเหล็กมุมด้วย · วงที่ 2–3 = ปลอกปิดซ้อนรัดเหล็กกลางด้าน</span>${hb('cTie')}`;
     if (o && o.auto && o.auto.r) h += ` <button class="btn small" data-rbuse="1" ${o.ok ? '' : 'style="border-color:var(--amber)"'}>ใช้เหล็กที่แนะนำ (${esc(simpColRbText(o.auto, fy))})</button>`;
     if (o && o.r) h += `<div class="rc-figbox">${colFig(x, o)}</div>`;
   }
@@ -690,7 +692,7 @@ function simpBeamPickRow(x, o) {
       ช่วงกลาง @ <input class="price" data-rbf="st:2" inputmode="decimal" value="${esc(st[2] ?? '')}" placeholder="ม." style="width:4.5em">
       <select data-rbf="dbl">${opt('', u.dbl, 'ปลอกเดี่ยว')}${opt('all', u.dbl, 'ปลอกคู่ทั้งตัว')}${opt('end', u.dbl, 'ปลอกคู่ช่วงหัวเสา')}</select>
       ${u.dbl === 'end' ? `ยาว <input class="price" data-rbf="de" inputmode="decimal" value="${esc(u.de ?? '')}" placeholder="ม." style="width:4.5em"> จากศูนย์เสา` : ''}</span>
-      <span class="hint">เสริมบนยาว L/3 จากศูนย์ที่รองรับแต่ละปลาย · เสริมล่าง 0.75L กลางช่วง · ปลอกช่วงปลาย ¼ ช่วงแต่ละข้าง ช่วงกลาง ½ ช่วง (ตรวจแรงเฉือนช่วงกลางที่ V/2) · เหล็กข้างไม่นับรับแรง</span>`;
+      <span class="hint">เสริมบนยาว L/3 จากศูนย์ที่รองรับแต่ละปลาย · เสริมล่าง 0.75L กลางช่วง · ปลอกช่วงปลาย ¼ ช่วงแต่ละข้าง ช่วงกลาง ½ ช่วง (ตรวจแรงเฉือนช่วงกลางที่ V/2) · เหล็กข้างไม่นับรับแรง</span>${hb('bRebar')}`;
     if (o && o.auto && o.auto.rebar) h += ` <button class="btn small" data-rbuse="1" ${o.ok ? '' : 'style="border-color:var(--amber)"'}>ใช้เหล็กที่แนะนำ (${esc(rbText(o.auto.rebar, fy))})</button>`;
     if (o && o.sup && typeof RcFig !== 'undefined') h += beamFigs(x, o);
   }
@@ -700,13 +702,13 @@ function simpCritCard() {
   const c = simp().crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`, fcp = simpFcp(), cr = simpCritOf(+c.fy);
   const inp = (k, ph = '') => `<input data-scc="${k}" inputmode="decimal" value="${esc(c[k] ?? '')}" placeholder="${ph}">`;
   return `<div class="card simp-crit"><h2>เกณฑ์ออกแบบ คสล. (WSD)</h2><div class="form-grid dsg-crit">
-    <label>f'c ลูกบาศก์ (ksc) → ทรงกระบอก ${fcp}${inp('fcCube', '240')}</label>
-    <label>หน่วยแรงอัดที่ยอมให้ fc<select data-scc="mode">${opt(1, c.mode, '0.45 f\'c ไม่เกิน 65 ksc (ตามกฎหมาย)')}${opt(2, c.mode, '0.45 f\'c (มีการควบคุมคุณภาพ)')}</select></label>
+    <label><span class="hl">f'c ลูกบาศก์ (ksc) → ทรงกระบอก ${fcp}${hb('cFc')}</span>${inp('fcCube', '240')}</label>
+    <label><span class="hl">หน่วยแรงอัดที่ยอมให้ fc${hb('cFc')}</span><select data-scc="mode">${opt(1, c.mode, '0.45 f\'c ไม่เกิน 65 ksc (ตามกฎหมาย)')}${opt(2, c.mode, '0.45 f\'c (มีการควบคุมคุณภาพ)')}</select></label>
     <label>เหล็กหลัก<select data-scc="fy">${opt(3000, c.fy, 'SD30')}${opt(4000, c.fy, 'SD40')}${opt(5000, c.fy, 'SD50')}</select></label>
     <label>เหล็กพื้น/บันได<select data-scc="slabFy">${opt(2400, c.slabFy, 'SR24')}${opt(3000, c.slabFy, 'SD30')}${opt(4000, c.slabFy, 'SD40')}</select></label>
-    <label>ระยะหุ้มคาน / พื้น / เสา / ฐาน (ซม.)<span class="simp-4">${inp('cov')}${inp('slabCov')}${inp('colCov')}${inp('ftCov')}</span></label>
-    <label>qa ดิน (กก./ตร.ม.)${inp('qa', 'ตามผลเจาะสำรวจ')}</label>
-    <label>γ ดินถม (กก./ลบ.ม.)${inp('gamma')}</label>
+    <label><span class="hl">ระยะหุ้มคาน / พื้น / เสา / ฐาน (ซม.)${hb('cCov')}</span><span class="simp-4">${inp('cov')}${inp('slabCov')}${inp('colCov')}${inp('ftCov')}</span></label>
+    <label><span class="hl">qa ดิน (กก./ตร.ม.)${hb('cSoil')}</span>${inp('qa', 'ตามผลเจาะสำรวจ')}</label>
+    <label><span class="hl">γ ดินถม (กก./ลบ.ม.)${hb('cSoil')}</span>${inp('gamma')}</label>
     <div class="dsg-dias"><span>เหล็กหลักคาน</span>${[12, 16, 20, 25, 28].map(d => `<label class="ck"><input type="checkbox" data-sdia2="dias:${d}" ${(c.dias || []).map(Number).includes(d) ? 'checked' : ''}>DB${d}</label>`).join('')}</div>
     <div class="dsg-dias"><span>เหล็กยืนเสา</span>${COL_PICK_DIAS.map(d => `<label class="ck"><input type="checkbox" data-sdia2="colDias:${d}" ${(c.colDias || []).map(Number).includes(d) ? 'checked' : ''}>DB${d}</label>`).join('')}</div>
     <div class="dsg-dias"><span>เหล็กฐานราก</span>${[12, 16, 20, 25].map(d => `<label class="ck"><input type="checkbox" data-sdia2="ftDias:${d}" ${(c.ftDias || []).map(Number).includes(d) ? 'checked' : ''}>DB${d}</label>`).join('')}</div>

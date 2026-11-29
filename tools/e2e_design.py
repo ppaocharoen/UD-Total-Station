@@ -272,7 +272,36 @@ def test_rc(br):
     ctx.close()
 
 
-EXTRA_TESTS = {'simple': test_simple, 'rc': test_rc}
+EXTRA_TESTS = {'simple': test_simple, 'rc': test_rc, 'help': lambda br: test_help(br)}
+
+
+def test_help(br):
+    """ปุ่มคำอธิบาย ⓘ (help.js): จอกว้าง = แผงใกล้ปุ่ม · มือถือ = เต็มจอ · Esc/✕ ปิด · ทุกข้อมีที่มา"""
+    ctx, pg, errs = open_page(br, auth=False)
+    go_design(pg)
+    n = pg.evaluate("document.querySelectorAll('#dsg-body [data-help]').length")
+    chk(n >= 15, f'หน้าอย่างง่ายมีปุ่ม ⓘ ({n})')
+    pg.click('.simp-roof [data-help=wZone]'); pg.wait_for_timeout(200)
+    st = pg.evaluate("(() => { const p = document.querySelector('#hp-pop'); if (!p) return null; const r = p.getBoundingClientRect(); return { w: r.width, l: r.left, t: r.top, src: /ที่มา/.test(p.innerText), fig: !!p.querySelector('svg.hp-fig'), sel: document.activeElement && document.activeElement.tagName }; })()")
+    chk(st and st['w'] < 420 and st['src'] and st['fig'], f'กด ⓘ โซนลม → แผงเล็ก มีรูปและที่มา {st}')
+    pg.evaluate("document.querySelector('#hp-pop').scrollIntoView()")
+    pg.screenshot(path=str(SHOTS / 'help_wide.png'))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    chk(pg.evaluate("!document.querySelector('#hp-pop')"), 'Esc ปิดแผงคำอธิบาย')
+    bad = pg.evaluate("""(() => { const out = []; for (const b of document.querySelectorAll('#dsg-body [data-help]')) { b.click(); const p = document.querySelector('#hp-pop');
+        if (!p || !/ที่มา/.test(p.innerText) || /undefined|NaN/.test(p.innerText)) out.push(b.dataset.help); document.body.click(); } return [...new Set(out)]; })()""")
+    chk(not bad, f'ทุกปุ่มเปิดได้ มีที่มา ไม่มี undefined/NaN {bad}')
+    chk(not errs, f'ไม่มี error (ⓘ) {errs[:3]}')
+    ctx.close()
+    ctx, pg, errs = open_page(br, 390, 844, auth=False)
+    go_design(pg)
+    pg.evaluate("document.querySelector('.simp-roof [data-help=wCpi]').click()"); pg.wait_for_timeout(200)
+    st = pg.evaluate("(() => { const r = document.querySelector('#hp-pop').getBoundingClientRect(); return [r.left, r.top, r.width]; })()")
+    chk(st[0] == 0 and st[1] == 0 and st[2] >= 389, f'มือถือ ⓘ → เต็มจอ {st}')
+    pg.screenshot(path=str(SHOTS / 'help_mobile.png'))
+    pg.click('#hp-pop [data-hpclose]'); pg.wait_for_timeout(150)
+    chk(pg.evaluate("!document.querySelector('#hp-pop')"), 'ปุ่ม ✕ ปิดแผง')
+    ctx.close()
 
 
 def main():

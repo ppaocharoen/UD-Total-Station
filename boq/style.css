@@ -786,3 +786,18 @@ canvas.mt-sw{border:1px solid var(--text3);border-radius:3px;flex:none;image-ren
 .grp-ids { min-width: 260px; }
 .grp-chip { display: inline-flex; align-items: center; gap: 3px; margin: 1px 6px 1px 0; white-space: nowrap; }
 .grp-chip select { font-size: 11px; padding: 0 2px; height: 20px; width: auto; min-width: 0; max-width: 7em; }
+/* ปุ่มคำอธิบาย ⓘ (help.js) */
+.ib{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0 3px;padding:0;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--cyan);font-size:12px;line-height:1;cursor:pointer;vertical-align:middle;flex:none}
+.ib:hover,.ib:focus-visible{border-color:var(--cyan);background:var(--accent-dim)}
+.hp-pop{position:fixed;z-index:1000;width:min(380px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;background:var(--solid,#03100a);border:1px solid var(--cyan);border-radius:var(--radius,6px);box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13px;line-height:1.55;color:var(--text)}
+html.plain .hp-pop{background:var(--bg)}
+.hp-pop.hp-full{left:0!important;top:0!important;width:100vw;height:100vh;max-height:none;border-radius:0;border:0}
+html.hp-lock body{overflow:hidden}
+.hp-bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:inherit;border-bottom:1px solid var(--border)}
+.hp-body{padding:8px 12px 12px}.hp-body p{margin:6px 0}.hp-body ul{margin:6px 0;padding-left:18px}.hp-body li{margin:3px 0}
+.hp-src{font-size:11px;color:var(--text3);border-top:1px dashed var(--border);padding-top:6px}
+.hp-t{border-collapse:collapse;margin:6px 0;font-size:12px}.hp-t th,.hp-t td{border:1px solid var(--border);padding:2px 8px;text-align:left}.hp-t th{color:var(--text2)}
+.hp-fig{width:100%;max-width:300px;display:block;margin:6px 0}.hp-fig .hz-m{fill:var(--accent-dim);stroke:var(--text2)}.hp-fig .hz-e{fill:var(--amber-dim);stroke:var(--amber);stroke-width:.6}
+.hp-fig .hz-c{fill:var(--red-dim);stroke:var(--red);stroke-width:.6}.hp-fig .hz-l{stroke:var(--text2);stroke-dasharray:4 3}.hp-fig .hz-t{fill:var(--text);font-size:10px;text-anchor:middle}.hp-fig .hz-t2{fill:var(--text3);font-size:10px;text-anchor:middle}
+@media print{.ib,.hp-pop{display:none!important}}
+.hl{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0}

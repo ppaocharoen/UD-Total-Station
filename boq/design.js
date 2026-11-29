@@ -125,11 +125,11 @@ function renderDesign() {
   <div class="card"><h2>เกณฑ์ออกแบบ (WSD)</h2>
     <div class="form-grid dsg-crit">
       <label>f'c คอนกรีต ทรงกระบอก (จากวัสดุในโมเดล · ค่าลูกบาศก์แปลงตามบัญชีคอนกรีตผสมเสร็จ เช่น 240 → 210)<input value="${fcp} ksc" disabled></label>
-      <label>หน่วยแรงอัดที่ยอมให้ fc<select data-dc="mode">${opt(1, c.mode, '0.45 f\'c ไม่เกิน 65 ksc (ตามกฎหมาย)')}${opt(2, c.mode, '0.45 f\'c (มีการควบคุมคุณภาพ)')}</select></label>
+      <label><span class="hl">หน่วยแรงอัดที่ยอมให้ fc${hb('cFc')}</span><select data-dc="mode">${opt(1, c.mode, '0.45 f\'c ไม่เกิน 65 ksc (ตามกฎหมาย)')}${opt(2, c.mode, '0.45 f\'c (มีการควบคุมคุณภาพ)')}</select></label>
       <label>สัดส่วน fc / f'c<select data-dc="F">${opt(0.45, c.F, '0.45')}${opt(0.375, c.F, '0.375')}</select></label>
       <label>เหล็กหลัก<select data-dc="fy">${opt(3000, c.fy, 'SD30 (fy 3,000)')}${opt(4000, c.fy, 'SD40 (fy 4,000)')}${opt(5000, c.fy, 'SD50 (fy 5,000)')}</select></label>
       <label>เหล็กปลอก<select data-dc="fyv">${opt(2400, c.fyv, 'SR24 (fy 2,400)')}</select></label>
-      <label>ระยะหุ้มคาน (ซม.)<input data-dc="cov" inputmode="decimal" value="${esc(c.cov)}"></label>
+      <label><span class="hl">ระยะหุ้มคาน (ซม.)${hb('cCov')}</span><input data-dc="cov" inputmode="decimal" value="${esc(c.cov)}"></label>
       <label>เหล็กพื้น<select data-dc="slabFy">${opt(2400, c.slabFy, 'SR24 (fy 2,400)')}${opt(3000, c.slabFy, 'SD30 (fy 3,000)')}${opt(4000, c.slabFy, 'SD40 (fy 4,000)')}</select></label>
       <label>ระยะหุ้มพื้น (ซม.)<input data-dc="slabCov" inputmode="decimal" value="${esc(c.slabCov)}"></label>
       <label>ระยะหุ้มเสา (ซม.)<input data-dc="colCov" inputmode="decimal" value="${esc(c.colCov)}"></label>
@@ -723,7 +723,7 @@ function colCard(cols) {
   const dn = cols.filter(x => S.dsgCol[x.id] && S.dsgCol[x.id].r), pass = dn.filter(x => S.dsgCol[x.id].ok).length;
   return `<div class="card"><h2>เสา คสล. <span class="hint">${dn.length}/${cols.length} ต้นออกแบบได้ · ผ่าน ${pass}</span></h2>
     <p class="hint">P แรงอัด · Mx ดัดรอบแกน x (ด้านลึก h) · My ดัดรอบแกน y — จาก SAP ตรวจทุกชุดผสมที่ปลายบน/ล่างของเสาแต่ละต้น (แรงพร้อมกัน) แสดงชุดวิกฤต · กรอกเองในช่องใดช่องหนึ่ง = ใช้ค่าที่กรอกชุดเดียว · เสาที่ L/B > 15 คิดเป็นเสายาว · ขนาดเหล็กยืนใช้ชุดเดียวกับคาน (เลือกได้ ${(c.colDias || []).map(d => 'DB' + d).join(' ')})</p>
-    ${cols.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>เสา</th><th>b×h (ซม.)</th><th>L (ม.)</th><th>กรณี</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
+    ${cols.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>เสา</th><th>b×h (ซม.)</th><th>L (ม.)${hb('cSlender')}</th><th>กรณี${hb('cCase')}</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${cols.map(x => {
       const o = S.dsgCol[x.id], u = D.cols[x.id] || {}, inp = dsgColInput(x);
       const shown = o && o.inp && o.inp.multi && o.d ? o.inp.f : x.sap;
@@ -760,7 +760,7 @@ function colReport(x, o) {
       ${row(zoneTh, r.zone === 1 ? 'Pa ≥ P/R' : r.zone === 2 ? 'fa/Fa + fbx/Fb + fby/Fb' : 'Mx/Mox + My/Moy', r.zone === 1 ? `${df2(r.Pa, 0)} ≥ ${df2(r.Pd, 0)}` : df2(r.ratio, 3), r.zone === 1 ? 'กก.' : '≤ 1.00', okTag(main.ok))}
     </table>
     ${colPMBlock(x, o)}
-    <h4>3. เหล็กปลอก</h4><table class="dsg-calc">
+    <h4>3. เหล็กปลอก ${hb('cTie')}</h4><table class="dsg-calc">
       ${row('ระยะที่ยอมให้', 'min(16·Dยืน, 48·Dปลอก, ด้านแคบ)', df2(r.sTie, 1), 'ซม.', `ใช้ ${colTieText(o.d)}${r.checks.some(c => c.code === 'tie') ? ' ' + okTag(ck('tie')) : ''}`)}
       ${r.gapX !== undefined ? row('ช่องว่างเหล็กยืน', '≥ max(1.5D, 4 ซม.)', df2(Math.min(r.gapX, r.gapY), 1), 'ซม.', okTag(ck('gap'))) : ''}
       ${o.d.ties ? row('การยึดด้านข้าง', 'มุม + เว้นเส้นอยู่ที่มุมปลอก · ช่องว่างถึงเส้นที่ยึด ≤ 15 ซม.', df2(o.d.ties.worst, 1), 'ซม.', `${o.d.ties.nTie} วง${o.d.ties.alt ? ' · มีเหล็กไม่ถูกยึดติดกัน 2 เส้น' : ''} ${okTag(o.d.ties.ok)}`) : ''}
@@ -790,8 +790,10 @@ function colPMBlock(x, o) {
   if (r.slender) notes.push(`เสายาว: จุดแรงพลอตที่ P/R และ M/R (ชุดที่แสดงในตาราง R = ${df2(r.R, 3)})`);
   if (bi) notes.push(`เสาดัดสองแกน: ผ่าน/ไม่ผ่านตัดสินจากสูตรรวม${r.zone === 3 ? ' Mx/Mox + My/Moy' : r.zone === 2 ? ' fa/Fa + fbx/Fb + fby/Fb' : ''} ไม่ใช่จากกราฟแกนเดียว — จุดที่อยู่ในกราฟทั้งสองรูปจึงอาจไม่ผ่าน (ชุดที่แสดงในตาราง ${r.zone === 1 ? `P/R = ${df2(r.Pd, 0)} ≤ Pa ${df2(r.Pa, 0)} กก.` : `อัตราส่วน = ${df2(r.ratio, 3)}`})`);
   if (pts.length > 1) notes.push(`พลอต ${pts.length} ชุดผสม (ไม่ผ่าน ${pts.filter(q => !q.ok).length} ชุด)`);
-  return `<h4>แผนภูมิ P–M (Interaction diagram)</h4><div class="rc-figbox">${fig('x')}${fig('y')}</div>${notes.map(t => `<p class="dsg-pmnote">${esc(t)}</p>`).join('')}`;
+  return `<h4>แผนภูมิ P–M (Interaction diagram) ${hb('cPM')}</h4><div class="rc-figbox">${fig('x')}${fig('y')}</div>${notes.map(t => `<p class="dsg-pmnote">${esc(t)}</p>`).join('')}`;
 }
+/** ปุ่มคำอธิบาย ⓘ (boq/help.js) — ไม่มี help.js (เช่นทดสอบใน node) = ไม่แสดงปุ่ม */
+const hb = k => (typeof Help !== 'undefined' ? Help.hb(k) : '');
 /** ชื่อเหล็กปลอก: 6, 9 มม. = RB (SR24) · 10, 12 = DB */
 const tieName = d => (+d <= 9 ? 'RB' : 'DB') + (+d);
 /** ข้อความปลอกเสา: RB6 @0.15 (2 วง) */
