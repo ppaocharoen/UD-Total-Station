@@ -9,7 +9,7 @@ for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilec
   vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = model;
 vm.runInContext(`var S = { model: __model, boq: { project: {} } }, __out = { innerHTML: '' }, __toast = [];
-  function $(q){ return null } function $$(){return []} function esc(s){return String(s ?? '')} function toast(t){ __toast.push(t) } function autosave(){}
+  function $(q){ return null } function $$(){return []} function esc(s){return String(s ?? '')} function toast(t){ __toast.push(t) } function autosave(){} function renderAll(){} function renderClash(){}
   var document = { body: { classList: { add(){}, remove(){} } } }; function setTimeout(){}`, ctx);
 vm.runInContext(fs.readFileSync(R + 'boq/design.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'design.js' });
 const run = js => vm.runInContext(js, ctx);
@@ -67,5 +67,55 @@ check('ฐานอื่นยังเป็นตามแบบ', Object.key
 model.design = JSON.parse(JSON.stringify(drawing));
 run(`dsg().applied = { '${cid}': { rebar: { main: [8, 25] }, status: 'computed' } }; dsg().appliedSup = { '${fid}': { rebar: { bars_x: [9, 20] }, status: 'computed' } }; var __n = dsgOnLoad()`);
 check('dsgOnLoad: ไม่ทับเหล็กตามแบบ + ล้างผลค้าง', !run('__n') && JSON.stringify(model.design) === JSON.stringify(drawing) && !ctx.dsg().applied[cid] && !ctx.dsg().appliedSup[fid]);
+(async () => {
+// ---- 7a-2 ก้อน 2: เลือกเหล็กเองรายชนิด (ทุกชิ้นมีชนิด · แทนตามแบบ · สำรอง/คืนตามแบบ)
+model.design = JSON.parse(JSON.stringify(drawing));
+const regroup = () => run(`S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] = dsgFootRun(x); }); S.dsgCol = {}; __C.forEach(x => { S.dsgCol[x.id] = dsgColRun(x); });
+  S.dsgOut = {}; __B.forEach(b => { S.dsgOut[b.id] = dsgRun(b); }); S.dsgPile = {}; dsgGroups(__C, __F, __B, []); dsgApplyPicks();`);
+run(`dsg().pick = {}; dsg().appliedPick = {}`); regroup();
+const allIds = run(`__B.map(x => x.id).concat(__C.map(x => x.id), __F.map(x => x.id))`);
+check('ทุกชิ้นมีชนิด (รวมชิ้นที่ออกแบบไม่ผ่าน)', allIds.every(id => run(`!!dsgGroupOf('${id}')`)), allIds.filter(id => !run(`!!dsgGroupOf('${id}')`)));
+const gC = run(`dsgGroupOf('PD-1C')`), kC = run(`dsgPickKey(dsgGroupOf('PD-1C'))`);
+check('ตอม่อ PD-1C (ตามแบบไม่ผ่าน) อยู่ในชนิด', !!gC, gC && gC.name);
+run(`dsg().pick['${kC}'] = { on: true, kind: 'col', d: 20, nx: 3, ny: 3, dt: 9, s: 0.15, nt: 2 }`); regroup();
+const oC = ctx.S.dsgCol['PD-1C'];
+check('เลือกเอง: ผลเสาใช้เหล็กที่เลือก (manual, 8-DB20)', oC.manual && oC.d.dMain === 20 && oC.d.nX === 6 && oC.rebar.main[0] === 8, oC.d);
+check('เลือกเอง: ตรวจทุกชิ้นในชนิด (pickRes)', Object.keys(run(`dsgGroupOf('PD-1C').pickRes`)).length === run(`dsgGroupOf('PD-1C').ids.length + (dsgGroupOf('PD-1C').extra || []).length`));
+check('บรรทัด ลง BOQ = เลือกเอง แทนเหล็กตามแบบ', /เลือกเอง<\/b> \(ชนิด/.test(run(`dsgSrcLine('col', __C.find(x => x.id === 'PD-1C'), S.dsgCol['PD-1C'])`)) && /แทนเหล็กตามแบบ/.test(run(`dsgSrcLine('col', __C.find(x => x.id === 'PD-1C'), S.dsgCol['PD-1C'])`)));
+check('รายการคำนวณเสาใช้เหล็กที่เลือก', /DB ?20/.test(run(`colReport(__C.find(x => x.id === 'PD-1C'), S.dsgCol['PD-1C'])`)));
+const pickIds = run(`dsgGroupOf('PD-1C').ids.concat(dsgGroupOf('PD-1C').extra || [])`);
+await run(`__toast.length = 0; dsgWrite(__B, [], __C, __F, [], [], [], [])`);
+const eC = model.design.members['PD-1C'];
+check('เขียน: status manual + เหล็กที่เลือก + สำรองเหล็กตามแบบ', eC.status === 'manual' && JSON.stringify(eC.rebar) === '{"main":[8,20],"stirrup":[9,0.15]}' && JSON.stringify(eC.drawing) === JSON.stringify(drawing.members['PD-1C']), eC);
+check('เขียน: ทุกชิ้นในชนิดเป็นเลือกเอง', pickIds.every(id => model.design.members[id].status === 'manual'));
+check('เขียน: ชิ้นอื่นยังตามแบบ', Object.keys(drawing.members).filter(id => !pickIds.includes(id)).every(id => JSON.stringify(model.design.members[id]) === JSON.stringify(drawing.members[id])));
+check('toast แจ้งเหล็กเลือกเอง', /เหล็กเลือกเอง \d+ ชิ้น/.test(ctx.__toast.join(' ')), ctx.__toast);
+const T2 = JSON.stringify(ctx.RebarTk.compute(model));
+check('BOQ ใช้เหล็กเลือกเอง (เหล็กยืน 8 เส้น)', /เหล็กยืน 8 เส้น/.test(T2));
+// เปิดโมเดลซ้ำจากไฟล์ (ตามแบบ) → ใส่เหล็กเลือกเองกลับ พร้อมสำรองตามแบบ
+model.design = JSON.parse(JSON.stringify(drawing));
+run('dsgOnLoad()');
+check('dsgOnLoad: ใส่เหล็กเลือกเองกลับ + สำรองตามแบบ', model.design.members['PD-1C'].status === 'manual' && JSON.stringify(model.design.members['PD-1C'].drawing) === JSON.stringify(drawing.members['PD-1C']));
+// คาน + ฐาน เลือกเอง
+const kB = run(`dsgPickKey(dsgGroupOf('GB-25'))`), kF = run(`dsgPickKey(dsgGroupOf(__F[0].id))`), f0 = run('__F[0].id');
+run(`dsg().pick['${kB}'] = { on: true, kind: 'beam', top: [3, 16], bot: [3, 16], et: [0, 16], eb: [1, 16], side: [0, 12], st: [6, 0.1, 0.15], dbl: '', de: '' };
+  dsg().pick['${kF}'] = { on: true, kind: 'foot', dx: 16, sx: 0.15, dy: 16, sy: 0.15 }`); regroup();
+check('คานเลือกเอง: ผลคานใช้เหล็กที่เลือก', ctx.S.dsgOut['GB-25'].manual && JSON.stringify(ctx.S.dsgOut['GB-25'].rebar.bot) === '[3,16]');
+check('ฐานเลือกเอง: ผลฐานใช้เหล็กที่เลือก', ctx.S.dsgFoot[f0].manual && ctx.S.dsgFoot[f0].p.dLong === 16);
+await run(`dsgWrite(__B, [], __C, __F, [], [], [], [])`);
+const eB = model.design.members['GB-25'], eF = model.design.supports[f0];
+check('เขียนคาน: manual + ปลอก @0.10/0.15 + เสริมล่าง', eB.status === 'manual' && JSON.stringify(eB.rebar.stirrup) === '[6,0.1,0.15]' && JSON.stringify(eB.rebar.extra_bot) === '[1,16]', eB.rebar);
+check('เขียนฐาน: manual + DB16 + คงเดือย/งอขึ้น/รัดรอบ', eF.status === 'manual' && eF.rebar.bars_x[1] === 16 && JSON.stringify(eF.rebar.dowel) === JSON.stringify(drawing.supports[f0].rebar.dowel) && eF.rebar.bend_up > 0 && !!eF.rebar.rings, eF.rebar);
+// เอาติ๊กออก + เขียนใหม่ → คืนตามแบบ
+run(`dsg().pick['${kC}'].on = false; dsg().pick['${kB}'].on = false; dsg().pick['${kF}'].on = false`); regroup();
+await run(`__toast.length = 0; dsgWrite(__B, [], __C, __F, [], [], [], [])`);
+check('เอาติ๊กออก → คืนเหล็กตามแบบทุกชิ้น', JSON.stringify(model.design.members) === JSON.stringify(drawing.members) && JSON.stringify(model.design.supports) === JSON.stringify(drawing.supports));
+check('คืนแล้วล้างเหล็กเลือกเองที่ค้าง', !Object.keys(ctx.dsg().appliedPick).length && /คืนเหล็กตามแบบ/.test(ctx.__toast.join(' ')), ctx.__toast);
+const gh = run('grpCard()');
+check('การ์ดจัดกลุ่มมีปุ่มเลือกเหล็ก + ชิ้นไม่ผ่าน/ไม่มีแรง', /data-pkopen/.test(gh) && !/-Infinity|NaN|undefined/.test(gh), (gh.match(/-Infinity|NaN|undefined/) || [])[0]);
+run(`dsg().pickOpen = '${kC}'; dsg().pick['${kC}'].on = true`); regroup();
+const ph = run('grpCard()');
+check('แถวเลือกเหล็กของชนิด: ช่องเลือก + ผลรายชิ้น', /data-pkg=/.test(ph) && /data-pkf="nx"/.test(ph) && /rc-pickres/.test(ph) && !/NaN|undefined/.test(ph));
 console.log(`dsgwrite: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);
+})();

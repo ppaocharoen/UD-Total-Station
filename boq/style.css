@@ -100,6 +100,8 @@ table.boq tr.warn td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .warnline{display:block;font-size:11px;color:var(--amber)}
 .dsg-src{display:block;font-size:11px;color:var(--text2);margin-top:2px;white-space:normal}
 .dsg-src .pill{font-size:10px;padding:0 5px}
+.dsg-pkbtn{display:block;white-space:nowrap;margin-top:4px}
+.rc-pickres{margin:4px 0;line-height:1.9}
 input.price{width:96px;text-align:right;padding:3px 6px;font-size:12px}
 input.price.ov{border-color:var(--amber);color:var(--amber)}
 .qov{display:block;font-size:11px;color:var(--amber);white-space:normal;text-align:right}
