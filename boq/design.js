@@ -298,7 +298,10 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     if (!rb) { pickSkip.push(x.id); return true; }
     const drawing = cur && cur.status === 'from_drawing' ? cur : cur && cur.drawing ? cur.drawing : null, old = drawing || cur;
     if (kind === 'foot') { if (+x.t > 0) rb.bend_up = Math.round(+x.t * 1000) / 1000; const rg = (o && o.ring) || ftRing(c); if (rg && rg.n > 0) rb.rings = [rg.n, rg.d]; }
-    if ((kind === 'foot' || kind === 'pile') && old && old.rebar && old.rebar.dowel) rb.dowel = old.rebar.dowel.slice();
+    if (kind === 'foot' || kind === 'pile') {   // เดือย: กำหนดเอง > ตามแบบ/เดิม > อัตโนมัติ
+      const r0 = pk.rb, own = r0.dw === 'own' && +r0.dn > 0 && +r0.dd > 0 && +r0.dl > 0 ? [+r0.dn, +r0.dd, +r0.dl] : null;
+      const dw = own || (old && old.rebar && old.rebar.dowel ? old.rebar.dowel.slice() : dsgDowelArr(x)); if (dw) rb.dowel = dw; else delete rb.dowel;
+    }
     if (kind === 'col') { const it = dsgColInner(x, o && o.manual && o.d ? o.d : dsgPickCand('col', pk.rb)); if (it.length) rb.inner_ties = it; }
     const chk = o && o.manual, e = { method: 'WSD', rebar: rb, pass: !!(chk && o.ok), status: 'manual', group: pk.g.name,
       governing: `เลือกเอง ชนิด ${pk.g.name}` + (chk ? (o.ok ? ' · ผ่าน' : ' · ไม่ผ่าน (ผู้ออกแบบเลือกเอง)') : ' · ไม่ได้ตรวจ (ไม่มีแรง)'),
@@ -354,8 +357,8 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
       const t = o.strap ? (o === o.strap.ext ? o.strap.p.te : o.strap.p.ti) : o.p.t, rg = o.strap ? ftRing(c) : o.ring;
       if (+t > 0) rb.bend_up = Math.round(+t * 1000) / 1000;
       if (rg && rg.n > 0) rb.rings = [rg.n, rg.d];
-      const old = ((m.design.supports || {})[x.id] || {}).rebar;
-      if (old && old.dowel) rb.dowel = old.dowel.slice();
+      const old = ((m.design.supports || {})[x.id] || {}).rebar, dw = old && old.dowel ? old.dowel.slice() : dsgDowelArr(x);   // 7a-2 ก้อน 4: ไม่มีเดือยเดิม → เดือยอัตโนมัติจากเหล็กยืนตอม่อ
+      if (dw) rb.dowel = dw; else delete rb.dowel;
     }
     m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: rb, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov})` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
       src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานแผ่ WSD (qa ${df2(c.qa, 0)} กก./ตร.ม., ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)` };
@@ -366,7 +369,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const o = S.dsgPile[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     D.appliedPiles = D.appliedPiles || {}; D.appliedPiles[x.id] = o.spec; dsgPileSpec(m, x.id, o.spec, o.r.n, o.r.pileInfo.code);
     const g = gOf(x.id), gr = g && dsgPileChk(x, o, g.cand).r, rb = Object.assign({}, g ? pileRebar(gr, Object.assign({}, o.p, g.cand)).rebar : o.rebar);
-    const old = ((m.design.supports || {})[x.id] || {}).rebar; if (old && old.dowel) rb.dowel = old.dowel.slice();   // คงเหล็กเดือยตามแบบ (เลือกเดือยในโหมดโมเดล = 7a-2)
+    const old = ((m.design.supports || {})[x.id] || {}).rebar, dw = old && old.dowel ? old.dowel.slice() : dsgDowelArr(x); if (dw) rb.dowel = dw;   // คงเดือยเดิม · ไม่มี = เดือยอัตโนมัติ (7a-2 ก้อน 4)
     m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: rb, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov}) · ${o.label}` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
       src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานรากเสาเข็ม WSD (${o.r.n} ต้น ${o.r.pileInfo.code} รับ ${df2(o.p.cap, 0)} กก./ต้น, ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)` };
     nf++;
@@ -1030,7 +1033,7 @@ function dsgFootList() {
     }
     if (rr) { const best = Object.entries(rr).sort((a, b) => (+b[1][2] || 0) - (+a[1][2] || 0))[0]; if (best) sap = { P: Math.abs(+best[1][2] || 0), Mx: Math.abs(+best[1][3] || 0), My: Math.abs(+best[1][4] || 0), combo: best[0] }; }
     const mt = (m.materials || []).find(y => y.id === f.material && y.kind === 'concrete') || (m.materials || []).find(y => y.kind === 'concrete') || {};
-    return { id: f.id, mark: f.mark || '', kind: f.kind, Bx: +f.b, By: +f.d, t: +f.h, Df: GL - f.bottom, bx: cs ? cs.b : 0.2, by: cs ? cs.h : 0.2, sap, sets, uplift, fcp: RcWsd.fcCyl(mt), piles: f.piles || null };
+    return { id: f.id, mark: f.mark || '', kind: f.kind, Bx: +f.b, By: +f.d, t: +f.h, Df: GL - f.bottom, bx: cs ? cs.b : 0.2, by: cs ? cs.h : 0.2, sap, sets, uplift, fcp: RcWsd.fcCyl(mt), piles: f.piles || null, col: cs ? col.id : null };
   });
 }
 function dsgFootInput(x) {
@@ -1077,7 +1080,7 @@ function footCard(foots) {
       return `<tr class="row ${D.sel === 'ft:' + x.id ? 'sel' : ''}" data-ft="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">${esc(x.id)}</span>${inp && inp.src ? `<span class="src">${inp.src}</span>` : ''}${strapSel}</td>
         <td class="r" data-l="B×L×t (ม.)">${df2(x.Bx)}×${df2(x.By)}×${df2(x.t)}</td><td class="r" data-l="Df (ม.)">${df2(x.Df)}</td><td class="r" data-l="ตอม่อ (ม.)">${df2(x.bx)}×${df2(x.by)}</td>
         <td data-l="P กก.">${cell('P')}</td><td data-l="Mx กก.-ม.">${cell('Mx')}</td><td data-l="My กก.-ม.">${cell('My')}</td>
-        <td class="dsg-rb">${o.r ? (o.text ? esc(o.text) : `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}`) + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('foot', x, o)}</td>
+        <td class="dsg-rb">${o.r ? (o.text ? esc(o.text) : `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}`) + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('foot', x, o)}${dsgDowelLine(x)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีฐานรากแผ่ในโมเดล</p>'}
   </div>`;
@@ -1369,6 +1372,32 @@ function dsgPickRun(kind, x, o, rb) {
   }
   return null;
 }
+/**
+ * 7a-2 ก้อน 4: เหล็กเดือยอัตโนมัติ (แบบไม่ระบุเดือย) — ตามหนังสือการออกแบบอาคาร คสล. (WSD) ผศ.สมศักดิ์ คำปลิว 2555 หัวข้อเหล็กเดือยในฐานราก:
+ * จำนวน ≥ 4 เส้น ขนาด ≥ 12 มม. (ใช้จำนวนและขนาดเดียวกับเหล็กยืนตอม่อ) · ฝังถึงเหล็กล่างฐานแล้วงอแผ่ ≥ 12Ø · ระยะทาบกับเหล็กยืน ≥ max(0.007·fy·Ø, 30 ซม.) (fy ≤ 4,000)
+ * ยาวต่อเส้น = ขางอ 12Ø + ในฐาน (t − หุ้ม) + ทาบ · เดือยเป็นเหล็กคนละชิ้นกับเหล็กเสา → BOQ คิดรวมระยะทาบ (Earth 30 พ.ย. 2569)
+ */
+function dsgDowelAuto(x) {
+  const m = S.model, c = dsg().crit, cid = x && x.col; if (!cid || !m) return null;
+  let main = null; const o = (S.dsgCol || {})[cid];
+  if (o && o.manual && o.d) main = [o.d.nX + o.d.nY - 4, o.d.dMain];
+  else { const e = (((m.design || {}).members) || {})[cid]; if (e && e.rebar && e.rebar.main) main = e.rebar.main; else if (o && o.ok && o.d) main = [o.d.nX + o.d.nY - 4, o.d.dMain]; }
+  if (!main || !(+main[1] > 0)) return null;
+  const n = Math.max(4, +main[0]), d = Math.max(12, +main[1]), db = d / 10, fy = +c.fy || 4000;
+  const lap = Math.max(fy <= 4200 ? 0.007 * fy * db : (0.0133 * fy - 24) * db, 30) / 100, hook = Math.max(12 * db, 0) / 100, inF = Math.max(+x.t - (+c.ftCov || 7.5) / 100, 0);
+  return { n, d, L: Math.round((hook + inF + lap) * 1000) / 1000, hook, inF, lap, col: cid };
+}
+const dsgDowelArr = x => { const a = dsgDowelAuto(x); return a ? [a.n, a.d, a.L] : null; };
+/** บรรทัดเหล็กเดือยใต้แถวฐาน: ที่มา (เลือกเอง / ตามแบบ / เดิม / อัตโนมัติ) */
+function dsgDowelLine(x) {
+  const fy = +dsg().crit.fy, pk = dsgPickOf(x.id), e = ((((S.model || {}).design || {}).supports) || {})[x.id], dr = e && (e.status === 'from_drawing' ? e : e.drawing);
+  const txt = (a, src) => `<span class="dsg-src">เดือย ${a[0]}-${esc(RcWsd.barName(+a[1], fy))} ยาว ${df2(+a[2])} ม./เส้น · ${src}${hb('dowel')}</span>`;
+  if (pk && pk.rb.dw === 'own' && +pk.rb.dn > 0 && +pk.rb.dd > 0 && +pk.rb.dl > 0) return txt([pk.rb.dn, pk.rb.dd, pk.rb.dl], 'กำหนดเอง');
+  if (dr && dr.rebar && dr.rebar.dowel) return txt(dr.rebar.dowel, 'ตามแบบ');
+  if (e && e.rebar && e.rebar.dowel && e.status !== 'from_drawing') return txt(e.rebar.dowel, 'เขียนไว้แล้ว');
+  const a = dsgDowelAuto(x);
+  return a ? txt([a.n, a.d, a.L], `อัตโนมัติ (ขางอ ${df2(a.hook)} + ในฐาน ${df2(a.inF)} + ทาบ ${df2(a.lap)})`) : (x.col ? '' : '<span class="dsg-src hint">เดือย: ไม่พบตอม่อ คสล. บนฐาน</span>');
+}
 /** จำนวนวงปลอกเสา (วงนอก + ปลอกปิดวงใน) · k.nTie ไม่มี = จำนวนน้อยสุดที่ยึดเหล็กยืนครบ (RcWsd.tieLayout.need) */
 function dsgColNTie(x, k) {
   if (+k.nTie > 0) return +k.nTie;
@@ -1423,6 +1452,7 @@ function dsgPickRow(g) {
         : n === 1 ? ` <span class="rc-pickf">ตะแกรงสองทาง ${sel('dL', PK_FT_D, rb.dL, bn)} @ ${sp('sL', rb.sL)} · ปลอกรอบ ${sel('dS', PK_FT_D.concat([9]).sort((a, b) => a - b), rb.dS, bn)} @ ${sp('sS', rb.sS)}</span>`
         : ` <span class="rc-pickf">แนวยาว ${sel('dL', PK_FT_D, rb.dL, bn)} @ ${sp('sL', rb.sL)} · แนวสั้น ${sel('dS', PK_FT_D, rb.dS, bn)} @ ${sp('sS', rb.sS)}</span>`;
     }
+    if (g.kind === 'foot' || g.kind === 'pile') h += ` <span class="rc-pickf">เดือยตอม่อ <select data-pkf="dw">${opt('', rb.dw || '', 'ตามแบบ / อัตโนมัติ')}${opt('own', rb.dw || '', 'กำหนดเอง')}</select>${rb.dw === 'own' ? ` ${sel('dn', [4, 6, 8, 10, 12, 16], rb.dn || 4, k => k + ' เส้น')}-${sel('dd', [12, 16, 20, 25], rb.dd || 16, bn)} ยาวต่อเส้น ${sp('dl', rb.dl)}` : ''}${hb('dowel')}</span>`;
     if (g.cand) h += ` <button class="btn small" data-pkuse="1">ใช้เหล็กของชนิด (ระบบ)</button>`;
     const res = g.pickRes || {}, ids = g.ids.concat(g.extra || []), bad = ids.filter(id => res[id] && !res[id].ok), none = ids.filter(id => !res[id]);
     h += `<div class="rc-pickres">${ids.map(id => res[id] ? `<span class="grp-chip">${esc(id)} <span class="pill ${res[id].ok ? 'ok' : 'err'}">${df2(res[id].ratio, 2)}</span></span>` : `<span class="grp-chip">${esc(id)} <span class="hint">ไม่มีแรง</span></span>`).join(' ')}</div>`;
@@ -1802,7 +1832,7 @@ function pileCard(piles) {
         <td data-l="ยาว (ม.)">${cell('len', x.piles && x.piles.length ? x.piles.length : '')}</td>
         <td data-l="รับ กก./ต้น">${cell('cap', x.piles && x.piles.capacity ? x.piles.capacity : '')}</td>
         <td data-l="P กก.">${inp.multi && !has('P') ? `<input class="price" data-qf="P" inputmode="decimal" value="" placeholder="${df2(inp.f.P, 0).replace(/,/g, '')}" title="ชุดวิกฤต — กรอกเพื่อใช้ค่าที่กรอกชุดเดียว">` : cell('P', sapv('P'))}</td><td data-l="Mx กก.-ม.">${inp.multi && !has('Mx') ? `<input class="price" data-qf="Mx" inputmode="decimal" value="" placeholder="${df2(inp.f.Mx, 0).replace(/,/g, '')}">` : cell('Mx', sapv('Mx'))}</td><td data-l="My กก.-ม.">${inp.multi && !has('My') ? `<input class="price" data-qf="My" inputmode="decimal" value="" placeholder="${df2(inp.f.My, 0).replace(/,/g, '')}">` : cell('My', sapv('My'))}</td>
-        <td class="dsg-rb">${o.r ? `<b>${o.r.n} ต้น</b> · ฐาน ${o.r.n === 3 ? 'สามเหลี่ยม' : df2(o.r.Bx) + '×' + df2(o.r.By)}×${df2(o.p.t)} ม.<br>${esc(pileRbText(o, +c.fy))}` + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error || o.sug ? `<span class="warnline">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('pile', x, o)}</td>
+        <td class="dsg-rb">${o.r ? `<b>${o.r.n} ต้น</b> · ฐาน ${o.r.n === 3 ? 'สามเหลี่ยม' : df2(o.r.Bx) + '×' + df2(o.r.By)}×${df2(o.p.t)} ม.<br>${esc(pileRbText(o, +c.fy))}` + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error || o.sug ? `<span class="warnline">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('pile', x, o)}${dsgDowelLine(x)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`
         + (PileCap.pileOf(inp.pile).kind === 'bored' ? `<tr class="row pc-sub ${D.sel === 'pc:' + x.id ? 'sel' : ''}" data-pc="${esc(x.id)}"><td class="c-name hint">เหล็กเข็มเจาะ</td><td colspan="9" data-l="สเปกเข็ม"><div class="dsg-bored">
           <span class="g">เหล็กยืน ${pcell('bn', inp.bn)}-DB ${pcell('bd', inp.bd)}</span>

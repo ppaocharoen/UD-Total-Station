@@ -62,6 +62,12 @@ check('ตรวจเหล็กตามแบบเสาได้ ratio > 0
 delete model.design.supports[fid];
 run(`dsgWrite([], [], [], __F, [], [], [], [])`);
 check('ฐานที่ไม่มีเหล็กตามแบบ → เขียนผลออกแบบ (computed)', (model.design.supports[fid] || {}).status === 'computed', model.design.supports[fid]);
+{ // 7a-2 ก้อน 4: ฐานไม่มีเหล็กตามแบบ → เดือยอัตโนมัติจากเหล็กยืนตอม่อ (ขางอ 12Ø + t − หุ้ม + ทาบ max(0.007·fy·Ø, 30 ซม.))
+  const fx = run(`__F.find(x => x.id === '${fid}')`), cm = drawing.members[fx.col] && drawing.members[fx.col].rebar.main, dw = model.design.supports[fid].rebar.dowel;
+  const db = cm[1] / 10, L = Math.round((12 * db / 100 + fx.t - 0.075 + Math.max(0.007 * 4000 * db, 30) / 100) * 1000) / 1000;
+  check('เดือยอัตโนมัติ = จำนวน/ขนาดเหล็กยืนตอม่อ + ยาวตามสูตร', dw && dw[0] === Math.max(4, cm[0]) && dw[1] === Math.max(12, cm[1]) && Math.abs(dw[2] - L) < 1e-9, [dw, cm, L]);
+  check('บรรทัดเดือยใต้ฐาน = เขียนไว้แล้ว', /เดือย \d+-/.test(run(`dsgDowelLine(__F.find(x => x.id === '${fid}'))`)));
+}
 check('ฐานอื่นยังเป็นตามแบบ', Object.keys(drawing.supports).filter(k => k !== fid).every(k => model.design.supports[k].status === 'from_drawing'));
 // เปิดโมเดลซ้ำ: ผลที่เคยเขียนทับ (ค้างในเบราว์เซอร์) ไม่ใส่กลับทับเหล็กตามแบบ
 model.design = JSON.parse(JSON.stringify(drawing));
@@ -108,6 +114,11 @@ check('ฐานเลือกเอง: ผลฐานใช้เหล็�
 await run(`dsgWrite(__B, [], __C, __F, [], [], [], [])`);
 const eB = model.design.members['GB-25'], eF = model.design.supports[f0];
 check('เขียนคาน: manual + ปลอก @0.10/0.15 + เสริมล่าง', eB.status === 'manual' && JSON.stringify(eB.rebar.stirrup) === '[6,0.1,0.15]' && JSON.stringify(eB.rebar.extra_bot) === '[1,16]', eB.rebar);
+run(`dsg().pick['${kF}'].dw = 'own'; dsg().pick['${kF}'].dn = 6; dsg().pick['${kF}'].dd = 20; dsg().pick['${kF}'].dl = 1.2`); regroup();
+await run(`dsgWrite(__B, [], __C, __F, [], [], [], [])`);
+check('เดือยกำหนดเองในชนิดฐาน → [6, 20, 1.2]', JSON.stringify(model.design.supports[f0].rebar.dowel) === '[6,20,1.2]', model.design.supports[f0].rebar.dowel);
+check('บรรทัดเดือย = กำหนดเอง', /กำหนดเอง/.test(run(`dsgDowelLine(__F.find(x => x.id === '${f0}'))`)));
+run(`dsg().pick['${kF}'].dw = ''`); regroup(); await run(`dsgWrite(__B, [], __C, __F, [], [], [], [])`);
 check('เขียนฐาน: manual + DB16 + คงเดือย/งอขึ้น/รัดรอบ', eF.status === 'manual' && eF.rebar.bars_x[1] === 16 && JSON.stringify(eF.rebar.dowel) === JSON.stringify(drawing.supports[f0].rebar.dowel) && eF.rebar.bend_up > 0 && !!eF.rebar.rings, eF.rebar);
 // เอาติ๊กออก + เขียนใหม่ → คืนตามแบบ
 run(`dsg().pick['${kC}'].on = false; dsg().pick['${kB}'].on = false; dsg().pick['${kF}'].on = false`); regroup();
