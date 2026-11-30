@@ -54,6 +54,12 @@ async function cmp(label, m) {
   const m6b = clone(m); m6b.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [9, 0.15], y: [12, 0.2] }, detail: det }; await cmp('พื้นคอม้า', m6b);
   const m6t = clone(m6b); m6t.design.slabs[m.slabs[0].id].rebar.detail = Object.assign({}, det, { style: 'top' }); await cmp('พื้นเหล็กบนแยก', m6t);
   const m6c = clone(m); m6c.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [12, 0.15], y: [9, 0.2] }, detail: { style: 'cant', dir: 'x', anch: 1.2, down: 0.08 } }; await cmp('พื้นยื่น', m6c);
+  // 7a-2 ก้อน 5: ปลอกปิดวงในของเสา (ปลอกซ้อน) — ปกติ + ปลอกถี่หัว/โคน
+  const m7i = clone(m), cols7 = m7i.members.filter(x => x.type === 'column');
+  m7i.design.members[cols7[0].id].rebar = { main: [12, 20], stirrup: [9, 0.15], inner_ties: [[9, 0.62], [9, 0.62]] };
+  m7i.design.members[cols7[1].id].rebar = { main: [8, 16], stirrup: [9, 0.2, 0.1, 0.5], inner_ties: [[6, 0.744]] };
+  await cmp('ปลอกปิดวงในเสา', m7i);
+  check('ปลอกใน: จำนวนวงเท่าปลอกนอก', /ปลอกใน \d+ วง × 0\.62 ม\./.test(JSON.stringify(T.compute(m7i))) && /ปลอกใน \d+ วง × 0\.74 ม\./.test(JSON.stringify(T.compute(m7i))));
   // ก้อน 7e: เหล็กรัดรอบระบุยาวต่อวง (ฐานเข็ม 3 ต้นสามเหลี่ยม: rings[2])
   const m7r = clone(m), sid = Object.keys(m7r.design.supports)[0]; m7r.design.supports[sid].rebar.rings = [2, 9, 3.241]; await cmp('รัดรอบยาวต่อวงกำหนด', m7r);
   check('rings[2] ใช้ยาวต่อวงตามที่ระบุ', JSON.stringify(T.compute(m7r)).includes('ปลอกรอบ 2 วง × 3.24 ม.'));

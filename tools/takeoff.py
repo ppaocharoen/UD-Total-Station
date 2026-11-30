@@ -534,6 +534,8 @@ class Takeoff:
                 else:
                     cnt = math.floor(H / sp) + 1
                     self.rebar(x["id"], dia, cnt * per * (2 if rb.get("double_stirrup") else 1), f"ปลอก @{sp:g} {cnt} วง × {per:.2f} ม.")
+                for d2, p2 in rb.get("inner_ties") or []:   # ปลอกปิดวงใน (ปลอกซ้อน) [ขนาด, ยาวรอบวง ม. ไม่รวมขอ] จำนวนวงเท่าปลอกนอก
+                    self.rebar(x["id"], d2, cnt * p2, f"ปลอกใน {cnt} วง × {p2:.2f} ม.")
             if not rb:
                 self.note(f"เสา {x['id']}: ยังไม่มีเหล็กเสริม")
 

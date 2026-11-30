@@ -86,12 +86,15 @@ check('รายการคำนวณเสาใช้เหล็กที�
 const pickIds = run(`dsgGroupOf('PD-1C').ids.concat(dsgGroupOf('PD-1C').extra || [])`);
 await run(`__toast.length = 0; dsgWrite(__B, [], __C, __F, [], [], [], [])`);
 const eC = model.design.members['PD-1C'];
-check('เขียน: status manual + เหล็กที่เลือก + สำรองเหล็กตามแบบ', eC.status === 'manual' && JSON.stringify(eC.rebar) === '{"main":[8,20],"stirrup":[9,0.15]}' && JSON.stringify(eC.drawing) === JSON.stringify(drawing.members['PD-1C']), eC);
+check('เขียน: status manual + เหล็กที่เลือก + สำรองเหล็กตามแบบ', eC.status === 'manual' && JSON.stringify(eC.rebar.main) === '[8,20]' && JSON.stringify(eC.rebar.stirrup) === '[9,0.15]' && JSON.stringify(eC.drawing) === JSON.stringify(drawing.members['PD-1C']), eC);
+check('เขียน: ปลอก 2 วง → inner_ties 1 วง RB9 ยาวรอบวง 0.3–1.0 ม.', eC.rebar.inner_ties && eC.rebar.inner_ties.length === 1 && eC.rebar.inner_ties[0][0] === 9 && eC.rebar.inner_ties[0][1] > 0.3 && eC.rebar.inner_ties[0][1] < 1, eC.rebar);
 check('เขียน: ทุกชิ้นในชนิดเป็นเลือกเอง', pickIds.every(id => model.design.members[id].status === 'manual'));
 check('เขียน: ชิ้นอื่นยังตามแบบ', Object.keys(drawing.members).filter(id => !pickIds.includes(id)).every(id => JSON.stringify(model.design.members[id]) === JSON.stringify(drawing.members[id])));
 check('toast แจ้งเหล็กเลือกเอง', /เหล็กเลือกเอง \d+ ชิ้น/.test(ctx.__toast.join(' ')), ctx.__toast);
 const T2 = JSON.stringify(ctx.RebarTk.compute(model));
 check('BOQ ใช้เหล็กเลือกเอง (เหล็กยืน 8 เส้น)', /เหล็กยืน 8 เส้น/.test(T2));
+check('BOQ คิดปลอกใน', /ปลอกใน \d+ วง/.test(T2));
+check('การ์ดเสา: ชื่อปลอกตามขนาด (ไม่มี "RB 6" แบบเก่า)', !/ปลอก RB \d/.test(run('colCard(__C)')));
 // เปิดโมเดลซ้ำจากไฟล์ (ตามแบบ) → ใส่เหล็กเลือกเองกลับ พร้อมสำรองตามแบบ
 model.design = JSON.parse(JSON.stringify(drawing));
 run('dsgOnLoad()');

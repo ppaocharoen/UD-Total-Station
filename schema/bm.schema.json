@@ -2813,6 +2813,24 @@
         "double_stirrup": {
           "type": "boolean"
         },
+        "inner_ties": {
+          "type": "array",
+          "description": "เสา: ปลอกปิดวงใน (ปลอกซ้อน) [[ขนาด มม., ยาวรอบวง ม. ไม่รวมขอ], …] · จำนวนวงเท่าปลอกนอก",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
         "bars_x": {
           "$ref": "#/$defs/bars",
           "description": "ฐานราก"

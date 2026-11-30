@@ -95,7 +95,7 @@ const rbText = (rb, fy) => {
   if (!rb) return '-';
   const B = (a, s = '') => a ? `${a[0]}-${RcWsd.barName(a[1], fy)}${s}` : '';
   return [`บน ${B(rb.top)}${rb.extra_top ? ' + ' + B(rb.extra_top, ' เสริม') : ''}`, `ล่าง ${B(rb.bot)}${rb.extra_bot ? ' + ' + B(rb.extra_bot, ' เสริม') : ''}`,
-    `ปลอก ${rb.double_stirrup ? '2×' : ''}RB ${rb.stirrup[0]} @${rb.stirrup[1]}`].join(' · ');
+    `ปลอก ${rb.double_stirrup ? '2×' : ''}${tieName(rb.stirrup[0])} @${rb.stirrup[1]}${rb.stirrup[2] && +rb.stirrup[2] !== +rb.stirrup[1] ? '/' + rb.stirrup[2] : ''}${rb.double_end ? ` (คู่ช่วงหัวเสา ${rb.double_end} ม.)` : ''}`].join(' · ');
 };
 
 // ------------------------------------------------------------------ หน้าจอ
@@ -299,6 +299,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const drawing = cur && cur.status === 'from_drawing' ? cur : cur && cur.drawing ? cur.drawing : null, old = drawing || cur;
     if (kind === 'foot') { if (+x.t > 0) rb.bend_up = Math.round(+x.t * 1000) / 1000; const rg = (o && o.ring) || ftRing(c); if (rg && rg.n > 0) rb.rings = [rg.n, rg.d]; }
     if ((kind === 'foot' || kind === 'pile') && old && old.rebar && old.rebar.dowel) rb.dowel = old.rebar.dowel.slice();
+    if (kind === 'col') { const it = dsgColInner(x, o && o.manual && o.d ? o.d : dsgPickCand('col', pk.rb)); if (it.length) rb.inner_ties = it; }
     const chk = o && o.manual, e = { method: 'WSD', rebar: rb, pass: !!(chk && o.ok), status: 'manual', group: pk.g.name,
       governing: `เลือกเอง ชนิด ${pk.g.name}` + (chk ? (o.ok ? ' · ผ่าน' : ' · ไม่ผ่าน (ผู้ออกแบบเลือกเอง)') : ' · ไม่ได้ตรวจ (ไม่มีแรง)'),
       src: `UD Total Station v${UD_VERSION.v} เหล็กเลือกเองรายชนิด` };
@@ -337,7 +338,9 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     if (writePick('col', x) || keepDraw('col', x)) return;
     const o = S.dsgCol[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     const g = gOf(x.id), k = g && g.cand, ck = g && dsgColChk(x, o, k);
-    m.design.members[x.id] = D.applied[x.id] = Object.assign({ method: 'WSD', rebar: g ? { main: [k.nX + k.nY - 4, k.dMain], stirrup: [k.dTie, k.sTie] } : o.rebar, pass: !!o.ok,
+    const crb = g ? { main: [k.nX + k.nY - 4, k.dMain], stirrup: [k.dTie, k.sTie] } : Object.assign({}, o.rebar), it = dsgColInner(x, g ? k : o.d);
+    if (it.length) crb.inner_ties = it; else delete crb.inner_ties;
+    m.design.members[x.id] = D.applied[x.id] = Object.assign({ method: 'WSD', rebar: crb, pass: !!o.ok,
       ratio: Math.round(((g ? ck.ratio : o.r.ratio) || 0) * 1000) / 1000, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov}) · ${o.label}` : o.label, status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} ออกแบบเสา WSD (${o.crit.main.grade}, หุ้ม ${c.colCov} ซม.)` }, g ? { group: g.name } : {});
     nc++;
@@ -907,7 +910,7 @@ function colCard(cols) {
         <td class="r" data-l="b×h (ซม.)">${df2(x.Bx, 0)}×${df2(x.By, 0)}</td><td class="r" data-l="L (ม.)">${df2(x.L)}</td>
         <td data-l="กรณี"><select data-cf="case">${[1, 2, 3, 4, 5].map(k => opt(k, inp.case, RcWsd.COL_CASE_TH[k] + (k === inp.auto ? ' *' : ''))).join('')}</select></td>
         <td data-l="P กก.">${cell('P')}</td><td data-l="Mx กก.-ม.">${cell('Mx')}</td><td data-l="My กก.-ม.">${cell('My')}</td>
-        <td class="dsg-rb">${o.r ? `${o.d.nX + o.d.nY - 4}-${RcWsd.barName(o.d.dMain, +c.fy)} · ปลอก RB ${o.d.dTie} @${o.d.sTie}` + (o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('col', x, o)}</td>
+        <td class="dsg-rb">${o.r ? `${o.d.nX + o.d.nY - 4}-${RcWsd.barName(o.d.dMain, +c.fy)} · ปลอก ${colTieText(o.d)}` + (o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('col', x, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีเสา คสล. ในโมเดล</p>'}
     <p class="hint">* = กรณีที่ระบบเดา (ดัดสองแกนเมื่อมีทั้ง Mx และ My) · กรณีเซได้ใช้สัดส่วนสติฟเนสคาน/เสาจากโมเดล</p>
@@ -1366,6 +1369,19 @@ function dsgPickRun(kind, x, o, rb) {
   }
   return null;
 }
+/** จำนวนวงปลอกเสา (วงนอก + ปลอกปิดวงใน) · k.nTie ไม่มี = จำนวนน้อยสุดที่ยึดเหล็กยืนครบ (RcWsd.tieLayout.need) */
+function dsgColNTie(x, k) {
+  if (+k.nTie > 0) return +k.nTie;
+  try { return RcWsd.tieLayout({ Bx: x.Bx, By: x.By, cov: +dsg().crit.colCov, dMain: k.dMain, dTie: k.dTie, nX: k.nX, nY: k.nY, nTie: 1 }).need || 1; } catch (e) { return 1; }
+}
+/** 7a-2 ก้อน 5: ปลอกปิดวงในของเสา → rebar.inner_ties [[ขนาด, ยาวรอบวง ม.]] ยาวรอบวง = รอบนอกของปลอกวงใน ไม่รวมขอ (กติกาเดียวกับปลอกนอก 2(b+h) − 8c) */
+function dsgColInner(x, k) {
+  if (!k || !(+k.dTie > 0)) return [];
+  const nT = dsgColNTie(x, k); if (nT < 2) return [];
+  let L; try { L = RcWsd.tieLayout({ Bx: x.Bx, By: x.By, cov: +dsg().crit.colCov, dMain: k.dMain, dTie: k.dTie, nX: k.nX, nY: k.nY, nTie: nT }); } catch (e) { return []; }
+  const dt = +k.dTie / 10;
+  return L.hoops.slice(1).map(h => [+k.dTie, Math.round(2 * ((h.x2 - h.x1 + dt) + (h.y2 - h.y1 + dt)) / 100 * 1000) / 1000]);
+}
 /** เหล็กที่เลือก → รูปแบบ .bm.json สำหรับชิ้นที่ไม่มีแรง (ตรวจไม่ได้) · ฐานเข็มต้องมีรูปทรงจากผลออกแบบ → null */
 function dsgPickRebar(kind, x, rb) {
   if (kind === 'beam') { const r = dsgPickCand('beam', rb); return r.top[0] >= 2 && r.bot[0] >= 2 && r.stirrup[1] > 0 ? r : null; }
@@ -1479,7 +1495,7 @@ function grpRebarText(g) {
   const fy = +dsg().crit.fy, k = g.cand;
   if (!k) return '<span class="hint">- (ไม่มีชิ้นที่ออกแบบผ่าน)</span>';
   if (g.kind === 'beam') return rbText(k, fy);
-  if (g.kind === 'col') return `${k.nX + k.nY - 4}-${RcWsd.barName(k.dMain, fy)} · ปลอก RB ${k.dTie} @${k.sTie}`;
+  if (g.kind === 'col') { const e = S.dsgGrp.cx[g.gov], nT = e ? dsgColNTie(e.x, k) : 1; return `${k.nX + k.nY - 4}-${RcWsd.barName(k.dMain, fy)} · ปลอก ${colTieText(Object.assign({}, k, { nTie: nT }))}`; }
   if (g.kind === 'pile') { const e = S.dsgGrp.px[g.gov], o = e.o, r = dsgPileChk(e.x, o, k).r; const q = Object.assign({}, o.p, k); return pileRbText(Object.assign({ r, p: q }, pileRebar(r, q)), fy); }
   const e = S.dsgGrp.fx[g.gov], r = dsgFootChk(e.x, e.o, k).r;
   return `แนว x ${r.nL}-${RcWsd.barName(k.dLong, fy)} @${+(+k.sLong).toFixed(3)} · แนว y ${r.nS}-${RcWsd.barName(k.dShort, fy)} @${+(+k.sShort).toFixed(3)}`;
