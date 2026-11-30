@@ -125,6 +125,29 @@ run(`dsg().pick['${kC}'].on = false; dsg().pick['${kB}'].on = false; dsg().pick[
 await run(`__toast.length = 0; dsgWrite(__B, [], __C, __F, [], [], [], [])`);
 check('เอาติ๊กออก → คืนเหล็กตามแบบทุกชิ้น', JSON.stringify(model.design.members) === JSON.stringify(drawing.members) && JSON.stringify(model.design.supports) === JSON.stringify(drawing.supports));
 check('คืนแล้วล้างเหล็กเลือกเองที่ค้าง', !Object.keys(ctx.dsg().appliedPick).length && /คืนเหล็กตามแบบ/.test(ctx.__toast.join(' ')), ctx.__toast);
+// 7a-2 ก้อน 3: พื้น/กำแพง เลือกเหล็กเองรายชิ้น
+const slId = model.slabs[0].id; model.slabs[0].kind = 'cast';   // ท12 มีแต่พื้นวางบนดิน → สมมติแผ่นแรกเป็นพื้นหล่อในที่ (สำเนาในหน่วยความจำ)
+run(`dsg().slabs['${slId}'] = { LL: 200 }; __S = dsgSlabList(); S.dsgSlab = {}; __S.forEach(x => { S.dsgSlab[x.id] = dsgSlabRun(x); })`);
+const sl0 = run(`(__S.find(x => S.dsgSlab[x.id] && S.dsgSlab[x.id].r && x.kind === 'cast' && !(S.dsgSlab[x.id].inp || {}).wm) || {}).id`);
+if (sl0) {
+  run(`dsg().pickEl = { 'slab|${sl0}': { on: true, dA: 12, sA: 0.15, dB: 9, sB: 0.2 } }; S.dsgSlab['${sl0}'] = dsgSlabRun(__S.find(x => x.id === '${sl0}'))`);
+  const os = ctx.S.dsgSlab[sl0];
+  check('พื้นเลือกเอง: ผลใช้เหล็กที่เลือก (manual)', os.manual && os.d.dm === 12 && os.d.sA === 0.15, os.d);
+  check('พื้นเลือกเอง: แถวเลือก + บรรทัด ลง BOQ', /data-pke="slab\|/.test(run(`slabCard(__S)`)) && /เลือกเอง/.test(run(`dsgSrcLine('slab', __S.find(x => x.id === '${sl0}'), S.dsgSlab['${sl0}'])`)));
+  await run(`dsgWrite([], __S, [], [], [], [], [], [])`);
+  const es = model.design.slabs[sl0];
+  check('เขียนพื้น: manual + สำรองตามแบบ + mesh_xy DB/RB12@0.15', es.status === 'manual' && JSON.stringify(es.drawing) === JSON.stringify(drawing.slabs[sl0]) && JSON.stringify(Object.values(es.rebar.mesh_xy).find(v => v[0] === 12)) === '[12,0.15]', es);
+  run(`dsg().pickEl['slab|${sl0}'].on = false; S.dsgSlab['${sl0}'] = dsgSlabRun(__S.find(x => x.id === '${sl0}'))`);
+  await run(`dsgWrite([], __S, [], [], [], [], [], [])`);
+  check('พื้น: เอาติ๊กออก → คืนตามแบบ', JSON.stringify(model.design.slabs[sl0]) === JSON.stringify(drawing.slabs[sl0]));
+} else check('มีพื้นหล่อในที่ให้ทดสอบ', false);
+run(`dsg().crit.qa = 15000; dsg().retainsManual = [{ id: 'RW-M1', mark: 'RW-1' }]; dsg().retains = { 'RW-M1': { H: 2, tw: 0.2, tb: 0.25, B1: 0.5, B2: 1.2, Lw: 5 } }; var __W = dsgRetainList(); S.dsgRetain = {}; __W.forEach(x => { S.dsgRetain[x.id] = dsgRetainRun(x); })`);
+run(`dsg().pickEl = dsg().pickEl || {}; dsg().pickEl['retain|RW-M1'] = { on: true, dW: 16, sW: 0.2, dB: 16, sB: 0.2, dT: 12, sT: 0.25, dH: 12, sH: 0.2 }; S.dsgRetain['RW-M1'] = dsgRetainRun(__W[0])`);
+const ow = ctx.S.dsgRetain['RW-M1'];
+check('กำแพงเลือกเอง: ใช้เหล็กที่เลือก (fix)', ow.manual && ow.p.fix && ow.p.dW === 16, ow.p);
+check('กำแพงเลือกเอง: มีแถวเลือก', /data-pke="retain\|RW-M1"/.test(run('retainCard(__W)')));
+await run(`dsgWrite([], [], [], [], [], [], [], __W)`);
+check('เขียนกำแพง: เหล็กผนัง DB16 @0.20', JSON.stringify((model.retaining_walls || [])[0].rebar.wall) === '[16,0.2]', (model.retaining_walls || [])[0]);
 const gh = run('grpCard()');
 check('การ์ดจัดกลุ่มมีปุ่มเลือกเหล็ก + ชิ้นไม่ผ่าน/ไม่มีแรง', /data-pkopen/.test(gh) && !/-Infinity|NaN|undefined/.test(gh), (gh.match(/-Infinity|NaN|undefined/) || [])[0]);
 run(`dsg().pickOpen = '${kC}'; dsg().pick['${kC}'].on = true`); regroup();
