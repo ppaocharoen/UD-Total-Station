@@ -166,6 +166,82 @@
     return `<svg class="rf-icon" viewBox="0 0 ${W} ${W}" aria-hidden="true">${body}</svg>`;
   }
 
-  const api = { section, plan, secIcon };
+  /** รูปบอกค่ากรอกกำแพงกันดิน (หน้าอย่างง่าย 29 พ.ย. 2569) · x = ค่าที่กรอก {H, Hs, tw, tb, B1, B2 (รวมผนัง), Df (ดินหน้า · ว่าง = หลังฐาน), hw, q, beta}
+   *  dr = ระบายน้ำ {z1, z2, gt, gh} (ไม่บังคับ) · ป้ายใช้ตัวย่อเดียวกับหัวตาราง */
+  function retain(x, dr) {
+    const num = (v, d) => { const n = +v; return isFinite(n) && v !== '' && v !== null && v !== undefined ? n : d; };
+    const H = Math.max(num(x.H, 3), 0.3), tb = Math.min(Math.max(num(x.tb, 0.4), 0.05), H - 0.1), tw = Math.max(num(x.tw, 0.25), 0.05), B1 = Math.max(num(x.B1, 0.8), 0);
+    const B2 = Math.max(num(x.B2, 1.8), tw), Hs = Math.min(Math.max(num(x.Hs, H), tb), H), hw = Math.min(Math.max(num(x.hw, 0), 0), Hs), q = num(x.q, 0), beta = Math.min(Math.max(num(x.beta, 0), 0), 40);
+    const zf = num(x.Df, 0) > 0 ? Math.min(+x.Df, Hs) : tb, B = B1 + B2, ext = 0.6;          // ext = ดินหลังเลยปลายส้นในรูป
+    const W = 460, H0 = 300, mL = 70, mR = 92, mT = 40, mB = 56, rise = (B2 - tw + ext) * Math.tan(beta * D2R);
+    const sc = Math.min((W - mL - mR) / (B + ext + 0.5), (H0 - mT - mB) / (Math.max(H, Hs + rise) + 0.05));
+    const x0 = mL + 0.5 * sc, yB = H0 - mB, X = u => x0 + u * sc, Y = v => yB - v * sc, xw = B1, xb = B1 + tw;
+    let b = '';
+    // ดินหลัง (ส้น) + ดินถมเอียง β
+    b += `<polygon class="rf-soil" points="${P(X(xb), Y(tb))} ${P(X(xb), Y(Hs))} ${P(X(B + ext), Y(Hs + rise))} ${P(X(B + ext), Y(tb))} ${P(X(B), Y(tb))}"/>`;
+    b += `<polygon class="rf-soil" points="${P(X(B), Y(0))} ${P(X(B), Y(tb))} ${P(X(B + ext), Y(tb))} ${P(X(B + ext), Y(0))}"/>`;
+    b += line(X(xb), Y(Hs), X(B + ext), Y(Hs + rise), 'rf-gnd');
+    // ดินหน้า (ปลายเท้า) ที่ Df
+    if (zf > 0) { b += `<polygon class="rf-soil" points="${P(X(-0.5), Y(0))} ${P(X(-0.5), Y(zf))} ${P(X(xw), Y(zf))} ${P(X(xw), Y(Math.min(zf, tb)))} ${P(X(0), Y(Math.min(zf, tb)))} ${P(X(0), Y(0))}"/>`; b += line(X(-0.5), Y(zf), X(xw), Y(zf), 'rf-gnd'); }
+    // หินกรอง
+    if (dr && dr.gt > 0 && dr.gh > 0) b += `<rect class="rf-gravel" x="${X(xb).toFixed(1)}" y="${Y(tb + dr.gh).toFixed(1)}" width="${(Math.min(dr.gt, B2 - tw + ext) * sc).toFixed(1)}" height="${(dr.gh * sc).toFixed(1)}"/>`;
+    // คอนกรีต: ฐาน + ผนัง
+    b += `<polygon class="rf-con" points="${P(X(0), Y(0))} ${P(X(B), Y(0))} ${P(X(B), Y(tb))} ${P(X(xb), Y(tb))} ${P(X(xb), Y(H))} ${P(X(xw), Y(H))} ${P(X(xw), Y(tb))} ${P(X(0), Y(tb))}"/>`;
+    // รูระบาย
+    if (dr) [dr.z1, dr.z2].filter(z => z !== null && z !== undefined && z < H).forEach(z => { b += line(X(xw) - 4, Y(z) + 2, X(xb) + 4, Y(z) - 2, 'rf-weep'); });
+    // น้ำ
+    if (hw > 0) { b += line(X(xb), Y(hw), X(B + ext), Y(hw), 'rf-wat'); b += `<polygon class="rf-watf" points="${P(X(B + ext * 0.5), Y(hw))} ${P(X(B + ext * 0.5) - 5, Y(hw) - 7)} ${P(X(B + ext * 0.5) + 5, Y(hw) - 7)}"/>`; }
+    // น้ำหนักบนดิน q
+    if (q > 0) { const n = 4; for (let i = 0; i < n; i++) { const u = xb + 0.15 + (B + ext - xb - 0.3) * i / (n - 1), v = Hs + (u - xb) * Math.tan(beta * D2R); b += arrow(X(u), Y(v) - 22, X(u), Y(v) - 3, 'rf-g'); }
+      b += txt(X((xb + B + ext) / 2), Y(Hs + rise) - 28, 'q ' + f2(q) + ' กก./ตร.ม.', 'rf-tg'); }
+    if (beta > 0) b += txt(X(B + ext) + 4, Y(Hs + rise) + 4, 'β ' + f2(beta) + '°', 'rf-t', 'start');
+    // ระยะ
+    b += dim(X(0) - 40, Y(0), X(0) - 40, Y(H), 'H ' + f2(H), -8);
+    if (zf > 0 && Math.abs(zf - tb) > 1e-6 || num(x.Df, 0) > 0) b += dim(X(0) - 16, Y(0), X(0) - 16, Y(zf), 'Df ' + f2(zf), -8);
+    b += dim(X(B + ext) + 22, Y(0), X(B + ext) + 22, Y(Hs), 'Hs ' + f2(Hs), 9);
+    if (hw > 0) b += dim(X(B + ext) + 58, Y(0), X(B + ext) + 58, Y(hw), 'hw ' + f2(hw), 9);
+    b += dim(X(xw), Y(H) - 12, X(xb), Y(H) - 12, 'tw ' + f2(tw), -6);
+    b += dim(X(B) + 10, Y(0), X(B) + 10, Y(tb), '', 0) + txt(X(B) + 14, Y(tb / 2) + 4, 'tb ' + f2(tb), 'rf-dl', 'start');
+    if (B1 > 0) b += dim(X(0), yB + 16, X(xw), yB + 16, 'B1 ' + f2(B1), 13);
+    b += dim(X(xw), yB + 16, X(B), yB + 16, 'B2 ' + f2(B2), 13);
+    b += txt(X(B + ext) - 4, Y(Hs + rise) + 14, 'ดินหลัง', 'rf-t2', 'end') + (zf > 0 ? txt(X(-0.5) + 2, Y(zf) - 5, 'ดินหน้า', 'rf-t2', 'start') : '');
+    if (dr && dr.gt > 0 && dr.gh > 0) b += txt(X(xb) + 4, Y(tb + dr.gh) - 4, 'หินกรอง', 'rf-t2', 'start');
+    b += txt(W / 2, H0 - 6, 'B2 รวมความหนาผนัง · H วัดจากท้องฐาน · Df = ดินหน้าเหนือท้องฐาน (ว่าง = หลังฐาน) · หน่วย ม.', 'rf-t2');
+    return svg(W, H0, b, 'ค่าที่กรอก กำแพงกันดิน');
+  }
+
+  /** รูปบอกค่ากรอกฐานเข็ม: แปลน (เข็ม ระยะ Dn ตอม่อ bx by ขนาดฐาน) + รูปตัด (t Df ตอม่อ เข็มยาว)
+   *  g = {n, auto (จำนวนอัตโนมัติ), Dnx, Dny, pts [[x,y]], poly (รูปฐาน = RcFig.pcPoly), w, bored, Bx, By, side, height, bx, by, t, Df, len, est (ขนาดฐานประมาณ ยังไม่ได้คำนวณ)} */
+  function pile(g) {
+    const W = 460, H0 = 262, n = g.n, w = Math.max(+g.w || 0.3, 0.05), tri = n === 3;
+    const Bx = tri ? g.side : g.Bx, By = tri ? g.height : g.By;
+    // แปลน (ซ้าย)
+    const pw = 210, ph = 190, sc = Math.min((pw - 60) / Math.max(Bx, 0.3), (ph - 60) / Math.max(By, 0.3)), cx = 20 + pw / 2, cy = 20 + ph / 2 - 6;
+    const X = u => cx + u * sc, Y = v => cy - v * sc;
+    let b = '';
+    if (g.poly && g.poly.length) b += `<polygon class="rf-con" points="${g.poly.map(([u, v]) => P(X(u), Y(v))).join(' ')}"/>`;
+    else b += `<rect class="rf-con" x="${X(-Bx / 2).toFixed(1)}" y="${Y(By / 2).toFixed(1)}" width="${(Bx * sc).toFixed(1)}" height="${(By * sc).toFixed(1)}"/>`;
+    (g.pts || []).forEach(([u, v]) => { b += g.bored ? `<circle class="rf-pile" cx="${X(u).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${(w / 2 * sc).toFixed(1)}"/>` : `<rect class="rf-pile" x="${(X(u) - w / 2 * sc).toFixed(1)}" y="${(Y(v) - w / 2 * sc).toFixed(1)}" width="${(w * sc).toFixed(1)}" height="${(w * sc).toFixed(1)}"/>`; });
+    b += `<rect class="rf-ped" x="${X(-g.bx / 2).toFixed(1)}" y="${Y(g.by / 2).toFixed(1)}" width="${(g.bx * sc).toFixed(1)}" height="${(g.by * sc).toFixed(1)}"/>`;
+    const P0 = (g.pts || [])[0], P1 = (g.pts || []).find(([u, v]) => P0 && Math.abs(v - P0[1]) < 1e-6 && u > P0[0] + 1e-6), P2 = (g.pts || []).find(([u, v]) => P0 && Math.abs(u - P0[0]) < 1e-6 && v > P0[1] + 1e-6);
+    if (P0 && P1) b += dim(X(P0[0]), Y(Math.min(-By / 2, P0[1] - w)) + 12, X(P1[0]), Y(Math.min(-By / 2, P0[1] - w)) + 12, 'Dn ' + f2(P1[0] - P0[0]), 12);
+    if (P0 && P2) b += dim(X(-Bx / 2) - 12, Y(P0[1]), X(-Bx / 2) - 12, Y(P2[1]), 'Dn ' + f2(P2[1] - P0[1]), -8);
+    b += txt(14, 16, (g.auto ? 'จำนวนเข็ม อัตโนมัติ → ' : '') + n + ' ต้น · ' + (tri ? 'สามเหลี่ยมด้าน ' + f2(Bx) : f2(Bx) + '×' + f2(By)) + (g.est ? ' (ประมาณ)' : '') + ' · ตอม่อ ' + f2(g.bx) + '×' + f2(g.by), 'rf-t', 'start');
+    // รูปตัด (ขวา)
+    const sx0 = 260, sw = 180, t = Math.max(+g.t || 0.5, 0.1), Df = Math.max(+g.Df || t, t), ped = Math.max(Df - t, 0), sv = Math.min((sw - 40) / Math.max(Bx, 0.3), 120 / (Df + 0.9));
+    const yG = 46, Xs = u => sx0 + sw / 2 + u * sv, Ys = v => yG + v * sv;   // v = ลึกจากผิวดิน
+    b += line(sx0 - 6, yG, sx0 + sw + 6, yG, 'rf-gnd') + txt(sx0 + sw + 4, yG - 4, 'ผิวดิน · รูปด้าน', 'rf-t2', 'end');
+    b += `<rect class="rf-con" x="${Xs(-Bx / 2).toFixed(1)}" y="${Ys(Df - t).toFixed(1)}" width="${(Bx * sv).toFixed(1)}" height="${(t * sv).toFixed(1)}"/>`;
+    if (ped > 0) b += `<rect class="rf-con" x="${Xs(-g.bx / 2).toFixed(1)}" y="${Ys(-0.1).toFixed(1)}" width="${(g.bx * sv).toFixed(1)}" height="${((ped + 0.1) * sv).toFixed(1)}"/>`;
+    const us = [...new Set((g.pts || []).map(([u]) => Math.round(u * 1000) / 1000))], pl = 0.75;
+    us.forEach(u => { b += `<rect class="rf-pile" x="${(Xs(u) - w / 2 * sv).toFixed(1)}" y="${Ys(Df - 0.075).toFixed(1)}" width="${(w * sv).toFixed(1)}" height="${((pl + 0.075) * sv).toFixed(1)}"/>`; b += line(Xs(u) - w / 2 * sv - 3, Ys(Df + pl) + 4, Xs(u) + w / 2 * sv + 3, Ys(Df + pl) - 4, 'rf-dim'); });
+    b += txt(sx0 + sw / 2, Ys(Df + pl) + 16, 'เข็มยาว ' + f2(+g.len || 0) + ' ม. (ตัดแสดง)', 'rf-t2');
+    b += dim(Xs(-Bx / 2) - 12, Ys(0), Xs(-Bx / 2) - 12, Ys(Df), 'Df ' + f2(Df), -8);
+    b += dim(Xs(Bx / 2) + 10, Ys(Df - t), Xs(Bx / 2) + 10, Ys(Df), '', 0) + txt(Xs(Bx / 2) + 14, Ys(Df - t / 2) + 4, 't ' + f2(t), 'rf-dl', 'start');
+    b += txt(W / 2, H0 - 20, 'Df = ผิวดินถึงท้องฐาน · Dn = ระยะศูนย์เข็ม (ว่าง = 3 เท่าขนาดเข็ม)', 'rf-t2') + txt(W / 2, H0 - 6, 'ขนาดฐานคิดจากระยะเข็ม + ขอบ 1.3D + หุ้ม · หน่วย ม.', 'rf-t2');
+    return svg(W, H0, b, 'ค่าที่กรอก ฐานเข็ม');
+  }
+
+  const api = { section, plan, secIcon, retain, pile };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SimpFig = api;
 })(typeof self !== 'undefined' ? self : this);

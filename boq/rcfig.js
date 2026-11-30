@@ -1010,5 +1010,5 @@
     return svg(W, yl + 10, g, `รูปตัดขวางบันได ${c.mark || ''}`, ' rc-ft');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, retainSec, retainElev, slabEdges, slabPlan, slabSec, stairSec, stairCross };
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcPoly, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, retainSec, retainElev, slabEdges, slabPlan, slabSec, stairSec, stairCross };
 })(typeof self !== 'undefined' ? self : this);

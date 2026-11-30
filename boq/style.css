@@ -536,6 +536,8 @@ svg.rfig{width:100%;height:auto;display:block;font-family:var(--f-th);font-size:
 .rfig .rf-hipl{stroke:var(--red);stroke-width:2.6}.rfig .rf-post{fill:var(--text2)}
 .rfig .rf-eave{fill:var(--accent-dim);stroke:var(--text3);stroke-width:1;stroke-dasharray:4 3}
 .rfig .rf-wd,.rfig .rf-wu,.rfig .rf-g{stroke-width:1.4}.rfig .rf-wd{stroke:var(--red)}.rfig .rf-wdf{fill:var(--red)}.rfig .rf-wu{stroke:var(--cyan)}.rfig .rf-wuf{fill:var(--cyan)}
+.rfig .rf-con{fill:var(--accent-dim);stroke:var(--accent);stroke-width:1.2}.rfig .rf-soil{fill:#8b6b3d33;stroke:none}.rfig .rf-gravel{fill:#a3a3a333;stroke:var(--text3);stroke-width:.8;stroke-dasharray:2 2}
+.rfig .rf-weep{stroke:var(--cyan);stroke-width:2.4}.rfig .rf-wat{stroke:var(--cyan);stroke-width:1;stroke-dasharray:6 3}.rfig .rf-watf{fill:var(--cyan)}.rfig .rf-pile{fill:var(--text3);stroke:var(--text2);stroke-width:.8}.rfig .rf-ped{fill:none;stroke:var(--amber);stroke-width:1.4}
 .rfig .rf-g{stroke:var(--text2)}.rfig .rf-gf{fill:var(--text2)}.rfig .rf-twd{fill:var(--red);font-weight:700}.rfig .rf-twu{fill:var(--cyan);font-weight:700}.rfig .rf-tg{fill:var(--text2)}
 .rcfig{max-width:330px;width:100%}.rcfig.rc-sec{max-width:250px}.rcfig.rc-wide{max-width:600px}.rcfig .rc-con{fill:var(--accent-dim);stroke:var(--text2);stroke-width:1.2}
 .rcfig .rc-tie{fill:none;stroke:var(--amber)}.rcfig .rc-tie2{stroke-dasharray:6 2}.rcfig .rc-hook{stroke:var(--amber);stroke-width:1.6}

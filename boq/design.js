@@ -916,6 +916,8 @@ function pcRing(c) {
   return { n: has('pcRingN') ? +c.pcRingN : 1, d: has('pcRingD') ? +c.pcRingD : 9 };
 }
 /** ยาวต่อวงเหล็กรัดรอบฐานเข็ม (ม.): สี่เหลี่ยม 2(Bx + By) − 8·หุ้ม · สามเหลี่ยมตัดมุม 3(ด้าน − ตัดมุม) − 4√3·หุ้ม (= RcFig.pcRingLen) */
+/** วงรัดรอบที่ใช้กับผลออกแบบ o: หน้าอย่างง่ายเก็บรายฐาน (o.ring) · โหมดโมเดลใช้เกณฑ์ออกแบบ */
+function pcRingOf(o) { return o && o.ring ? o.ring : pcRing(dsg().crit); }
 function pcRingLen(r, cov) { const c = +cov / 100; return r.n === 3 ? 3 * (r.side - r.clip) - 4 * Math.sqrt(3) * c : 2 * (r.Bx + r.By) - 8 * c; }
 function ftRing(c, rb) {
   const has = (o, k) => o && o[k] !== undefined && o[k] !== '' && o[k] !== null;
@@ -1393,6 +1395,7 @@ function retainReport(x, o) {
       ${row('เฉือนส้นฐาน', "≤ 0.29√f'c", df2(Math.abs(r.v), 2), 'ksc', okTag(ck('v')))}
       ${row('As ผนัง', 'max(M/(fs·j·d), 0.0025·b·t)', df2(r.AsW, 2), 'ตร.ซม./ม.', `${bn(q.dW)} @${r.sW}`)}${row('As ฐาน (ล่าง)', 'max(M max/(fs·j·d), 0.0025·b·t)', df2(r.AsB, 2), 'ตร.ซม./ม.', `${bn(q.dB)} @${r.sB}`)}${r.sH ? row(`As บนส้น ${hb('rwHeel')}`, `max(M ส้น ${df2(r.MheelTop, 0)}/(fs·j·d), 0.0025·b·t) · วางตลอดฐาน`, df2(r.AsH, 2), 'ตร.ซม./ม.', `${bn(q.dH || q.dB)} @${r.sH}`) : ''}
       ${row('กันร้าว', '0.0025·b·t', df2(r.AsT, 2), 'ตร.ซม./ม.', `${bn(q.dT)} @${r.sT}`)}
+      ${r.checks.filter(c => /^(as|s)[WBTH]$/.test(c.code)).map(c => row(c.code[0] === 'a' ? 'เหล็กเลือกเอง ' + c.label.replace(/^เหล็ก/, '') : c.label, c.code[0] === 'a' ? 'As จัดให้ = A·100/s' : 'ระยะ ≤ min(3t, 0.45) · ช่องว่าง ≥ max(db, 3 ซม.)', df2(c.val, c.code[0] === 'a' ? 2 : 3), c.unit, (c.code[0] === 'a' ? '≥ ' : '≤ ') + df2(c.lim, c.code[0] === 'a' ? 2 : 3) + ' ' + okTag(c.ok))).join('')}
     </table>
     ${(() => { const dr = retainDrain(q, o.inp || dsgRetainInput(x)); return `<h4>4. ระบายน้ำหลังกำแพง ${hb('rwDrain')}</h4><table class="dsg-calc">
       ${row('รูระบายน้ำ', `ท่อ ${dr.mat} ⌀ ${dr.dia} @${df2(dr.s)} ม. · ${dr.rows === 2 ? `2 แถวสลับ (${dr.n1} + ${dr.n2})` : '1 แถว'} · แถวล่างสูงจากท้องฐาน ${df2(dr.z1)} ม.`, `${dr.n} รู × ${df2(q.tw)} = ${df2(dr.n * q.tw)}`, 'ม.')}
@@ -1465,18 +1468,18 @@ function dsgPileRun(x) {
   return { r, ok: d.ok, error: d.error || '', sug: notes.join(' · '), warn: [uw, tw].filter(Boolean).join(' · '), d, crit, inp, p: d.p, label: `ฐานรากเสาเข็ม ${n} ต้น`, rebar, bandL, spec };
 }
 /** เหล็กเสริมฐานเข็ม (รูปแบบ .bm.json) จากผลตรวจ r และค่าที่ใช้ p {dL, dS} */
-function pileRebar(r, p) {
+function pileRebar(r, p, ring) {
   const n = r.n, dl = p.dL, ds = n === 1 ? dl : p.dS;
   const bandL = n === 3 ? Math.round((r.Dnx + 2 * 1.3 * r.pileInfo.w) * 100) / 100 : 0;   // แถบ 3 ต้น: ระยะเข็ม + 2×1.3D
   const rebar = n === 3 ? { bands: [3, r.nL, dl, bandL] } : { bars_x: [r.nL, dl], bars_y: [n === 1 ? r.nL : r.nS, ds] };
   if (n === 1 && r.nRing) rebar.rings = [r.nRing, p.dS || 12];   // ปลอกรอบ (ชีต 1 Pile)
   if (n !== 3 && +p.t > 0) rebar.bend_up = Math.round(+p.t * 1000) / 1000;   // 7e: ปลายตะแกรงงอขึ้นเต็มความหนา (รูปชีต pile · กติกา BOQ ฐานราก) · 3 ต้น = แถบตรง
-  const rg = n > 1 ? pcRing(dsg().crit) : null;
+  const rg = n > 1 ? ring || pcRing(dsg().crit) : null;
   if (rg && rg.n > 0) rebar.rings = n === 3 ? [rg.n, rg.d, Math.round(pcRingLen(r, p.cov) * 1000) / 1000] : [rg.n, rg.d];   // 3 ต้น: [วง, ขนาด, ยาวต่อวง]
   return { rebar, bandL };
 }
 function pileRbText(o, fy) {
-  const r = o.r, p = o.p, bn = d => RcWsd.barName(d, fy), rg = r.n > 1 ? pcRing(dsg().crit) : null, rt = rg && rg.n > 0 ? ` · รัดรอบ ${rg.n} วง ${tieName(rg.d)}` : '';
+  const r = o.r, p = o.p, bn = d => RcWsd.barName(d, fy), rg = r.n > 1 ? pcRingOf(o) : null, rt = rg && rg.n > 0 ? ` · รัดรอบ ${rg.n} วง ${tieName(rg.d)}` : '';
   if (r.n === 1) return `ตะแกรง ${r.nL}-${bn(p.dL)} @${p.sL} สองทาง · ปลอกรอบ ${r.nRing}-${bn(p.dS || 12)} @${p.sS}`;
   if (r.n === 3) return `3 แถบ แถบละ ${r.nL}-${bn(p.dL)} ยาว ${df2(o.bandL)} ม.${rt}`;
   return `แนว x ${r.nL}-${bn(p.dL)} @${p.sL} · แนว y ${r.nS}-${bn(p.dS)} @${p.sS}${rt}`;
@@ -1484,12 +1487,12 @@ function pileRbText(o, fy) {
 /** รูปฐานเข็ม (7e): แปลน + รูปตัด ก-ก ข-ข · ชั้นรองจากโมเดล (sand/lean) หรือค่าตั้งต้น BOQ 5 ซม. · เดือยจากเหล็กในโมเดล */
 function pileFigs(x, o) {
   if (typeof RcFig === 'undefined' || !RcFig.pilePlan || !o || !o.r || !o.p) return '';
-  const r = o.r, p = o.p, n = r.n, rg = n > 1 ? pcRing(dsg().crit) : null, m = S.model || {};
+  const r = o.r, p = o.p, n = r.n, rg = n > 1 ? pcRingOf(o) : null, m = S.model || {}, ly = o.lay || {};
   const sup = (m.supports || []).find(f => f.id === (x && x.id)) || {}, dw = ((((m.design || {}).supports || {})[x && x.id] || {}).rebar || {}).dowel;
   const c = { n, Bx: r.Bx, By: r.By, side: r.side, height: r.height, clip: r.clip, Dnx: r.Dnx, Dny: r.Dny, pts: PileCap.layout(n, r.Dnx, r.Dny), w: r.pileInfo.w, bored: r.pileInfo.kind === 'bored', pname: r.pileInfo.name,
     bx: r.bx, by: r.by, t: p.t, Df: p.Df, cov: p.cov, dL: p.dL, sL: p.sL, nL: r.nL, dS: n === 1 ? p.dL : p.dS, sS: n === 1 ? p.sL : p.sS, nS: n === 1 ? r.nL : r.nS,
     nBand: r.nL, bandL: o.bandL, rn: rg ? rg.n : 0, rd: rg ? rg.d : 9, hoops: n === 1 ? r.nRing : 0, dH: p.dS || 12,
-    sand: sup.sand !== undefined ? +sup.sand : 0.05, lean: sup.lean !== undefined ? +sup.lean : 0.05, dD: dw ? dw[1] : 0, nD: dw ? dw[0] : 0, fy: o.crit.fy, mark: x && x.mark };
+    sand: ly.sand || (sup.sand !== undefined ? +sup.sand : 0.05), lean: ly.lean || (sup.lean !== undefined ? +sup.lean : 0.05), dD: dw ? dw[1] : 0, nD: dw ? dw[0] : 0, fy: o.crit.fy, mark: x && x.mark };
   return RcFig.pilePlan(c) + RcFig.pileSec(Object.assign({ dir: 'x' }, c)) + RcFig.pileSec(Object.assign({ dir: 'y' }, c));
 }
 function pileCard(piles) {
@@ -1577,7 +1580,7 @@ function pileReport(x, o) {
       ${row('ยึดหน่วง แนว x' + (n > 2 ? ' / y' : ''), 'Σo = V/(u·j·d)', n > 2 ? `${df2(r.perReqL, 1)} / ${df2(r.perReqS, 1)}` : df2(r.perReqL, 1), 'ซม.', okTag(ck('bondL') && (n === 2 || ck('bondS'))))}
       ${row('ระยะฝัง แนว x' + (n > 2 ? ' / y' : ''), 'D·fs/(4u) ≤ ระยะที่มี', n > 2 ? `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}` : df2(r.ldL, 1), 'ซม.', okTag(ck('ldL') && (n === 2 || ck('ldS'))))}
     </table>`;
-  const rg = pcRing(dsg().crit), s5 = rg.n > 0 ? `<table class="dsg-calc">${row(`เหล็กรัดรอบ ${hb('pRing')}`, n === 3 ? 'กลางความหนา · ยาวต่อวง 3(ด้าน − ตัดมุม) − 4√3·หุ้ม' : 'กลางขาที่งอขึ้น · ยาวต่อวง 2(Bx+By) − 8·หุ้ม', df2(pcRingLen(r, p.cov), 2), 'ม.', `${rg.n} วง ${tieName(rg.d)}`)}</table>` : '';
+  const rg = pcRingOf(o), s5 = rg.n > 0 ? `<table class="dsg-calc">${row(`เหล็กรัดรอบ ${hb('pRing')}`, n === 3 ? 'กลางความหนา · ยาวต่อวง 3(ด้าน − ตัดมุม) − 4√3·หุ้ม' : 'กลางขาที่งอขึ้น · ยาวต่อวง 2(Bx+By) − 8·หุ้ม', df2(pcRingLen(r, p.cov), 2), 'ม.', `${rg.n} วง ${tieName(rg.d)}`)}</table>` : '';
   return head + s1 + s2 + s3 + s4 + s5 + `${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}
     <h4>รูปขยาย ${hb('pFig')}</h4><div class="rc-figbox">${pileFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">เสาเข็ม ${n} ต้น ${esc(pl.name)} · ${esc(pileRbText(o, fy))}</p>${o.error || o.sug ? `<p class="d-ng">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</p>` : ''}</div>`;
