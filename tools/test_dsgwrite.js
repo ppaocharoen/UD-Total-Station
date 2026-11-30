@@ -14,6 +14,8 @@ vm.runInContext(`var S = { model: __model, boq: { project: {} } }, __out = { inn
 vm.runInContext(fs.readFileSync(R + 'boq/design.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'design.js' });
 const run = js => vm.runInContext(js, ctx);
 
+const drawing = JSON.parse(JSON.stringify(model.design));   // เหล็กตามแบบ ท12 (ใช้ทดสอบ 7a-2 ท้ายไฟล์)
+for (const e of Object.values(model.design.supports)) e.status = 'computed';   // ส่วนแรก: ทดสอบการเขียนผลออกแบบ (สมมติว่าไม่มีเหล็กตามแบบ)
 const before = JSON.parse(JSON.stringify(model.design.supports));
 run(`dsg().crit.qa = 15000; var __F = dsgFootList(); S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] = dsgFootRun(x); })`);
 const F = run('__F'), ok = F.filter(x => ctx.S.dsgFoot[x.id].ok);
@@ -39,5 +41,31 @@ run(`dsg().crit.ftRingN = 0; S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] 
 check('ตั้ง "ไม่มี" → ไม่เขียน rings', !model.design.supports[id].rebar.rings);
 run(`dsg().crit.ftRingN = 2; dsg().crit.ftRingD = 12; S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] = dsgFootRun(x); }); dsgWrite([], [], [], __F, [], [], [], [])`);
 check('2 วง DB12 → rings [2, 12]', JSON.stringify(model.design.supports[id].rebar.rings) === '[2,12]');
+// ---- 7a-2 ก้อน 1: ลำดับ เลือกเอง > ตามแบบ > ระบบออกแบบ — ชิ้นที่มีเหล็กตามแบบไม่ถูกเขียนทับ (Earth 30 พ.ย. 2569 ข้อ ก)
+model.design = JSON.parse(JSON.stringify(drawing));
+run(`S.dsgGrp = null; dsg().crit.ftRingN = 1; dsg().crit.ftRingD = 9; S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] = dsgFootRun(x); });
+  var __C = dsgColList(); S.dsgCol = {}; __C.forEach(x => { S.dsgCol[x.id] = dsgColRun(x); });
+  var __B = dsgBeamList(); S.dsgOut = {}; __B.forEach(b => { S.dsgOut[b.id] = dsgRun(b); });
+  var __S = dsgSlabList(); S.dsgSlab = {}; __S.forEach(x => { S.dsgSlab[x.id] = dsgSlabRun(x); });
+  dsg().applied = { [__C[0].id]: { rebar: { main: [8, 25] }, status: 'computed' } }; __toast.length = 0;
+  dsgWrite(__B, __S, __C, __F, [], [], [], [])`);
+check('ตามแบบ: ฐาน/เสา/คาน/พื้น ไม่ถูกเขียนทับ', JSON.stringify(model.design) === JSON.stringify(drawing), Object.keys(model.design.members).filter(k => JSON.stringify(model.design.members[k]) !== JSON.stringify(drawing.members[k])).slice(0, 5));
+check('ลบผลค้างในเบราว์เซอร์ของชิ้นที่มีเหล็กตามแบบ', !ctx.dsg().applied[run('__C[0].id')]);
+check('แจ้งจำนวนชิ้นที่คงเหล็กตามแบบ', /คงเหล็กตามแบบ \d+ ชิ้น/.test(ctx.__toast.join(' ')), ctx.__toast);
+const cid = run('__C[0].id'), fid = run('__F[0].id');
+const sc = run(`dsgSrcLine('col', __C[0], S.dsgCol['${cid}'])`), sf = run(`dsgSrcLine('foot', __F[0], S.dsgFoot['${fid}'])`);
+check('บรรทัด ลง BOQ ของเสา = ตามแบบ + ผลตรวจ', /ลง BOQ: <b>ตามแบบ<\/b>/.test(sc) && /pill (ok|err)">(ไม่)?ผ่าน \d/.test(sc), sc);
+check('บรรทัด ลง BOQ ของฐาน = ตามแบบ + ผลตรวจ', /ตามแบบ/.test(sf) && /pill (ok|err)/.test(sf), sf);
+const dc = run(`dsgDrawChk('col', __C[0])`);
+check('ตรวจเหล็กตามแบบเสาได้ ratio > 0', dc && dc.chk && dc.chk.ratio > 0, dc);
+// ฐานไม่มีเหล็กตามแบบ → เขียนผลออกแบบได้ตามเดิม
+delete model.design.supports[fid];
+run(`dsgWrite([], [], [], __F, [], [], [], [])`);
+check('ฐานที่ไม่มีเหล็กตามแบบ → เขียนผลออกแบบ (computed)', (model.design.supports[fid] || {}).status === 'computed', model.design.supports[fid]);
+check('ฐานอื่นยังเป็นตามแบบ', Object.keys(drawing.supports).filter(k => k !== fid).every(k => model.design.supports[k].status === 'from_drawing'));
+// เปิดโมเดลซ้ำ: ผลที่เคยเขียนทับ (ค้างในเบราว์เซอร์) ไม่ใส่กลับทับเหล็กตามแบบ
+model.design = JSON.parse(JSON.stringify(drawing));
+run(`dsg().applied = { '${cid}': { rebar: { main: [8, 25] }, status: 'computed' } }; dsg().appliedSup = { '${fid}': { rebar: { bars_x: [9, 20] }, status: 'computed' } }; var __n = dsgOnLoad()`);
+check('dsgOnLoad: ไม่ทับเหล็กตามแบบ + ล้างผลค้าง', !run('__n') && JSON.stringify(model.design) === JSON.stringify(drawing) && !ctx.dsg().applied[cid] && !ctx.dsg().appliedSup[fid]);
 console.log(`dsgwrite: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

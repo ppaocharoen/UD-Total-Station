@@ -152,8 +152,8 @@ function renderDesign() {
     ${cr.note ? `<p class="d-note">หมายเหตุที่ต้องระบุในแบบ: ${esc(cr.note)}</p>` : ''}
     <p class="hint">ที่มา: รายการคำนวณ RC_Design_WSD (สูตรเดียวกันทุกเซลล์) · ประกาศ มท. การออกแบบอาคารและคุณสมบัติวัสดุ 2567</p>
   </div>
-  <div class="card dsg-actions"><div class="btn-row"><button class="btn primary" id="dsg-write">เขียนเหล็กคานและพื้นลงโมเดล</button><button class="btn" id="dsg-dl">ดาวน์โหลด .bm.json</button>${typeof dsgPrintBtns === 'function' ? dsgPrintBtns('dsg-print') : '<button class="btn" id="dsg-print">พิมพ์รายการคำนวณ</button>'}</div>
-    <p class="hint">เขียนเฉพาะชิ้นที่ผ่าน · เขียนแล้ว 3D และ ปร.1 อัปเดตเหล็กเสริมทันที · พิมพ์: ถ้าเลือกแถวไว้จะพิมพ์ตัวนั้น ไม่เลือกจะพิมพ์ทุกตัวที่ออกแบบได้</p></div>
+  <div class="card dsg-actions"><div class="btn-row"><button class="btn primary" id="dsg-write">เขียนเหล็กลงโมเดล</button><button class="btn" id="dsg-dl">ดาวน์โหลด .bm.json</button>${typeof dsgPrintBtns === 'function' ? dsgPrintBtns('dsg-print') : '<button class="btn" id="dsg-print">พิมพ์รายการคำนวณ</button>'}</div>
+    <p class="hint">ชิ้นที่มีเหล็กตามแบบ <b>คงตามแบบ</b> (ลำดับ เลือกเอง &gt; ตามแบบ &gt; ระบบออกแบบ${hb('rbSrc')}) · ชิ้นที่ไม่มีเหล็กตามแบบ เขียนผลออกแบบเฉพาะชิ้นที่ผ่าน · เขียนแล้ว 3D และ ปร.1 อัปเดตเหล็กเสริมทันที · พิมพ์: ถ้าเลือกแถวไว้จะพิมพ์ตัวนั้น ไม่เลือกจะพิมพ์ทุกตัวที่ออกแบบได้</p></div>
   <div class="card"><h2>คาน คสล. <span class="hint">${done.length}/${beams.length} ตัวมีแรง · ผ่าน ${pass}</span></h2>
     <p class="hint">${nRes ? `แรงจากผลวิเคราะห์ SAP (${nRes} ชิ้น) — แก้ในช่องได้ ช่องที่แก้จะใช้แทนผล SAP` : 'ยังไม่มีผลวิเคราะห์ SAP ในโมเดล — กรอก M+ (กลางช่วง) M− (ที่ฐานรองรับ) V T ของแต่ละคาน หรือรัน tools/sap_results.py --write'} · ประเภทคานเดาจากการต่อเนื่องของคานในแนวเดียวกัน แก้ได้</p>
     <div class="table-wrap"><table class="boq dsg-tab"><tr><th>คาน</th><th>b×h (ม.)</th><th>L (ม.)</th><th>ประเภท</th><th>M+ กก.-ม.</th><th>M− กก.-ม.</th><th>V กก.</th><th>T กก.-ม.</th><th>เหล็กเสริม</th><th>ratio</th><th></th></tr>
@@ -165,7 +165,7 @@ function renderDesign() {
         <td class="r" data-l="b×h (ม.)">${df2(bm.b)}×${df2(bm.h)}</td><td class="r" data-l="L (ม.)">${df2(bm.L)}</td>
         <td data-l="ประเภท"><select data-bf="type">${[1, 2, 3, 4].map(t => opt(t, inp.type, RcWsd.BEAM_TYPES_TH[t] + (t === bm.auto ? ' *' : ''))).join('')}</select></td>
         <td data-l="M+ กก.-ม.">${cell('Mpos')}</td><td data-l="M− กก.-ม.">${cell('Mneg')}</td><td data-l="V กก.">${cell('V')}</td><td data-l="T กก.-ม.">${cell('T')}</td>
-        <td class="dsg-rb">${r ? esc(rbText(r.rebar, +c.fy)) + (r.error ? `<span class="warnline">${esc(r.error)}</span>` : '') + ((r.sup || {}).checks || []).filter(x => x.warn).map(x => `<span class="warnline">คานลึก h/L ${df2(x.val, 2)} > ${x.lim} — เตือน</span>`).join('') : '<span class="hint">ยังไม่มีแรง</span>'}</td>
+        <td class="dsg-rb">${r ? esc(rbText(r.rebar, +c.fy)) + (r.error ? `<span class="warnline">${esc(r.error)}</span>` : '') + ((r.sup || {}).checks || []).filter(x => x.warn).map(x => `<span class="warnline">คานลึก h/L ${df2(x.val, 2)} > ${x.lim} — เตือน</span>`).join('') : '<span class="hint">ยังไม่มีแรง</span>'}${dsgSrcLine('beam', bm, r)}</td>
         <td class="r" data-l="ratio">${r && r.rebar ? df2(r.ratio, 2) : ''}</td><td>${r ? (r.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>
     <p class="hint">* = ประเภทที่ระบบเดา · ratio = แรงที่ต้องรับ ÷ ที่หน้าตัดรับได้ (เหล็ก/หน่วยแรงเฉือน ค่ามากสุด) · เหล็กเสริมบนยาว 2/3 ช่วง เหล็กเสริมล่างยาว 0.75 ช่วง (ตามวิธีถอดปริมาณ)</p>
@@ -263,8 +263,18 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
 function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []) {
   const m = S.model, c = dsg().crit, D = dsg(); m.design = m.design || {}; m.design.members = m.design.members || {};
   let n = 0, skip = 0; D.applied = D.applied || {};
+  // 7a-2 ก้อน 1: ชิ้นที่มีเหล็กตามแบบ → คงตามแบบ ไม่เขียนทับ (ลบผลที่เคยเขียนค้างในเบราว์เซอร์ด้วย)
+  const kept = [], keptBad = [], AP0 = { members: D.applied, supports: D.appliedSup, slabs: D.appliedSlabs, stairs: D.appliedStairs, plates: D.appliedPlates };
+  const keepDraw = (kind, x) => {
+    if (!dsgDrawEntry(kind, x.id)) return false;
+    const a = AP0[DSG_CAT[kind]]; if (a) delete a[x.id];
+    if (kind === 'pile' && D.appliedPiles) delete D.appliedPiles[x.id];
+    kept.push(x.id); const d = dsgDrawChk(kind, x); if (d && d.chk && !d.chk.ok) keptBad.push(x.id);
+    return true;
+  };
   const GO = dsgGrpOpt(), gOf = id => GO.apply && S.dsgGrp ? S.dsgGrp.groups.find(g => g.ids.includes(id) && !g.fails.length) : null;
   beams.forEach(bm => {
+    if (keepDraw('beam', bm)) return;
     const r = S.dsgOut[bm.id]; if (!r || !r.rebar) return; if (!r.ok) { skip++; return; }
     const g = gOf(bm.id), gov = [r.inp.src === 'SAP' && bm.sap && bm.sap.combo ? bm.sap.combo : r.inp.src, RcWsd.BEAM_TYPES_TH[r.inp.type]].filter(Boolean).join(' · ');
     m.design.members[bm.id] = D.applied[bm.id] = Object.assign({ method: 'WSD', rebar: g ? JSON.parse(JSON.stringify(g.cand)) : r.rebar, pass: !!r.ok,
@@ -274,6 +284,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   });
   let ns = 0; m.design.slabs = m.design.slabs || {}; D.appliedSlabs = D.appliedSlabs || {};
   (slabs || []).forEach(sl => {
+    if (keepDraw('slab', sl)) return;
     const o = S.dsgSlab[sl.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     m.design.slabs[sl.id] = D.appliedSlabs[sl.id] = { method: 'WSD', rebar: o.rebar, pass: !!o.ok, governing: o.label, status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} ออกแบบพื้น WSD (fc ${df2(o.crit.fc, 0)} ksc, ${o.crit.main.grade}, หุ้ม ${c.slabCov} ซม.)` };
@@ -281,6 +292,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   });
   let nc = 0, nf = 0; D.appliedSup = D.appliedSup || {}; m.design.supports = m.design.supports || {};
   (cols || []).forEach(x => {
+    if (keepDraw('col', x)) return;
     const o = S.dsgCol[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     const g = gOf(x.id), k = g && g.cand, ck = g && dsgColChk(x, o, k);
     m.design.members[x.id] = D.applied[x.id] = Object.assign({ method: 'WSD', rebar: g ? { main: [k.nX + k.nY - 4, k.dMain], stirrup: [k.dTie, k.sTie] } : o.rebar, pass: !!o.ok,
@@ -289,6 +301,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     nc++;
   });
   (foots || []).forEach(x => {
+    if (keepDraw('foot', x)) return;
     const o = S.dsgFoot[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     const g = !o.strap && gOf(x.id), k = g && g.cand, fr = g && dsgFootChk(x, o, k).r;
     const rb = g ? { bars_x: [fr.nL, k.dLong], bars_y: [fr.nS, k.dShort] } : Object.assign({}, o.rebar);
@@ -304,6 +317,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     nf++;
   });
   (piles || []).forEach(x => {
+    if (keepDraw('pile', x)) return;
     const o = S.dsgPile[x.id]; if (!o || !o.rebar) return; if (!o.ok) { skip++; return; }
     D.appliedPiles = D.appliedPiles || {}; D.appliedPiles[x.id] = o.spec; dsgPileSpec(m, x.id, o.spec, o.r.n, o.r.pileInfo.code);
     const g = gOf(x.id), gr = g && dsgPileChk(x, o, g.cand).r, rb = Object.assign({}, g ? pileRebar(gr, Object.assign({}, o.p, g.cand)).rebar : o.rebar);
@@ -314,6 +328,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   });
   Object.values(S.dsgStrap || {}).forEach(r => {
     if (!r.beamId || !r.beamRebar || !r.ok) return;
+    if (keepDraw('beam', { id: r.beamId })) return;
     m.design.members[r.beamId] = D.applied[r.beamId] = { method: 'WSD', rebar: r.beamRebar, pass: true, governing: 'คานยึดฐาน (Strap)', status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} ฐานชิดเขต + คานยึดฐาน (Neo Strapf)` };
   });
@@ -334,6 +349,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   if (!m.retaining_walls.length) delete m.retaining_walls;
   let np = 0; D.appliedPlates = D.appliedPlates || {}; m.design.plates = m.design.plates || {};
   (plates || []).forEach(x => {
+    if (keepDraw('plate', x)) return;
     const o = S.dsgPlate[x.id]; if (!o || !o.d) return; if (!o.ok) { skip++; return; }
     m.design.plates[x.id] = D.appliedPlates[x.id] = { method: 'WSD', node: x.node, plate: [o.d.B, o.d.L, o.d.t], bolts: [o.d.nb * 2, o.d.dBolt, o.d.La], pass: true, status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} เพลทหัวเสา (Neo Column Base Plate)` };
@@ -341,6 +357,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   });
   let nst = 0; D.appliedStairs = D.appliedStairs || {}; m.design.stairs = m.design.stairs || {};
   (stairs || []).filter(x => !x.manual).forEach(x => {
+    if (keepDraw('stair', x)) return;
     const o = S.dsgStair[x.id]; if (!o || !o.d) return; if (!o.ok) { skip++; return; }
     const u = D.stairs[x.id] || {}, land = +u.lA > 0 && +u.lW > 0 && +u.lt > 0 && !x.hasLandings ? { landing: [+u.lA, +u.lW, +u.lt] } : {};
     const hk = dsgStairHooks(x, o.inp.t, +c.slabCov);
@@ -348,9 +365,10 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
       src: `UD Total Station v${UD_VERSION.v} บันไดท้องเรียบ WSD (${o.crit.main.grade}, หุ้ม ${c.slabCov} ซม.)` };
     nst++;
   });
-  if (!n && !ns && !nc && !nf && !np && !nst && !nrw) return toast(skip ? `ยังไม่มีชิ้นที่ผ่าน (ไม่ผ่าน ${skip} ชิ้น — แก้ขนาดก่อน)` : 'ยังไม่มีชิ้นที่ออกแบบได้ — กรอกแรง/น้ำหนักบรรทุกก่อน');
+  const keptMsg = kept.length ? ` · คงเหล็กตามแบบ ${kept.length} ชิ้น${keptBad.length ? ` (ตามแบบไม่ผ่านการตรวจ ${keptBad.length} ชิ้น: ${keptBad.join(', ')})` : ''}` : '';
+  if (!n && !ns && !nc && !nf && !np && !nst && !nrw) { autosave(); return toast((skip ? `ยังไม่มีชิ้นที่ผ่าน (ไม่ผ่าน ${skip} ชิ้น — แก้ขนาดก่อน)` : kept.length ? 'ไม่มีชิ้นที่ต้องเขียนผลออกแบบ' : 'ยังไม่มีชิ้นที่ออกแบบได้ — กรอกแรง/น้ำหนักบรรทุกก่อน') + keptMsg); }
   autosave();
-  dsgRequantify().then(msg => toast(`เขียนเหล็กเสริม คาน ${n} · พื้น ${ns} · เสา ${nc} · ฐานราก ${nf} · เพลท ${np} · บันได ${nst} · กำแพงกันดิน ${nrw} ลงโมเดลแล้ว${skip ? ` · ข้ามชิ้นที่ไม่ผ่าน ${skip} ชิ้น` : ''} · ${msg}`));
+  dsgRequantify().then(msg => toast(`เขียนเหล็กเสริม คาน ${n} · พื้น ${ns} · เสา ${nc} · ฐานราก ${nf} · เพลท ${np} · บันได ${nst} · กำแพงกันดิน ${nrw} ลงโมเดลแล้ว${keptMsg}${skip ? ` · ข้ามชิ้นที่ไม่ผ่าน ${skip} ชิ้น` : ''} · ${msg}`));
 }
 /** ถอดปริมาณเหล็กเสริมใหม่ในเว็บ (lib/rebartk.js วิธีเดียวกับ takeoff.py) แล้วอัปเดต 3D / ปร.1 / แผนงาน */
 async function dsgRequantify() {
@@ -372,28 +390,29 @@ function dsgOnLoad() {
   const A = (S.boq.dsg || {}).applied || {}; if (!S.model || !S.boq.dsg) return false;
   const m = S.model, ids = new Set((m.members || []).map(x => x.id)); m.design = m.design || {}; m.design.members = m.design.members || {};
   let n = 0;
+  const isDraw = (cat, id) => { const e = (m.design[cat] || {})[id]; return !!(e && e.status === 'from_drawing'); };   // 7a-2: ไม่ใส่ผลเก่าทับเหล็กตามแบบ
   for (const [id, e] of Object.entries(A)) {
-    if (!ids.has(id)) { delete A[id]; continue; }
+    if (!ids.has(id) || isDraw('members', id)) { delete A[id]; continue; }
     if (JSON.stringify((m.design.members[id] || {}).rebar) !== JSON.stringify(e.rebar)) { m.design.members[id] = e; n++; }
   }
   const AS = (S.boq.dsg || {}).appliedSlabs || {}, sids = new Set((m.slabs || []).map(x => x.id)); m.design.slabs = m.design.slabs || {};
   for (const [id, e] of Object.entries(AS)) {
-    if (!sids.has(id)) { delete AS[id]; continue; }
+    if (!sids.has(id) || isDraw('slabs', id)) { delete AS[id]; continue; }
     if (JSON.stringify((m.design.slabs[id] || {}).rebar) !== JSON.stringify(e.rebar)) { m.design.slabs[id] = e; n++; }
   }
   const AF = (S.boq.dsg || {}).appliedSup || {}, fids = new Set((m.supports || []).map(x => x.id)); m.design.supports = m.design.supports || {};
   for (const [id, e] of Object.entries(AF)) {
-    if (!fids.has(id)) { delete AF[id]; continue; }
+    if (!fids.has(id) || isDraw('supports', id)) { delete AF[id]; continue; }
     if (JSON.stringify((m.design.supports[id] || {}).rebar) !== JSON.stringify(e.rebar)) { m.design.supports[id] = e; n++; }
   }
   const ASt = (S.boq.dsg || {}).appliedStairs || {}, stIds = new Set((m.stairs || []).map(x => x.id)); m.design.stairs = m.design.stairs || {};
-  for (const [id, e] of Object.entries(ASt)) { if (!stIds.has(id)) { delete ASt[id]; continue; } if (JSON.stringify(m.design.stairs[id]) !== JSON.stringify(e)) { m.design.stairs[id] = e; n++; } }
+  for (const [id, e] of Object.entries(ASt)) { if (!stIds.has(id) || isDraw('stairs', id)) { delete ASt[id]; continue; } if (JSON.stringify(m.design.stairs[id]) !== JSON.stringify(e)) { m.design.stairs[id] = e; n++; } }
   const APi = (S.boq.dsg || {}).appliedPiles || {};
-  for (const [id, e] of Object.entries(APi)) { if (!fids.has(id)) { delete APi[id]; continue; } if (dsgPileSpec(m, id, e)) n++; }
+  for (const [id, e] of Object.entries(APi)) { if (!fids.has(id) || isDraw('supports', id)) { delete APi[id]; continue; } if (dsgPileSpec(m, id, e)) n++; }
   const ARw = (S.boq.dsg || {}).appliedRetains || {};
   if (Object.keys(ARw).length && JSON.stringify(m.retaining_walls || []) !== JSON.stringify(Object.values(ARw))) { m.retaining_walls = Object.values(ARw); n++; }
   const AP = (S.boq.dsg || {}).appliedPlates || {}; m.design.plates = m.design.plates || {};
-  for (const [id, e] of Object.entries(AP)) { if (JSON.stringify(m.design.plates[id]) !== JSON.stringify(e)) { m.design.plates[id] = e; n++; } }
+  for (const [id, e] of Object.entries(AP)) { if (isDraw('plates', id)) { delete AP[id]; continue; } if (JSON.stringify(m.design.plates[id]) !== JSON.stringify(e)) { m.design.plates[id] = e; n++; } }
   if (n) dsgRequantify().then(msg => toast(`ใส่ผลออกแบบ ${n} ชิ้นที่เคยเขียนไว้กลับเข้าโมเดล · ${msg}`));
   return n > 0;
 }
@@ -655,7 +674,7 @@ function slabCard(slabs) {
           ${cast && inp.type !== 'cant' && !inp.wm ? `<div class="dsg-cant">แบบ <select data-sf="style">${SLAB_STYLES.map(([v, t]) => opt(v, inp.style, t + (inp.ownStyle ? '' : v === inp.style ? ' *' : ''))).join('')}</select></div>` : ''}
           ${cast || gs ? `<div class="dsg-cant">เหล็ก <select data-sf="wm">${opt('', inp.wm || '', 'เหล็กเสริม')}${GroundSlab.WIRE.map(w => opt(w, inp.wm || '', 'ตะแกรงสำเร็จรูป Ø' + w)).join('')}</select></div>` : ''}</td>
         <td data-l="SDL กก./ตร.ม.">${cast ? cell('SDL', sl.sdl) : ''}</td><td data-l="LL กก./ตร.ม.">${cast ? cell('LL', sl.ll) : gs && inp.type !== 'gs:car' ? cell('LL', inp.LL) : ''}</td>
-        <td class="dsg-rb">${o.r ? esc(slabRbText(o, +c.slabFy)) + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') + (o.nob && o.nob.length && !(o.mesh && o.mesh.ok) ? `<span class="warnline">ไม่พบคานที่ขอบ ${esc(o.nob.join(', '))} — เหล็กบนงอลงเต็มความหนาพื้น</span>` : '') : `<span class="hint">${esc(o.skip || o.need || '')}</span>`}</td>
+        <td class="dsg-rb">${o.r ? esc(slabRbText(o, +c.slabFy)) + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') + (o.nob && o.nob.length && !(o.mesh && o.mesh.ok) ? `<span class="warnline">ไม่พบคานที่ขอบ ${esc(o.nob.join(', '))} — เหล็กบนงอลงเต็มความหนาพื้น</span>` : '') : `<span class="hint">${esc(o.skip || o.need || '')}</span>`}${dsgSrcLine('slab', sl, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีพื้นในโมเดล</p>'}
     <p class="hint">* = ประเภทที่ระบบเดา · เหล็กพื้นเขียนลงโมเดลเป็นเหล็กสองแนว (ช่วงสั้น/ยาว หรือ หลัก/กันร้าว) ใช้ถอดปริมาณ</p>
@@ -835,7 +854,7 @@ function colCard(cols) {
         <td class="r" data-l="b×h (ซม.)">${df2(x.Bx, 0)}×${df2(x.By, 0)}</td><td class="r" data-l="L (ม.)">${df2(x.L)}</td>
         <td data-l="กรณี"><select data-cf="case">${[1, 2, 3, 4, 5].map(k => opt(k, inp.case, RcWsd.COL_CASE_TH[k] + (k === inp.auto ? ' *' : ''))).join('')}</select></td>
         <td data-l="P กก.">${cell('P')}</td><td data-l="Mx กก.-ม.">${cell('Mx')}</td><td data-l="My กก.-ม.">${cell('My')}</td>
-        <td class="dsg-rb">${o.r ? `${o.d.nX + o.d.nY - 4}-${RcWsd.barName(o.d.dMain, +c.fy)} · ปลอก RB ${o.d.dTie} @${o.d.sTie}` + (o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}</td>
+        <td class="dsg-rb">${o.r ? `${o.d.nX + o.d.nY - 4}-${RcWsd.barName(o.d.dMain, +c.fy)} · ปลอก RB ${o.d.dTie} @${o.d.sTie}` + (o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('col', x, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีเสา คสล. ในโมเดล</p>'}
     <p class="hint">* = กรณีที่ระบบเดา (ดัดสองแกนเมื่อมีทั้ง Mx และ My) · กรณีเซได้ใช้สัดส่วนสติฟเนสคาน/เสาจากโมเดล</p>
@@ -1002,7 +1021,7 @@ function footCard(foots) {
       return `<tr class="row ${D.sel === 'ft:' + x.id ? 'sel' : ''}" data-ft="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">${esc(x.id)}</span>${inp && inp.src ? `<span class="src">${inp.src}</span>` : ''}${strapSel}</td>
         <td class="r" data-l="B×L×t (ม.)">${df2(x.Bx)}×${df2(x.By)}×${df2(x.t)}</td><td class="r" data-l="Df (ม.)">${df2(x.Df)}</td><td class="r" data-l="ตอม่อ (ม.)">${df2(x.bx)}×${df2(x.by)}</td>
         <td data-l="P กก.">${cell('P')}</td><td data-l="Mx กก.-ม.">${cell('Mx')}</td><td data-l="My กก.-ม.">${cell('My')}</td>
-        <td class="dsg-rb">${o.r ? (o.text ? esc(o.text) : `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}`) + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}</td>
+        <td class="dsg-rb">${o.r ? (o.text ? esc(o.text) : `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}`) + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('foot', x, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีฐานรากแผ่ในโมเดล</p>'}
   </div>`;
@@ -1086,13 +1105,13 @@ function dsgGrpOpt() { const D = dsg(); D.grp = Object.assign({ maxTypes: 3, byM
 /** ตรวจเสา x ด้วยเหล็ก cand {dMain, nX, nY, dTie} กับแรงของเสา x ทุกชุด → {ok, ratio} */
 function dsgColChk(x, o, cand) {
   const c = dsg().crit, base = { L: x.L, Bx: x.Bx, By: x.By, cov: +c.colCov, case: o.inp.case, rT: x.rT || 0, rB: x.rB || 0 };
-  let ok = true, ratio = 0;
+  let ok = true, ratio = 0, bad = null;
   for (const st of (o.inp.multi ? o.inp.sets : [o.inp.f])) {
     if (!(+st.P > 0)) continue;
     const r = RcWsd.columnCheck(Object.assign({}, base, { P: +st.P, Mx: +st.Mx || 0, My: +st.My || 0 }, cand), o.crit);
-    ok = ok && r.ok; ratio = Math.max(ratio, r.ratio || 0);
+    ok = ok && r.ok; ratio = Math.max(ratio, r.ratio || 0); if (!r.ok && !bad) bad = r;
   }
-  return { ok, ratio };
+  return { ok, ratio, r: bad };
 }
 /** ตรวจฐาน x ด้วยเหล็ก cand {dLong, sLong, dShort, sShort} ทุกชุด → {ok, ratio, r (ชุดแรก ใช้นับจำนวนเหล็ก)} */
 function dsgFootChk(x, o, cand) {
@@ -1100,13 +1119,13 @@ function dsgFootChk(x, o, cand) {
   for (const st of (o.inp.multi ? o.inp.sets : [o.inp.f])) {
     if (!(+st.P > 0)) continue;
     const r = RcWsd.footingCheck(Object.assign({}, base, cand, { P: +st.P, Mx: +st.Mx || 0, My: +st.My || 0 }), o.crit);
-    r0 = r0 || r; ok = ok && r.ok;
+    r0 = r0 || r; if (!r.ok && r0.ok) r0 = r; ok = ok && r.ok;
     ratio = Math.max(ratio, r.qmaxX / base.qa, r.qmaxY / base.qa, Math.max(r.AsL, r.AsminL) / r.AL, Math.max(r.AsS, r.AsminS) / r.AS);
   }
   return { ok, ratio, r: r0 };
 }
 /** ตรวจคานด้วยเหล็ก rb (รูปแบบ .bm.json) กับแรงของคานนั้น */
-function dsgBeamChk(bm, o, rb) { const r = RcWsd.beamCheckRebar(o.inp.f, o.g, o.crit, rb); return { ok: r.ok, ratio: r.ratio }; }
+function dsgBeamChk(bm, o, rb) { const r = RcWsd.beamCheckRebar(o.inp.f, o.g, o.crit, rb); return { ok: r.ok, ratio: r.ratio, r }; }
 /** น้ำหนักเหล็กคานต่อเมตรโดยประมาณ (ใช้เรียงชนิด): เหล็กยืนตามสัดส่วนความยาวแบบ takeoff + ปลอก */
 function dsgBeamKg(rb, b, h) {
   const A = x => x ? +x[0] * RcWsd.barArea(+x[1]) : 0, st = rb.stirrup || [6, 0.2];
@@ -1135,7 +1154,7 @@ function dsgPileChk(x, o, cand) {
   for (const st of (o.inp.multi ? o.inp.sets : [o.inp.f])) {
     if (!(+st.P > 0)) continue;
     const r = PileCap.pileCapCheck(Object.assign({}, o.p, cand, { P: +st.P, Mx: +st.Mx || 0, My: +st.My || 0 }), o.crit);
-    r0 = r0 || r; ok = ok && r.ok; ratio = Math.max(ratio, PileCap.util(r));
+    r0 = r0 || r; if (!r.ok && r0.ok) r0 = r; ok = ok && r.ok; ratio = Math.max(ratio, PileCap.util(r));
   }
   return { ok, ratio, r: r0 };
 }
@@ -1163,6 +1182,47 @@ function dsgDrawCand(kind, x) {
   }
   const bx = d.rebar.bars_x, by = d.rebar.bars_y; if (!bx || !by || +bx[0] < 2 || +by[0] < 2) return null;
   return { lays: [{ dLong: +bx[1], sLong: x.By / (+bx[0] - 1), dShort: +by[1], sShort: x.Bx / (+by[0] - 1) }], text: `${bx[0]}-${RcWsd.barName(+bx[1], fy)} × ${by[0]}-${RcWsd.barName(+by[1], fy)}` };
+}
+// ------------------------------------------------------------------ 7a-2 ก้อน 1: เหล็กที่ลง BOQ (Earth 29–30 พ.ย. 2569)
+// ลำดับ: เลือกเอง > ตามแบบ (design status from_drawing) > ระบบออกแบบ · เหล็กตามแบบที่ไม่ผ่านการตรวจ: คงตามแบบลง BOQ + เตือน (Earth 30 พ.ย. ข้อ ก)
+const DSG_CAT = { beam: 'members', col: 'members', foot: 'supports', pile: 'supports', slab: 'slabs', stair: 'stairs', plate: 'plates' };
+/** รายการเหล็กตามแบบของชิ้น (null = ไม่มี) */
+function dsgDrawEntry(kind, id) { const e = ((((S.model || {}).design || {})[DSG_CAT[kind]]) || {})[id]; return e && e.status === 'from_drawing' ? e : null; }
+/** ตรวจเหล็กตามแบบกับแรงของชิ้น → {text, chk: {ok, ratio} | null (ตรวจไม่ได้: ยังไม่มีแรง/ชนิดที่ยังไม่รองรับ)} */
+function dsgDrawChk(kind, x) {
+  const e = dsgDrawEntry(kind, x.id); if (!e) return null;
+  if (!['beam', 'col', 'foot', 'pile'].includes(kind)) return { text: e.src || '', chk: null };
+  let dc = null; try { dc = dsgDrawCand(kind, x); } catch (er) { dc = null; }
+  if (!dc) return { text: e.src || '', chk: null };
+  const o = kind === 'beam' ? (S.dsgOut || {})[x.id] : kind === 'col' ? (S.dsgCol || {})[x.id] : kind === 'foot' ? (S.dsgFoot || {})[x.id] : (S.dsgPile || {})[x.id];
+  const ready = kind === 'beam' ? !!(o && o.g && o.inp) : kind === 'foot' ? !!(o && o.r && o.p && !o.strap) : !!(o && o.r && o.inp);
+  if (!ready) return { text: dc.text, chk: null };
+  let best = null;
+  for (const l of dc.lays) {
+    let r; try { r = kind === 'beam' ? dsgBeamChk(x, o, l) : kind === 'col' ? dsgColChk(x, o, l) : kind === 'pile' ? dsgPileChk(x, o, l) : dsgFootChk(x, o, l); } catch (er) { continue; }
+    if (!best || (r.ok && !best.ok) || (r.ok === best.ok && (r.ratio || 0) < (best.ratio || 0))) best = { ok: !!r.ok, ratio: r.ratio || 0, why: r.ok ? [] : dsgFailWhy(r.r || r) };
+  }
+  return { text: dc.text, chk: best };
+}
+/** ข้อที่ไม่ผ่าน (label ของ check ที่ ok = false ทุกชั้น) */
+function dsgFailWhy(r, out = [], dep = 0) {
+  if (!r || typeof r !== 'object' || dep > 4) return out;
+  if (Array.isArray(r)) { r.forEach(v => dsgFailWhy(v, out, dep + 1)); return out; }
+  if (r.ok === false && r.label && !out.includes(r.label)) out.push(r.label);
+  for (const [k, v] of Object.entries(r)) if (k !== 'input' && v && typeof v === 'object') dsgFailWhy(v, out, dep + 1);
+  return out;
+}
+/** บรรทัด "ลง BOQ" ใต้ช่องเหล็กเสริมของแต่ละชิ้น */
+function dsgSrcLine(kind, x, o) {
+  const d = dsgDrawChk(kind, x);
+  if (d) {
+    const ck = d.chk ? (d.chk.ok ? ` <span class="pill ok">ผ่าน ${df2(d.chk.ratio, 2)}</span>` : ` <span class="pill err">ไม่ผ่าน ${df2(d.chk.ratio, 2)}</span>${d.chk.why && d.chk.why.length ? ` <span class="warnline">ตามแบบไม่ผ่าน: ${esc(d.chk.why.slice(0, 2).join(' · '))}${d.chk.why.length > 2 ? ` (+${d.chk.why.length - 2})` : ''} — ยังลง BOQ ตามแบบ</span>` : ''}`) : ' <span class="hint">(ยังตรวจไม่ได้)</span>';
+    return `<span class="dsg-src">ลง BOQ: <b>ตามแบบ</b> ${esc(d.text)}${ck}${hb('rbSrc')}</span>`;
+  }
+  const e = ((((S.model || {}).design || {})[DSG_CAT[kind]]) || {})[x.id];
+  if (e && e.status === 'computed') return `<span class="dsg-src">ลง BOQ: <b>ระบบออกแบบ</b> (เขียนลงโมเดลแล้ว)${e.group ? ' · ชนิด ' + esc(e.group) : ''}${hb('rbSrc')}</span>`;
+  if (o && o.ok) return `<span class="dsg-src">ลง BOQ: ระบบออกแบบ <span class="hint">เมื่อกดเขียนเหล็กลงโมเดล</span>${hb('rbSrc')}</span>`;
+  return o && (o.r || o.rebar || o.d) ? `<span class="dsg-src">ลง BOQ: <span class="hint">ยังไม่มี (ไม่ผ่าน)</span>${hb('rbSrc')}</span>` : '';
 }
 function dsgGroups(cols, foots, beams = [], piles = []) {
   const G = dsgGrpOpt(), m = S.model, supN = new Set((m.supports || []).map(s => s.node)), mem = Object.fromEntries((m.members || []).map(x => [x.id, x]));
@@ -1513,7 +1573,7 @@ function pileCard(piles) {
         <td data-l="ยาว (ม.)">${cell('len', x.piles && x.piles.length ? x.piles.length : '')}</td>
         <td data-l="รับ กก./ต้น">${cell('cap', x.piles && x.piles.capacity ? x.piles.capacity : '')}</td>
         <td data-l="P กก.">${inp.multi && !has('P') ? `<input class="price" data-qf="P" inputmode="decimal" value="" placeholder="${df2(inp.f.P, 0).replace(/,/g, '')}" title="ชุดวิกฤต — กรอกเพื่อใช้ค่าที่กรอกชุดเดียว">` : cell('P', sapv('P'))}</td><td data-l="Mx กก.-ม.">${inp.multi && !has('Mx') ? `<input class="price" data-qf="Mx" inputmode="decimal" value="" placeholder="${df2(inp.f.Mx, 0).replace(/,/g, '')}">` : cell('Mx', sapv('Mx'))}</td><td data-l="My กก.-ม.">${inp.multi && !has('My') ? `<input class="price" data-qf="My" inputmode="decimal" value="" placeholder="${df2(inp.f.My, 0).replace(/,/g, '')}">` : cell('My', sapv('My'))}</td>
-        <td class="dsg-rb">${o.r ? `<b>${o.r.n} ต้น</b> · ฐาน ${o.r.n === 3 ? 'สามเหลี่ยม' : df2(o.r.Bx) + '×' + df2(o.r.By)}×${df2(o.p.t)} ม.<br>${esc(pileRbText(o, +c.fy))}` + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error || o.sug ? `<span class="warnline">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}</td>
+        <td class="dsg-rb">${o.r ? `<b>${o.r.n} ต้น</b> · ฐาน ${o.r.n === 3 ? 'สามเหลี่ยม' : df2(o.r.Bx) + '×' + df2(o.r.By)}×${df2(o.p.t)} ม.<br>${esc(pileRbText(o, +c.fy))}` + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error || o.sug ? `<span class="warnline">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('pile', x, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`
         + (PileCap.pileOf(inp.pile).kind === 'bored' ? `<tr class="row pc-sub ${D.sel === 'pc:' + x.id ? 'sel' : ''}" data-pc="${esc(x.id)}"><td class="c-name hint">เหล็กเข็มเจาะ</td><td colspan="9" data-l="สเปกเข็ม"><div class="dsg-bored">
           <span class="g">เหล็กยืน ${pcell('bn', inp.bn)}-DB ${pcell('bd', inp.bd)}</span>
@@ -1629,7 +1689,7 @@ function plateCard(plates) {
         <td data-l="หน้าตัด"><select data-pf="type">${Object.entries(SteelConn.TYPES).map(([k, v]) => opt(k, u.type || x.type, v[1])).join('')}</select></td>
         <td data-l="กว้าง×ลึก (มม.)"><div class="dsg-cant">${cell('wide', x.wide)}×${cell('depth', x.depth)}</div></td>
         <td data-l="P กก.">${cell('P')}</td><td data-l="M กก.-ม.">${cell('M')}</td>
-        <td class="dsg-rb">${o.d ? `เพลท ${o.d.B}×${o.d.L}×${o.d.t} มม. · สลัก ${o.d.nb * 2}-Ø${o.d.dBolt} มม. ฝัง ${o.d.La} ซม.` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
+        <td class="dsg-rb">${o.d ? `เพลท ${o.d.B}×${o.d.L}×${o.d.t} มม. · สลัก ${o.d.nb * 2}-Ø${o.d.dBolt} มม. ฝัง ${o.d.La} ซม.` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${dsgSrcLine('plate', x, o)}</td>
         <td>${o.d ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีจุดที่เหล็กรูปพรรณวางบนหัวเสา คสล.</p>'}
   </div>`;
@@ -1720,7 +1780,7 @@ function stairCard(stairs) {
       return `<tr class="row ${D.sel === 'st:' + x.id ? 'sel' : ''}" data-st="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">${x.manual ? 'เพิ่มเอง' : esc(x.id)}</span>${x.manual ? ` <button class="btn small" data-stdel="${esc(x.id)}">ลบ</button>` : ''}</td>
         <td data-l="L (ม.)">${cell('L', +(+x.L).toFixed(3))}</td><td data-l="t (ม.)">${cell('t', x.t)}</td><td data-l="ลูกนอน (ม.)">${cell('b', +(+x.b).toFixed(3))}</td><td data-l="ลูกตั้ง (ม.)">${cell('h', +(+x.h).toFixed(3))}</td>
         <td data-l="SDL">${cell('SDL', 0)}</td><td data-l="LL กก./ตร.ม.">${cell('LL')}</td>
-        <td class="dsg-rb">${o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB} · เหล็กบนสองปลาย` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
+        <td class="dsg-rb">${o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB} · เหล็กบนสองปลาย` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${x.manual ? '' : dsgSrcLine('stair', x, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`
         + (x.manual ? '' : `<tr class="row pc-sub ${D.sel === 'st:' + x.id ? 'sel' : ''}" data-st="${esc(x.id)}"><td class="c-name hint">ชานพัก</td><td colspan="8" data-l="ชานพัก"><div class="dsg-bored">${x.hasLandings
           ? '<span class="hint">ใช้ชานพักจากโมเดล — คอนกรีต ไม้แบบ และเหล็ก (ต่อเนื่องจากช่วงที่ชานพักอยู่บน) เข้า ปร.1</span>'

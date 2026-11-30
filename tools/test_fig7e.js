@@ -4,11 +4,11 @@ const vm = require('vm'), fs = require('fs'), path = require('path'), R = path.j
 let pass = 0, fail = 0;
 const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('FAIL', name, msg === undefined ? '' : JSON.stringify(msg)); } };
 const model = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
-model.design = model.design || {}; model.design.supports = model.design.supports || {};
+model.design = model.design || {}; model.design.supports = {};   // 7a-2: ฐานที่มีเหล็กตามแบบไม่ถูกเขียนทับ → ทดสอบการเขียนผลออกแบบบนฐานที่ไม่มีเหล็กตามแบบ
 const NS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 model.supports.forEach((f, i) => { f.kind = 'pile_cap'; f.piles = { n: NS[i % NS.length], type: 'S-18', length: 12, capacity: 6000 }; });
 const dowelId = model.supports[1].id;   // ฐาน 2 ต้น มีเดือยตามแบบ
-model.design.supports[dowelId] = { status: 'from_drawing', rebar: { bars_x: [7, 12], bars_y: [7, 12], dowel: [4, 16, 1.1] } };
+model.design.supports[dowelId] = { status: 'computed', rebar: { bars_x: [7, 12], bars_y: [7, 12], dowel: [4, 16, 1.1] } };   // ผลเดิมที่มีเดือย (ไม่ใช่ตามแบบ)
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN, Promise };
 ctx.self = ctx; vm.createContext(ctx);
 for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/rebartk.js', 'boq/rcfig.js'])
