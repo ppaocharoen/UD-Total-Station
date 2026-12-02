@@ -96,6 +96,11 @@ check('เขียน: status manual + เหล็กที่เลือก 
 check('เขียน: ปลอก 2 วง → inner_ties 1 วง RB9 ยาวรอบวง 0.3–1.0 ม.', eC.rebar.inner_ties && eC.rebar.inner_ties.length === 1 && eC.rebar.inner_ties[0][0] === 9 && eC.rebar.inner_ties[0][1] > 0.3 && eC.rebar.inner_ties[0][1] < 1, eC.rebar);
 check('เขียน: ทุกชิ้นในชนิดเป็นเลือกเอง', pickIds.every(id => model.design.members[id].status === 'manual'));
 check('เขียน: ชิ้นอื่นยังตามแบบ', Object.keys(drawing.members).filter(id => !pickIds.includes(id)).every(id => JSON.stringify(model.design.members[id]) === JSON.stringify(drawing.members[id])));
+{ // โมเดลที่มีเหล็กเลือกเอง (status manual + drawing + inner_ties) ต้องผ่าน schema/validate.py
+  const f = require('path').join(require('os').tmpdir(), 'dsgwrite_manual.bm.json'); require('fs').writeFileSync(f, JSON.stringify(model));
+  let out = ''; try { out = require('child_process').execFileSync('python3', [require('path').join(__dirname, 'validate.py'), f], { encoding: 'utf8' }); } catch (e) { out = (e.stdout || '') + (e.stderr || ''); }
+  check('validate.py: โมเดลเหล็กเลือกเองผ่าน schema', !/schema design\//.test(out), out.split('\n').filter(l => /schema/.test(l)).slice(0, 3).join(' | '));
+}
 check('toast แจ้งเหล็กเลือกเอง', /เหล็กเลือกเอง \d+ ชิ้น/.test(ctx.__toast.join(' ')), ctx.__toast);
 const T2 = JSON.stringify(ctx.RebarTk.compute(model));
 check('BOQ ใช้เหล็กเลือกเอง (เหล็กยืน 8 เส้น)', /เหล็กยืน 8 เส้น/.test(T2));

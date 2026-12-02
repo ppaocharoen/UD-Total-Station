@@ -408,12 +408,14 @@
       "description": "[ขนาด มม., ระยะ ม., จำนวนชั้น]"
     },
     "status": {
+      "description": "manual = เหล็กเลือกเองในแท็บออกแบบ (7a-2 · ลำดับ เลือกเอง > ตามแบบ > ระบบ · drawing = เหล็กตามแบบเดิมที่สำรองไว้)",
       "enum": [
         "from_drawing",
         "from_survey",
         "user",
         "assumed",
         "computed",
+        "manual",
         "missing"
       ]
     },
