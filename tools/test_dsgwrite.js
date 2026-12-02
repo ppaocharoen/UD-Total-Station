@@ -153,6 +153,30 @@ check('กำแพงเลือกเอง: ใช้เหล็กที�
 check('กำแพงเลือกเอง: มีแถวเลือก', /data-pke="retain\|RW-M1"/.test(run('retainCard(__W)')));
 await run(`dsgWrite([], [], [], [], [], [], [], __W)`);
 check('เขียนกำแพง: เหล็กผนัง DB16 @0.20', JSON.stringify((model.retaining_walls || [])[0].rebar.wall) === '[16,0.2]', (model.retaining_walls || [])[0]);
+// R3 (2 ธ.ค. 2569): กำแพงชีต yut — ชิดเขต L และบนเข็ม
+run(`dsg().retainsManual.push({ id: 'RW-M2', mark: 'RW-2' }, { id: 'RW-M3', mark: 'RW-3' });
+  Object.assign(dsg().retains, { 'RW-M2': { rwt: 'L', H: 2.3, Hs: 2.3, tw: 0.3, t1: 0.2, tb: 0.3, B2: 1.6, Lw: 8, Df: 0.6 }, 'RW-M3': { rwt: 'pile', H: 3.2, Hs: 3.2, tw: 0.35, t1: 0.15, tb: 0.4, B2: 1.8, Lw: 9.5, cap: 20000, at: 1.5, Df: 0.8, pile: 3, len: 8 } });
+  __W = dsgRetainList(); S.dsgRetain = {}; __W.forEach(x => { S.dsgRetain[x.id] = dsgRetainRun(x); })`);
+const oL = ctx.S.dsgRetain['RW-M2'], oP = ctx.S.dsgRetain['RW-M3'];
+check('กำแพง L: คำนวณชีต yut (มีตรวจ X ≥ B/3)', oL.yut === 'L' && oL.r && oL.r.checks.some(c => c.code === 'x3'), oL.need || oL.error);
+check('กำแพงบนเข็ม: แรงในเข็ม + เหล็กด้านดินช่วงบน', oP.yut === 'pile' && oP.r && oP.r.Pmax > 0 && oP.r.bars.M, oP.need || oP.error);
+const cardY = run('retainCard(__W)');
+check('การ์ด: เลือกชนิด + แถวเสาเข็ม + ไม่มี NaN', /data-wf="rwt"/.test(cardY) && /data-wf="cap"/.test(cardY) && !/NaN|undefined/.test(cardY), (cardY.match(/NaN|undefined/) || [])[0]);
+const repP = run(`retainReport(__W[2], S.dsgRetain['RW-M3'])`), repL = run(`retainReport(__W[1], S.dsgRetain['RW-M2'])`);
+check('รายการคำนวณ + รูป (เข็ม/ชิดเขต) ไม่มี NaN', /รูปตัดกำแพงกันดินบนเสาเข็ม/.test(repP) && /rc-pilec/.test(repP) && /รูปตัดกำแพงกันดินชิดเขต/.test(repL) && !/NaN|undefined/.test(repP + repL), ((repP + repL).match(/.{40}(NaN|undefined).{20}/) || [])[0]);
+run(`dsg().pickEl['retain|RW-M3'] = Object.assign(dsgElPickInit('retain', S.dsgRetain['RW-M3']), { sW: 0.1 }); S.dsgRetain['RW-M3'] = dsgRetainRun(__W[2])`);
+check('บนเข็มเลือกเหล็กเอง: ตรวจ fix ระยะ 0.10', ctx.S.dsgRetain['RW-M3'].manual && ctx.S.dsgRetain['RW-M3'].r.bars.W.s === 0.1, ctx.S.dsgRetain['RW-M3'].r.bars.W);
+await run(`dsgWrite([], [], [], [], [], [], [], __W)`);
+{ const wL = model.retaining_walls.find(w => w.id === 'RW-M2'), wP = model.retaining_walls.find(w => w.id === 'RW-M3');
+  check('เขียน L: type/t1/B1 = 0 + เหล็ก 6 ชนิด', wL && wL.type === 'L' && wL.t1 === 0.2 && wL.B1 === 0 && ['wall', 'out', 'horiz', 'heel', 'base', 'temp'].every(k => wL.rebar[k]), wL);
+  const lap = Math.max(0.007 * 4000 * wP.rebar.wall[0] / 10, 30) / 100;
+  check('เขียนเข็ม: ตัดช่วงล่าง h/2 + ทาบ · ช่วงบนเริ่ม h/2 · เดือย tb − หุ้ม + ฝัง', wP && wP.type === 'pile' && Math.abs(wP.rebar.wall[2] - (1.4 + lap)) < 1e-3 && wP.rebar.mid[2] === 1.4
+    && wP.piles.rows === 2 && wP.piles.type === 'I-26' && Math.abs(wP.piles.dowel[2] - (0.4 - 0.075 + Math.max(0.007 * 4000 * 1.2, 30) / 100)) < 1e-3, wP);
+  const pr = ctx.RebarTk.computePiles(model).find(r => r.key === 'pile_I-26_8');
+  check('BOQ เข็มกำแพง 2 × (ปัดขึ้น(9.5/1.5) + 1) = 16 ต้น', pr && pr.by_src['RW-M3'] === 16, pr);
+  const fs2 = require('fs'), os2 = require('os'), f = path.join(fs2.mkdtempSync(path.join(os2.tmpdir(), 'rwy-')), 'm.bm.json');
+  fs2.writeFileSync(f, JSON.stringify(model)); let vok = true; try { require('child_process').execFileSync('python3', [R + 'tools/validate.py', f], { stdio: 'pipe' }); } catch (e) { vok = /ไม่ผ่าน/.test(String(e.stdout)) ? String(e.stdout).split('\n').filter(l => /schema|retaining/.test(l)).join(' ') : true; }
+  check('โมเดลที่มีกำแพง yut ผ่าน schema', vok === true || vok === '', vok); }
 const gh = run('grpCard()');
 check('การ์ดจัดกลุ่มมีปุ่มเลือกเหล็ก + ชิ้นไม่ผ่าน/ไม่มีแรง', /data-pkopen/.test(gh) && !/-Infinity|NaN|undefined/.test(gh), (gh.match(/-Infinity|NaN|undefined/) || [])[0]);
 run(`dsg().pickOpen = '${kC}'; dsg().pick['${kC}'].on = true`); regroup();

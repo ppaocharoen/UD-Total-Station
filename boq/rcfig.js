@@ -761,6 +761,82 @@
     b += txt(W / 2, 16, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, 'rf-dl') + unitTag(W);
     return svg(W, yl + 8, b, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, ' rc-wide');
   }
+  /**
+   * กำแพงชีต yut (Earth 2 ธ.ค. 2569): ชิดเขต รูป L / บนเสาเข็ม 2 แถว · u = 0 ที่แนวเขต (ผิวนอกผนัง = ขอบฐาน) ไปทางดิน · z จากท้องฐาน
+   * c {yut, H, Hs, tw (ล่าง), t1 (บน), tb, B, hw (จากท้องฐาน), zf, cov ซม., rb {wall:[Ø,@(,ปลาย)], mid, out, horiz, heel, base, temp}, fy, mark, q, dr, sand, lean,
+   *    pile {w, name, len, edge, s2, at, dowel:[n,Ø,L]}}
+   */
+  function retainYutSec(c) {
+    const H = +c.H, Hs = +c.Hs, tw = +c.tw, t1 = Math.min(+c.t1 || tw, tw), tb = +c.tb, B = +c.B, zf = +c.zf || tb, dr = c.dr || {}, rb = c.rb || {}, pl = c.pile;
+    if (!(H > tb && tw > 0 && B > tw)) return '';
+    const sand = +c.sand || 0, lean = +c.lean || 0, ex = 0.5, u0 = -0.9, u1 = B + ex, pd = pl ? Math.min(1.6, Math.max(1.0, +pl.len || 1.2)) : 0, zLo = -sand - lean - pd, zHi = Math.max(H, Hs) + 0.25;
+    const W = 500, mL = 60, mR = 190, run = W - mL - mR, sc = Math.min(run / (u1 - u0), 330 / (zHi - zLo)), x0 = mL + (run - (u1 - u0) * sc) / 2, top = 46;
+    const X = u => x0 + (u - u0) * sc, Y = z => top + (zHi - z) * sc, cv = (+c.cov || 7.5) / 100, cw = 0.025;   // ผนังหุ้ม 2.5 ซม. (ผิวดิน 7.5 ที่ฐาน)
+    const uS = z => t1 + (tw - t1) * (H - z) / (H - tb);   // ผิวผนังด้านดินที่ระดับ z
+    const poly = (pts, cls) => `<polygon class="${cls}" points="${pts.map(([u, z]) => n1(X(u)) + ',' + n1(Y(z))).join(' ')}"/>`;
+    const pl_ = (pts, cls) => `<polyline class="${cls}" fill="none" points="${pts.map(([u, z]) => n1(X(u)) + ',' + n1(Y(z))).join(' ')}"/>`;
+    let b = '';
+    // ดินหลัง + หินกรอง · ชั้นรอง · ฐาน · ผนังสอบ
+    b += poly([[uS(tb), tb], [u1, tb], [u1, Hs], [uS(Math.min(Hs, H)), Math.min(Hs, H)]], 'rc-soil');
+    b += poly([[B, 0], [u1, 0], [u1, tb], [B, tb]], 'rc-soil');
+    if (+dr.gt > 0 && +dr.gh > 0) b += poly([[uS(tb), tb], [uS(tb) + +dr.gt, tb], [uS(tb + +dr.gh) + +dr.gt, tb + +dr.gh], [uS(tb + +dr.gh), tb + +dr.gh]], 'rc-gravel');
+    if (lean > 0) b += poly([[0, -lean], [B, -lean], [B, 0], [0, 0]], 'rc-lean');
+    if (sand > 0) b += poly([[0, -lean - sand], [B, -lean - sand], [B, -lean], [0, -lean]], 'rc-sand');
+    b += poly([[0, 0], [B, 0], [B, tb], [tw, tb], [t1, H], [0, H]], 'rc-con');
+    // เสาเข็ม 2 แถว (ตัดสั้น)
+    if (pl) {
+      const zt = -sand - lean, zb = zLo + 0.1;
+      [+pl.edge, +pl.edge + +pl.s2].forEach(u => {
+        b += `<rect class="rc-pilec" x="${n1(X(u - pl.w / 2))}" y="${n1(Y(zt))}" width="${n1(pl.w * sc)}" height="${n1((zt - zb) * sc)}"/>`;
+        b += `<polyline class="rc-brk" points="${n1(X(u - pl.w / 2 - 0.05))},${n1(Y(zb))} ${n1(X(u - 0.04))},${n1(Y(zb) - 5)} ${n1(X(u + 0.04))},${n1(Y(zb) + 5)} ${n1(X(u + pl.w / 2 + 0.05))},${n1(Y(zb))}"/>`;
+        if (pl.dowel) { const Ld = +pl.dowel[2], up = tb - cv, dn = Math.max(0.1, Ld - up); b += line(X(u - pl.w / 4), Y(up), X(u - pl.w / 4), Y(-dn), 'rc-lbar rc-dow') + line(X(u + pl.w / 4), Y(up), X(u + pl.w / 4), Y(-dn), 'rc-lbar rc-dow'); }
+      });
+    }
+    // แนวเขต · ดินหน้า · ดินหลัง · น้ำ · น้ำหนักบนดิน
+    b += line(X(0), Y(zHi) + 2, X(0), Y(zLo) + 4, 'rc-plim') + txt(X(0) - 4, Y((H + zf) / 2), 'แนวเขต', 'rf-t2', 'end');
+    b += line(X(u0), Y(zf), X(0), Y(zf), 'rc-gl') + line(X(uS(Hs)), Y(Hs), X(u1), Y(Hs), 'rc-gl');
+    for (let u = X(u0) + 4; u < X(0) - 2; u += 9) b += line(u, Y(zf), u - 5, Y(zf) + 5, 'rc-gl2');
+    b += txt(X(u0) + 2, Y(zf) - 4, 'ดินข้างเคียง', 'rf-t2', 'start') + txt(X(u1), Y(Hs) - 4, 'ดินหลัง', 'rf-t2', 'end');
+    if (+c.hw > 0) { const zw = +c.hw; b += line(X(uS(zw)), Y(zw), X(u1), Y(zw), 'rc-water') + txt(X(B) - 4, Y(zw) - 3, 'ระดับน้ำ', 'rf-t2', 'end'); }
+    if (+c.q > 0) for (let u = uS(Hs) + 0.1; u < u1 - 0.05; u += 0.25) b += line(X(u), Y(Hs) - 14, X(u), Y(Hs) - 2, 'rc-load');
+    // เหล็ก: ด้านนอก (ชิดแนวเขต) · ด้านดิน (ตามผิวเอียง) ลงงอที่ตะแกรงล่าง · ฐานบน/ล่าง · จุด = เหล็กนอน/กันร้าว
+    const d_ = k => ((rb[k] || [])[0] || 12) / 1000, zBb = cv + d_('base') / 2, zHt = tb - cv - d_('heel') / 2;
+    if (rb.base) b += pl_([[cv, tb - cv], [cv, zBb], [B - cv, zBb], [B - cv, tb - cv]], 'rc-lbar');
+    if (rb.heel) b += pl_([[cv, zHt], [B - cv, zHt]], 'rc-lbar rc-mat2');
+    const inS = z => uS(z) - cw - d_('wall') / 2;
+    if (rb.out) b += pl_([[cw + d_('out') / 2, H - cw], [cw + d_('out') / 2, zBb + d_('base')], [Math.min(B - cv, 0.35), zBb + d_('base')]], 'rc-lbar rc-mat2');
+    const zCut = rb.wall && rb.wall.length > 2 ? tb + +rb.wall[2] : H - cw;
+    if (rb.wall) b += pl_([[inS(Math.min(zCut, H - cw)), Math.min(zCut, H - cw)], [inS(tb), tb], [inS(tb), zBb + d_('base')], [Math.min(B - cv, inS(tb) + 0.4), zBb + d_('base')]], 'rc-lbar');
+    if (rb.mid) { const z0 = tb + +rb.mid[2]; b += pl_([[inS(z0) - 0.03, z0], [inS(H - cw) - 0.03, H - cw]], 'rc-lbar rc-mat2'); }
+    const dot = (u, z, d) => `<circle class="rc-bar" cx="${n1(X(u))}" cy="${n1(Y(z))}" r="${n1(Math.max(1.5, d / 2 * sc))}"/>`;
+    if (rb.horiz) { const s = +rb.horiz[1] || 0.25, d = d_('horiz'); for (let z = tb + 0.1; z < H - cw - 0.02; z += s) b += dot(inS(z) - d_('wall') / 2 - d / 2, z, d); }
+    if (rb.temp) { const s = +rb.temp[1] || 0.25, d = d_('temp'); for (let u = cv + 0.05; u < B - cv - 0.02; u += 2 * s) { b += dot(u, zBb + d_('base') / 2 + d / 2, d); if (rb.heel) b += dot(u + s, zHt - d_('heel') / 2 - d / 2, d); } }
+    // รูระบายน้ำ (ทะลุผนังออกฝั่งแนวเขต)
+    if (+dr.n1 > 0) b += `<polyline class="rc-weep" points="${n1(X(0) - 4)},${n1(Y(+dr.z1 - 0.02))} ${n1(X(uS(+dr.z1)) + 2)},${n1(Y(+dr.z1 + 0.01))}"/>`;
+    // ระยะ
+    b += dim(X(u0) - 4, Y(0), X(u0) - 4, Y(H), `H ${f2(H)}`) + dim(X(u1) + 18, Y(0), X(u1) + 18, Y(Hs), `Hs ${f2(Hs)}`);
+    b += dim(X(0), Y(H) - 8, X(t1), Y(H) - 8, `t1 ${f2(t1)}`) + dim(X(0), Y(tb) - 8, X(tw), Y(tb) - 8, '') + txt(X(tw) + 3, Y(tb) - 10, `tw ${f2(tw)}`, 'rf-dl', 'start');
+    b += dim(X(0), Y(zLo) + 16, X(B), Y(zLo) + 16, `B ${f2(B)}`, true) + dim(X(B) + 8, Y(0), X(B) + 8, Y(tb), `${f2(tb)}`);
+    if (rb.wall && rb.wall.length > 2) b += dim(X(B) + 30, Y(tb), X(B) + 30, Y(zCut), `ตัด ${f2(rb.wall[2])}`);
+    if (pl) b += dim(X(+pl.edge), Y(zLo) + 2, X(+pl.edge + +pl.s2), Y(zLo) + 2, `${f2(pl.s2)}`, true);
+    // ป้าย
+    const xr = X(u1) + 34, lx = xr + 8, labs = [];
+    if (+dr.n1 > 0) labs.push([Y(+dr.z1), X(uS(+dr.z1)), `รู ${dr.mat || 'PVC'} ⌀${dr.dia || '2"'} @${f2(dr.s)}`]);
+    if (+dr.gt > 0 && +dr.gh > 0) labs.push([Y(tb + dr.gh / 2), X(uS(tb + dr.gh / 2) + dr.gt / 2), `${dr.gname || 'หินย่อย'} หนา ${f2(dr.gt)}`]);
+    if (pl) labs.push([Y(zLo + 0.4), X(+pl.edge + +pl.s2 + pl.w / 2), `${pl.name} ยาว ${f2(pl.len)} @${f2(pl.at)} ตามยาว`]);
+    if (pl && pl.dowel) labs.push([Y(-0.25), X(+pl.edge + +pl.s2 + pl.w / 4), `เดือย ${pl.dowel[0]}-${bn(pl.dowel[1], c.fy)} ยาว ${f2(pl.dowel[2])}`]);
+    labs.sort((p, q) => p[0] - q[0]);
+    let yPrev = -1e9;
+    labs.forEach(([y, xa, s]) => { const yt = Math.max(y, yPrev + 13); yPrev = yt; b += `<polyline class="rc-lead" fill="none" points="${n1(xa)},${n1(y)} ${n1(xr)},${n1(yt)} ${n1(lx - 2)},${n1(yt)}"/>` + txt(lx, yt + 3, s, 'rf-t2', 'start'); });
+    const nm = { wall: 'ด้านดิน', mid: 'ด้านดินช่วงบน', out: 'ด้านนอก', horiz: 'นอนผนัง', heel: 'บนฐาน', base: 'ล่างฐาน', temp: 'กันร้าวฐาน' };
+    const parts = Object.keys(nm).filter(k => rb[k]).map(k => `${nm[k]} ${bn(rb[k][0], c.fy)} @${f3(rb[k][1])}`);
+    let yl = Y(zLo) + 46;
+    for (let i = 0; i < parts.length; i += 3) { b += txt(W / 2, yl, parts.slice(i, i + 3).join(' · '), 'rc-lab'); yl += 16; }
+    b += txt(W / 2, yl, c.yut === 'pile' ? 'เหล็กด้านดินช่วงล่างตัดที่ h/2 + ระยะทาบ ต่อด้วยช่วงบน · เดือยฝังจากตะแกรงบนฐานลงในหัวเข็ม' : 'ผนังชิดแนวเขต ไม่มีปลายเท้า · เหล็กยืนลงถึงตะแกรงฐานแล้วงอ', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, yl, 'จุด = เหล็กนอนผนัง / กันร้าวฐานตามยาว (ชุดเดียวตามชีต วางสลับบน-ล่าง)', 'rc-lab2'); yl += 16;
+    b += txt(W / 2, 16, `รูปตัดกำแพงกันดิน${c.yut === 'pile' ? 'บนเสาเข็ม' : 'ชิดเขต'} ${c.mark || ''}`, 'rf-dl') + unitTag(W);
+    return svg(W, yl + 8, b, `รูปตัดกำแพงกันดิน ${c.mark || ''}`, ' rc-wide');
+  }
   /** รูปด้านหน้ากำแพง (ฝั่งไม่มีดิน): ตำแหน่งรูระบายน้ำตลอดความยาว */
   function retainElev(c) {
     const H = +c.H, L = +c.Lw, tb = +c.tb, zf = +c.zf || tb, dr = c.dr || {};
@@ -1010,5 +1086,5 @@
     return svg(W, yl + 10, g, `รูปตัดขวางบันได ${c.mark || ''}`, ' rc-ft');
   }
 
-  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcPoly, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, retainSec, retainElev, slabEdges, slabPlan, slabSec, stairSec, stairCross };
+  root.RcFig = { column, beamSec, beamElev, colPM, footPlan, footSec, pilePlan, pileSec, pcPoly, pcRingLen, PILE_EMBED, groundPlan, groundSec, GS_TOP, strapPlan, strapElev, retainSec, retainElev, retainYutSec, slabEdges, slabPlan, slabSec, stairSec, stairCross };
 })(typeof self !== 'undefined' ? self : this);

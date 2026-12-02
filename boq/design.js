@@ -237,7 +237,7 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
     const id = tr.dataset[key];
     tr.querySelectorAll(`[data-${fk}]`).forEach(el => el.onchange = () => {
       const u = D[store] = D[store] || {}, uu = u[id] = u[id] || {}, k = el.dataset[fk], v = el.value.trim().replace(/,/g, '');
-      if (k === 'strap' || k === 'mark' || k === 'dir' || k === 'soil') { if (v) uu[k] = el.value.trim(); else delete uu[k]; } else if (k === 'px' || k === 'py') { if (v === '' || !isFinite(+v)) delete uu[k]; else uu[k] = +v; } else if (v !== '' && (k === 'n' || k === 'pile')) uu[k] = +v; else if (k === 'case' || k === 'resize' || k === 'type') uu[k] = el.type === 'checkbox' ? el.checked : +v; else if (v === '') delete uu[k]; else uu[k] = Math.abs(+v) || 0;
+      if (k === 'strap' || k === 'mark' || k === 'dir' || k === 'soil' || k === 'rwt') { if (v) uu[k] = el.value.trim(); else delete uu[k]; } else if (k === 'px' || k === 'py') { if (v === '' || !isFinite(+v)) delete uu[k]; else uu[k] = +v; } else if (v !== '' && (k === 'n' || k === 'pile')) uu[k] = +v; else if (k === 'case' || k === 'resize' || k === 'type') uu[k] = el.type === 'checkbox' ? el.checked : +v; else if (v === '') delete uu[k]; else uu[k] = Math.abs(+v) || 0;
       D.sel = pre + id; re();
     });
     tr.addEventListener('click', e => { if (['INPUT', 'SELECT', 'OPTION', 'LABEL'].includes(e.target.tagName)) return; D.sel = pre + id; renderDesign(); });
@@ -413,7 +413,10 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   (retains || []).forEach(x => {
     const o = S.dsgRetain[x.id]; if (!o || !o.r) return; if (!o.ok && !o.manual) { skip++; return; }   // เลือกเองไม่ผ่านยังเขียน (ผู้ออกแบบตัดสินใจ)
     if (o.manual) { nPick++; if (!o.ok) pickBad.push(x.id); }
-    const q = o.p; D.appliedRetains[x.id] = { id: x.id, mark: x.mark, length: q.Lw, H: q.H, tb: q.tb, tw: q.tw, B1: q.B1, B2: q.B2, material: x.material,
+    const q = o.yut ? o.q : o.p; D.appliedRetains[x.id] = o.yut
+      ? Object.assign({ id: x.id, mark: x.mark, type: o.yut, length: q.Lw, H: q.H, tb: q.tb, tw: q.tw, t1: o.p.t1, B1: 0, B2: q.B2, material: x.material, rebar: dsgYutRebar(o),
+          src: `UD Total Station v${UD_VERSION.v} กำแพงกันดิน${o.yut === 'L' ? 'ชิดเขต' : 'บนเสาเข็ม'} (ชีต yut)` }, o.yut === 'pile' ? { piles: dsgYutPiles(o) } : {})
+      : { id: x.id, mark: x.mark, length: q.Lw, H: q.H, tb: q.tb, tw: q.tw, B1: q.B1, B2: q.B2, material: x.material,
       rebar: Object.assign({ wall: [q.dW, o.r.sW], base: [q.dB, o.r.sB], temp: [q.dT, o.r.sT] }, o.r.sH ? { heel: [q.dH || q.dB, o.r.sH] } : {}), src: `UD Total Station v${UD_VERSION.v} กำแพงกันดิน (Neo Retain)` };
     const u = (D.retains || {})[x.id] || {}, e = D.appliedRetains[x.id], gl = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z;
     if (u.px !== undefined && u.py !== undefined) Object.assign(e, { start: [u.px, u.py], dir: u.dir || '+X', soil: u.soil || 'left' });
@@ -1449,7 +1452,8 @@ function dsgElPickRow(kind, x, o, cols) {
   const dias = kind === 'retain' ? [12, 16, 20, 25] : SLAB_DIAS(fy), sel = k => `<select data-pkf="${k}">${dias.map(d => opt(d, rb[k], RcWsd.barName(d, fy))).join('')}</select>`, sp = k => `<input class="price" data-pkf="${k}" inputmode="decimal" value="${esc(rb[k] ?? '')}" placeholder="ม." style="width:4.5em">`;
   let h = `<tr class="rc-pick" data-pke="${esc(key)}"><td colspan="${cols}"><div class="rc-pickw"><label class="ck"><input type="checkbox" data-pkf="on" ${on ? 'checked' : ''}> เลือกเหล็กเอง</label>${hb('rbPick')}`;
   if (on) {
-    if (kind === 'retain') h += ` <span class="rc-pickf">ผนัง ${sel('dW')} @ ${sp('sW')} · ฐานล่าง ${sel('dB')} @ ${sp('sB')} · บนส้น ${sel('dH')} @ ${sp('sH')} · กันร้าว ${sel('dT')} @ ${sp('sT')}</span>`;
+    if (kind === 'retain' && o && o.yut) h += ` <span class="rc-pickf">${Object.keys((o.auto && o.auto.r || o.r || { bars: {} }).bars).map(k => `${YUT_NM[k]} ${sel('d' + k)} @ ${sp('s' + k)}`).join(' · ')}</span>`;
+    else if (kind === 'retain') h += ` <span class="rc-pickf">ผนัง ${sel('dW')} @ ${sp('sW')} · ฐานล่าง ${sel('dB')} @ ${sp('sB')} · บนส้น ${sel('dH')} @ ${sp('sH')} · กันร้าว ${sel('dT')} @ ${sp('sT')}</span>`;
     else {
       const k2 = kind === 'stair' ? 'stair' : (o && o.kind) || 'two', [nA, nB] = k2 === 'two' ? ['ช่วงสั้น', 'ช่วงยาว'] : k2 === 'cant' ? ['เหล็กหลัก (บน)', 'กันร้าว'] : ['เหล็กหลัก', 'กันร้าว'];
       h += ` <span class="rc-pickf">${nA} ${sel('dA')} @ ${sp('sA')} · ${nB} ${sel('dB')} @ ${sp('sB')}</span>`;
@@ -1460,6 +1464,7 @@ function dsgElPickRow(kind, x, o, cols) {
   return h + '</div></td></tr>';
 }
 function dsgElPickInit(kind, o) {
+  if (kind === 'retain' && o && o.yut) { const bars = (o.auto && o.auto.r || o.r || { bars: {} }).bars, r = { on: true }; Object.entries(bars).forEach(([k, b]) => { r['d' + k] = b.d; r['s' + k] = b.s; }); return r; }
   if (kind === 'retain') { const a = (o && (o.auto || o)) || {}, q = a.p || {}, r = a.r || {}; return { on: true, dW: q.dW || 12, sW: r.sW || 0.2, dB: q.dB || 12, sB: r.sB || 0.2, dT: q.dT || 12, sT: r.sT || 0.25, dH: q.dH || q.dB || 12, sH: r.sH || 0.2 }; }
   const a = (o && o.auto && o.auto.dm ? o.auto : o && o.d) || {}; return { on: true, dA: a.dm || 9, sA: a.sA || 0.2, dB: a.dt || 9, sB: a.sB || 0.25 };
 }
@@ -1682,8 +1687,54 @@ function dsgRetainList() {
 function dsgRetainInput(x) {
   const u = (dsg().retains || {})[x.id] || {}, c = dsg().crit, v = (k, d) => u[k] !== undefined && u[k] !== '' ? +u[k] : d;
   return { Lw: v('Lw', 10), H: v('H', 3), Hs: v('Hs', 3), tw: v('tw', 0.25), tb: v('tb', 0.4), B1: v('B1', 0.8), B2: v('B2', 1.8), gam: v('gam', +c.gamma || 1800), q: v('q', 0), hw: v('hw', 0), phi: v('phi', 30), beta: v('beta', 0), mu: v('mu', 0.4), Df: v('Df', null),
-    ws: v('ws', 2), wr: v('wr', 0), wz: v('wz', 0.15), gt: v('gt', 0.3), gg: v('gg', 0.3) };
+    ws: v('ws', 2), wr: v('wr', 0), wz: v('wz', 0.15), gt: v('gt', 0.3), gg: v('gg', 0.3),
+    rwt: ['L', 'pile'].includes(u.rwt) ? u.rwt : 'cant', t1: v('t1', null), pile: v('pile', 3), len: v('len', 6), cap: v('cap', 0), rows: v('rows', 2), at: v('at', 1), edge: v('edge', 0.3), s2: v('s2', null),
+    fence: v('fence', 0), dn: v('dn', 4), dd: v('dd', 12) };
 }
+/** กำแพงชีต yut (Earth 2 ธ.ค. 2569): ชิดเขตรูป L ไม่มีปลายเท้า / บนเสาเข็ม 2 แถว — ผนังสอบ t1 → tw ด้านดิน
+ *  h = ดินหลังเหนือหลังฐาน (Hs − tb) · น้ำ/ดินหน้า แปลงจากท้องฐานเป็นเหนือหลังฐาน · B2 = ฐานทั้งหมด (B1 = 0) */
+const YUT_K = ['W', 'M', 'O', 'Z', 'H', 'B', 'T'], YUT_RB = { W: 'wall', M: 'mid', O: 'out', Z: 'horiz', H: 'heel', B: 'base', T: 'temp' };
+const YUT_NM = { W: 'ด้านดิน', M: 'ด้านดินช่วงบน', O: 'ด้านนอก', Z: 'นอนผนัง', H: 'บนฐาน', B: 'ล่างฐาน', T: 'กันร้าวฐาน' };
+/** ระยะทาบ/ฝัง (ม.) = max(0.007·fy·Ø, 30 ซม.) · fy > 4,200 ใช้ (0.0133fy − 24)Ø — สูตรเดียวกับเหล็กเดือยตอม่อ */
+const dsgLap = (d, fy) => { const db = +d / 10; return Math.max(fy <= 4200 ? 0.007 * fy * db : (0.0133 * fy - 24) * db, 30) / 100; };
+function dsgYutParams(inp, c) {
+  const tw = +inp.tw, t1 = Math.min(inp.t1 > 0 ? +inp.t1 : tw, tw), tb = +inp.tb, p = { t1, tw, h: Math.max(0.1, +inp.Hs - tb), tf: tb, gam: +inp.gam, phi: +inp.phi, q: +inp.q || 0,
+    hw: Math.max(0, (+inp.hw || 0) - tb), mu: +inp.mu, D: Math.max(0, (+inp.Df || 0) - tb), fy: +c.fy };
+  if (inp.rwt === 'L') Object.assign(p, { C: Math.max(0.05, +inp.B2 - tw), qa: +c.qa });
+  else { const Bf = +inp.B2, edge = +inp.edge; Object.assign(p, { Bf, edge, s2: inp.s2 > 0 ? +inp.s2 : Math.max(0.1, Bf - 2 * edge), at: +inp.at || 1, rows: 2, safe: +inp.cap, fence: +inp.fence || 0, nd: +inp.dn || 0, dd: +inp.dd || 12 }); }
+  return p;
+}
+function dsgYutRun(x, inp) {
+  const c = dsg().crit, L = inp.rwt === 'L';
+  if (L && !(+c.qa > 0)) return { need: 'ใส่ qa ในเกณฑ์ออกแบบ', inp, yut: inp.rwt };
+  if (!L && !(+inp.cap > 0)) return { need: 'ใส่กำลังรับน้ำหนักปลอดภัยของเข็ม (กก./ต้น)', inp, yut: inp.rwt };
+  const { cr, C } = dsgSrCrit(x.fcp), P0 = dsgYutParams(inp, c), dias = [...new Set((c.ftDias || []).map(Number).concat([20, 25]))];
+  const auto = (L ? StrapRet.retainLDesign : StrapRet.retainPileDesign)(P0, C, { dias }), pe = dsgElPick('retain', x.id);
+  const base = { crit: cr, inp, yut: inp.rwt, auto, q: Object.assign({}, inp, { B1: 0 }) };
+  if (pe) {
+    const q = Object.assign({}, P0, { fix: true });
+    Object.keys(auto.r.bars).forEach(k => { q['d' + k] = +pe['d' + k] || 12; q['s' + k] = +pe['s' + k] || 0; });
+    const r = (L ? StrapRet.retainLCheck : StrapRet.retainPileCheck)(q, C), w = r.checks.filter(k => !k.ok).map(k => k.label);
+    return Object.assign(base, { r, ok: r.ok, error: w.length ? 'ไม่ผ่าน: ' + [...new Set(w)].join(' · ') : '', d: { r, p: q, ok: r.ok, manual: true }, p: q, manual: true });
+  }
+  return Object.assign(base, { r: auto.r, ok: auto.ok, error: auto.error || '', d: auto, p: auto.p });
+}
+/** เหล็กกำแพง yut → rebar ของ .bm.json (บนเข็ม: ด้านดินตัดช่วงล่างที่ h/2 + ระยะทาบ · ช่วงบนเริ่ม h/2) */
+function dsgYutRebar(o) {
+  const q = o.q, fy = +o.crit.fy, hW = +q.H - +q.tb, rb = {};
+  for (const k of Object.keys(o.r.bars)) { const b = o.r.bars[k]; if (!(b.s > 0)) continue; rb[YUT_RB[k]] = [b.d, b.s]; }
+  if (o.yut === 'pile' && rb.wall && rb.mid) { const half = Math.round(hW / 2 * 1000) / 1000; rb.wall.push(Math.round((half + dsgLap(rb.wall[0], fy)) * 1000) / 1000); rb.mid.push(half); }
+  return rb;
+}
+/** สเปกเข็มกำแพง → piles ของ .bm.json · เดือยยาว = ในฐาน (tb − หุ้ม) + ฝังในเข็ม max(0.007fy·Ø, 30 ซม.) (Earth 2 ธ.ค. 2569) */
+function dsgYutPiles(o) {
+  const inp = o.inp, pl = PileCap.pileOf(inp.pile), fy = +o.crit.fy, p = o.p, c = dsg().crit;
+  const sp = { kind: pl.kind, type: pl.kind === 'bored' ? 'เข็มเจาะ ' + pl.code : pl.code, length: +inp.len, capacity: +inp.cap, rows: 2, s2: +(+p.s2).toFixed(3), at: +p.at, edge: +p.edge };
+  if (pl.kind === 'bored') sp.size = pl.w;
+  if (+p.nd > 0) sp.dowel = [+p.nd, +p.dd, Math.round(((+p.tf) - (+c.ftCov || 7.5) / 100 + dsgLap(p.dd, fy)) * 1000) / 1000];
+  return sp;
+}
+const yutRbText = (o, fy) => Object.entries(o.r.bars).map(([k, b]) => `${YUT_NM[k]} ${RcWsd.barName(b.d, fy)} @${b.s}`).join(' · ');
 /** ระบายน้ำกำแพงกันดิน (7e · Earth 29 พ.ย. 2569): รู PVC ⌀2" @ws ม. — แถว 1 สูงเหนือดินหน้า wz · ผนังโผล่เหนือดินหน้าเกิน 2 ม. (หรือเลือก 2 แถว) เพิ่มแถว 2 สูงขึ้น 1.00 ม. สลับครึ่งระยะ
  *  ดินหน้า = ระดับ Df เหนือท้องฐาน (ไม่ใส่ = หลังฐาน) · หินย่อย 3/4" หนา gt จากหลังส้นถึงใต้ผิวดินหลังกำแพง gg (ดินหลัง = Hs จากท้องฐาน) · ยาวท่อต่อรู = ความหนาผนัง */
 function retainDrain(q, inp) {
@@ -1695,6 +1746,7 @@ function retainDrain(q, inp) {
 }
 function dsgRetainRun(x) {
   const c = dsg().crit, inp = dsgRetainInput(x);
+  if (inp.rwt !== 'cant') return dsgYutRun(x, inp);
   if (!(+c.qa > 0)) return { need: 'ใส่ qa ในเกณฑ์ออกแบบ', inp };
   const { cr, C } = dsgSrCrit(x.fcp);
   const P0 = Object.assign({}, inp, { qa: +c.qa }), auto = StrapRet.retainDesign(P0, C, { dias: [...new Set((c.ftDias || []).map(Number).concat([20, 25]))] }), pe = dsgElPick('retain', x.id);
@@ -1709,20 +1761,29 @@ function dsgRetainRun(x) {
 function retainCard(retains) {
   const D = dsg(), c = D.crit, bn = d => RcWsd.barName(d, +c.fy);
   const dn = retains.filter(x => S.dsgRetain[x.id] && S.dsgRetain[x.id].r), pass = dn.filter(x => S.dsgRetain[x.id].ok).length;
-  return `<div class="card"><h2>กำแพงกันดิน (ยื่น) <span class="hint">${dn.length}/${retains.length} · ผ่าน ${pass}</span></h2>
-    <p class="hint">H = ความสูงรวมฐาน · Hs = ความสูงดิน · B1 = ปลายเท้า · B2 = ส้น (รวมความหนาผนัง) · ใช้ qa และหน่วยน้ำหนักดินจากเกณฑ์ออกแบบ · เขียนลงโมเดลแล้ว ปร.1 มีคอนกรีต ไม้แบบ และเหล็กของกำแพง</p>
+  return `<div class="card"><h2>กำแพงกันดิน <span class="hint">${dn.length}/${retains.length} · ผ่าน ${pass}</span></h2>
+    <p class="hint">H = ความสูงรวมฐาน · Hs = ความสูงดิน · B1 = ปลายเท้า · B2 = ส้น (รวมความหนาผนัง · ชิดเขต/บนเข็ม = ความกว้างฐานทั้งหมด) · ผนังหนา = ล่าง (ผนังสอบใส่ความหนาบน t1) · ใช้ qa และหน่วยน้ำหนักดินจากเกณฑ์ออกแบบ · เขียนลงโมเดลแล้ว ปร.1 มีคอนกรีต ไม้แบบ เหล็ก${retains.some(x => (S.dsgRetain[x.id] || {}).yut === 'pile') ? ' และเสาเข็ม' : ''}ของกำแพง</p>
     <div class="btn-row"><button class="btn small" id="dsg-rw-add">+ เพิ่มกำแพงกันดิน</button></div>
     ${retains.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>กำแพง</th><th>ยาว (ม.)</th><th>H / Hs (ม.)</th><th>ผนัง / ฐาน หนา (ม.)</th><th>B1 / B2 (ม.)</th><th>เหล็กเสริม</th><th></th></tr>
     ${retains.map(x => {
       const o = S.dsgRetain[x.id], u = (D.retains || {})[x.id] || {}, inp = dsgRetainInput(x);
       const cell = (k, cls = '') => `<input class="price ${cls}${u[k] !== undefined && u[k] !== '' ? ' ov' : ''}" data-wf="${k}" inputmode="decimal" value="${esc(inp[k] === null ? '' : inp[k])}" placeholder="-">`;
       const pos = k => `<input class="price sm${u[k] !== undefined ? ' ov' : ''}" data-wf="${k}" inputmode="decimal" value="${u[k] !== undefined ? esc(u[k]) : ''}" placeholder="-">`;
-      return `<tr class="row ${D.sel === 'rw:' + x.id ? 'sel' : ''}" data-rw="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">เพิ่มเอง</span> <button class="btn small" data-rwdel="${esc(x.id)}">ลบ</button></td>
+      const yt = inp.rwt !== 'cant', sl = D.sel === 'rw:' + x.id ? 'sel' : '', optT = (v, t) => `<option value="${v}"${inp.rwt === v ? ' selected' : ''}>${t}</option>`;
+      return `<tr class="row ${sl}" data-rw="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">เพิ่มเอง</span> <button class="btn small" data-rwdel="${esc(x.id)}">ลบ</button></td>
         <td data-l="ยาว (ม.)">${cell('Lw')}</td><td data-l="H / Hs (ม.)"><div class="dsg-cant">${cell('H', 'sm')} / ${cell('Hs', 'sm')}</div></td>
-        <td data-l="ผนัง / ฐาน หนา (ม.)"><div class="dsg-cant">${cell('tw', 'sm')} / ${cell('tb', 'sm')}</div></td><td data-l="B1 / B2 (ม.)"><div class="dsg-cant">${cell('B1', 'sm')} / ${cell('B2', 'sm')}</div></td>
-        <td class="dsg-rb">${o.r ? `ผนัง ${bn(o.p.dW)} @${o.r.sW} · ฐาน ${bn(o.p.dB)} @${o.r.sB}${o.r.sH ? ` · บนส้น ${bn(o.p.dH || o.p.dB)} @${o.r.sH}` : ''} · กันร้าว ${bn(o.p.dT)} @${o.r.sT}` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
+        <td data-l="ผนัง / ฐาน หนา (ม.)"><div class="dsg-cant">${cell('tw', 'sm')} / ${cell('tb', 'sm')}</div></td><td data-l="B1 / B2 (ม.)"><div class="dsg-cant">${yt ? '<span class="hint">0</span>' : cell('B1', 'sm')} / ${cell('B2', 'sm')}</div></td>
+        <td class="dsg-rb">${o.r && o.yut ? esc(yutRbText(o, +c.fy)) + (o.yut === 'pile' ? `<br><span class="hint">เข็ม ${2 * (Math.ceil(+o.q.Lw / +o.p.at - 1e-9) + 1)} ต้น · P max ${df2(o.r.Pmax, 0)} / ${df2(+o.p.safe, 0)} กก./ต้น</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '')
+          : o.r ? `ผนัง ${bn(o.p.dW)} @${o.r.sW} · ฐาน ${bn(o.p.dB)} @${o.r.sB}${o.r.sH ? ` · บนส้น ${bn(o.p.dH || o.p.dB)} @${o.r.sH}` : ''} · กันร้าว ${bn(o.p.dT)} @${o.r.sT}` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>
-        <tr class="row pc-sub ${D.sel === 'rw:' + x.id ? 'sel' : ''}" data-rw="${esc(x.id)}"><td class="c-name hint">ดิน/น้ำ</td><td colspan="6" data-l="ดิน/น้ำ"><div class="dsg-bored">
+        <tr class="row pc-sub ${sl}" data-rw="${esc(x.id)}"><td class="c-name hint">ชนิด${hb('rwYut')}</td><td colspan="6" data-l="ชนิด"><div class="dsg-bored">
+          <span class="g"><select data-wf="rwt">${optT('cant', 'แบบยื่น (มีปลายเท้า)')}${optT('L', 'ชิดเขต รูป L ไม่มีปลายเท้า')}${optT('pile', 'บนเสาเข็ม 2 แถว')}</select></span>
+          ${yt ? `<span class="g">ผนังหนาบน t1 ${cell('t1', 'sm')} ม. (ว่าง = เท่าล่าง)</span><span class="hint">ผนังชิดแนวเขต ผนังสอบด้านดิน · ตรวจ X ≥ B/3 และ q min ≥ 0 ตามชีต yut</span>` : ''}</div></td></tr>
+        ${inp.rwt === 'pile' ? `<tr class="row pc-sub ${sl}" data-rw="${esc(x.id)}"><td class="c-name hint">เสาเข็ม</td><td colspan="6" data-l="เสาเข็ม"><div class="dsg-bored">
+          <span class="g"><select data-wf="pile">${PileCap.PILES.map(y => `<option value="${y.id}"${+inp.pile === y.id ? ' selected' : ''}>${y.name}</option>`).join('')}</select> ยาว ${cell('len', 'sm')} ม.</span>
+          <span class="g">รับ ${cell('cap')} กก./ต้น</span><span class="g">@ ตามยาว ${cell('at', 'sm')} ม.</span><span class="g">ขอบถึงศูนย์เข็ม ${cell('edge', 'sm')} ม.</span>
+          <span class="g">ระยะ 2 แถว ${cell('s2', 'sm')} ม. (ว่าง = B2 − 2 ขอบ)</span><span class="g">เดือย ${cell('dn', 'sm')}-DB ${cell('dd', 'sm')}</span><span class="g">รั้วบล็อกบนกำแพงสูง ${cell('fence', 'sm')} ม.</span></div></td></tr>` : ''}
+        <tr class="row pc-sub ${sl}" data-rw="${esc(x.id)}"><td class="c-name hint">ดิน/น้ำ</td><td colspan="6" data-l="ดิน/น้ำ"><div class="dsg-bored">
           <span class="g">γ ${cell('gam', 'sm')} กก./ลบ.ม.</span><span class="g">น้ำหนักบนดิน ${cell('q', 'sm')} กก./ตร.ม.</span><span class="g">น้ำสูง ${cell('hw', 'sm')} ม.</span>
           <span class="g">φ ${cell('phi', 'sm')}°</span><span class="g">ดินถมเอียง β ${cell('beta', 'sm')}°</span><span class="g">μ ${cell('mu', 'sm')}</span></div></td></tr>
         <tr class="row pc-sub ${D.sel === 'rw:' + x.id ? 'sel' : ''}" data-rw="${esc(x.id)}"><td class="c-name hint">ตำแหน่ง</td><td colspan="6" data-l="ตำแหน่ง"><div class="dsg-bored">
@@ -1736,12 +1797,13 @@ function retainCard(retains) {
           <span class="g">แถว <select data-wf="wr"><option value=""${!u.wr ? ' selected' : ''}>อัตโนมัติ</option><option value="1"${+u.wr === 1 ? ' selected' : ''}>1 แถว</option><option value="2"${+u.wr === 2 ? ' selected' : ''}>2 แถวสลับ</option></select></span>
           <span class="g">แถวล่างสูงเหนือดินหน้า ${cell('wz', 'sm')} ม.</span>
           <span class="g">หินย่อย 3/4" หนา ${cell('gt', 'sm')} ม. (0 = ไม่มี)</span><span class="g">เว้นใต้ผิวดินหลัง ${cell('gg', 'sm')} ม.</span>
-          ${o && o.r ? (() => { const dr = retainDrain(o.p, inp); return `<span class="hint">${dr.n} รู (${dr.rows} แถว) · หิน ${df2(dr.gt * dr.gh * o.p.Lw, 2)} ลบ.ม.</span>`; })() : ''}</div></td></tr>` + dsgElPickRow('retain', x, o, 7);
+          ${o && o.r ? (() => { const qq = o.yut ? o.q : o.p, dr = retainDrain(qq, inp); return `<span class="hint">${dr.n} รู (${dr.rows} แถว) · หิน ${df2(dr.gt * dr.gh * qq.Lw, 2)} ลบ.ม.</span>`; })() : ''}</div></td></tr>` + dsgElPickRow('retain', x, o, 7);
     }).join('')}</table></div>` : '<p class="hint">ยังไม่มีกำแพงกันดิน — กดเพิ่ม</p>'}
   </div>`;
 }
 /** รูปกำแพงกันดิน (7e): รูปตัด + รูปด้านหน้าแสดงตำแหน่งรูระบายน้ำ */
 function retainFigs(x, o) {
+  if (o && o.yut) return yutFigs(x, o);
   if (typeof RcFig === 'undefined' || !RcFig.retainSec || !o || !o.r || !o.p) return '';
   const q = o.p, r = o.r, dr = retainDrain(q, o.inp || dsgRetainInput(x));
   const c = { H: q.H, Hs: q.Hs, tw: q.tw, tb: q.tb, B1: q.B1, B2: q.B2, hw: q.hw, zf: dr.zf, Lw: q.Lw, cov: 7.5, dW: q.dW, sW: r.sW, dB: q.dB, sB: r.sB, dT: q.dT, sT: r.sT, dH: r.sH ? q.dH || q.dB : 0, sH: r.sH || 0,
@@ -1750,6 +1812,7 @@ function retainFigs(x, o) {
 }
 function retainReport(x, o) {
   if (!x || !o || !o.r) return '';
+  if (o.yut) return yutReport(x, o);
   const r = o.r, q = o.p, C = o.crit, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
@@ -1780,6 +1843,50 @@ function retainReport(x, o) {
     </table>`; })()}
     <h4>รูปขยาย ${hb('rwFig')}</h4><div class="rc-figbox">${retainFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">ผนัง ${bn(q.dW)} @${r.sW} · ฐาน ${bn(q.dB)} @${r.sB}${r.sH ? ` · บนส้น ${bn(q.dH || q.dB)} @${r.sH}` : ''} · กันร้าว ${bn(q.dT)} @${r.sT} ม.</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+}
+
+/** รายการคำนวณกำแพงชีต yut (ชิดเขต L / บนเข็ม) */
+function yutReport(x, o) {
+  const r = o.r, p = o.p, q = o.q, C = o.crit, fy = C.fy, pj = S.boq.project || {}, L = o.yut === 'L', bn = d => RcWsd.barName(d, fy);
+  const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
+  const ck = k => r.checks.find(c => c.code === k), tg = k => { const c = ck(k); return c ? okTag(c.ok) : ''; };
+  const B = L ? r.B : p.Bf, hW = +q.H - +q.tb;
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Retaining Wall Design (WSD) — ${L ? 'ชิดเขต รูป L ไม่มีปลายเท้า' : 'บนเสาเข็ม 2 แถว'}</b> · ${esc(dsgPjName(pj))}<br>กำแพง <b>${esc(x.mark)}</b> ยาว ${df2(q.Lw)} ม. · ชีต RC.-STEEL-Design-by-yut V6 (สูตรแก้ ${hb('rwYut')})</div>
+    <h4>1. ข้อมูล</h4><table class="dsg-calc">
+      ${row("f'c / fs / j / R", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.main.fs, 0)} / ${df2(C.main.j, 3)} / ${df2(C.main.R, 3)}`, 'ksc')}
+      ${row('ผนัง t1 / tw · สูงเหนือฐาน', 'ดินหลังสูงเหนือหลังฐาน h = Hs − tb', `${df2(p.t1)} / ${df2(p.tw)} · ${df2(hW)} (h ${df2(p.h)})`, 'ม.')}
+      ${row('ฐาน B × tf', L ? 'B = tw + ส้น C' : 'Bf', `${df2(B)} × ${df2(p.tf)}`, 'ม.')}
+      ${row('γ / q / น้ำเหนือหลังฐาน / ดินหน้า D', '', `${df2(p.gam, 0)} / ${df2(p.q, 0)} / ${df2(p.hw)} / ${df2(p.D)}`, 'กก./ลบ.ม. · กก./ตร.ม. · ม.')}
+      ${row('Ka / Kp', 'tan²(45 − φ/2) · 1/Ka', `${df2(r.Ka, 4)} / ${df2(r.Kp, 3)}`, `φ ${p.phi}°`)}
+    </table>
+    <h4>2. น้ำหนักและแรงดัน</h4><table class="dsg-calc">
+      ${row('น้ำหนักรวม R', 'ผนัง + ดินบนผนังสอบ + ดินบนส้น + ฐาน', df2(r.R, 0), 'กก./ม.')}
+      ${row('Pa / Pq / Pw / Pp', '½Ka·γ·H² · Ka·q·H · ½γw·Hw² · ½Kp·γ·D²', `${df2(r.Pa, 0)} / ${df2(r.Pq, 0)} / ${df2(r.Pw, 0)} / ${df2(r.Pp, 0)}`, 'กก./ม.')}
+      ${row('เลื่อน', '(μ·R + Pp)/Ph', df2(r.FSs, 2), '≥ 1.5', L ? tg('slide') : '<span class="hint">ข้อมูล (เข็มรับ)</span>')}
+      ${row('พลิกคว่ำ', `ΣMR ${df2(r.MR, 0)} / Mo ${df2(r.Mo, 0)} (รอบขอบฐานแนวเขต)`, df2(r.FSo, 2), L ? '≥ 2' : '', L ? tg('ot') : '<span class="hint">ข้อมูล</span>')}
+      ${L ? row('ตำแหน่งแรงลัพธ์', 'X = (ΣMR − Mo)/R', df2(r.X, 3), `≥ B/3 = ${df2(B / 3, 3)}`, tg('x3'))
+        + row('แรงดันดินใต้ฐาน', `e = ${df2(r.e, 3)} · R/B(1 ± 6e/B)`, `${df2(r.qmax, 0)} / ${df2(r.qmin, 0)}`, `≤ qa ${df2(p.qa, 0)} · ≥ 0`, okTag(ck('qmax').ok && ck('qmin').ok))
+      : row('โมเมนต์รอบ C.G. กลุ่มเข็ม', `ΣMo ${df2(r.MoCG, 0)} − ΣMR ${df2(r.MrCG, 0)}`, df2(r.Mcg, 0), 'กก.-ม./ม.')
+        + row('แรงในเข็ม', `(R + รั้ว ${df2(r.Wfence, 0)})/N ± M·di/(N·di²) · N = ${df2(r.nPerM, 3)} ต้น/ม. · di = ${df2(p.s2 / 2, 3)}`, `${df2(r.Pmax, 0)} / ${df2(r.Pmin, 0)}`, `≤ ${df2(p.safe, 0)} กก./ต้น`, tg('pmax'))
+        + row('เข็มรับแรงดึง', `เดือย ${p.nd}-${bn(p.dd)} × 900 = ${df2(r.Tdw, 0)}`, df2(Math.max(0, -r.Pmin), 0), 'กก./ต้น', tg('pmin'))}
+    </table>
+    <h4>3. ออกแบบ</h4><table class="dsg-calc">
+      ${row('M ผนัง (โคน)', '½Ka·γ·h³/3 + Ka·q·h²/2 + น้ำ', df2(r.Mw, 0), `≤ Mc ${df2(r.McW, 0)}`, tg('mw'))}
+      ${r.vw !== undefined ? row('เฉือนผนัง', 'V/(b·d)', df2(r.vw, 2), `≤ ${df2(r.vc, 2)} ksc`, tg('vw')) : ''}
+      ${L ? row('เฉือนส้น', 'V/(b·d)', df2(r.vh, 2), `≤ ${df2(r.vc, 2)} ksc`, tg('vh')) + row('M ส้น (บน) / ฐาน (ล่าง)', '', `${df2(r.Mh, 0)} / ${df2(r.Mb, 0)}`, `≤ Mc ${df2(r.McB, 0)}`, okTag(ck('mh').ok && ck('mb').ok))
+        : row('M ฐาน', `0.6·Pmax × (Bf − tw − ขอบ) × เข็ม/ม.`, df2(r.Mb, 0), 'กก.-ม./ม.') + row('ความลึกฐานที่ต้องการ', '√(M/R·b)', df2(r.dreq, 3), `≤ ${df2(p.tf - 0.075, 3)} ม.`, tg('dreq'))}
+      ${Object.entries(r.bars).map(([k, b]) => row(`เหล็ก${YUT_NM[k]}`, `As ${df2(b.As, 2)} ตร.ซม./ม.`, `${bn(b.d)} @${b.s}`, 'ม.', b.prov !== undefined ? okTag((ck('as' + k) || {}).ok && (ck('s' + k) || {}).ok) : '')).join('')}
+      ${o.yut === 'pile' ? row('ตัดเหล็กด้านดินช่วงล่าง', 'h/2 + ระยะทาบ max(0.007fy·Ø, 30 ซม.)', df2((dsgYutRebar(o).wall || [])[2] || 0, 2), 'ม. เหนือหลังฐาน') + row('เหล็กเดือยหัวเข็ม', 'ในฐาน (tb − หุ้ม) + ฝังในเข็ม', `${p.nd}-${bn(p.dd)} ยาว ${df2((dsgYutPiles(o).dowel || [])[2] || 0, 2)}`, 'ม.') : ''}
+    </table>
+    <h4>รูปขยาย</h4><div class="rc-figbox">${yutFigs(x, o)}</div>
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(yutRbText(o, fy))}</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
+}
+function yutFigs(x, o) {
+  if (typeof RcFig === 'undefined' || !RcFig.retainYutSec || !o || !o.r) return '';
+  const q = o.q, p = o.p, dr = retainDrain(q, o.inp || dsgRetainInput(x)), rb = dsgYutRebar(o), pl = o.yut === 'pile' ? PileCap.pileOf(o.inp.pile) : null;
+  const c = { yut: o.yut, H: +q.H, Hs: +q.Hs, tw: p.tw, t1: p.t1, tb: +q.tb, B: +q.B2, hw: +q.hw, zf: dr.zf, cov: +dsg().crit.ftCov || 7.5, rb, fy: o.crit.fy, mark: x.mark, q: p.q, dr,
+    sand: 0.05, lean: 0.05, pile: pl ? { w: pl.w, name: pl.name, len: +o.inp.len, edge: p.edge, s2: p.s2, at: p.at, dowel: (dsgYutPiles(o).dowel || null) } : null };
+  return RcFig.retainYutSec(c) + (RcFig.retainElev ? RcFig.retainElev({ H: +q.H, Lw: +q.Lw, tb: +q.tb, zf: dr.zf, dr, mark: x.mark }) : '');
 }
 
 // ------------------------------------------------------------------ ฐานรากเสาเข็ม (ชีต 1 Pile … 9 pile)
