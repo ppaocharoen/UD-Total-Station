@@ -102,7 +102,7 @@
     },
     "retaining_walls": {
       "type": "array",
-      "description": "กำแพงกันดินแบบยื่น (เพิ่มจากแท็บออกแบบ) — ใช้ถอดปริมาณ",
+      "description": "กำแพงกันดิน (เพิ่มจากแท็บออกแบบ) — แบบยื่น (cant) · ชิดเขตรูป L ไม่มีปลายเท้า (L) · บนเสาเข็ม 2 แถว (pile) — ใช้ถอดปริมาณ",
       "items": {
         "type": "object",
         "required": [
@@ -121,6 +121,14 @@
           "mark": {
             "type": "string"
           },
+          "type": {
+            "enum": [
+              "cant",
+              "L",
+              "pile"
+            ],
+            "description": "ชนิด: cant = แบบยื่น (เดิม · ไม่ระบุ = cant) · L = ชิดเขตไม่มีปลายเท้า (B1 = 0) · pile = บนเสาเข็ม (ชีต yut · Earth 2 ธ.ค. 2569)"
+          },
           "length": {
             "$ref": "#/$defs/pos"
           },
@@ -132,7 +140,12 @@
             "$ref": "#/$defs/pos"
           },
           "tw": {
-            "$ref": "#/$defs/pos"
+            "$ref": "#/$defs/pos",
+            "description": "ความหนาผนัง (ล่าง)"
+          },
+          "t1": {
+            "$ref": "#/$defs/pos",
+            "description": "ความหนาผนังด้านบน (ผนังสอบด้านดิน · เฉพาะ L/pile · ไม่ระบุ = tw)"
           },
           "B1": {
             "type": "number",
@@ -148,7 +161,7 @@
           },
           "rebar": {
             "type": "object",
-            "description": "{wall:[ขนาด, ระยะ], base:[…] (ล่าง), heel:[…] (บนส้น ตลอดฐาน · ไม่มี = ไม่มีเหล็กบน), temp:[…] (มี heel → กันร้าวฐานบน+ล่าง)}"
+            "description": "แบบยื่น: {wall, base, heel, temp} · L/pile: {wall:[Ø,@(,ปลายบนเหนือหลังฐาน)] ด้านดิน, mid:[Ø,@,เริ่มเหนือหลังฐาน] ด้านดินช่วงบน (เข็ม), out ด้านนอก, horiz นอนผนัง, heel บนฐาน, base ล่างฐาน, temp กันร้าวฐานตามยาว (ชั้นเดียว = As ชีต)}"
           },
           "src": {
             "type": "string"
@@ -226,6 +239,78 @@
           "Hs": {
             "type": "number",
             "description": "ความสูงดินหลังกำแพงจากท้องฐาน (ม.)"
+          },
+          "piles": {
+            "type": "object",
+            "description": "เฉพาะ type = pile",
+            "required": [
+              "type",
+              "length",
+              "at"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "เช่น I-0.18x0.18, สี่เหลี่ยมตัน 0.22"
+              },
+              "size": {
+                "$ref": "#/$defs/pos"
+              },
+              "length": {
+                "$ref": "#/$defs/pos"
+              },
+              "capacity": {
+                "$ref": "#/$defs/pos",
+                "description": "กำลังรับน้ำหนักปลอดภัย กก./ต้น (จากรายการเข็ม หรือป้อนเอง)"
+              },
+              "kind": {
+                "enum": [
+                  "driven",
+                  "bored"
+                ],
+                "description": "เข็มตอก / เข็มเจาะ (ไม่ระบุ = ตอก)"
+              },
+              "bars": {
+                "$ref": "#/$defs/bars",
+                "description": "เข็มเจาะ: เหล็กยืน [จำนวน, ขนาด มม.]"
+              },
+              "tie": {
+                "type": "array",
+                "description": "เข็มเจาะ: ปลอก [ขนาด มม., ระยะ ม.]",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "dowel": {
+                "type": "array",
+                "description": "เหล็กเดือยหัวเข็ม [จำนวน, ขนาด มม., ยาว ม.] (เข็มตอก: คิดในหมวดเหล็ก · เข็มเจาะ: รวมในราคาต่อต้น)",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "จำนวนแถวตามความกว้างฐาน (ชีต = 2)"
+              },
+              "s2": {
+                "$ref": "#/$defs/pos",
+                "description": "ระยะห่างเข็มตามความกว้างฐาน (2di) ม."
+              },
+              "at": {
+                "$ref": "#/$defs/pos",
+                "description": "ระยะห่างเข็มตามแนวยาว ม. · จำนวน = แถว × (ปัดขึ้น(ยาว/@) + 1)"
+              },
+              "edge": {
+                "type": "number",
+                "minimum": 0,
+                "description": "ขอบฐานถึงศูนย์เข็ม ม."
+              }
+            }
           }
         }
       }

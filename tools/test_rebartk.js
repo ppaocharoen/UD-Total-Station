@@ -104,6 +104,30 @@ async function cmp(label, m) {
   { const k = (mm, dia) => T.compute(mm).filter(r => r.key === 'rebar_DB' + dia).reduce((a, r) => a + ((r.by_src && (r.by_src.get ? r.by_src.get('RW-1') : r.by_src['RW-1'])) || 0), 0);
     const dk12 = k(m9h, 12) - k(m9d, 12), n = Math.floor(12.5 / 0.2) + 1, nt = Math.floor(2.6 / 0.25) + 1, c = 0.025;   // หุ้มตามค่าตั้งต้น rebartk
     check('เหล็กบนส้น DB12: n × (B − 2c) + กันร้าวชั้นบน (ปัดลง(B/s)+1) × (L − 2c)', Math.abs(dk12 - (n * (2.6 - 2 * c) + nt * (12.5 - 2 * c)) * 0.889) < 0.1, dk12); }
+  // กำแพงชีต yut (Earth 2 ธ.ค. 2569): ชิดเขตรูป L ผนังสอบ + บนเข็มตอกมีเดือย + บนเข็มเจาะ
+  const m9y = clone(m9h), cid = m9y.materials.find(x => x.kind === 'concrete').id;
+  m9y.retaining_walls.push(
+    { id: 'RW-L', type: 'L', material: cid, length: 8.3, H: 2.4, tb: 0.3, tw: 0.3, t1: 0.2, B1: 0, B2: 1.6, start: [10, -3], dir: '+X', soil: 'left', bottom: GL - 0.9,
+      rebar: { wall: [16, 0.2], out: [12, 0.25], horiz: [12, 0.25], heel: [12, 0.2], base: [12, 0.2], temp: [12, 0.25] } },
+    { id: 'RW-P', type: 'pile', material: cid, length: 9.5, H: 3.3, tb: 0.4, tw: 0.35, t1: 0.15, B1: 0, B2: 1.8, bottom: GL - 1.0,
+      piles: { type: 'I-0.18x0.18', length: 6, capacity: 15000, rows: 2, s2: 1.2, at: 1.5, edge: 0.3, dowel: [4, 12, 1.2] },
+      rebar: { wall: [16, 0.15, 1.9], mid: [12, 0.2, 1.45], out: [12, 0.25], horiz: [12, 0.25], heel: [12, 0.2], base: [16, 0.2], temp: [12, 0.25] } },
+    { id: 'RW-B', type: 'pile', material: cid, length: 6, H: 2.5, tb: 0.4, tw: 0.3, B1: 0, B2: 1.5,
+      piles: { kind: 'bored', type: 'เข็มเจาะ', size: 0.35, length: 12, rows: 2, s2: 0.9, at: 2, edge: 0.3, bars: [4, 12], tie: [6, 0.2], dowel: [4, 12, 1.0] }, rebar: { wall: [12, 0.2], base: [12, 0.2] } });
+  await cmp('กำแพงชีต yut (L + เข็ม)', m9y);
+  { const ex = T.computeExtras(m9y), pl = T.computePiles(m9y);
+    const conc = ex.filter(r => /^conc_.*_retain$/.test(r.key)).reduce((a, r) => a + (r.by_src.RW_L || r.by_src['RW-L'] || 0), 0);
+    check('ผนังสอบ: คอนกรีต = ยาว × (ผนัง h(t1+tw)/2 + ฐาน B·tb)', Math.abs(conc - 8.3 * (2.1 * 0.25 + 1.6 * 0.3)) < 1e-3, conc);
+    const fw = ex.find(r => r.key === 'formwork_retain').by_src['RW-L'];
+    check('ผนังสอบ: ไม้แบบด้านดินเอียง', Math.abs(fw - (8.3 * (2.1 + Math.hypot(2.1, 0.1) + 0.6) + 2 * (2.1 * 0.25 + 1.6 * 0.3))) < 1e-3, fw);
+    const np = pl.find(r => r.key === 'pile_I-0.18x0.18_6');
+    check('เข็มกำแพง: 2 แถว × (ปัดขึ้น(9.5/1.5) + 1) = 16 ต้น', np && np.qty === 16 && np.by_src['RW-P'] === 16, np);
+    const bp = pl.find(r => /^pile_bored_0.35_12/.test(r.key));
+    check('เข็มเจาะกำแพง: 2 × (6/2 + 1) = 8 ต้น · ไม่มีงานตอก', bp && bp.qty === 8 && !(pl.find(r => r.key === 'pile_drive').by_src['RW-B']), bp);
+    const rk = (dia) => (T.compute(m9y).find(r => r.key === 'rebar_DB' + dia) || {}).calc || {};
+    check('เดือยหัวเข็มตอก 16 ต้น × 4 × 1.20', (rk(12)['RW-P'] || []).some(t => /เหล็กเดือยหัวเข็ม 16 ต้น × 4 เส้น × 1.20/.test(t)), rk(12)['RW-P']);
+    check('เข็มเจาะ: เดือยรวมในราคาต่อต้น (ไม่คิดในหมวดเหล็ก)', !(rk(12)['RW-B'] || []).some(t => /เดือย/.test(t)), rk(12)['RW-B']);
+    check('เหล็กด้านดินช่วงล่าง = n × (tb − c + ปลายบน)', (rk(16)['RW-P'] || []).some(t => /ช่วงล่าง\) @0.15 64 เส้น × \(0.4 − 0.025 \+ 1.90\)/.test(t)), rk(16)['RW-P']); }
   const m10 = clone(m9); m10.slabs.filter(s => s.kind !== 'cast').forEach(s => { s.pe_sheet = true; }); m10.stairs[0].material = m10.materials.find(x => x.kind === 'concrete').id;
   await cmp('แบบระบุพลาสติกรองพื้น + บันไดระบุคอนกรีต', m10);
   // ปลอกถี่หัว-โคนเสา · ปลอกคู่ช่วงหัวเสา · เหล็กเสริมรายการย่อย · ตะแกรง Topping พื้นสำเร็จรูป

@@ -26,7 +26,7 @@ QTY_EXTRA = ["finishes", "mep", "demolition", "design"]
 
 RC_TYPES = {"column", "beam", "tie_beam", "lintel", "stiffener"}
 ELEMENT_LISTS = ["nodes", "members", "supports", "slabs", "walls", "openings", "roofs", "stairs",
-                 "finishes", "demolition"]
+                 "finishes", "demolition", "retaining_walls"]
 
 
 def canonical_hash(model, sections):

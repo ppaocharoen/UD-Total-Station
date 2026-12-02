@@ -1379,12 +1379,23 @@ class Takeoff:
                      waste=self.s["sand_waste"], task="footing")
             self.add("1.1.12", "lean_conc_retain", "คอนกรีตหยาบรองใต้ฐานราก (1:3:5) (กำแพงกันดิน)", "ลบ.ม.", B * L * self.s["lean_thk"], w["id"], task="footing")
             name, key = self.conc_name(w.get("material"))
-            vol = L * (hw * tw + B * tb)
-            self.add("1.1.12", key + "_retain", name + " (กำแพงกันดิน)", "ลบ.ม.", vol, w["id"], task="footing",
-                     calc=f"ยาว {L:g} × (ผนัง {hw:.2f}×{tw:g} + ฐาน {B:g}×{tb:g}) = {vol:.3f} ลบ.ม.")
-            fw = L * (2 * hw + 2 * tb) + 2 * (hw * tw + B * tb)
-            self.add("1.1.7", "formwork_retain", "ไม้แบบหล่อคอนกรีต (กำแพงกันดิน)", "ตร.ม.", fw, w["id"], task="footing",
-                     calc=f"ผนัง 2 ด้าน {2 * hw:.2f} + ขอบฐาน {2 * tb:g} × ยาว {L:g} + หัวท้าย = {fw:.2f} ตร.ม.")
+            typ = w.get("type") or "cant"
+            t1 = min(w.get("t1") or tw, tw) if typ in ("L", "pile") else tw   # ผนังสอบ (เฉพาะแบบชิดเขต/บนเข็ม · Earth 2 ธ.ค. 2569)
+            if t1 < tw:
+                vol = L * (hw * (t1 + tw) / 2 + B * tb)
+                self.add("1.1.12", key + "_retain", name + " (กำแพงกันดิน)", "ลบ.ม.", vol, w["id"], task="footing",
+                         calc=f"ยาว {L:g} × (ผนังสอบ {hw:.2f}×({t1:g}+{tw:g})/2 + ฐาน {B:g}×{tb:g}) = {vol:.3f} ลบ.ม.")
+                sl = math.hypot(hw, tw - t1)
+                fw = L * (hw + sl + 2 * tb) + 2 * (hw * (t1 + tw) / 2 + B * tb)
+                self.add("1.1.7", "formwork_retain", "ไม้แบบหล่อคอนกรีต (กำแพงกันดิน)", "ตร.ม.", fw, w["id"], task="footing",
+                         calc=f"ผนังด้านนอก {hw:.2f} + ด้านดินเอียง {sl:.2f} + ขอบฐาน {2 * tb:g} × ยาว {L:g} + หัวท้าย = {fw:.2f} ตร.ม.")
+            else:
+                vol = L * (hw * tw + B * tb)
+                self.add("1.1.12", key + "_retain", name + " (กำแพงกันดิน)", "ลบ.ม.", vol, w["id"], task="footing",
+                         calc=f"ยาว {L:g} × (ผนัง {hw:.2f}×{tw:g} + ฐาน {B:g}×{tb:g}) = {vol:.3f} ลบ.ม.")
+                fw = L * (2 * hw + 2 * tb) + 2 * (hw * tw + B * tb)
+                self.add("1.1.7", "formwork_retain", "ไม้แบบหล่อคอนกรีต (กำแพงกันดิน)", "ตร.ม.", fw, w["id"], task="footing",
+                         calc=f"ผนัง 2 ด้าน {2 * hw:.2f} + ขอบฐาน {2 * tb:g} × ยาว {L:g} + หัวท้าย = {fw:.2f} ตร.ม.")
             gv = w.get("gravel")   # 7e (Earth 29 พ.ย. 2569): หินกรองหลังผนัง หนา t สูง h (จากหลังส้นถึงใต้ผิวดินหลังกำแพง) ตลอดความยาว
             if gv and gv.get("t", 0) > 0 and gv.get("h", 0) > 0:
                 v = gv["t"] * gv["h"] * L
@@ -1397,6 +1408,23 @@ class Takeoff:
                               calc=f"{wp['n']} รู × ผนังหนา {tw:g} = {Lp:.2f} ม. (+ เผื่อ {self.s['pipe_waste'] * 100:g}%)")
                 it["spec"] = {"t": "pipe", "sys": "drain", "mat": mt, "dia": dd}
             rb = w.get("rebar") or {}
+            p = w.get("piles") if typ == "pile" else None
+            if p:   # กำแพงบนเข็ม: จำนวน = แถว × (ปัดขึ้น(ยาว/@) + 1) (Earth 2 ธ.ค. 2569)
+                rows = int(p.get("rows") or 2); na = math.ceil(L / p["at"] - 1e-9) + 1; npl = rows * na
+                if p.get("kind") == "bored":
+                    pk, pname = bored_pile_item(p)
+                    self.add("1.1.5", pk, pname, "ต้น", npl, w["id"], count=True, task="footing")
+                else:
+                    self.add("1.1.5", f"pile_{p['type']}_{p['length']:g}", f"เสาเข็ม {p['type']} ยาว {p['length']:g} ม.", "ต้น", npl, w["id"], count=True, task="footing")
+                    self.add("1.1.5", "pile_drive", "งานตอกเสาเข็มคอนกรีตอัดแรง", "ต้น", npl, w["id"], count=True, task="footing")
+                    if p.get("dowel"):   # เข็มตอก: เหล็กเดือยหัวเข็ม (เข็มเจาะรวมในราคาต่อต้น)
+                        nd, dd, ld = p["dowel"]
+                        self.rebar(w["id"], dd, npl * nd * ld, f"เหล็กเดือยหัวเข็ม {npl} ต้น × {int(nd)} เส้น × {ld:.2f} ม.")
+                self.add("1.1.5", "pile_cut", "งานสกัดหัวเสาเข็ม", "ต้น", npl, w["id"], count=True, task="footing")
+            if typ in ("L", "pile"):
+                self._retain_new_rebar(w, rb, L, H, tb, hw, B, c)
+                self.src_task.setdefault(w["id"], "footing")
+                continue
             if rb.get("wall"):
                 dia, sp = rb["wall"]; n = math.floor(L / sp) + 1
                 self.rebar(w["id"], dia, n * (H - 2 * c), f"เหล็กยืนผนัง @{sp:g} {n} เส้น × {H - 2 * c:.2f} ม.")
@@ -1410,6 +1438,33 @@ class Takeoff:
                 dia, sp = rb["temp"]; na = math.floor(hw / sp) + 1; nb = (math.floor(B / sp) + 1) * (2 if rb.get("heel") else 1)
                 self.rebar(w["id"], dia, (na + nb) * (L - 2 * c), f"เหล็กกันร้าวตามยาว @{sp:g} ผนัง {na} + ฐาน{' (บน+ล่าง)' if rb.get('heel') else ''} {nb} เส้น × {L - 2 * c:.2f} ม.")
             self.src_task.setdefault(w["id"], "footing")
+
+    def _retain_new_rebar(self, w, rb, L, H, tb, hw, B, c):
+        """กำแพงชิดเขต (L) / บนเข็ม (pile) ชีต yut — wall [Ø, @, ปลายบนเหนือหลังฐาน?] · mid [Ø, @, เริ่มเหนือหลังฐาน] · out · horiz · heel · base · temp (ชั้นเดียว = As ชีต)"""
+        nL = lambda sp: math.floor(L / sp) + 1
+        if rb.get("wall"):
+            dia, sp = rb["wall"][:2]; n = nL(sp)
+            if len(rb["wall"]) > 2:
+                ln = tb - c + rb["wall"][2]
+                self.rebar(w["id"], dia, n * ln, f"เหล็กยืนผนังด้านดิน (ช่วงล่าง) @{sp:g} {n} เส้น × ({tb:g} − {c:g} + {rb['wall'][2]:.2f}) = {n * ln:.2f} ม.")
+            else:
+                self.rebar(w["id"], dia, n * (H - 2 * c), f"เหล็กยืนผนังด้านดิน @{sp:g} {n} เส้น × {H - 2 * c:.2f} ม.")
+        if rb.get("mid"):
+            dia, sp, fr = rb["mid"]; n = nL(sp); ln = hw - c - fr
+            self.rebar(w["id"], dia, n * ln, f"เหล็กยืนผนังด้านดินช่วงบน @{sp:g} {n} เส้น × ({hw:.2f} − {c:g} − {fr:.2f}) = {n * ln:.2f} ม.")
+        if rb.get("out"):
+            dia, sp = rb["out"]; n = nL(sp)
+            self.rebar(w["id"], dia, n * (H - 2 * c), f"เหล็กยืนผนังด้านนอก @{sp:g} {n} เส้น × {H - 2 * c:.2f} ม.")
+        if rb.get("horiz"):
+            dia, sp = rb["horiz"]; n = math.floor(hw / sp) + 1
+            self.rebar(w["id"], dia, n * (L - 2 * c), f"เหล็กนอนผนัง @{sp:g} {n} เส้น × {L - 2 * c:.2f} ม.")
+        for k, lbl in (("heel", "เหล็กบนฐาน"), ("base", "เหล็กล่างฐาน")):
+            if rb.get(k):
+                dia, sp = rb[k]; n = nL(sp)
+                self.rebar(w["id"], dia, n * (B - 2 * c), f"{lbl} @{sp:g} {n} เส้น × {B - 2 * c:.2f} ม.")
+        if rb.get("temp"):
+            dia, sp = rb["temp"]; n = math.floor(B / sp) + 1
+            self.rebar(w["id"], dia, n * (L - 2 * c), f"เหล็กกันร้าวฐานตามยาว @{sp:g} {n} เส้น × {L - 2 * c:.2f} ม.")
 
     # ------------------------------------------------------------ เพลทหัวเสาและสลักยึด (ผลออกแบบ)
     def _plates(self):

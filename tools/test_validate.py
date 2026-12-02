@@ -83,6 +83,10 @@ tests = [
     ("ผลวิเคราะห์ hash เก่า → stale และค้าง L1", add_results(stale=True), None, 1, {"results": True}),
     ("แก้โมเดลหลังวิเคราะห์ → stale", chain(add_results(), set_(["sections", 0, "b"], 0.25)), None, 1, {"results": True}),
     ("แก้งานผิวไม่ทำให้ผลวิเคราะห์ stale", chain(add_results(), set_(["finishes", 0, "spec"], "กระเบื้องยาง")), None, 3, {"results": False}),
+    ("กำแพงกันดินบนเข็ม (ชีต yut) + ปริมาณอ้าง id กำแพง ผ่าน", lambda m: (m.update(retaining_walls=[{"id": "RW-P", "type": "pile", "length": 6, "H": 3, "tb": 0.4, "tw": 0.3, "t1": 0.15, "B1": 0, "B2": 1.6,
+        "piles": {"type": "I-0.18x0.18", "length": 6, "rows": 2, "s2": 1.0, "at": 1.5, "edge": 0.3, "dowel": [4, 12, 1.2]}, "rebar": {"wall": [16, 0.15, 1.8], "mid": [12, 0.2, 1.3]}}]),
+        m["quantities"]["items"][0]["from"].append("RW-P")), None),
+    ("กำแพงกันดิน type ผิดค่า", set_(["retaining_walls"], [{"id": "RW-1", "type": "T", "length": 6, "H": 3, "tb": 0.4, "tw": 0.3, "B1": 0, "B2": 1.6}]), "schema retaining_walls/0/type"),
     ("ฐานรากไม่มีเหล็ก → ค้าง L2", chain(add_results(), lambda m: m["design"]["supports"].clear()), None, 2),
 ]
 
