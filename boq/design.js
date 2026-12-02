@@ -1710,7 +1710,7 @@ function dsgYutRun(x, inp) {
   if (!L && !(+inp.cap > 0)) return { need: 'ใส่กำลังรับน้ำหนักปลอดภัยของเข็ม (กก./ต้น)', inp, yut: inp.rwt };
   const { cr, C } = dsgSrCrit(x.fcp), P0 = dsgYutParams(inp, c), dias = [...new Set((c.ftDias || []).map(Number).concat([20, 25]))];
   const auto = (L ? StrapRet.retainLDesign : StrapRet.retainPileDesign)(P0, C, { dias }), pe = dsgElPick('retain', x.id);
-  const base = { crit: cr, inp, yut: inp.rwt, auto, q: Object.assign({}, inp, { B1: 0 }) };
+  const base = { crit: cr, inp, yut: inp.rwt, auto, q: Object.assign({}, inp, { B1: 0 }), cov: +c.ftCov || 7.5 };
   if (pe) {
     const q = Object.assign({}, P0, { fix: true });
     Object.keys(auto.r.bars).forEach(k => { q['d' + k] = +pe['d' + k] || 12; q['s' + k] = +pe['s' + k] || 0; });
@@ -1728,7 +1728,7 @@ function dsgYutRebar(o) {
 }
 /** สเปกเข็มกำแพง → piles ของ .bm.json · เดือยยาว = ในฐาน (tb − หุ้ม) + ฝังในเข็ม max(0.007fy·Ø, 30 ซม.) (Earth 2 ธ.ค. 2569) */
 function dsgYutPiles(o) {
-  const inp = o.inp, pl = PileCap.pileOf(inp.pile), fy = +o.crit.fy, p = o.p, c = dsg().crit;
+  const inp = o.inp, pl = PileCap.pileOf(inp.pile), fy = +o.crit.fy, p = o.p, c = { ftCov: o.cov || dsg().crit.ftCov };
   const sp = { kind: pl.kind, type: pl.kind === 'bored' ? 'เข็มเจาะ ' + pl.code : pl.code, length: +inp.len, capacity: +inp.cap, rows: 2, s2: +(+p.s2).toFixed(3), at: +p.at, edge: +p.edge };
   if (pl.kind === 'bored') sp.size = pl.w;
   if (+p.nd > 0) sp.dowel = [+p.nd, +p.dd, Math.round(((+p.tf) - (+c.ftCov || 7.5) / 100 + dsgLap(p.dd, fy)) * 1000) / 1000];
@@ -1884,7 +1884,7 @@ function yutReport(x, o) {
 function yutFigs(x, o) {
   if (typeof RcFig === 'undefined' || !RcFig.retainYutSec || !o || !o.r) return '';
   const q = o.q, p = o.p, dr = retainDrain(q, o.inp || dsgRetainInput(x)), rb = dsgYutRebar(o), pl = o.yut === 'pile' ? PileCap.pileOf(o.inp.pile) : null;
-  const c = { yut: o.yut, H: +q.H, Hs: +q.Hs, tw: p.tw, t1: p.t1, tb: +q.tb, B: +q.B2, hw: +q.hw, zf: dr.zf, cov: +dsg().crit.ftCov || 7.5, rb, fy: o.crit.fy, mark: x.mark, q: p.q, dr,
+  const c = { yut: o.yut, H: +q.H, Hs: +q.Hs, tw: p.tw, t1: p.t1, tb: +q.tb, B: +q.B2, hw: +q.hw, zf: dr.zf, cov: o.cov || 7.5, rb, fy: o.crit.fy, mark: x.mark, q: p.q, dr,
     sand: 0.05, lean: 0.05, pile: pl ? { w: pl.w, name: pl.name, len: +o.inp.len, edge: p.edge, s2: p.s2, at: p.at, dowel: (dsgYutPiles(o).dowel || null) } : null };
   return RcFig.retainYutSec(c) + (RcFig.retainElev ? RcFig.retainElev({ H: +q.H, Lw: +q.Lw, tb: +q.tb, zf: dr.zf, dr, mark: x.mark }) : '');
 }

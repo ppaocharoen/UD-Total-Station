@@ -318,7 +318,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   D.rc.piles.push(xp); D.rc.retains.push(xw, Object.assign({}, xw, { id: 'RW2', mark: 'RW2' }));
   run(`S.dtab = 'rc'; SIMP.sel = ''; renderSimple(__box)`);
   const h = ctx.__box.innerHTML;
-  check('หน้าจอ: การ์ดฐานเข็ม + กำแพงกันดิน', /ฐานรากเสาเข็ม/.test(h) && /กำแพงกันดิน \(ยื่น\)/.test(h) && /data-rcf="gam"/.test(h) && /data-rcf="wr"/.test(h));
+  check('หน้าจอ: การ์ดฐานเข็ม + กำแพงกันดิน', /ฐานรากเสาเข็ม/.test(h) && /กำแพงกันดิน/.test(h) && /data-rcf="rwt"/.test(h) && /data-rcf="gam"/.test(h) && /data-rcf="wr"/.test(h));
   const nF = (h.match(/aria-label="ค่าที่กรอก กำแพงกันดิน"/g) || []).length, nP = (h.match(/aria-label="ค่าที่กรอก ฐานเข็ม"/g) || []).length;
   check('รูปบอกค่ากรอก: แถวแรกของแต่ละชนิด (กำแพง 1 ฐานเข็ม 1)', nF === 1 && nP === 1, [nF, nP]);
   run(`SIMP.sel = 'rc:retains:RW2'; renderSimple(__box)`);
@@ -330,6 +330,24 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('รูปฐานเข็มก่อนคำนวณ: อัตโนมัติ (ประมาณ) ไม่มี NaN', /อัตโนมัติ/.test(fp) && /ประมาณ/.test(fp) && /Dn 0.9/.test(fp) && !/NaN/.test(fp));
   run(`SIMP.sel = ''; simpPrint('tab')`);
   check('พิมพ์แท็บ คสล. รวมฐานเข็ม + กำแพง', /pile footings Design/.test(ctx.__out.innerHTML) && (ctx.__out.innerHTML.match(/Retaining Wall/g) || []).length >= 2);
+  // ชีต yut (2 ธ.ค. 2569): ชิดเขต L + บนเข็ม ในหน้าอย่างง่าย = ตัวคำนวณโหมดโมเดล
+  const xL = { id: 'RW3', mark: 'RW3', rwt: 'L', Lw: 8, H: 2.3, Hs: 2.3, tw: 0.3, t1: 0.2, tb: 0.3, B2: 1.6, Df: 0.6 };
+  const xP = { id: 'RW4', mark: 'RW4', rwt: 'pile', Lw: 9.5, H: 3.2, Hs: 3.2, tw: 0.35, t1: 0.15, tb: 0.4, B2: 1.8, cap: 20000, at: 1.5, pile: 3, len: 8 };
+  const oL = ctx.simpRcRun('retains', xL), oP = ctx.simpRcRun('retains', xP);
+  const PL = ctx.dsgYutParams(ctx.simpRetainInput(xL), D.crit), rL = ctx.StrapRet.retainLDesign(PL, Cr, { dias: [...new Set((D.crit.ftDias || []).map(Number).concat([20, 25]))].sort((a, b) => a - b) });
+  check('ชิดเขต L = retainLDesign', oL.yut === 'L' && oL.r && oL.r.bars.W.s === rL.r.bars.W.s && near(oL.r.X, rL.r.X), [oL.need, oL.error]);
+  check('บนเข็ม: P max + เหล็กช่วงบน', oP.yut === 'pile' && oP.r && oP.r.Pmax > 0 && oP.r.bars.M, [oP.need, oP.error]);
+  const rp = ctx.simpRcReport('retains', xP, oP);
+  check('รายการคำนวณเข็ม + รูป ไม่มี NaN', /บนเสาเข็ม 2 แถว/.test(rp) && /rc-pilec/.test(rp) && !/NaN|undefined/.test(rp), (rp.match(/.{30}(NaN|undefined).{10}/) || [])[0]);
+  const frP = ctx.simpRetainRbFromAuto(oP.auto);
+  let oP2 = ctx.simpRcRun('retains', Object.assign({}, xP, { rb: Object.assign({ on: true }, frP) }));
+  check('บนเข็มเลือกเหล็กเอง = ที่ระบบออกแบบ → ผล = อัตโนมัติ', oP2.d.manual && oP2.ok === oP.ok, oP2.error);
+  oP2 = ctx.simpRcRun('retains', Object.assign({}, xP, { rb: Object.assign({ on: true }, frP, { sW: 0.45 }) }));
+  check('บนเข็มเลือกเหล็กด้านดินห่างเกิน → ไม่ผ่าน + แนะนำ', !oP2.ok && /ไม่ผ่าน/.test(oP2.error) && /แนะนำ/.test(oP2.sug), [oP2.error, oP2.sug]);
+  D.rc.retains = [xL, Object.assign({}, xP, { rb: Object.assign({ on: true }, frP) })];
+  run(`S.dtab = 'rc'; SIMP.sel = 'rc:retains:RW4'; renderSimple(__box)`);
+  const hy = ctx.__box.innerHTML;
+  check('หน้าจอ yut: เลือกชนิด + t1 + แถวเสาเข็ม + เลือกเหล็ก 7 ชนิด + รูปบอกค่าเข็ม', /data-rcf="t1"/.test(hy) && /data-rcf="cap"/.test(hy) && /data-rbf="dM"/.test(hy) && /รูปตัดกำแพงกันดินบนเสาเข็ม RW4/.test(hy) && !/NaN|undefined/.test(hy), (hy.match(/.{30}(NaN|undefined).{10}/) || [])[0]);
   D.rc.piles = []; D.rc.retains = [];
 }
 console.log(`simple: PASS ${pass} · FAIL ${fail}`);
