@@ -36,4 +36,21 @@ const base = { id: 'RW', length: 9.5, H: 3, tb: 0.4, tw: 0.3, t1: 0.2, B1: 0.6, 
   check('weep: รัศมี 2" = 0.0254 ม.', near(g.weepR, 0.0254), g.weepR);
   const g1 = V.retainGeo(Object.assign({}, base, { weep: { n: 4, s: 2, rows: 1 } }), 0);
   check('weep: ไม่มี z → หลังฐาน + 0.15 · 1 แถว', g1.weeps.length === 4 && g1.weeps.every(p => near(p[1], -1 + 0.55)), g1.weeps); }
+// v8.26 เหล็กเสริม 3D: จำนวนเส้นตรง BOQ (rebartk) · ส่วนต่อเส้นตามรูปตัด rcfig
+{ const w = Object.assign({}, base, { type: 'pile', piles: { type: 'I-26', length: 8, at: 1.5, rows: 2, edge: 0.3, s2: 1.0, size: 0.26, dowel: [4, 12, 0.6] },
+    rebar: { wall: [16, 0.2, 1.8], mid: [12, 0.2, 1.4], out: [12, 0.25], horiz: [12, 0.25], heel: [12, 0.2], base: [16, 0.2], temp: [12, 0.25] } });
+  const r = V.retainBars(w, 0, 0.075), cnt = d => r.dm.filter(x => x === d).length;
+  // base 48×3 + wall 48×3 = DB16 288 · heel 48 + mid 48 + out 39×2 + horiz 11 + temp 7 + เดือย 16×4 = DB12 256
+  check('pile: เส้น DB16 = (ฐานล่าง 48 + ผนังด้านดิน 48) × 3 ช่วง', cnt(16) === 288, cnt(16));
+  check('pile: เส้น DB12 = heel 48 + mid 48 + out 39×2 + นอน 11 + กันร้าว 7 + เดือย 64', cnt(12) === 256, cnt(12));
+  const wl = r.main.filter((_, i) => r.dm[i] === 16).slice(144, 147);   // ผนังด้านดินเส้นแรก: ช่วงเอียง → ลงในฐาน → งอตามตะแกรงล่าง
+  check('pile: เหล็กด้านดินช่วงล่างตัดที่หลังฐาน + 1.80 (ระดับ −1 + 0.4 + 1.8)', near(wl[0][0][2], 1.2) && near(wl[0][1][2], -0.6), wl[0]);
+  check('pile: เหล็กด้านดินอยู่ใน (หุ้ม 2.5 ซม. จากผิวเอียง)', near(wl[0][1][1], 1 + 0.3 - 0.025 - 0.008) && wl[0][0][1] < wl[0][1][1], wl[0]);
+  const all = r.main.flat().flat(); check('pile: ไม่มี NaN', all.every(Number.isFinite)); }
+{ const w = Object.assign({}, base, { type: 'cant', rebar: { wall: [16, 0.15], base: [16, 0.2], heel: [12, 0.2], temp: [12, 0.25] } });
+  const r = V.retainBars(w, 0, 0.075), n = d => r.dm.filter(x => x === d).length;
+  // wall 64×2 + base 48×3 = DB16 272 · heel 48 + temp (ผนัง 11 + ฐาน 9×2) = DB12 77
+  check('cant: DB16 = ผนัง 64×2 + ฐาน 48×3', n(16) === 272, n(16));
+  check('cant: DB12 = heel 48 + กันร้าว ผนัง 11 + ฐานบน/ล่าง 9×2', n(12) === 77, n(12));
+  const b0 = r.main[0]; check('cant: ตะแกรงล่างเริ่มที่ปลายเท้า −B1 + หุ้ม', near(b0[0][1], 1 - 0.6 + 0.075), b0); }
 console.log(`test_retain3d: ผ่าน ${pass} · ไม่ผ่าน ${fail}`); process.exit(fail ? 1 : 0);
