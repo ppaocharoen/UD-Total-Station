@@ -422,7 +422,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     if (u.px !== undefined && u.py !== undefined) Object.assign(e, { start: [u.px, u.py], dir: u.dir || '+X', soil: u.soil || 'left' });
     if (q.Df !== null && q.Df > 0) e.bottom = +(gl - q.Df).toFixed(3);
     const dr = retainDrain(q, dsgRetainInput(x)); e.Hs = q.Hs;   // 7e: รูระบายน้ำ + หินกรอง → ปร.4
-    if (dr.n > 0) e.weep = { mat: dr.mat, dia: dr.dia, n: dr.n, s: dr.s, rows: dr.rows };
+    if (dr.n > 0) e.weep = Object.assign({ mat: dr.mat, dia: dr.dia, n: dr.n, s: dr.s, rows: dr.rows, z: [+(+dr.z1).toFixed(3)] }, dr.z2 ? { z: [+(+dr.z1).toFixed(3), +(+dr.z2).toFixed(3)] } : {});   // z = ระดับแถวจากท้องฐาน (วาด 3D · v8.25)
     if (dr.gt > 0 && dr.gh > 0) e.gravel = { name: dr.gname, t: dr.gt, h: +dr.gh.toFixed(3) };
     nrw++;
   });
@@ -1730,7 +1730,7 @@ function dsgYutRebar(o) {
 function dsgYutPiles(o) {
   const inp = o.inp, pl = PileCap.pileOf(inp.pile), fy = +o.crit.fy, p = o.p, c = { ftCov: o.cov || dsg().crit.ftCov };
   const sp = { kind: pl.kind, type: pl.kind === 'bored' ? 'เข็มเจาะ ' + pl.code : pl.code, length: +inp.len, capacity: +inp.cap, rows: 2, s2: +(+p.s2).toFixed(3), at: +p.at, edge: +p.edge };
-  if (pl.kind === 'bored') sp.size = pl.w;
+  sp.size = pl.w;   // ขนาดหน้าตัดเข็ม (เข็มเจาะ = ⌀ ใช้คิดราคาต่อต้น · เข็มตอก = ใช้วาด 3D v8.25)
   if (+p.nd > 0) sp.dowel = [+p.nd, +p.dd, Math.round(((+p.tf) - (+c.ftCov || 7.5) / 100 + dsgLap(p.dd, fy)) * 1000) / 1000];
   return sp;
 }

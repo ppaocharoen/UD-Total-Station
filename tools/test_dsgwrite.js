@@ -172,6 +172,7 @@ await run(`dsgWrite([], [], [], [], [], [], [], __W)`);
   const lap = Math.max(0.007 * 4000 * wP.rebar.wall[0] / 10, 30) / 100;
   check('เขียนเข็ม: ตัดช่วงล่าง h/2 + ทาบ · ช่วงบนเริ่ม h/2 · เดือย tb − หุ้ม + ฝัง', wP && wP.type === 'pile' && Math.abs(wP.rebar.wall[2] - (1.4 + lap)) < 1e-3 && wP.rebar.mid[2] === 1.4
     && wP.piles.rows === 2 && wP.piles.type === 'I-26' && Math.abs(wP.piles.dowel[2] - (0.4 - 0.075 + Math.max(0.007 * 4000 * 1.2, 30) / 100)) < 1e-3, wP);
+  check('v8.25 เขียนเข็ม size + รูระบาย z (วาด 3D)', wP.piles.size > 0 && (!wP.weep || (Array.isArray(wP.weep.z) && wP.weep.z.length === wP.weep.rows)), { piles: wP.piles, weep: wP.weep });
   const pr = ctx.RebarTk.computePiles(model).find(r => r.key === 'pile_I-26_8');
   check('BOQ เข็มกำแพง 2 × (ปัดขึ้น(9.5/1.5) + 1) = 16 ต้น', pr && pr.by_src['RW-M3'] === 16, pr);
   const fs2 = require('fs'), os2 = require('os'), f = path.join(fs2.mkdtempSync(path.join(os2.tmpdir(), 'rwy-')), 'm.bm.json');
