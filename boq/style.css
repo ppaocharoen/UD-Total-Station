@@ -822,3 +822,8 @@ html.hp-lock body{overflow:hidden}
 .rcfig .rc-soil{fill:var(--amber-dim);fill-opacity:.35;stroke:none}.rcfig .rc-gravel{fill:var(--text3);fill-opacity:.35;stroke:var(--text2);stroke-width:.8;stroke-dasharray:2 2}.rcfig .rc-weep{fill:none;stroke:var(--accent);stroke-width:3}.rcfig .rc-weep2{stroke-dasharray:4 2}.rcfig .rc-weeph{fill:none;stroke:var(--accent);stroke-width:1.4}.rcfig .rc-water{stroke:var(--accent);stroke-width:1;stroke-dasharray:6 3}.rcfig .rc-water2{fill:var(--accent)}.rcfig .rc-load{stroke:var(--amber);stroke-width:1}
 .rcfig .rc-pileb{fill:none;stroke:var(--text3);stroke-width:.9}.rcfig .rc-pilec{fill:var(--text3);fill-opacity:.18;stroke:var(--text2);stroke-width:1.2}
 .rcfig .rc-lbar.rc-stp{stroke:var(--cyan)}.rcfig .rc-bar.rc-stpd{fill:var(--cyan)}
+.boq-h{font-size:16px;margin:18px 0 8px;color:var(--text2)}
+.bq-racts{display:inline-flex;gap:4px;align-items:center;margin-left:4px;white-space:nowrap}.bq-racts a{cursor:pointer;color:var(--accent2,var(--text2));padding:0 2px}.bq-racts select{font-size:11px;max-width:7em;padding:1px 2px}
+.bq-glnk{margin-left:10px;font-weight:400;font-size:12px}.bq-glnk a{cursor:pointer;margin-right:10px;color:var(--accent2,var(--text2));text-decoration:underline}
+@media print{.bq-racts,.bq-glnk{display:none!important}}
+.form-grid [hidden],.card[hidden]{display:none!important}

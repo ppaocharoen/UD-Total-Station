@@ -22,10 +22,8 @@
     <div class="nav-tab active" data-tab="project">โครงการ</div>
     <div class="nav-tab" data-tab="model">โมเดล 3D</div>
     <div class="nav-tab" data-tab="design">ออกแบบ</div>
-    <div class="nav-tab" data-tab="pr1">ปร.1</div>
-    <div class="nav-tab" data-tab="pr23">ปร.2 / ปร.3</div>
+    <div class="nav-tab" data-tab="boq">BOQ</div>
     <div class="nav-tab" data-tab="survey">ราคาสืบ <span id="sv-badge"></span></div>
-    <div class="nav-tab" data-tab="summary">สรุป ปร.4</div>
     <div class="nav-tab" data-tab="plan">แผนงาน / งวดงาน</div>
     <div class="nav-tab" data-tab="diff">เทียบรุ่น</div>
   </nav>
@@ -35,15 +33,13 @@
 <nav class="bnav" id="bnav">
   <button data-go="project" class="active"><i>01</i>โครงการ</button>
   <button data-go="model"><i>02</i>3D</button>
-  <button data-go="pr1"><i>03</i>ปร.1</button>
-  <button data-go="summary"><i>04</i>สรุป</button>
+  <button data-go="boq"><i>03</i>BOQ</button>
+  <button data-go="survey"><i>04</i>ราคาสืบ</button>
   <button data-go="plan"><i>05</i>แผนงาน</button>
   <button data-go="more"><i>··</i>อื่นๆ</button>
 </nav>
 <div class="bmore glass" id="bmore">
   <button data-go="design">ออกแบบโครงสร้าง (WSD)</button>
-  <button data-go="survey">ราคาสืบ (แคป ลิงก์ ใบเสนอราคา)</button>
-  <button data-go="pr23">ปร.2 / ปร.3 ครุภัณฑ์ ค่าใช้จ่ายพิเศษ</button>
   <button data-go="diff">เทียบรุ่น</button>
   <button data-go="theme">ธีม TERMINAL / DOS SHELL</button>
   <button data-go="crt">เอฟเฟกต์จอ CRT เปิด/ปิด</button>
@@ -66,38 +62,6 @@
       <div id="file-status" class="status"></div>
       <h2 style="margin-top:14px">บัญชีผู้ใช้ · โมเดลในบัญชี</h2>
       <div id="acct-body"><div class="hint">กำลังตรวจสอบบัญชี…</div></div>
-    </div>
-    <div class="card">
-      <h2>ข้อมูลโครงการ</h2>
-      <div class="form-grid" id="proj-form">
-        <label>ประเภทงาน<select data-k="mode"><option value="estimate">ประมาณราคา (ปร.4 ปัดลง)</option><option value="central">กำหนดราคากลาง (คณะกรรมการ)</option><option value="repair">ประมาณราคาจ้างซ่อมแซม (ไม่ใช้ Factor F)</option></select></label>
-        <label id="pf-round">ปร.4 ปัดลงที่หลัก<select data-k="roundTo"><option value="10000">หลักหมื่น</option><option value="1000">หลักพัน</option><option value="100">หลักร้อย</option><option value="10">หลักสิบ</option><option value="1">หลักหน่วย (ตัดสตางค์)</option></select></label>
-        <label id="pf-vat" hidden>ภาษีมูลค่าเพิ่ม<select data-k="vat"><option value="1">คิดภาษีมูลค่าเพิ่ม 7%</option><option value="0">ไม่คิดภาษีมูลค่าเพิ่ม</option></select></label>
-        <label>ชื่อโครงการ<input data-k="name"></label>
-        <label>สถานที่ก่อสร้าง<input data-k="location"></label>
-        <label>หน่วยงานเจ้าของโครงการ<input data-k="agency"></label>
-        <label>แบบเลขที่<input data-k="drawing_no"></label>
-        <label><span id="lbl-calc">คำนวณราคากลางเมื่อวันที่</span><input data-k="calc_date" type="date"></label>
-        <label>พื้นที่อาคาร (ตร.ม.)<input data-k="area" type="number" step="0.01"></label>
-        <label title="หลักเกณฑ์งานอาคาร 2569 — ว480 % ของค่าท่อ · งานเล็กปกติไม่คิด">ค่าทดสอบ ทำความสะอาด ทาสีท่อ<select data-k="pipe_test"><option value="0">ไม่มี</option><option value="1">มี (% ของค่าท่อตาม ว480)</option></select></label>
-      </div>
-      <h3 id="people-title" style="margin-top:12px"></h3>
-      <div id="people"></div>
-    </div>
-  </div>
-  <div class="cols">
-    <div class="card" id="ff-repair" hidden>
-      <h2>งานจ้างซ่อมแซม</h2>
-      <p class="hint">ไม่ใช้ Factor F — ค่าซ่อมแซม = ค่างานต้นทุน + ภาษีมูลค่าเพิ่ม 7% (เลือกได้) · ไม่มี ปร.2 / ปร.3</p>
-    </div>
-    <div class="card" id="ff-card">
-      <h2>เงื่อนไข Factor F</h2>
-      <div class="form-grid">
-        <label>เงินค่าจ้างล่วงหน้า<select id="ff-adv"><option>0</option><option>5</option><option>10</option><option selected>15</option></select></label>
-        <label>เงินประกันผลงาน<select id="ff-ret"><option>0</option><option>5</option><option selected>10</option></select></label>
-        <label>สัดส่วนเงินกู้ที่ไม่ต้องเสีย VAT (%)<input id="ff-loan" type="number" min="0" max="100" value="0"></label>
-      </div>
-      <p class="hint" id="ff-src"></p>
     </div>
     <div class="card">
       <h2>ตรวจโมเดล</h2>
@@ -226,34 +190,64 @@
   </div>
 </section>
 
-<!-- ================================================================ ปร.1 -->
-<section class="page" id="page-pr1">
+
+
+<!-- ================================================================ BOQ (หน้าเดียวแบบ UD Cost Hub · Earth 3 ธ.ค. 2569) -->
+<section class="page" id="page-boq">
+  <div class="cols">
+    <div class="card no-print">
+      <h2>ข้อมูลโครงการ <span class="hint">ใช้คิด BOQ และพิมพ์หัวแบบ ปร.</span></h2>
+      <div class="form-grid" id="proj-form">
+        <label>ประเภทงาน<select data-k="mode"><option value="estimate">ประมาณราคา (ปร.4 ปัดลง)</option><option value="central">กำหนดราคากลาง (คณะกรรมการ)</option><option value="repair">ประมาณราคาจ้างซ่อมแซม (ไม่ใช้ Factor F)</option></select></label>
+        <label id="pf-round">ปร.4 ปัดลงที่หลัก<select data-k="roundTo"><option value="10000">หลักหมื่น</option><option value="1000">หลักพัน</option><option value="100">หลักร้อย</option><option value="10">หลักสิบ</option><option value="1">หลักหน่วย (ตัดสตางค์)</option></select></label>
+        <label id="pf-vat" hidden>ภาษีมูลค่าเพิ่ม<select data-k="vat"><option value="1">คิดภาษีมูลค่าเพิ่ม 7%</option><option value="0">ไม่คิดภาษีมูลค่าเพิ่ม</option></select></label>
+        <label>ชื่อโครงการ<input data-k="name"></label>
+        <label>สถานที่ก่อสร้าง<input data-k="location"></label>
+        <label>หน่วยงานเจ้าของโครงการ<input data-k="agency"></label>
+        <label>แบบเลขที่<input data-k="drawing_no"></label>
+        <label><span id="lbl-calc">คำนวณราคากลางเมื่อวันที่</span><input data-k="calc_date" type="date"></label>
+        <label>พื้นที่อาคาร (ตร.ม.)<input data-k="area" type="number" step="0.01"></label>
+        <label title="หลักเกณฑ์งานอาคาร 2569 — ว480 % ของค่าท่อ · งานเล็กปกติไม่คิด">ค่าทดสอบ ทำความสะอาด ทาสีท่อ<select data-k="pipe_test"><option value="0">ไม่มี</option><option value="1">มี (% ของค่าท่อตาม ว480)</option></select></label>
+      </div>
+      <h3 id="people-title" style="margin-top:12px"></h3>
+      <div id="people"></div>
+    </div>
+  </div>
+  <div class="cols">
+    <div class="card no-print" id="ff-repair" hidden>
+      <h2>งานจ้างซ่อมแซม</h2>
+      <p class="hint">ไม่ใช้ Factor F — ค่าซ่อมแซม = ค่างานต้นทุน + ภาษีมูลค่าเพิ่ม 7% (เลือกได้) · ไม่มี ปร.2 / ปร.3</p>
+    </div>
+    <div class="card no-print" id="ff-card">
+      <h2>เงื่อนไข Factor F</h2>
+      <div class="form-grid">
+        <label>เงินค่าจ้างล่วงหน้า<select id="ff-adv"><option>0</option><option>5</option><option>10</option><option selected>15</option></select></label>
+        <label>เงินประกันผลงาน<select id="ff-ret"><option>0</option><option>5</option><option selected>10</option></select></label>
+        <label>สัดส่วนเงินกู้ที่ไม่ต้องเสีย VAT (%)<input id="ff-loan" type="number" min="0" max="100" value="0"></label>
+      </div>
+      <p class="hint" id="ff-src"></p>
+    </div>
+  </div>
+  <h2 class="boq-h no-print">ปร.1 แบบแสดงรายการ ปริมาณงาน และราคา</h2>
   <div class="toolbar">
     <div id="pr1-alert" class="alert"></div>
-    <div class="btn-row"><button class="btn" id="b-addrow">+ เพิ่มรายการ</button><button class="btn" id="b-mep" onclick="mepOpen()" title="เปลี่ยนชนิดท่อประปา/ระบายน้ำ ท่อร้อยสาย และสายไฟ ทั้งระบบ">ชนิดท่อ/สาย…</button><button class="btn" id="b-matd" onclick="mtDrawOpen()" title="วัสดุตามแบบที่ยังไม่อยู่ในคลังวัสดุกลาง — ติ๊กบันทึกเข้าคลัง · ส่งออกคลังให้สกิลอ่านแบบ">วัสดุจากแบบ…</button><button class="btn" id="b-linkx" title="ความจำการผูกราคาตามชื่อรายการ (ใช้ร่วมกับ UD Cost Hub) — ส่งออกไปใช้เครื่องอื่น">ส่งออกความจำการผูก</button><label class="btn" title="นำเข้าความจำการผูกจากไฟล์ (ของ Total Station หรือ Cost Hub)">นำเข้าความจำการผูก<input type="file" id="b-linki" accept=".json,application/json" hidden></label><button class="btn" onclick="window.print()">พิมพ์</button><button class="btn" data-xlsx>ส่งออก Excel (แบบฟอร์ม)</button></div>
+    <div class="btn-row"><button class="btn" id="b-addrow">+ เพิ่มรายการ</button><button class="btn" id="b-addgrp" title="สร้างหมวดย่อยใหม่ใต้หมวดหลัก 1.1–1.5 แล้วย้ายรายการเข้าได้">+ เพิ่มหมวด</button><button class="btn" id="b-mep" onclick="mepOpen()" title="เปลี่ยนชนิดท่อประปา/ระบายน้ำ ท่อร้อยสาย และสายไฟ ทั้งระบบ">ชนิดท่อ/สาย…</button><button class="btn" id="b-matd" onclick="mtDrawOpen()" title="วัสดุตามแบบที่ยังไม่อยู่ในคลังวัสดุกลาง — ติ๊กบันทึกเข้าคลัง · ส่งออกคลังให้สกิลอ่านแบบ">วัสดุจากแบบ…</button><button class="btn" id="b-linkx" title="ความจำการผูกราคาตามชื่อรายการ (ใช้ร่วมกับ UD Cost Hub) — ส่งออกไปใช้เครื่องอื่น">ส่งออกความจำการผูก</button><label class="btn" title="นำเข้าความจำการผูกจากไฟล์ (ของ Total Station หรือ Cost Hub)">นำเข้าความจำการผูก<input type="file" id="b-linki" accept=".json,application/json" hidden></label><button class="btn" onclick="window.print()" title="พิมพ์ทั้งหน้า: ปร.1 → ปร.2 → ปร.3 → แบบสรุป">พิมพ์</button><button class="btn" data-xlsx>ส่งออก Excel (แบบฟอร์ม)</button></div>
   </div>
   <div class="print-head" id="pr1-head"></div>
   <div class="table-wrap"><table class="boq" id="pr1-table"></table></div>
-</section>
-
-<!-- ================================================================ ปร.2 / ปร.3 -->
-<section class="page" id="page-pr23">
-  <div class="card pr23-repair" hidden><p class="hint">งานจ้างซ่อมแซมไม่มี ปร.2 / ปร.3 — รายการที่กรอกไว้เก็บไว้ แต่ไม่นำไปรวมและไม่ส่งออก</p></div>
+  <h2 class="boq-h no-print">ปร.2 / ปร.3</h2>
+  <div class="card pr23-repair no-print" hidden><p class="hint">งานจ้างซ่อมแซมไม่มี ปร.2 / ปร.3 — รายการที่กรอกไว้เก็บไว้ แต่ไม่นำไปรวมและไม่ส่งออก</p></div>
   <div class="card pr23-body">
-    <h2>ปร.2 ค่าครุภัณฑ์จัดซื้อ <span class="hint">(ราคาผู้ผลิต/ผู้จำหน่าย ยังไม่รวม VAT — ไม่คูณ Factor F)</span></h2>
+    <h2>ปร.2 ค่าครุภัณฑ์จัดซื้อ <span class="hint">(ราคาต่อหน่วยแสดงแบบไม่รวม VAT ตามแบบฟอร์ม — บวก VAT 7% ในแบบสรุป ปร.2 (ก) · ไม่คูณ Factor F · ราคาสืบที่เสนอรวม VAT ระบบถอด VAT ออกให้)</span></h2>
     <div class="table-wrap"><table class="boq" id="pr2-table"></table></div>
     <button class="btn small" id="b-add-pr2">+ เพิ่มครุภัณฑ์</button>
   </div>
   <div class="card pr23-body">
-    <h2>ปร.3 ค่าใช้จ่ายพิเศษตามข้อกำหนด <span class="hint">(รวม VAT แล้วถ้ารายการนั้นต้องเสีย)</span></h2>
+    <h2>ปร.3 ค่าใช้จ่ายพิเศษตามข้อกำหนด <span class="hint">(จำนวนเงินรวม VAT · ไม่ผ่าน Factor F — ผูกราคาสืบ: ราคาเสนอรวม VAT ใช้ตามนั้น ไม่รวม VAT ระบบบวก 7% ให้)</span></h2>
     <div class="table-wrap"><table class="boq" id="pr3-table"></table></div>
     <button class="btn small" id="b-add-pr3">+ เพิ่มรายการ</button>
   </div>
-</section>
-
-<!-- ================================================================ สรุป -->
-<section class="page" id="page-summary">
-  <div class="btn-row no-print"><button class="btn" onclick="window.print()">พิมพ์</button><button class="btn" data-xlsx>ส่งออก Excel (แบบฟอร์ม)</button></div>
+  <h2 class="boq-h no-print">แบบสรุป ปร.1 (ก) → ปร.2 (ก) → ปร.3 → ปร.4</h2>
   <div id="summary"></div>
 </section>
 <!-- ================================================================ แผนงาน -->

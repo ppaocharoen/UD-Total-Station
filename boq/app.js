@@ -139,7 +139,49 @@ function rows() {   // ผูกราคาตอนเปิด (lib/pricemap.
   const q1 = typeof matRows === 'function' ? matRows(q0) : q0;   // เปลี่ยนวัสดุงานผิวใน 3D → แยกแถว (ตรง takeoff.py) ก่อนผูกราคา
   const q2 = typeof mepRows === 'function' ? mepRows(q1) : q1;   // 6e เปลี่ยนชนิดท่อ/สายทั้งระบบ
   const q = window.MepSel && S.boq.project.pipe_test === '1' ? MepSel.withPipeTest(q2) : q2;   // ตัวเลือกโครงการ: ค่าทดสอบ ทำความสะอาด ทาสีท่อ (ค่าตั้งต้นไม่มี · Earth 22 พ.ย. 2569)
-  return applyQtyOv(PriceMap.bindAll(q, S.pmap)).concat(S.boq.custom_rows || []);
+  return applyLayout(applyQtyOv(PriceMap.bindAll(q, S.pmap)).concat(S.boq.custom_rows || []));
+}
+/** จัดหมวด/ลำดับเอง (ตาม Cost Hub 1.25 · Earth 3 ธ.ค. 2569): S.boq.layout = {move: {key: หมวด}, order: {หมวด: [key…]}, names: {หมวด: ชื่อ}, groups: [หมวดที่สร้างเอง]}
+ *  ใช้กับทุกแถว (จากโมเดลและเพิ่มเอง) · ราคาที่ผูกติดไปกับแถว (ผูกตาม key) · ถอดปริมาณใหม่ → แถวใหม่ต่อท้ายหมวดเดิม · หมวดเรียงตามเลข */
+const natCode = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? -1) - (y[i] ?? -1); if (d) return d; } return 0; };
+function layoutOf() { const L = S.boq.layout = Object.assign({ move: {}, order: {}, names: {}, groups: [] }, S.boq.layout || {}); return L; }
+function applyLayout(rs) {
+  const L = layoutOf(), base = {};
+  rs.forEach(r => { if (!(r.group_code in base)) base[r.group_code] = r.group || ''; });
+  const out = rs.map(r => {
+    const g = L.move[r.key] && L.move[r.key] !== r.group_code ? L.move[r.key] : r.group_code, nm = L.names[g] ?? base[g] ?? '';
+    return g !== r.group_code || nm !== (r.group || '') ? Object.assign({}, r, { group_code: g, group: nm, group_from: r.group_code }) : r;
+  });
+  const idx = new Map(out.map((r, i) => [r.key, i])), pos = r => { const i = (L.order[r.group_code] || []).indexOf(r.key); return i < 0 ? 1e6 + idx.get(r.key) : i; };
+  return out.slice().sort((a, b) => natCode(a.group_code, b.group_code) || pos(a) - pos(b));
+}
+/** หมวดทั้งหมดของหมวดหลัก sc (มีแถว + สร้างเองที่ยังว่าง) เรียงตามเลข */
+function groupsIn(sc, rs) { const L = layoutOf(); return [...new Set(rs.filter(r => sectionOf(r.group_code) === sc).map(r => r.group_code).concat(L.groups.filter(c => sectionOf(c) === sc)))].sort(natCode); }
+function groupName(code, rs) { const L = layoutOf(), r = rs.find(x => x.group_code === code); return L.names[code] ?? (r ? r.group : '') ?? ''; }
+function layoutMove(key, dir) {   // ▲ −1 / ▼ +1 ภายในหมวด
+  const r = S.priced.find(x => x.key === key); if (!r) return;
+  const keys = S.priced.filter(x => x.group_code === r.group_code).map(x => x.key), i = keys.indexOf(key), j = i + dir;
+  if (j < 0 || j >= keys.length) return;
+  [keys[i], keys[j]] = [keys[j], keys[i]]; layoutOf().order[r.group_code] = keys;
+  autosave(); renderPR1(); renderSummary();
+}
+function layoutMoveTo(key, dest) {
+  const L = layoutOf(), r = S.priced.find(x => x.key === key); if (!r || !dest || dest === r.group_code) return;
+  const orig = r.group_from || r.group_code;
+  if (dest === orig) delete L.move[key]; else L.move[key] = dest;
+  if (L.order[r.group_code]) L.order[r.group_code] = L.order[r.group_code].filter(k => k !== key);
+  if (L.order[dest]) L.order[dest].push(key);
+  autosave(); renderPR1(); renderSummary(); toast(`ย้ายไปหมวด ${dest} แล้ว — ราคาที่ผูกติดไปด้วย`);
+}
+function layoutAddGroup() {
+  const rs = S.priced || [], all = new Set(rs.map(r => r.group_code).concat(layoutOf().groups));
+  const code = (prompt('เลขหมวดใหม่ (อยู่ใต้หมวดหลัก 1.1–1.5 เช่น 1.1.20, 1.2.8, 1.3.1)', '') || '').trim();
+  if (!code) return;
+  if (!/^1\.[1-5](\.\d+)+$/.test(code)) return toast('เลขหมวดต้องอยู่ใต้หมวดหลัก 1.1–1.5 เช่น 1.2.8');
+  if (all.has(code)) return toast(`มีหมวด ${code} อยู่แล้ว`);
+  const name = (prompt(`ชื่อหมวด ${code}`, '') || '').trim(); if (!name) return;
+  const L = layoutOf(); L.groups.push(code); L.names[code] = name;
+  autosave(); renderPR1(); toast(`เพิ่มหมวด ${code} ${name} แล้ว — กด "+ รายการ" ใต้หมวด หรือย้ายรายการเข้ามา`);
 }
 /** ปริมาณที่ผู้ใช้แก้เอง (S.boq.qty_ov[key] = {qty, orig, by, at, note}) — แทนจำนวนจากตัวถอด · orig = ค่าที่ถอดได้ตอนแก้
  *  ถ้าถอดปริมาณใหม่แล้วค่าจากตัวถอดไม่เท่า orig → qty_stale (เตือนให้ตรวจ) · เครื่องหมายแสดงบนจอเท่านั้น ไม่ขึ้นตอนพิมพ์/Excel (Earth 18 พ.ย. 2569) */
@@ -244,9 +286,16 @@ function surveyTargets() {   // กลุ่ม: pr1 = วัสดุใน ป
   return out;
 }
 // ราคาสืบของ ปร.2/ปร.3 → ราคาต่อหน่วยครุภัณฑ์ / ค่าใช้จ่ายรวม (= ราคาต่อหน่วย × จำนวน)
+/** ปร.3 ไม่ผ่าน Factor F → ใช้ราคารวม VAT ของรายที่ต่ำสุด: เสนอรวม VAT ใช้ตามนั้น · ไม่รวม VAT × 1.07 (ตาม Cost Hub 1.28.2 · Earth 30 พ.ย. 2569) */
+function pr3Gross(it) {
+  const s = Survey.summary(it); if (s.price === null) return null;
+  const b = s.best || {}, f = +(b.factor || 1), p = +b.price;
+  return p > 0 && f > 0 ? { price: r2((b.vat ? p : p * (1 + VAT)) / f), vat: !!b.vat } : { price: r2(s.price * (1 + VAT)), vat: false };
+}
 function applyPr23Survey() {
   (S.boq.pr2 || []).forEach(r => { const it = r.id && S.boq.surveys['pr2:' + r.id], p = it ? Survey.summary(it).price : null; if (p !== null) { r.price = p; r.price_src = Survey.srcText(it); } else delete r.price_src; });
-  (S.boq.pr3 || []).forEach(r => { const it = r.id && S.boq.surveys['pr3:' + r.id], p = it ? Survey.summary(it).price : null; if (p !== null) { r.amount = r2(p * r2(+r.qty || 1)); r.price_src = Survey.srcText(it) + ` × ${r.qty}`; } else delete r.price_src; });
+  (S.boq.pr3 || []).forEach(r => { const it = r.id && S.boq.surveys['pr3:' + r.id], g = it ? pr3Gross(it) : null;
+    if (g) { r.amount = r2(g.price * r2(+r.qty || 1)); r.price_src = Survey.srcText(it) + ` · ${fmt(g.price)} บาท/หน่วย${g.vat ? ' (ราคาเสนอรวม VAT)' : ' (ราคาเสนอไม่รวม VAT + 7%)'} × ${r.qty}`; } else delete r.price_src; });
 }
 function svItem(t) {   // รายการราคาสืบของเป้าหมาย (สร้างใหม่ถ้ายังไม่มี)
   const sv = S.boq.surveys; let it = sv[t.target];
@@ -632,15 +681,17 @@ function _renderPR1() {
     <th colspan="2">ค่าวัสดุ</th><th colspan="2">ค่าแรงงาน</th><th rowspan="2">รวมค่าวัสดุ<br>และค่าแรงงาน</th><th rowspan="2">หมายเหตุ</th></tr>
     <tr><th>ราคา/หน่วย</th><th>จำนวนเงิน</th><th>ราคา/หน่วย</th><th>จำนวนเงิน</th></tr></thead><tbody>`;
   let n = 0, grand = 0, warn = 0, nov = 0, nstale = 0;
+  const L = layoutOf(), allG = SECTIONS.flatMap(([sc]) => groupsIn(sc, pr)), gOpt = cur => allG.map(c => `<option value="${esc(c)}"${c === cur ? ' disabled' : ''}>${esc(c)} ${esc(groupName(c, pr))}</option>`).join('');
   for (const [sc, sname] of SECTIONS) {
-    const inSec = pr.filter(r => sectionOf(r.group_code) === sc);
-    if (!inSec.length) continue;
+    const inSec = pr.filter(r => sectionOf(r.group_code) === sc), groups = groupsIn(sc, pr);
+    if (!groups.length) continue;
     h += `<tr class="grp"><td></td><td colspan="9">${sc} ${esc(sname)}</td></tr>`;
-    const groups = [...new Set(inSec.map(r => r.group_code))];
     let secTot = 0;
     for (const g of groups) {
-      const gr = inSec.filter(r => r.group_code === g);
-      h += `<tr class="sub"><td></td><td colspan="9">${esc(g)} ${esc(gr[0].group || '')}</td></tr>`;
+      const gr = inSec.filter(r => r.group_code === g), own = L.groups.includes(g);
+      h += `<tr class="sub${gr.length ? '' : ' no-print'}" data-grp="${esc(g)}"><td></td><td colspan="9">${esc(g)} ${esc(groupName(g, pr))}
+        <span class="bq-glnk no-print"><a data-gact="add">+ รายการ</a><a data-gact="ren">เปลี่ยนชื่อหมวด</a>${own && !gr.length ? '<a data-gact="del" class="d-ng">ลบหมวด</a>' : ''}${own ? '<span class="hint">หมวดที่สร้างเอง</span>' : ''}</span></td></tr>`;
+      gr.forEach((r, gi) => { r._gi = gi; r._gn = gr.length; });
       for (const r of gr) {
         n++;
         const b = (S.boq.bind || {})[r.key] || {};
@@ -660,7 +711,8 @@ function _renderPR1() {
           <td class="r c-lu" data-l="ค่าแรง/หน่วย"><input class="price ${b.lab && b.lab.kind === 'manual' ? 'ov' : ''}" data-ov="lab" value="${r.lab_unit ?? ''}" inputmode="decimal"><span class="src">${esc(r.lab_src)}</span>${areaBox(r, b)}${bindBtns(r, 'lab', b)}</td>
           <td class="r c-la" data-l="ค่าแรง">${fmt(r.lab_amt)}</td>
           <td class="r c-tot" data-l="รวม">${fmt(r.total)}</td>
-          <td class="c-note"><span class="src">${esc((r.ref && r.ref.note) || r.note || '')}</span>${custom ? '<button class="btn small" data-del="1">ลบ</button>' : ''}</td></tr>`;
+          <td class="c-note"><span class="src">${esc((r.ref && r.ref.note) || r.note || '')}</span>${r.group_from ? `<span class="src no-print">ย้ายมาจากหมวด ${esc(r.group_from)}</span>` : ''}
+            <span class="bq-racts no-print">${r._gi > 0 ? '<a data-mv="-1" title="เลื่อนขึ้น">▲</a>' : ''}${r._gi < r._gn - 1 ? '<a data-mv="1" title="เลื่อนลง">▼</a>' : ''}<select data-mvto title="ย้ายไปหมวดอื่น"><option value="">ย้าย…</option>${gOpt(r.group_code)}</select></span>${custom ? '<button class="btn small" data-del="1">ลบ</button>' : ''}</td></tr>`;
         secTot += r.total;
       }
     }
@@ -676,6 +728,13 @@ function _renderPR1() {
   const ab = $('#cmp-accall'); if (ab) ab.onclick = () => cmpAcceptAll(nAcc);
   if (typeof mepAlertHtml === 'function') { const mh = mepAlertHtml(); if (mh) { $('#pr1-alert').insertAdjacentHTML('beforeend', mh); mepAlertBind($('#pr1-alert')); } }
   if (typeof mtDrawAlertHtml === 'function') { const dh = mtDrawAlertHtml(); if (dh) { $('#pr1-alert').insertAdjacentHTML('beforeend', dh); mtDrawAlertBind($('#pr1-alert')); } }   // 6f วัสดุใหม่จากแบบ
+  tb.querySelectorAll('tr[data-grp] [data-gact]').forEach(a => a.onclick = e => {
+    e.stopPropagation(); const g = a.closest('tr').dataset.grp, L = layoutOf(), act = a.dataset.gact;
+    if (act === 'add') return addCustomRow(g);
+    if (act === 'ren') { const nm = prompt(`ชื่อหมวด ${g}`, groupName(g, S.priced)); if (nm === null) return; if (nm.trim()) L.names[g] = nm.trim(); else if (!L.groups.includes(g)) delete L.names[g]; }
+    if (act === 'del') { L.groups = L.groups.filter(c => c !== g); delete L.names[g]; delete L.order[g]; }
+    autosave(); renderPR1(); renderSummary();
+  });
   cmpBindEvents(tb); sugBindEvents(tb); linkLibWarm();
   const nSug = S.db ? sugRows().length : 0;
   if (nSug) $('#pr1-alert').insertAdjacentHTML('beforeend', ` <button class="btn small no-print" id="sug-all" title="ใช้คำแนะนำกับทุกแถวที่ยังไม่มีราคาและยังไม่ได้ผูกเอง">ใช้คำแนะนำทั้งหมด (${nSug})</button>`);
@@ -720,14 +779,16 @@ function _renderPR1() {
       c[inp.dataset.cf] = inp.dataset.cf === 'qty' ? r2(+inp.value || 0) : inp.value;
       autosave(); renderPR1(); renderSummary();
     });
+    tr.querySelectorAll('[data-mv]').forEach(a => a.onclick = e => { e.stopPropagation(); layoutMove(key, +a.dataset.mv); });
+    const mt = tr.querySelector('[data-mvto]'); if (mt) { mt.onclick = e => e.stopPropagation(); mt.onchange = () => layoutMoveTo(key, mt.value); }
     const del = tr.querySelector('[data-del]');
     if (del) del.onclick = () => { S.boq.custom_rows = S.boq.custom_rows.filter(x => x.key !== key); delete S.boq.overrides[key]; if (S.boq.bind) delete S.boq.bind[key]; autosave(); renderPR1(); renderSummary(); };
   });
 }
 
-function addCustomRow() {
+function addCustomRow(code0) {
   if (!S.model) return toast('เปิดโมเดลก่อน');
-  const code = prompt('หมวดของรายการใหม่ (เช่น 1.1.12, 1.2.5, 1.3, 1.4)', '1.2.5');
+  const code = code0 || prompt('หมวดของรายการใหม่ (เช่น 1.1.12, 1.2.5, 1.3, 1.4)', '1.2.5');
   if (!code) return;
   const n = (S.boq.custom_rows.length ? Math.max(...S.boq.custom_rows.map(r => +r.key.split('_')[1] || 0)) : 0) + 1;
   S.boq.custom_rows.push({ key: `custom_${n}`, group_code: code.trim(), group: 'รายการเพิ่มเติม', name: 'รายการใหม่', unit: 'หน่วย', qty: 1,
@@ -908,14 +969,18 @@ function renderSummaryDoc({ pr, p, fc, secs, cost, ff, build, eq, eqV, ins, insV
   ${!repair && S.boq.pr2.length ? `<div class="sum-doc"><h3>แบบ ปร.2 (ก) แบบสรุปค่าครุภัณฑ์จัดซื้อ</h3>${head}
     <div class="table-wrap"><table class="boq"><tr><th>รายการ</th><th>ค่าครุภัณฑ์</th><th>VAT</th><th>จำนวนเงิน</th><th>ค่าติดตั้ง</th><th>VAT</th><th>จำนวนเงิน</th><th>รวมค่าครุภัณฑ์จัดซื้อ</th></tr>
     <tr><td>ครุภัณฑ์จัดซื้อ</td><td class="r">${fmt(eq)}</td><td class="r">${fmt(eqV)}</td><td class="r">${fmt(r2(eq + eqV))}</td><td class="r">${fmt(ins)}</td><td class="r">${fmt(insV)}</td><td class="r">${fmt(r2(ins + insV))}</td><td class="r">${fmt(eqTotal)}</td></tr></table></div>${sig}</div>` : ''}
+  ${!repair && sp ? `<div class="sum-doc"><h3>แบบ ปร.3 แบบแสดงรายการค่าใช้จ่ายพิเศษตามข้อกำหนด</h3>${head}
+    <div class="table-wrap"><table class="boq"><tr><th>ลำดับที่</th><th>รายการ</th><th>จำนวนเงิน (รวมภาษีมูลค่าเพิ่ม)</th><th>หมายเหตุ</th></tr>
+    ${S.boq.pr3.filter(x => String(x.name || '').trim() || +x.amount).map((x, i) => `<tr><td class="r">${i + 1}</td><td>${esc(x.name || '')}</td><td class="r">${fmt(r2(+x.amount || 0))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}
+    <tr class="total"><td></td><td>รวมค่าใช้จ่ายพิเศษตามข้อกำหนด</td><td class="r">${fmt(sp)}</td><td></td></tr></table></div>${sig}</div>` : ''}
   <div class="sum-doc"><h3>แบบ ปร.4 แบบสรุป${repair ? 'ประมาณราคาค่าซ่อมแซม' : RG() + 'งานก่อสร้างอาคาร'}</h3>${head}
     <div class="table-wrap"><table class="boq"><tr><th>ลำดับที่</th><th>รายการ</th><th>${BUILD}</th><th>หมายเหตุ</th></tr>
     ${repair ? `<tr><td class="r">1</td><td>ค่าซ่อมแซมตาม ปร.1 (ก) (${vat ? 'รวมภาษีมูลค่าเพิ่ม 7%' : 'ไม่คิดภาษีมูลค่าเพิ่ม'})</td><td class="r">${fmt(build)}</td><td></td></tr>
     ${secs.map(s => `<tr><td></td><td>&nbsp;&nbsp;- ${s.c} ${esc(s.n)}</td><td class="r">${fmt(s.build)}</td><td></td></tr>`).join('')}`
-    : `<tr><td class="r">1</td><td>ค่างานต้นทุน</td><td class="r">${fmt(build)}</td><td></td></tr>
+    : `<tr><td class="r">1</td><td>ค่าก่อสร้างตาม ปร.1 (ก)</td><td class="r">${fmt(build)}</td><td></td></tr>
     ${secs.map(s => `<tr><td></td><td>&nbsp;&nbsp;- ${s.c} ${esc(s.n)}</td><td class="r">${fmt(s.build)}</td><td></td></tr>`).join('')}
-    <tr><td class="r">2</td><td>ค่าครุภัณฑ์จัดซื้อ</td><td class="r">${fmt(eqTotal)}</td><td></td></tr>
-    <tr><td class="r">3</td><td>ค่าใช้จ่ายพิเศษตามข้อกำหนด (ถ้ามี)</td><td class="r">${fmt(sp)}</td><td></td></tr>`}
+    <tr><td class="r">2</td><td>ค่าครุภัณฑ์จัดซื้อตาม ปร.2 (ก)</td><td class="r">${fmt(eqTotal)}</td><td></td></tr>
+    <tr><td class="r">3</td><td>ค่าใช้จ่ายพิเศษตามข้อกำหนดตาม ปร.3</td><td class="r">${fmt(sp)}</td><td></td></tr>`}
     <tr class="total"><td></td><td>${repair ? 'รวมค่าซ่อมแซมทั้งโครงการ' : 'รวมค่าก่อสร้างทั้งโครงการงานก่อสร้าง'}</td><td class="r">${fmt(grand)}</td><td></td></tr>
     ${est ? `<tr class="total"><td></td><td>คิดเพียง</td><td class="r">${fmt(show)}</td><td></td></tr>` : ''}</table></div>
     ${est ? `<p class="hint" style="text-align:right;margin-top:8px">รวม ${fmt(grand)} บาท · คิดเพียง (ปัดลง${rtl})</p>` : ''}
@@ -1240,8 +1305,8 @@ function renderSideSum(T, plan) {
   ].filter(x => x && x[1] !== 0 && x[1] !== '0' && x[1] !== '0.00');
   const nNo = pr.filter(r => r.warns.includes('ยังไม่มีราคา')).length, nAs = pr.filter(r => r.status === 'assumed').length, nNote = (q.notes || []).length;
   $('#side-sum').innerHTML = `<div class="kv">${it.map(([l, v, u, hot]) => `<b>${l}</b><span><em class="${hot ? 'hot' : ''}">${v}</em> ${u}</span>`).join('')}</div>` +
-    (nNo ? `<a class="pk-link ss-warn" data-ss="pr1">[!] ยังไม่มีราคา ${nNo} รายการ</a><br>` : '') +
-    (nAs ? `<a class="pk-link ss-warn" data-ss="pr1">[!] ปริมาณประมาณ ${nAs} รายการ (ตรวจกับแบบ)</a><br>` : '') +
+    (nNo ? `<a class="pk-link ss-warn" data-ss="boq">[!] ยังไม่มีราคา ${nNo} รายการ</a><br>` : '') +
+    (nAs ? `<a class="pk-link ss-warn" data-ss="boq">[!] ปริมาณประมาณ ${nAs} รายการ (ตรวจกับแบบ)</a><br>` : '') +
     (nNote ? `<a class="pk-link" data-ss="project">ข้อสมมติจากตัวถอดปริมาณ ${nNote} ข้อ</a>` : '');
   renderFitSum();
   $$('#side-sum [data-ss]').forEach(a => a.onclick = () => $$('#tabs .nav-tab').find(x => x.dataset.tab === a.dataset.ss).click());
@@ -1834,7 +1899,7 @@ function showPick(d, pt) {
   g.ontouchstart = e => { y0 = e.touches[0].clientY; }; g.ontouchend = e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 50) showPick(null); y0 = null; };
 }
 function gotoRow(key) {
-  S.selKey = key; $$('#tabs .nav-tab').find(x => x.dataset.tab === 'pr1').click(); renderPR1();
+  S.selKey = key; $$('#tabs .nav-tab').find(x => x.dataset.tab === 'boq').click(); renderPR1();
   setTimeout(() => { const tr = $(`#pr1-table tr[data-key="${CSS.escape(key)}"]`); if (tr) { tr.scrollIntoView({ block: 'center' }); tr.classList.add('sel'); } }, 120);
 }
 
@@ -1858,7 +1923,7 @@ function bind() {
     if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); }
     if (t.dataset.tab === 'survey') renderSurvey();
     if (t.dataset.tab === 'design' && typeof renderDesign === 'function') renderDesign();
-    $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['pr23', 'diff', 'survey', 'design'].includes(t.dataset.tab))));
+    $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['diff', 'design'].includes(t.dataset.tab))));
     document.body.classList.toggle('on-model', t.dataset.tab === 'model');
     $('#bmore').classList.remove('on'); scrollTo(0, 0);
   });
@@ -1910,7 +1975,7 @@ function bind() {
   });
   { const meHook = () => UDAuth.on(st => { const was = S.me && S.me.name; S.me = st.profile || null; if (S.boq && (S.me && S.me.name) !== was) renderPeople(); });
     if (window.UDAuth) meHook(); else window.addEventListener('udauth-loaded', meHook); }   // ชื่อ/ตำแหน่งจากข้อมูลผู้ใช้ (บัญชีเดียวกับ UD Cost Hub)
-  $('#b-addrow').onclick = addCustomRow;
+  $('#b-addrow').onclick = () => addCustomRow(); $('#b-addgrp').onclick = layoutAddGroup;
   $('#b-linkx').onclick = () => linkExport();
   $('#b-linki').onchange = async e => { try { const f = await readFile(e.target), r = linkImport(JSON.parse(f.text)); toast(`นำเข้าความจำการผูก ${r.nA} รายการ (ใหม่ ${r.added})`); renderPR1(); } catch (er) { alert('นำเข้าไม่ได้: ' + er.message); } e.target.value = ''; };
   $('#b-add-pr2').onclick = () => { S.boq.pr2.push({ id: Survey.uid('e'), name: '', qty: 1, unit: 'ชุด', price: 0, install: 0 }); autosave(); renderPR23(); };

@@ -100,9 +100,27 @@ def run():
             f = OUT / f't12_{mode}.xlsx'; f.write_bytes(base64.b64decode(res['b64']))
             chk(res['wm'], f'{mode}: โหลดตัวใส่ลายน้ำได้')
             check_file(f, T, res, mode)
+        # จัดหมวดเอง (ตาม Cost Hub 1.25 · Earth 3 ธ.ค. 2569): หมวดใหม่ + ย้ายแถว + เลื่อน → ยอดรวมเท่าเดิม · Excel มีหมวดใหม่
+        L = pg.evaluate("""async () => { S.boq.project.mode = 'estimate'; renderAll(); const T0 = totals(), k = T0.pr.find(r => r.group_code === '1.2.1') || T0.pr.find(r => r.group_code.startsWith('1.2.'));
+            const L = layoutOf(); L.groups.push('1.2.99'); L.names['1.2.99'] = 'หมวดทดสอบ'; priceAll(); layoutMoveTo(k.key, '1.2.99');
+            const k2 = S.priced.filter(r => r.group_code === '1.1.7'); if (k2.length > 1) layoutMove(k2[1].key, -1);
+            const T1 = totals(), fd = formData(), g = fd.sections.flatMap(s => s.groups).find(g => g.code === '1.2.99');
+            const o71 = S.priced.filter(r => r.group_code === '1.1.7').map(r => r.key);
+            await new Promise(r => setTimeout(r, 50)); const html = document.querySelector('#pr1-table').innerHTML;
+            return { same: Math.abs(T0.grand - T1.grand) < 0.005, g: g && g.name, n: g && g.rows.length, name: k.name, from: S.priced.find(r => r.key === k.key).group_from,
+              swap: k2.length > 1 ? o71[0] === k2[1].key : true, html: /1\.2\.99 หมวดทดสอบ/.test(html) && /ย้ายมาจากหมวด/.test(html) && /data-mvto/.test(html) }; }""")
+        chk(L['same'] and L['g'] == 'หมวดทดสอบ' and L['n'] == 1 and L['from'], f'จัดหมวดเอง: ย้าย "{L["name"]}" เข้าหมวดใหม่ 1.2.99 · ยอดรวมเท่าเดิม · Excel มีหมวดใหม่ ({L})')
+        chk(L['swap'] and L['html'], 'เลื่อนรายการ ▲ + หน้าจอแสดงหมวดใหม่/ย้ายมาจาก/ช่องย้าย')
+        P3 = pg.evaluate("""() => { S.boq.pr3 = [{ id: 'x1', name: 'ค่าใช้จ่ายในการขนส่งวัสดุ', qty: 1, unit: 'งาน', amount: 0 }];
+            const it = svItem({ target: 'pr3:x1', name: 'ค่าใช้จ่ายในการขนส่งวัสดุ', unit: 'งาน' });
+            it.quotes = [{ shop: 'ก', price: 1000, vat: false, factor: 1, date: '2026-12-01' }, { shop: 'ข', price: 1100, vat: true, factor: 1, date: '2026-12-01' }];
+            applyPr23Survey(); const a = S.boq.pr3[0].amount; it.quotes = [{ shop: 'ข', price: 1050, vat: true, factor: 1 }]; applyPr23Survey(); const b = S.boq.pr3[0].amount;
+            S.boq.pr3 = []; delete S.boq.surveys['pr3:x1']; applyPr23Survey(); return [a, b]; }""")
+        chk(P3 == [1070, 1050], f'ปร.3 ราคาสืบรวม VAT: ไม่รวม VAT 1,000 → 1,070 · รวม VAT 1,050 → 1,050 (ได้ {P3})')
+        pg.evaluate("() => { S.boq.layout = {}; renderAll(); }")
         # ปุ่มจริงในหน้า (ดาวน์โหลดได้ ชื่อไฟล์ถูก)
         pg.evaluate("() => { S.boq.project.mode = 'estimate'; renderAll(); }")
-        pg.click('[data-tab=pr1]')
+        pg.click('[data-tab=boq]')
         with pg.expect_download(timeout=120000) as dl:
             pg.click('#tab-pr1 [data-xlsx], [data-xlsx] >> nth=0')
         d = dl.value; fn = d.suggested_filename; d.save_as(str(OUT / ('ui_' + fn)))
