@@ -45,4 +45,8 @@ with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)
     r = subprocess.run([sys.executable, os.path.join(D, 'plotpdf.py'), p, os.path.join(td, 'p.pdf')], capture_output=True, text=True)
     check('plot PDF A3', r.returncode == 0 and os.path.getsize(os.path.join(td, 'p.pdf')) > 10000, r.stderr[-300:])
+    import pymupdf
+    pt = pymupdf.open(os.path.join(td, 'p.pdf'))[0].get_text()
+    # ข้อความไทยวาดด้วย HarfBuzz (วรรณยุกต์ซ้อนสระบนถูกต้อง เช่น พื้น น้ำ) → อยู่ใน PDF เป็นข้อความจริง ไม่ใช่เส้น
+    check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])   # คำที่มีวรรณยุกต์ซ้อน glyph ถูกรวม คัดลอกข้อความออกมาอาจเพี้ยน (ภาพถูกต้อง)
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

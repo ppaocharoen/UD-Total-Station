@@ -1,5 +1,6 @@
 """Plot DXF → PDF A3 ทุกกรอบ UD-A3-FRAME (หนึ่งหน้าต่อกรอบ) · น้ำหนักเส้นตาม FSchinUD2.ctb · ขาวดำ
 ฟอนต์ไทย (cordia.shx/upc*.ttf ไม่มีบนเซิร์ฟเวอร์) แทนด้วย Sarabun — หน้าตาตัวอักษรต่างจาก AutoCAD เล็กน้อย
+ข้อความ (TEXT) วาดด้วย PyMuPDF + HarfBuzz เพื่อจัดวรรณยุกต์/สระบนซ้อนถูกต้อง (พื้น น้ำ ทั้ง) — ezdxf วาดไทยไม่จัดตำแหน่งเครื่องหมาย (Earth 4 ธ.ค. 2569)
 ใช้: python3 plotpdf.py <in.dxf> <out.pdf> [--png prefix]"""
 import sys, os, argparse
 import ezdxf
@@ -12,6 +13,73 @@ from ezdxf.fonts import fonts
 HERE = os.path.dirname(os.path.abspath(__file__))
 CTB = os.path.join(HERE, 'FSchinUD2.ctb')
 THAI = 'Sarabun-Regular.ttf'
+FONT_DIRS = ['/usr/local/share/fonts/th', '/usr/share/fonts/truetype/sarabun', os.path.join(HERE, 'fonts')]
+EM_PER_H = 1.43      # ขนาดฟอนต์ (em) ต่อความสูงตัวอักษร DXF (≈ cap height ของ Sarabun)
+BASE_PER_EM = 1.30   # ระยะบนกล่อง → เส้นฐาน (line-height 2) ที่วัดจาก PyMuPDF
+
+
+def collect_texts(doc):
+    """ดึง TEXT/ATTRIB ทั้งหมด (รวมในบล็อก ยกเว้นมิติ) เป็นพิกัดโลก แล้วลบออกจากที่ ezdxf จะวาด
+    คืน [(ข้อความ, x, y เส้นฐาน, สูง, มุม°, halign 0/1/2)]"""
+    import math
+    out = []
+    def take(e):
+        t = e.dxf.text if e.dxftype() != 'ATTRIB' or not e.is_invisible else ''
+        if not t or not t.strip(): return
+        h = e.dxf.height; ang = e.dxf.get('rotation', 0) % 360
+        ha, va = e.dxf.get('halign', 0), e.dxf.get('valign', 0)
+        p = e.dxf.align_point if (ha or va) and e.dxf.hasattr('align_point') else e.dxf.insert
+        if ha in (3, 5): ha = 1                      # aligned/fit → กลาง
+        off = {0: 0, 1: 0, 2: -h / 2, 3: -h}.get(va, 0) if ha != 4 else -h / 2   # middle(4) = กลางแนวตั้ง
+        if ha == 4: ha = 1
+        r = math.radians(ang)
+        out.append((t, p.x - math.sin(r) * off, p.y + math.cos(r) * off, h, ang, ha))   # เลื่อนไปเส้นฐานตามทิศ 'ขึ้น' ของข้อความ
+    msp = doc.modelspace()
+    def walk(container, depth=0):
+        for e in list(container):
+            if e.dxftype() in ('TEXT', 'ATTRIB'): take(e); container.delete_entity(e) if e.dxftype() == 'TEXT' else None
+            elif e.dxftype() == 'INSERT' and depth < 4:
+                for a in list(e.attribs): take(a)
+                e.attribs.clear() if hasattr(e.attribs, 'clear') else None
+                for v in e.virtual_entities():
+                    if v.dxftype() == 'TEXT': take(v)
+                    elif v.dxftype() == 'INSERT': walk_virtual(v, depth + 1)
+    def walk_virtual(ins, depth):
+        if depth > 4: return
+        for v in ins.virtual_entities():
+            if v.dxftype() == 'TEXT': take(v)
+            elif v.dxftype() == 'INSERT': walk_virtual(v, depth + 1)
+    walk(msp)
+    for b in doc.blocks:   # ลบ TEXT ในบล็อก (ไม่ใช่บล็อกมิติ *D) — วาดเองแล้ว
+        if b.name.startswith('*D') or b.is_any_layout: continue
+        for e in list(b):
+            if e.dxftype() == 'TEXT': b.delete_entity(e)
+    return out
+
+
+def draw_texts(page, texts, x0, y1, m2pt):
+    """วาดข้อความด้วย HarfBuzz (insert_htmlbox) · มุม 0/90/180/270 เท่านั้น (มุมอื่นข้าม)"""
+    import pymupdf, html
+    fdir = next((d for d in FONT_DIRS if os.path.exists(os.path.join(d, THAI))), None)
+    if not fdir: return 0
+    arch = pymupdf.Archive(fdir); n = 0
+    W, H = page.rect.width, page.rect.height
+    for t, x, y, h, ang, ha in texts:
+        px, py = (x - x0) * m2pt, (y1 - y) * m2pt          # จุดอ้าง (เส้นฐาน) บนหน้า
+        if px < -50 or py < -50 or px > W + 50 or py > H + 50: continue
+        F = h * m2pt * EM_PER_H; base = BASE_PER_EM * F + 1; Lh = 2 * F; L = max(len(t) * F * 1.2, F * 4) + 4
+        a = int(round(ang / 90)) % 4
+        if abs(ang - a * 90) > 0.5: continue
+        al = {0: 'left', 1: 'center', 2: 'right'}[ha]
+        # กล่องในแนวข้อความ: u = ตามบรรทัด · v = ลงจากบนกล่อง (เส้นฐานที่ v = base)
+        u0 = {0: 0, 1: -L / 2, 2: -L}[ha]
+        if a == 0: r = pymupdf.Rect(px + u0, py - base, px + u0 + L, py - base + Lh)
+        elif a == 1: r = pymupdf.Rect(px - base, py - u0 - L, px - base + Lh, py - u0)          # 90°: อ่านล่างขึ้นบน · บนกล่อง = ซ้าย
+        elif a == 2: r = pymupdf.Rect(px - u0 - L, py + base - Lh, px - u0, py + base)
+        else: r = pymupdf.Rect(px + base - Lh, py + u0, px + base, py + u0 + L)
+        css = '@font-face{font-family:th;src:url(%s);} *{font-family:th;font-size:%.3fpx;margin:0;padding:0;line-height:2;text-align:%s;white-space:nowrap}' % (THAI, F, al)
+        page.insert_htmlbox(r, html.escape(t), css=css, archive=arch, rotate=a * 90); n += 1
+    return n
 
 def ctb_lineweights(path=CTB):
     """อ่าน .ctb → {สี ACI: มม.} (ตาราง custom_lineweight_table)"""
@@ -48,6 +116,7 @@ def main():
         st.dxf.font = THAI
     msp = doc.modelspace()
     apply_ctb_lineweights(doc)
+    texts = collect_texts(doc)
     frames = [e for e in msp.query('INSERT[name=="UD-A3-FRAME"]')]
     import pymupdf
     out = pymupdf.open()
@@ -63,6 +132,8 @@ def main():
         sett = layout.Settings(scale=1000 / (s * 100) , fit_page=False)
         data = be.get_pdf_bytes(page, settings=sett, render_box=ezdxf.math.BoundingBox2d([(x0, y0), (x1, y1)]))
         out.insert_pdf(pymupdf.open('pdf', data))
+        m2pt = 1000 / (s * 100) * 72 / 25.4
+        draw_texts(out[-1], texts, x0, y1, m2pt)
         if a.png: out[-1].get_pixmap(dpi=150).save(f'{a.png}{i+1}.png')
     out.save(a.pdf); print('pages', len(frames), a.pdf)
 
