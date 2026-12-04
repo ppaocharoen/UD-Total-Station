@@ -41,6 +41,12 @@ for e in fr:
     # เส้นกรอบสี 2 → สี 5: FSchinUD2.ctb สี 2 = 0.53 หนาเกิน (เส้นกรอบไม่เท่ากัน รอบตรา) · PDF ท12 ฉบับจริงพิมพ์เส้นกรอบ 0.17 มม. ≈ สี 5 (0.18) — Earth 4 ธ.ค. 2569
     if e.dxftype() in ('LINE', 'LWPOLYLINE') and e.dxf.color == 2: e.dxf.color = 5
 fr.block.dxf.name  # noqa
+# ตรา: เส้นโพลีไลน์ (ต้นไม้กลางตรา) มีความกว้างคงที่ ~0 → AutoCAD/PDF พิมพ์บางกว่าเส้นอื่น ไม่ตาม ctb — ตั้งเป็น 0 ให้ใช้ความหนาตามสีเท่ากันทั้งตรา (Earth 4 ธ.ค. 2569)
+for b in doc.blocks:
+    for e in b:
+        if e.dxftype() == 'LWPOLYLINE' and 0 < (e.dxf.get('const_width') or 0) < 0.01:
+            e.dxf.const_width = 0
+            with e.points('xyseb') as pts: pts[:] = [(x, y, 0, 0, bg) for x, y, s_, e_, bg in pts]
 doc.blocks.rename_block(BLK, 'UD-A3-FRAME')
 pa = doc.blocks.new('UD-A3-PLOT')
 pa.add_lwpolyline([(-0.85, -1.05), (41.15, -1.05), (41.15, 28.65), (-0.85, 28.65)], close=True, dxfattribs={'layer': 'DEFPOINTS'})
