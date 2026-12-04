@@ -36,7 +36,10 @@ for e in list(fr):
         if t in LABELS: labels.append(rec)
         else: values.append(rec); fr.delete_entity(e)
 m = Matrix44.translate(-o.x, -o.y, 0) @ Matrix44.scale(K)
-for e in fr: e.transform(m)
+for e in fr:
+    e.transform(m)
+    # เส้นกรอบสี 2 → สี 5: FSchinUD2.ctb สี 2 = 0.53 หนาเกิน (เส้นกรอบไม่เท่ากัน รอบตรา) · PDF ท12 ฉบับจริงพิมพ์เส้นกรอบ 0.17 มม. ≈ สี 5 (0.18) — Earth 4 ธ.ค. 2569
+    if e.dxftype() in ('LINE', 'LWPOLYLINE') and e.dxf.color == 2: e.dxf.color = 5
 fr.block.dxf.name  # noqa
 doc.blocks.rename_block(BLK, 'UD-A3-FRAME')
 pa = doc.blocks.new('UD-A3-PLOT')
