@@ -27,6 +27,7 @@ run "test_validate.py"        python3 tools/test_validate.py
 run "test_sap.py"             python3 tools/test_sap.py
 run "matlib ตัวอย่างเดิม"      python3 tools/test_matlib.py $SAMPLE
 run "mepsel ตัวอย่างเดิม"      python3 tools/test_mepsel.py $SAMPLE
+if python3 -c "import ezdxf, shapely, pymupdf" 2>/dev/null; then run "test_drawdxf.py (เขียนแบบ M6)" python3 tools/test_drawdxf.py; else echo "ข้าม     test_drawdxf (ต้อง pip install ezdxf shapely pymupdf)"; fi
 if [ -d "$UDMP/lib" ]; then run "ไฟล์ใช้ร่วมกับ Cost Hub" node tools/check_shared.js "$UDMP"; else echo "ข้าม     ไฟล์ใช้ร่วม (ไม่มี $UDMP)"; fi
 
 if [ "$1" = "--e2e" ]; then
