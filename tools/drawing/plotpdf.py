@@ -125,6 +125,8 @@ def main():
         st.dxf.font = THAI
     msp = doc.modelspace()
     apply_ctb(doc)
+    for l in doc.layers:   # DEFPOINTS ไม่พิมพ์ (เหมือน AutoCAD)
+        if l.dxf.name.lower() == 'defpoints': l.off()
     texts = collect_texts(doc)
     frames = [e for e in msp.query('INSERT[name=="UD-A3-FRAME"]')]
     import pymupdf

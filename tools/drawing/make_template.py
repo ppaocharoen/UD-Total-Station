@@ -47,6 +47,11 @@ for b in doc.blocks:
         if e.dxftype() == 'LWPOLYLINE' and 0 < (e.dxf.get('const_width') or 0) < 0.01:
             e.dxf.const_width = 0
             with e.points('xyseb') as pts: pts[:] = [(x, y, 0, 0, bg) for x, y, s_, e_, bg in pts]
+# ตรา: ลบกรอบสี่เหลี่ยมรอบตรา (โพลีไลน์บน DEFPOINTS ในบล็อกตรา) — Earth 4 ธ.ค. 2569
+for b in doc.blocks:
+    if b.name.startswith('A$C'):
+        for e in list(b):
+            if e.dxftype() == 'LWPOLYLINE' and e.dxf.layer.lower() == 'defpoints': b.delete_entity(e)
 doc.blocks.rename_block(BLK, 'UD-A3-FRAME')
 pa = doc.blocks.new('UD-A3-PLOT')
 pa.add_lwpolyline([(-0.85, -1.05), (41.15, -1.05), (41.15, 28.65), (-0.85, 28.65)], close=True, dxfattribs={'layer': 'DEFPOINTS'})
