@@ -377,6 +377,36 @@
       "items": {
         "$ref": "#/$defs/historyEntry"
       }
+    },
+    "drawing": {
+      "type": "object",
+      "description": "ข้อมูลสำหรับเขียนแบบ (M6) — ไม่อยู่ในแฮชโมเดล/ปริมาณ แก้ได้ไม่ทำให้ผลวิเคราะห์เก่า · sheet = ชื่อโครงการ/ผู้ลงนาม (ถาม Earth ทุกโครงการ) · openings[id] = {hinge: start|end ฝั่ง path ผนัง, side: 1 ซ้าย/−1 ขวาของทิศ path} ทิศเปิดบานในแปลน",
+      "properties": {
+        "sheet": {
+          "type": "object"
+        },
+        "openings": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "hinge": {
+                "enum": [
+                  "start",
+                  "end"
+                ]
+              },
+              "side": {
+                "enum": [
+                  1,
+                  -1
+                ]
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
     }
   },
   "$defs": {

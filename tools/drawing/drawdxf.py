@@ -4,7 +4,8 @@
 กติกา
 - Model space หน่วยเมตร · กรอบ A3 (UD-A3-FRAME) ย่อขยายตามมาตราส่วน: สเกลบล็อก = มาตราส่วน/100
 - มาตราส่วน: ไม่เล็กกว่า 1:100 เลือกใหญ่สุดที่พอใน A3 (1:50 → 1:75 → 1:100) — Earth 4 ธ.ค. 2569
-- ชื่อโครงการ/ผู้ลงนาม: --sheet <ไฟล์> หรือ meta.sheet ในโมเดล (ถาม Earth ทุกโครงการ) — ไม่มี = ช่องว่าง
+- ชื่อโครงการ/ผู้ลงนาม: drawing.sheet ในโมเดล (หรือ --sheet <ไฟล์>) — ถาม Earth ทุกโครงการ · ไม่มี = ช่องว่าง
+- ทิศเปิดประตู: drawing.openings[id] = {hinge, side} (ไม่อยู่ในแฮชโมเดล)
 - เลเยอร์/สี ตามตาราง LAYERS (พิมพ์ด้วย FSchinUD2.ctb: น้ำหนักเส้นตามสี)
 
 ใช้: python3 drawdxf.py <model.bm.json> <out.dxf> [--sheet <โครงการ.sheet.json>] [--scale 50|75|100]
@@ -118,6 +119,36 @@ class Plan:
         return unary_union(geo).bounds
 
 
+def tag_box(room, k, compact=False):
+    """กรอบป้ายห้องเทียบจุดวาง (x0, x1, y0, y1): เต็ม = ชื่อ + [รหัส] ระดับ (ฝ้า) · ย่อ = [รหัส] ระดับ"""
+    if compact: return -9.5 * k, 10.5 * k, -2.6 * k, 1.2 * k
+    tw = max(len(room) * 1.45 * k, 27 * k)
+    return -max(tw / 2, 9 * k), max(tw / 2, 18.5 * k), -2.6 * k, 5.0 * k
+
+
+def tag_rect(pt, bb, rot):
+    x0, x1, y0, y1 = bb
+    return sbox(pt[0] + x0, pt[1] + y0, pt[0] + x1, pt[1] + y1) if not rot else sbox(pt[0] - y1, pt[1] + x0, pt[0] - y0, pt[1] + x1)
+
+
+def place_tag(pg, obst, room, k, rot):
+    """หาจุดวางป้ายห้องไม่ให้ทับผนัง/เสา/วงเปิดประตู/ป้ายอื่น (Earth 4 ธ.ค. 2569: ตัวหนังสือห้ามซ้อน)
+    ลำดับ: ป้ายเต็มในห้อง → ป้ายย่อ (ไม่มีชื่อ/ฝ้า) ในห้อง → ป้ายเต็มรอบห้อง 1 ม. · คืน (จุด, ย่อ?) หรือ (None, False)"""
+    from shapely.geometry import Point
+    inner = pg.buffer(-0.03); obs = obst.buffer(1.5 * k)   # เว้นห่างเส้น 1.5 มม.
+    c = pg.representative_point() if not rot else Point(pg.centroid.x, pg.centroid.y)
+    bx0, by0, bx1, by1 = pg.bounds; st = 0.05
+    def grid(m):
+        xs = [bx0 - m + i * st for i in range(int((bx1 - bx0 + 2 * m) / st) + 1)]; ys = [by0 - m + j * st for j in range(int((by1 - by0 + 2 * m) / st) + 1)]
+        return sorted(((x, y) for x in xs for y in ys), key=lambda q: (q[0] - c.x) ** 2 + (q[1] - c.y) ** 2)
+    for compact, margin, inside in ((False, 0, True), (True, 0, True), (False, 1.0, False)):
+        bb = tag_box(room, k, compact)
+        for q in grid(margin):
+            r = tag_rect(q, bb, rot)
+            if (inner.contains(r) if inside else True) and not r.intersects(obs): return Point(*q), compact
+    return None, False
+
+
 def floor_codes(m):
     """รหัสวัสดุพื้น F1.. : ตามที่แบบเขียน (src "รายการวัสดุพื้น F2") ไม่มี = เรียงตามลำดับพบ"""
     import re
@@ -197,14 +228,14 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
             h.paths.add_polyline_path(list(b.exterior.coords), is_closed=True)
 
     # --- ช่องเปิด: ประตูบานเปิด (บาน + วงเปิด) · บานเลื่อน · หน้าต่าง/บล็อก (เส้นคู่) · ช่องโล่งไม่มีสัญลักษณ์ ---
-    tags = {}
+    tags = {}; swings = []
     for d in ops:
         o, t, w, u, n, c0, c1 = d['o'], d['t'], d['w'], d['u'], d['n'], d['c0'], d['c1']
         st = (t.get('look') or {}).get('style', ''); kind = t.get('kind')
         if not d['cutting']: continue
         hw = w['t'] / 2
         if kind == 'door' and st == 'swing':
-            pl = o.get('plan') or {}; hinge_end = pl.get('hinge', 'end' if (t.get('look') or {}).get('handle_at') == 'start' else 'start'); side = pl.get('side', 1)
+            pl = (m.get('drawing', {}).get('openings', {}) or {}).get(o['id']) or o.get('plan') or {}; hinge_end = pl.get('hinge', 'end' if (t.get('look') or {}).get('handle_at') == 'start' else 'start'); side = pl.get('side', 1)
             hp, fp = (c1, c0) if hinge_end == 'end' else (c0, c1)
             leaf = (fp - hp).magnitude; nn = n * side
             tip = hp + nn * leaf
@@ -212,6 +243,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
             ang0 = math.degrees(math.atan2((fp - hp).y, (fp - hp).x)); ang1 = math.degrees(math.atan2(nn.y, nn.x))
             a0, a1 = (ang0, ang1) if (ang1 - ang0) % 360 < 180 else (ang1, ang0)
             msp.add_arc(hp + nn * hw, leaf, a0, a1, dxfattribs={'layer': 'A-DOOR'})
+            c_ = hp + nn * hw; swings.append(Polygon([c_] + [c_ + Vec2.from_deg_angle(a0 + (a1 - a0) * i / 8) * leaf for i in range(9)]))
         elif kind == 'door':   # บานเลื่อน: บานขนานผนัง เยื้องผิวผนัง
             off = n * (hw + 0.03)
             msp.add_line(c0 + off, c1 + off, dxfattribs={'layer': 'A-DOOR'}); msp.add_line(c0 + off * 1.6, c1 + off * 1.6, dxfattribs={'layer': 'A-DOOR'})
@@ -230,7 +262,8 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
                     return '-' if (c.get('room') or '') == 'ชายคา' else c['id']   # ฝ้าชายคา: ป้ายห้องทางเดินใช้ (−) ตามแบบ ท12
         return '-'
     seen = set()
-    for f in P.floors():
+    obst = unary_union([wall, lowu if not lowu.is_empty else wall] + ([colu] if colu is not None else []) + swings)
+    for f in sorted(P.floors(), key=lambda f: Polygon(f['polygon']).area):   # ห้องเล็กเลือกที่วางป้ายก่อน
         room = f.get('room') or ''
         if '(' in room: continue              # โซนย่อย (ห้องส้วม) ไม่ติดป้าย — แบบต้นฉบับไม่ติด
         pg = Polygon(f['polygon'])
@@ -239,15 +272,17 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
         if key in seen: continue
         seen.add(key)
         x_0, y_0, x_1, y_1 = pg.bounds; rot = 90 if (y_1 - y_0) > 1.8 * (x_1 - x_0) else 0   # ห้องแคบแนวตั้ง: ป้ายหมุน 90°
-        if rot: pt = type(pt)((x_0 + x_1) / 2, (y_0 + y_1) / 2)
+        q, compact = place_tag(pg, obst, room, k, rot); pt = q or pt
+        obst = obst.union(tag_rect((pt.x, pt.y), tag_box(room, k, compact), rot))   # ป้ายที่วางแล้วเป็นสิ่งกีดขวางของป้ายถัดไป
         loc = (lambda dx, dy: (pt.x + dx, pt.y + dy)) if not rot else (lambda dx, dy: (pt.x - dy, pt.y + dx))
-        T(room, loc(0, 2.4 * k), h=2.5 * k, rot=rot)
+        if not compact: T(room, loc(0, 3.2 * k), h=2.5 * k, rot=rot)
         code = codes.get(f['spec'], ''); lev = f"{'+' if f.get('z', 0) >= 0 else ''}{f.get('z', 0):.2f}"
         bw = 6 * k; bx = -9 * k
         msp.add_lwpolyline([loc(bx, -2.2 * k), loc(bx + bw, -2.2 * k), loc(bx + bw, 0.8 * k), loc(bx, 0.8 * k)], close=True, dxfattribs={'layer': 'A-ANNO-SYMB'})
         T(code, loc(bx + bw / 2, -0.7 * k), h=2 * k, rot=rot); T(lev, loc(bx + bw + 6.5 * k, -0.7 * k), h=2 * k, layer='A-ANNO-LEVL', rot=rot)
-        cc = ceil_code(pt); ex = msp.add_ellipse(loc(bx + bw + 15 * k, -0.7 * k), major_axis=(3.2 * k, 0) if not rot else (0, 3.2 * k), ratio=0.5, dxfattribs={'layer': 'A-ANNO-SYMB'})
-        T(cc, loc(bx + bw + 15 * k, -0.7 * k), h=1.8 * k, rot=rot)
+        if not compact:
+            cc = ceil_code(pt); msp.add_ellipse(loc(bx + bw + 15 * k, -0.7 * k), major_axis=(3.2 * k, 0) if not rot else (0, 3.2 * k), ratio=0.5, dxfattribs={'layer': 'A-ANNO-SYMB'})
+            T(cc, loc(bx + bw + 15 * k, -0.7 * k), h=1.8 * k, rot=rot)
 
     # --- ชื่อรูป ---
     tx, ty = (x0 + x1) / 2, y0 - 16 * k
@@ -260,7 +295,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     ox = (gx_min + gx_max) / 2 - FW / 2; oy = (gy_min + gy_max) / 2 - (FH + SH) / 2
     msp.add_blockref('UD-A3-FRAME', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'FLAME3'})
     msp.add_blockref('UD-A3-PLOT', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'DEFPOINTS'})
-    sh = m.get('meta', {}).get('sheet') or {}
+    sh = (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}
     FT = lambda txt, at, h, style='HEAD', align='LEFT': T(txt, (ox + at[0] * s, oy + at[1] * s), h=h * s, layer='FLAME3', style=style, align=align)
     proj = sh.get('project') or []
     for line, y in zip(proj, PROJECT_CENTER[1]): FT(line, (PROJECT_CENTER[0], y), 0.18, style='HEAD', align='MIDDLE_CENTER')
@@ -274,7 +309,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()
     m = json.load(open(a.model, encoding='utf-8'))
-    if a.sheet: m.setdefault('meta', {})['sheet'] = json.load(open(a.sheet, encoding='utf-8'))
+    if a.sheet: m.setdefault('drawing', {})['sheet'] = json.load(open(a.sheet, encoding='utf-8'))
     doc = ezdxf.readfile(TEMPLATE)
     info = draw_plan(doc, m, a.scale)
     doc.saveas(a.out)

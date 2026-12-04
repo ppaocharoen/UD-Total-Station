@@ -4,7 +4,7 @@
 
 ```bash
 pip install --break-system-packages ezdxf shapely pymupdf   # + ฟอนต์ไทย Sarabun สำหรับ PDF (python3 -m ezdxf --fonts หลังติดตั้งฟอนต์)
-python3 tools/drawing/drawdxf.py examples/t12/t12.bm.json out.dxf --sheet examples/t12/t12.sheet.json
+python3 tools/drawing/drawdxf.py examples/t12/t12.bm.json out.dxf   # กรอบ/ผู้ลงนามจาก drawing.sheet ในโมเดล (หรือ --sheet ไฟล์)
 python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้าละกรอบ UD-A3-FRAME
 ```
 
@@ -17,4 +17,4 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
 | `plotpdf.py` | DXF → PDF A3 ขาวดำ น้ำหนักเส้นตาม .ctb (ฟอนต์ไทยแทนด้วย Sarabun) |
 | `FSchinUD2.ctb` | pen table หน่วยงาน (สี → ความหนาเส้น) |
 
-ชื่อโครงการ/ผู้ลงนาม = `<โครงการ>.sheet.json` (ถาม Earth ทุกโครงการ) · ช่อง: architect surveyor drafter engineer elec_engineer head_civil head_arch dir_control dir_tech clerk mayor
+ข้อมูลเขียนแบบอยู่ในส่วน `drawing` ของโมเดล (ไม่อยู่ในแฮช แก้แล้วผลวิเคราะห์ไม่เก่า): `drawing.sheet` ชื่อโครงการ/ผู้ลงนาม (ถาม Earth ทุกโครงการ) · `drawing.openings[id] = {hinge: start|end, side: 1|-1}` ทิศเปิดบาน · ช่อง: architect surveyor drafter engineer elec_engineer head_civil head_arch dir_control dir_tech clerk mayor
