@@ -1,4 +1,4 @@
-"""Plot DXF → PDF A3 ทุกกรอบ UD-A3-FRAME (หนึ่งหน้าต่อกรอบ) · น้ำหนักเส้น + สีปากกา (เทา/screen) ตาม FSchinUD2.ctb
+"""Plot DXF → PDF A3 ทุกกรอบ UD-A3-FRAME (หนึ่งหน้าต่อกรอบ) · น้ำหนักเส้น + สีปากกา (เทา/screen) ตาม UDM A2R.ctb (หรือ --ctb)
 ฟอนต์ไทย (cordia.shx/upc*.ttf ไม่มีบนเซิร์ฟเวอร์) แทนด้วย Sarabun — หน้าตาตัวอักษรต่างจาก AutoCAD เล็กน้อย
 ข้อความ (TEXT) วาดด้วย PyMuPDF + HarfBuzz เพื่อจัดวรรณยุกต์/สระบนซ้อนถูกต้อง (พื้น น้ำ ทั้ง) — ezdxf วาดไทยไม่จัดตำแหน่งเครื่องหมาย (Earth 4 ธ.ค. 2569)
 ใช้: python3 plotpdf.py <in.dxf> <out.pdf> [--png prefix]"""
@@ -11,7 +11,7 @@ from ezdxf.addons.drawing.config import Configuration, ColorPolicy, BackgroundPo
 from ezdxf.fonts import fonts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CTB = os.path.join(HERE, 'FSchinUD2.ctb')
+CTB = os.path.join(HERE, 'UDM_A2R.ctb')   # A3 ใช้ UDM A2R.ctb (Earth 4 ธ.ค. 2569) · --ctb เลือกตัวอื่นได้ (FSchinUD2.ctb = A1)
 THAI = 'Sarabun-Regular.ttf'
 FONT_DIRS = ['/usr/local/share/fonts/th', '/usr/share/fonts/truetype/sarabun', os.path.join(HERE, 'fonts')]
 EM_PER_H = 1.43      # ขนาดฟอนต์ (em) ต่อความสูงตัวอักษร DXF (≈ cap height ของ Sarabun)
@@ -99,10 +99,10 @@ def ctb_pens(path=CTB):
     return out
 
 
-def apply_ctb(doc):
+def apply_ctb(doc, ctb=CTB):
     """พิมพ์แบบ CTB: ความหนา + สีปากกา (เทา/screen) ตามสีของเส้น (สีเลเยอร์ หรือที่ตั้งบนเส้น) — ใส่ลงสำเนาสำหรับพิมพ์เท่านั้น"""
     from ezdxf import colors
-    pens = ctb_pens()
+    pens = ctb_pens(ctb)
     lay = {l.dxf.name.lower(): l.dxf.color for l in doc.layers}
     def fix(e, parent_color=7):
         try: c = e.dxf.color
@@ -119,12 +119,12 @@ def apply_ctb(doc):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('dxf'); ap.add_argument('pdf'); ap.add_argument('--png'); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('dxf'); ap.add_argument('pdf'); ap.add_argument('--png'); ap.add_argument('--ctb', default=CTB); a = ap.parse_args()
     doc = ezdxf.readfile(a.dxf)
     for st in doc.styles:   # แทนฟอนต์ไทยเฉพาะตอนพิมพ์ (ไฟล์ DXF ยังอ้าง cordia.shx / upc*.ttf ตามมาตรฐาน)
         st.dxf.font = THAI
     msp = doc.modelspace()
-    apply_ctb(doc)
+    apply_ctb(doc, a.ctb)
     for l in doc.layers:   # DEFPOINTS ไม่พิมพ์ (เหมือน AutoCAD)
         if l.dxf.name.lower() == 'defpoints': l.off()
     texts = collect_texts(doc)
@@ -135,7 +135,7 @@ def main():
     for i, fr in enumerate(frames):
         s = fr.dxf.xscale; ox, oy = fr.dxf.insert.x, fr.dxf.insert.y
         x0, y0, x1, y1 = ox - 0.85 * s, oy - 1.05 * s, ox + 41.15 * s, oy + 28.65 * s   # พื้นที่พิมพ์ A3 (UD-A3-PLOT)
-        ctx = RenderContext(doc); ctx.set_current_layout(msp, ctb=CTB); ctx.current_layout_properties.set_colors('#ffffff')
+        ctx = RenderContext(doc); ctx.set_current_layout(msp, ctb=a.ctb); ctx.current_layout_properties.set_colors('#ffffff')
         be = PyMuPdfBackend()
         ents = [e for e in msp if (lambda b: b.has_data and b.extmax.x > x0 and b.extmin.x < x1 and b.extmax.y > y0 and b.extmin.y < y1)(bbox.extents([e], fast=True))]
         fe = Frontend(ctx, be, config=cfg); fe.set_background('#ffffff'); fe.draw_entities(ents)

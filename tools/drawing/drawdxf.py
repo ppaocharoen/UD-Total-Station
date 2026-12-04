@@ -6,7 +6,7 @@
 - มาตราส่วน: ไม่เล็กกว่า 1:100 เลือกใหญ่สุดที่พอใน A3 (1:50 → 1:75 → 1:100) — Earth 4 ธ.ค. 2569
 - ชื่อโครงการ/ผู้ลงนาม: drawing.sheet ในโมเดล (หรือ --sheet <ไฟล์>) — ถาม Earth ทุกโครงการ · ไม่มี = ช่องว่าง
 - ทิศเปิดประตู: drawing.openings[id] = {hinge, side} (ไม่อยู่ในแฮชโมเดล)
-- เลเยอร์/สี ตามตาราง LAYERS (พิมพ์ด้วย FSchinUD2.ctb: น้ำหนักเส้นตามสี)
+- เลเยอร์/สี ตามตาราง LAYERS (พิมพ์ด้วย UDM A2R.ctb: น้ำหนักเส้นตามสี)
 
 ใช้: python3 drawdxf.py <model.bm.json> <out.dxf> [--sheet <โครงการ.sheet.json>] [--scale 50|75|100]
 """
@@ -20,13 +20,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, 'ud_a3_template.dxf')
 
 # ---------- มาตรฐาน ----------
-LAYERS = {   # ชื่อ: (สี, ชนิดเส้น)  — มาตรฐานเขียนแบบ M6 ข้อ 6
-    'A-GRID': (1, 'CENTER2'), 'A-GRID-IDEN': (7, 'Continuous'), 'A-WALL': (5, 'Continuous'), 'A-WALL-HATC': (8, 'Continuous'),
-    'A-COLS': (2, 'Continuous'), 'A-COLS-TIE': (5, 'Continuous'), 'A-DOOR': (5, 'Continuous'), 'A-FLOR': (3, 'Continuous'), 'A-ELEV': (8, 'Continuous'),
-    'A-STRS': (3, 'Continuous'), 'A-ROOF': (1, 'Continuous'), 'A-CLNG': (8, 'Continuous'), 'A-FIXT': (3, 'Continuous'),
+LAYERS = {   # ชื่อ: (สี, ชนิดเส้น) — สีเลือกให้พิมพ์ด้วย UDM A2R.ctb (A3 · Earth 4 ธ.ค. 2569) ได้น้ำหนักเส้นตามแบบ ท12 ฉบับจริง
+    # A2R: 1 = 0.13 · 2 = 0.20 · 3 = 0.35 · 4 = 0.45 · 5 = 0.50 · 6 = 0.65 · 7 = 0.25 · 8 = 0.15 เทา · 9 = 0.13 เทา
+    'A-GRID': (8, 'CENTER2'), 'A-GRID-IDEN': (7, 'Continuous'), 'A-WALL': (2, 'Continuous'), 'A-WALL-HATC': (8, 'Continuous'),
+    'A-COLS': (5, 'Continuous'), 'A-COLS-TIE': (7, 'Continuous'), 'A-DOOR': (2, 'Continuous'), 'A-FLOR': (3, 'Continuous'), 'A-ELEV': (8, 'Continuous'),
+    'A-STRS': (3, 'Continuous'), 'A-ROOF': (1, 'Continuous'), 'A-CLNG': (8, 'Continuous'), 'A-FIXT': (1, 'Continuous'),
     'A-HIDN': (8, 'HIDDEN'), 'A-PATT': (8, 'Continuous'),
-    'A-ANNO-TEXT': (7, 'Continuous'), 'A-ANNO-SPEC': (3, 'Continuous'), 'A-ANNO-DIMS': (1, 'Continuous'), 'A-ANNO-LEVL': (2, 'Continuous'),
-    'A-ANNO-SYMB': (6, 'Continuous'), 'A-ANNO-SECT': (6, 'PHANTOM'), 'A-ANNO-TITL': (3, 'Continuous'), 'A-ANNO-TABL': (1, 'Continuous'),
+    'A-ANNO-TEXT': (7, 'Continuous'), 'A-ANNO-SPEC': (1, 'Continuous'), 'A-ANNO-DIMS': (1, 'Continuous'), 'A-ANNO-LEVL': (2, 'Continuous'),
+    'A-ANNO-SYMB': (1, 'Continuous'), 'A-ANNO-SECT': (6, 'PHANTOM'), 'A-ANNO-TITL': (3, 'Continuous'), 'A-ANNO-TABL': (1, 'Continuous'),
     'FLAME3': (7, 'Continuous'), 'DEFPOINTS': (7, 'Continuous'),
 }
 SCALES = (50, 75, 100)            # ไม่เล็กกว่า 1:100 · เลือกใหญ่สุดที่พอ
@@ -222,7 +223,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
 
     # --- เสา/เสาเอ็น ---
     for x, b in cols:
-        # น้ำหนักเส้นตามแบบ ท12: เสาโครงสร้าง (ตัด) หนาสุด 0.53 ไม่แรเงา · เสาเอ็น 0.18 = เท่าผนัง (Earth 4 ธ.ค. 2569)
+        # น้ำหนักเส้นตามแบบ ท12: เสาโครงสร้าง (ตัด) หนาสุด ไม่แรเงา · เสาเอ็นบางกว่า · ผนังบาง + แรเงาเทาถี่ (Earth 4 ธ.ค. 2569)
         msp.add_lwpolyline(list(b.exterior.coords), close=True, dxfattribs={'layer': 'A-COLS' if x['type'] in ('column', 'steel_column') else 'A-COLS-TIE'})
 
     # --- ช่องเปิด: ประตูบานเปิด (บาน + วงเปิด) · บานเลื่อน · หน้าต่าง/บล็อก (เส้นคู่) · ช่องโล่งไม่มีสัญลักษณ์ ---

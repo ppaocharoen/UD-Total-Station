@@ -38,8 +38,7 @@ for e in list(fr):
 m = Matrix44.translate(-o.x, -o.y, 0) @ Matrix44.scale(K)
 for e in fr:
     e.transform(m)
-    # เส้นกรอบสี 2 → สี 5: FSchinUD2.ctb สี 2 = 0.53 หนาเกิน (เส้นกรอบไม่เท่ากัน รอบตรา) · PDF ท12 ฉบับจริงพิมพ์เส้นกรอบ 0.17 มม. ≈ สี 5 (0.18) — Earth 4 ธ.ค. 2569
-    if e.dxftype() in ('LINE', 'LWPOLYLINE') and e.dxf.color == 2: e.dxf.color = 5
+    # (สีเส้นกรอบคงเดิม: สี 2 = 0.20 / สี 8 = 0.15 เทา เมื่อพิมพ์ UDM A2R.ctb — ตรงกับ PDF ท12 ฉบับจริง)
 fr.block.dxf.name  # noqa
 # ตรา: เส้นโพลีไลน์ (ต้นไม้กลางตรา) มีความกว้างคงที่ ~0 → AutoCAD/PDF พิมพ์บางกว่าเส้นอื่น ไม่ตาม ctb — ตั้งเป็น 0 ให้ใช้ความหนาตามสีเท่ากันทั้งตรา (Earth 4 ธ.ค. 2569)
 for b in doc.blocks:

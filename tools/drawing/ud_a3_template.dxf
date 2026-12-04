@@ -493,7 +493,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461379.774791667
+2461379.7759837965
   9
 $TDUCREATE
  40
@@ -501,7 +501,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461379.774791667
+2461379.7759837965
   9
 $TDUUPDATE
  40
@@ -933,11 +933,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{C592726A-A71D-4A39-99CF-F387EBBFB6A2}
+{78843D30-6DFC-4598-A876-85FF862D7509}
   9
 $VERSIONGUID
   2
-{E21BDAE8-BA8B-43FC-B38B-DCEB75C77945}
+{594E0023-E877-4CE8-B974-08EA33B4F427}
   9
 $EXTNAMES
 290
@@ -1327,9 +1327,9 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1343,9 +1343,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -2325,15 +2325,15 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-0.30
+เส้นบาง
  70
 0
  62
-240
+1
   6
 Continuous
 370
-25
+-3
 390
 F
 347
@@ -2351,15 +2351,15 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-เส้นบาง
+0.30
  70
 0
  62
-1
+240
   6
 Continuous
 370
--3
+25
 390
 F
 347
@@ -3119,34 +3119,6 @@ AcDbSymbolTableRecord
 100
 AcDbTextStyleTableRecord
   2
-HEAD
- 70
-0
- 40
-0.0
- 41
-1.0
- 50
-0.0
- 71
-0
- 42
-0.0912395983400671
-  3
-upcdl.ttf
-  4
-
-  0
-STYLE
-  5
-69D
-330
-5
-100
-AcDbSymbolTableRecord
-100
-AcDbTextStyleTableRecord
-  2
 Cordia
  70
 0
@@ -3162,6 +3134,34 @@ Cordia
 2.5
   3
 cordia.shx
+  4
+
+  0
+STYLE
+  5
+69D
+330
+5
+100
+AcDbSymbolTableRecord
+100
+AcDbTextStyleTableRecord
+  2
+HEAD
+ 70
+0
+ 40
+0.0
+ 41
+1.0
+ 50
+0.0
+ 71
+0
+ 42
+0.0912395983400671
+  3
+upcdl.ttf
   4
 
   0
@@ -48281,7 +48281,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48309,7 +48309,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48337,7 +48337,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48467,7 +48467,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48495,7 +48495,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48625,7 +48625,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48653,7 +48653,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48681,7 +48681,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48777,7 +48777,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48839,7 +48839,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -48901,7 +48901,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -49033,7 +49033,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -49089,7 +49089,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -49151,7 +49151,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -49349,7 +49349,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -49377,7 +49377,7 @@ AcDbEntity
   8
 FLAME3
  62
-5
+2
  48
 2000.0
 100
@@ -50619,7 +50619,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-04T11:35:42.442044+00:00
+1.4.5 @ 2026-12-04T11:37:25.882635+00:00
   0
 VISUALSTYLE
   5
@@ -57181,7 +57181,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-04T11:35:42.607958+00:00
+1.4.5 @ 2026-12-04T11:37:25.915803+00:00
   0
 ENDSEC
   0
