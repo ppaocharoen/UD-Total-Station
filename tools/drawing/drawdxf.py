@@ -21,8 +21,8 @@ TEMPLATE = os.path.join(HERE, 'ud_a3_template.dxf')
 
 # ---------- มาตรฐาน ----------
 LAYERS = {   # ชื่อ: (สี, ชนิดเส้น)  — มาตรฐานเขียนแบบ M6 ข้อ 6
-    'A-GRID': (1, 'CENTER2'), 'A-GRID-IDEN': (7, 'Continuous'), 'A-WALL': (2, 'Continuous'), 'A-WALL-HATC': (8, 'Continuous'),
-    'A-COLS': (4, 'Continuous'), 'A-DOOR': (5, 'Continuous'), 'A-FLOR': (3, 'Continuous'), 'A-ELEV': (8, 'Continuous'),
+    'A-GRID': (1, 'CENTER2'), 'A-GRID-IDEN': (7, 'Continuous'), 'A-WALL': (5, 'Continuous'), 'A-WALL-HATC': (8, 'Continuous'),
+    'A-COLS': (2, 'Continuous'), 'A-COLS-TIE': (5, 'Continuous'), 'A-DOOR': (5, 'Continuous'), 'A-FLOR': (3, 'Continuous'), 'A-ELEV': (8, 'Continuous'),
     'A-STRS': (3, 'Continuous'), 'A-ROOF': (1, 'Continuous'), 'A-CLNG': (8, 'Continuous'), 'A-FIXT': (3, 'Continuous'),
     'A-HIDN': (8, 'HIDDEN'), 'A-PATT': (8, 'Continuous'),
     'A-ANNO-TEXT': (7, 'Continuous'), 'A-ANNO-SPEC': (3, 'Continuous'), 'A-ANNO-DIMS': (1, 'Continuous'), 'A-ANNO-LEVL': (2, 'Continuous'),
@@ -212,7 +212,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
         msp.add_lwpolyline(list(pg.exterior.coords), close=True, dxfattribs={'layer': 'A-WALL'})
         for ring in pg.interiors: msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs={'layer': 'A-WALL'})
     for pg in polys(hatchable):
-        h = msp.add_hatch(dxfattribs={'layer': 'A-WALL-HATC'}); h.set_pattern_fill('ANSI31', scale=0.5 * k * 10)
+        h = msp.add_hatch(dxfattribs={'layer': 'A-WALL-HATC'}); h.set_pattern_fill('ANSI31', scale=0.75 * k / 3.175)   # แรเงาถี่ 0.75 มม. บนกระดาษ (ตามแบบ ท12)
         h.paths.add_polyline_path(list(pg.exterior.coords), is_closed=True)
         for ring in pg.interiors: h.paths.add_polyline_path(list(ring.coords), is_closed=True)
     lowu = unary_union([p for _, p in low])
@@ -222,10 +222,8 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
 
     # --- เสา/เสาเอ็น ---
     for x, b in cols:
-        msp.add_lwpolyline(list(b.exterior.coords), close=True, dxfattribs={'layer': 'A-COLS'})
-        if x['type'] == 'column':
-            h = msp.add_hatch(color=8, dxfattribs={'layer': 'A-COLS'}); h.set_pattern_fill('ANSI37', scale=0.25 * k * 10, color=8)
-            h.paths.add_polyline_path(list(b.exterior.coords), is_closed=True)
+        # น้ำหนักเส้นตามแบบ ท12: เสาโครงสร้าง (ตัด) หนาสุด 0.53 ไม่แรเงา · เสาเอ็น 0.18 = เท่าผนัง (Earth 4 ธ.ค. 2569)
+        msp.add_lwpolyline(list(b.exterior.coords), close=True, dxfattribs={'layer': 'A-COLS' if x['type'] in ('column', 'steel_column') else 'A-COLS-TIE'})
 
     # --- ช่องเปิด: ประตูบานเปิด (บาน + วงเปิด) · บานเลื่อน · หน้าต่าง/บล็อก (เส้นคู่) · ช่องโล่งไม่มีสัญลักษณ์ ---
     tags = {}; swings = []
@@ -242,7 +240,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
             msp.add_line(hp + nn * hw, tip + nn * hw, dxfattribs={'layer': 'A-DOOR'})
             ang0 = math.degrees(math.atan2((fp - hp).y, (fp - hp).x)); ang1 = math.degrees(math.atan2(nn.y, nn.x))
             a0, a1 = (ang0, ang1) if (ang1 - ang0) % 360 < 180 else (ang1, ang0)
-            msp.add_arc(hp + nn * hw, leaf, a0, a1, dxfattribs={'layer': 'A-DOOR'})
+            msp.add_arc(hp + nn * hw, leaf, a0, a1, dxfattribs={'layer': 'A-DOOR', 'linetype': 'HIDDEN', 'ltscale': k * 8})   # วงเปิดเส้นประ (ตามแบบ ท12)
             c_ = hp + nn * hw; swings.append(Polygon([c_] + [c_ + Vec2.from_deg_angle(a0 + (a1 - a0) * i / 8) * leaf for i in range(9)]))
         elif kind == 'door':   # บานเลื่อน: บานขนานผนัง เยื้องผิวผนัง
             off = n * (hw + 0.03)

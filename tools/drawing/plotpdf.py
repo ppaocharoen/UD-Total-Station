@@ -1,4 +1,4 @@
-"""Plot DXF → PDF A3 ทุกกรอบ UD-A3-FRAME (หนึ่งหน้าต่อกรอบ) · น้ำหนักเส้นตาม FSchinUD2.ctb · ขาวดำ
+"""Plot DXF → PDF A3 ทุกกรอบ UD-A3-FRAME (หนึ่งหน้าต่อกรอบ) · น้ำหนักเส้น + สีปากกา (เทา/screen) ตาม FSchinUD2.ctb
 ฟอนต์ไทย (cordia.shx/upc*.ttf ไม่มีบนเซิร์ฟเวอร์) แทนด้วย Sarabun — หน้าตาตัวอักษรต่างจาก AutoCAD เล็กน้อย
 ข้อความ (TEXT) วาดด้วย PyMuPDF + HarfBuzz เพื่อจัดวรรณยุกต์/สระบนซ้อนถูกต้อง (พื้น น้ำ ทั้ง) — ezdxf วาดไทยไม่จัดตำแหน่งเครื่องหมาย (Earth 4 ธ.ค. 2569)
 ใช้: python3 plotpdf.py <in.dxf> <out.pdf> [--png prefix]"""
@@ -81,21 +81,28 @@ def draw_texts(page, texts, x0, y1, m2pt):
         page.insert_htmlbox(r, html.escape(t), css=css, archive=arch, rotate=a * 90); n += 1
     return n
 
-def ctb_lineweights(path=CTB):
-    """อ่าน .ctb → {สี ACI: มม.} (ตาราง custom_lineweight_table)"""
+def ctb_pens(path=CTB):
+    """อ่าน .ctb → {สี ACI: (ความหนา มม., (r, g, b) หลังคิด screen)} — สีปากกา/เทา (เช่น สี 8 = เทา 128 screen 90) ตามที่ AutoCAD พิมพ์"""
     import zlib, re
     txt = zlib.decompress(open(path, 'rb').read()[60:]).decode('latin1')
     tbl = {int(k): float(v) for k, v in re.findall(r'(\d+)=([\d.]+)', re.search(r'custom_lineweight_table\{(.*?)\}', txt, re.S).group(1))}
     out = {}
     for i, body in re.findall(r'\n (\d+)\{(.*?)\n \}', txt, re.S):
-        w = int(dict(re.findall(r'(\w+)=(.*)', body)).get('lineweight', '255'))
-        if int(i) < 255 and w != 255: out[int(i) + 1] = tbl.get(w, 0.25)
+        d = dict(re.findall(r'(\w+)=(.*)', body)); i = int(i)
+        if i >= 255: continue
+        w = int(d.get('lineweight', '255')); lw = tbl.get(w, 0.25) if w != 255 else None
+        c = int(d.get('color', '-1')) & 0xFFFFFFFF; sc = int(d.get('screen', '100'))
+        rgb = None
+        if c >> 24 == 0xC3:   # สีที่กำหนดในปากกา (C2 = ใช้สีวัตถุ)
+            rgb = tuple(int(255 - (255 - v) * sc / 100) for v in ((c >> 16) & 255, (c >> 8) & 255, c & 255))
+        out[i + 1] = (lw, rgb)
     return out
 
 
-def apply_ctb_lineweights(doc):
-    """พิมพ์แบบ CTB: น้ำหนักเส้นตามสี (สีจริงของเส้น: ของเลเยอร์ หรือที่ตั้งบนเส้น) — ใส่ลงสำเนาสำหรับพิมพ์เท่านั้น"""
-    lw = ctb_lineweights()
+def apply_ctb(doc):
+    """พิมพ์แบบ CTB: ความหนา + สีปากกา (เทา/screen) ตามสีของเส้น (สีเลเยอร์ หรือที่ตั้งบนเส้น) — ใส่ลงสำเนาสำหรับพิมพ์เท่านั้น"""
+    from ezdxf import colors
+    pens = ctb_pens()
     lay = {l.dxf.name.lower(): l.dxf.color for l in doc.layers}
     def fix(e, parent_color=7):
         try: c = e.dxf.color
@@ -103,7 +110,9 @@ def apply_ctb_lineweights(doc):
         if c == 256: c = lay.get(e.dxf.layer.lower(), 7)
         elif c == 0: c = parent_color
         c = abs(c)
-        if c in lw: e.dxf.lineweight = max(0, int(round(lw[c] * 100)))
+        lw, rgb = pens.get(c, (None, None))
+        if lw is not None: e.dxf.lineweight = max(0, int(round(lw * 100)))
+        e.dxf.true_color = colors.rgb2int(rgb if rgb else (0, 0, 0))
     for e in doc.modelspace(): fix(e)
     for b in doc.blocks:
         for e in b: fix(e)
@@ -115,12 +124,12 @@ def main():
     for st in doc.styles:   # แทนฟอนต์ไทยเฉพาะตอนพิมพ์ (ไฟล์ DXF ยังอ้าง cordia.shx / upc*.ttf ตามมาตรฐาน)
         st.dxf.font = THAI
     msp = doc.modelspace()
-    apply_ctb_lineweights(doc)
+    apply_ctb(doc)
     texts = collect_texts(doc)
     frames = [e for e in msp.query('INSERT[name=="UD-A3-FRAME"]')]
     import pymupdf
     out = pymupdf.open()
-    cfg = Configuration(color_policy=ColorPolicy.BLACK, background_policy=BackgroundPolicy.WHITE, lineweight_policy=LineweightPolicy.ABSOLUTE)
+    cfg = Configuration(color_policy=ColorPolicy.COLOR, background_policy=BackgroundPolicy.WHITE, lineweight_policy=LineweightPolicy.ABSOLUTE)
     for i, fr in enumerate(frames):
         s = fr.dxf.xscale; ox, oy = fr.dxf.insert.x, fr.dxf.insert.y
         x0, y0, x1, y1 = ox - 0.85 * s, oy - 1.05 * s, ox + 41.15 * s, oy + 28.65 * s   # พื้นที่พิมพ์ A3 (UD-A3-PLOT)
