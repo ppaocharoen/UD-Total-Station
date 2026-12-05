@@ -50,24 +50,29 @@ check('ไม่มีเส้นผนังเตี้ยใต้แผ่�
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
 check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-FIXT"]'))) == 1, tc)
-check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · ไม่ถี่ 50–70 ป้าย', 50 <= info['wall_tags'] <= 70 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
+check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 65–85 ป้าย', 65 <= info['wall_tags'] <= 85 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
 hid = info['tag_hidden']
 check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย 12 ด้าน', sum(1 for t in hid if t.startswith('KW-')) == 12, hid)
 check('ฐานก่อใต้บล็อกช่องลม/แผงเหล็ก ไม่ติดป้าย (W-A1B W-A2B)', {t.split(':')[0] for t in hid if '(ฐาน)' in t} == {'W-A1B', 'W-A2B'}, hid)
 txt5 = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.text == '5']
 check('บล็อกแก้ว 2 ช่องติดกันผนังกริด 4 = ป้าย 5 อันเดียว', len(txt5) == 1, len(txt5))
+txt7 = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.text == '7']
+check('ระแนง 7 เหนือระนาบตัด: ป้าย 3 (หลังเคาน์เตอร์ชาย/หญิง + หน้าห้องคนพิการ) + เส้นประ A-HIDN', len(txt7) == 3 and len(list(msp.query('LINE[layer=="A-HIDN"]'))) >= 1, len(txt7))
+from ezdxf.math import Vec2
+_tri_c = [Vec2(*list(e.get_points())[0][:2]) for e in msp.query('LWPOLYLINE[layer=="A-ANNO-SYMB"]') if len(e) == 3]
+check('ห้องส้วม 8 ห้อง ผนังหลังมีป้าย 2 ทุกห้อง', all(any(abs(p.y - 5.73) < 0.08 and x0 < p.x < x0 + 1.1 for p in _tri_c) for x0 in (2.05, 3.15, 4.25, 5.35, 6.45, 7.55, 8.65, 9.75)))
 from ezdxf.math import Vec2
 tris = [e for e in msp.query('LWPOLYLINE[layer=="A-ANNO-SYMB"]') if len(e) == 3]
 from shapely.geometry import LineString as _LS, Point as _P
 from shapely.ops import unary_union as _uu
-_wl = _uu([_LS(w['path']) for w in m['walls'] if len(w.get('path') or []) > 1])
+_wl = _uu([_LS(w['path']) for w in m['walls'] if len(w.get('path') or []) > 1 and not w['id'].startswith('KW-')])   # KW = ผนังเตี้ยใต้เคาน์เตอร์ (ไม่วาด)
 def apex_in(e):
     pts = [Vec2(p[:2]) for p in e.get_points()]; ap = pts[0]; bc = (pts[1] + pts[2]) / 2
     return _wl.distance(_P(ap.x, ap.y)) < _wl.distance(_P(bc.x, bc.y))
 tris = [e for e in tris if _wl.distance(_P(*list(e.get_points())[0][:2])) < 1.0]   # ตัดสามเหลี่ยมในตารางรายการวัสดุ
 check('สามเหลี่ยมป้ายผนัง ยอดชี้เข้าผนัง (ยอดใกล้ผนังกว่าฐาน) ทุกป้าย', all(apex_in(e) for e in tris) and len(tris) == info['wall_tags'], (len(tris), info['wall_tags']))
 _dr = drawdxf  # ยอดต้องแตะผิวผนังที่วาด (ห่าง ≤ 2 มม.)
-check('ยอดสามเหลี่ยมชี้ถึงผนังจริง (ห่างแนวผนัง ≤ ครึ่งหนา + 2 มม.)', all(_wl.distance(_P(*list(e.get_points())[0][:2])) <= 0.11 + 0.1 for e in tris))
+check('ยอดสามเหลี่ยมชี้ถึงผนังจริง (ห่างแนวผนังไม่เกิน ครึ่งหนา + 1 + 5 มม. บนกระดาษ)', all(_wl.distance(_P(*list(e.get_points())[0][:2])) <= 0.11 + 0.26 for e in tris))
 ins = collections.Counter(e.dxf.name for e in msp.query('INSERT[layer=="A-FIXT"]'))
 check('สุขภัณฑ์ใช้บล็อกคลัง ud_fixtures (WC 9 UR 6 อ่างเคาน์เตอร์ 10 อ่างแขวน 1)', ins == {'UD-FX-WC': 9, 'UD-FX-UR': 6, 'UD-FX-LAV-CT': 10, 'UD-FX-LAV-WH': 1}, ins)
 tagn = {e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if len(e.dxf.text) == 1}

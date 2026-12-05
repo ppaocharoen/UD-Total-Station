@@ -442,10 +442,22 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
         nrm = lst[0][3]; u = Vec2(-nrm.y, nrm.x)          # u ทิศเดียวกันทั้งกลุ่ม (หมุนจาก nrm)
         spans = sorted([min(x[0].dot(u), x[1].dot(u)), max(x[0].dot(u), x[1].dot(u)), x[4]] for x in lst)
         cur = list(spans[0])
-        for sp in spans[1:]:
-            if sp[0] - cur[1] <= 0.35: cur[1] = max(cur[1], sp[1]); cur[2] += '+' + sp[2]
-            else: todo.append(dict(tag=tag, room=room, wid=cur[2], nrm=nrm, u=u, s0=cur[0], s1=cur[1], face=off, kind='face')); cur = list(sp)
-        todo.append(dict(tag=tag, room=room, wid=cur[2], nrm=nrm, u=u, s0=cur[0], s1=cur[1], face=off, kind='face'))
+        def free(sv):   # หน้าผิว 0.08 / 0.20 ม. ไม่ติดผนังกั้นตั้งฉาก (ผนังกั้นห้องส้วม ฯลฯ — บางท่อนเริ่มถัดจากเสา)
+            return not any(drawn.contains(Point(*(u * sv + nrm * (off + dd)))) for dd in (0.08, 0.2))
+        merged = []
+        for sp in spans:
+            if merged and sp[0] - merged[-1][1] <= 0.35: merged[-1][1] = max(merged[-1][1], sp[1]); merged[-1][2] += '+' + sp[2]
+            else: merged.append(list(sp))
+        for g0, g1, wid in merged:     # ตัดช่วงที่ผนังกั้นตั้งฉากมาชน → แต่ละห้องย่อย 1 ป้าย
+            sv, st = g0, None
+            while sv <= g1 + 1e-9:
+                if free(sv):
+                    st = sv if st is None else st
+                elif st is not None:
+                    if sv - st > 0.1: todo.append(dict(tag=tag, room=room, wid=wid, nrm=nrm, u=u, s0=st, s1=sv, face=off, kind='face'))
+                    st = None
+                sv += 0.02
+            if st is not None and g1 - st > 0.1: todo.append(dict(tag=tag, room=room, wid=wid, nrm=nrm, u=u, s0=st, s1=g1, face=off, kind='face'))
     # 2) ช่องบล็อก (เลขใน desc) ด้านนอก · ช่องเลขเดียวกันติดกันในผนังเดียว = 1 ป้าย
     pat = re.compile(r'\((\d{1,2})\)')
     tagged_w = {x.split('+')[0] for t in todo for x in t['wid'].split('+')}
@@ -469,36 +481,65 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
             u = Vec2(-nrm.y, nrm.x); p0, p1 = (a + uw * g[0]).dot(u), (a + uw * g[1]).dot(u)
             todo.append(dict(tag=tag, wid=wid, nrm=nrm, u=u, s0=min(p0, p1), s1=max(p0, p1), face=(a + nrm * (w['t'] / 2)).dot(nrm), kind='opening'))
 
+    # 3) ของเหนือระนาบตัดที่มีเลขในตารางวัสดุ (ระแนง 7) — เส้นประ A-HIDN + ป้ายด้านห้องที่ระบุ (Earth 6 ธ.ค. 2569)
+    floors = {}
+    for fl in m.get('finishes', []):
+        if fl.get('kind') == 'floor' and fl.get('polygon'): floors.setdefault(fl.get('room'), []).append(Polygon(fl['polygon']))
+    above_room = {f['wall']: f.get('room') for f in m.get('finishes', []) if f.get('kind') == 'other' and f.get('wall') and pat.search(f.get('spec') or '')}
+    abv = {}
+    for w in m.get('walls', []):
+        r = pat.fullmatch(f"({w.get('mark')})") if w.get('mark') else None
+        if not r or len(w.get('path') or []) < 2 or w['bottom'] < P.cut: continue
+        ln = LineString(w['path']); vis = ln.difference(drawn.buffer(0.01))
+        for g in ([vis] if vis.geom_type == 'LineString' else list(getattr(vis, 'geoms', []))):
+            if g.length > 0.05: msp.add_line(g.coords[0], g.coords[-1], dxfattribs={'layer': 'A-HIDN'})
+        a, uw, nrm, Lw = frame(w, 'L')
+        room = above_room.get(w['id']); rp = unary_union(floors.get(room, [])) if room else None
+        if rp is not None and not rp.is_empty and not rp.contains(Point(*(a + uw * (Lw / 2) + nrm * 0.3))): nrm = -nrm
+        elif rp is None: a, uw, nrm, Lw = frame(w, 'OUT')
+        u = Vec2(-nrm.y, nrm.x); p0, p1 = a.dot(u), (a + uw * Lw).dot(u); off = (a + nrm * (w['t'] / 2)).dot(nrm)
+        abv.setdefault((r.group(1), room, round(nrm.x, 3), round(nrm.y, 3), round(off, 2)), []).append([min(p0, p1), max(p0, p1), w['id'], nrm, u, off])
+    for (tag, room, *_), lst in abv.items():
+        lst.sort(key=lambda x: x[0]); cur = list(lst[0])
+        for x in lst[1:]:
+            if x[0] - cur[1] <= 0.35: cur[1] = max(cur[1], x[1]); cur[2] += '+' + x[2]
+            else: todo.append(dict(tag=tag, room=room, wid=cur[2], nrm=cur[3], u=cur[4], s0=cur[0], s1=cur[1], face=cur[5], kind='above')); cur = list(x)
+        todo.append(dict(tag=tag, room=room, wid=cur[2], nrm=cur[3], u=cur[4], s0=cur[0], s1=cur[1], face=cur[5], kind='above'))
+
     n, miss, placed = 0, [], []
+    todo.sort(key=lambda t: (t['kind'] == 'above', -(t['s1'] - t['s0'])) if t['kind'] == 'above' else (False, 0))
+    if os.environ.get('TAGDBG'): [print('TODO', t['tag'], t['wid'], round(t['s0'],2), round(t['s1'],2), t['kind']) for t in todo]
     for t in todo:
         nrm, u = t['nrm'], t['u']; face = t['face']
         P0 = lambda s: u * s + nrm * face                  # จุดบนผิว
         def visible(s):
             q = P0(s) - nrm * 0.02
-            if t['kind'] == 'opening': return True
+            if t['kind'] in ('opening', 'above'): return True
             return drawn.contains(Point(q.x, q.y))
         sm = (t['s0'] + t['s1']) / 2; half = S / 2 + 0.02
         # ยอดอยู่ตรงไหนก็ได้บนช่วงผิว (ฐานยื่นเลยปลายได้ถ้าผิวสั้น) · เริ่มจากกลาง เว้นปลาย half ถ้ายาวพอ
-        lo, hi = (t['s0'] + half, t['s1'] - half) if t['s1'] - t['s0'] > 2 * half else (t['s0'] + 0.01, t['s1'] - 0.01)
-        cand = sorted({min(max(sm + d * 0.01 * sg, lo), hi) for d in range(0, 1000) for sg in (1, -1)}, key=lambda v: abs(v - sm))
+        lo, hi = t['s0'] + 0.01, t['s1'] - 0.01
+        inner = lambda v: t['s0'] + half <= v <= t['s1'] - half
+        cand = sorted({min(max(sm + d * 0.01 * sg, lo), hi) for d in range(0, 1000) for sg in (1, -1)}, key=lambda v: (not inner(v), abs(v - sm)))
         cand = [s for s in cand if visible(s)]          # ยอดต้องชี้ถึงผิวผนังทึบที่เห็นในแปลน
         if not cand:
             hidden.append(f"{t['wid']}:{t['tag']}(ไม่เห็น)"); continue
+        if t['kind'] == 'above' and any(q[0] == t['tag'] and q[1] == t.get('room') and q[2].distance(Point(*P0(sm))) < 1.5 for q in placed):
+            hidden.append(f"{t['wid']}:{t['tag']}(ใช้ป้ายข้างเคียง)"); continue   # แผงระแนงต่อเนื่องกัน = ป้ายเดียว
         pos = None
-        for extra in (0, 1.5 * k, 3 * k, 5 * k):
+        hard = None
+        # ลำดับ: ไม่ทับอะไร ชิดผนัง → ถอยห่างได้ถึง 5 มม. → ที่แคบจริง: ยอมทับเส้นสุขภัณฑ์/วงเปิดประตู (ไม่ทับข้อความ/ผนัง/เสา)
+        for mode, extra in [('obst', e_) for e_ in (0, 1.5 * k, 3 * k, 5 * k)] + [('soft', e_) for e_ in (0, 1.5 * k)]:
+            if mode == 'soft':
+                if soft is None: break
+                if hard is None: hard = obst.difference(soft).union(hard_base) if hard_base is not None else obst.difference(soft)
+            ob = obst if mode == 'obst' else hard
             for s in cand:
                 tp = tag_tri(P0(s) + nrm * (gap + extra), nrm, u, S); r_ = Polygon(tp)
-                if not r_.intersects(obst): pos = (tp, r_); break
+                if not r_.intersects(ob): pos = (tp, r_); break
             if pos: break
-        if not pos and soft is not None:   # ที่แคบ (ชิดเคาน์เตอร์/สุขภัณฑ์): ยอมทับเส้นสุขภัณฑ์/วงเปิดประตู แต่ไม่ทับข้อความ/ผนัง/เสา
-            hard = obst.difference(soft).union(hard_base) if hard_base is not None else obst.difference(soft)
-            for extra in (0, 1.5 * k):
-                for s in cand:
-                    tp = tag_tri(P0(s) + nrm * (gap + extra), nrm, u, S); r_ = Polygon(tp)
-                    if not r_.intersects(hard): pos = (tp, r_); break
-                if pos: break
         if not pos:
-            near = [q for q in placed if q[0] == t['tag'] and q[1] == t.get('room') and q[2].distance(Point(*P0(sm))) < 0.5]
+            near = [q for q in placed if q[0] == t['tag'] and q[1] == t.get('room') and q[2].distance(Point(*P0(sm))) < (1.5 if t['kind'] == 'above' else 0.5)]
             if near: hidden.append(f"{t['wid']}:{t['tag']}(ใช้ป้ายข้างเคียง)"); continue   # ผิวสั้นติดกับผิวที่มีป้ายเลขเดียวกันแล้ว
             miss.append(f"{t['wid']}:{t['tag']}"); continue
         tp, r_ = pos
