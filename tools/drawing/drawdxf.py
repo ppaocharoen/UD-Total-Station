@@ -62,13 +62,16 @@ def setup(doc, scale):
     for s, h in ((50, 0.10), (75, 0.15), (100, 0.20)):   # สไตล์ตัวอักษรตามมาตราส่วน (cordia.shx · 2 มม.)
         if f'1-{s}' not in doc.styles: doc.styles.add(f'1-{s}', font='cordia.shx')
     if 'HEAD' not in doc.styles: doc.styles.add('HEAD', font='upcdl.ttf')
+    if 'TITLE' not in doc.styles: doc.styles.add('TITLE', font='upcfb.ttf')   # ตัวหนา: ชื่อโครงการ/ชื่อรูป (ตามต้นฉบับ ท12)
     name = f'1-{scale}AA'
     if name not in doc.dimstyles:
         ds = doc.dimstyles.new(name)
         ds.dxf.dimscale = scale / 100; ds.dxf.dimtxt = 0.20; ds.dxf.dimasz = 0.15; ds.dxf.dimexe = 0.10; ds.dxf.dimexo = 0.10
         ds.dxf.dimgap = 0.05; ds.dxf.dimdec = 2; ds.dxf.dimdsep = 46; ds.dxf.dimtad = 1; ds.dxf.dimtih = 0; ds.dxf.dimtoh = 0; ds.dxf.dimtxsty = f'1-{scale}'
-        ds.dxf.dimclrd = 1; ds.dxf.dimclre = 1; ds.dxf.dimclrt = 7; ds.dxf.dimzin = 0; ds.dxf.dimtix = 0
-        ds.dxf.dimblk = 'ARCHTICK'; ds.dxf.dimblk1 = 'ARCHTICK'; ds.dxf.dimblk2 = 'ARCHTICK'
+        ds.dxf.dimclrd = 1; ds.dxf.dimclre = 9; ds.dxf.dimclrt = 3; ds.dxf.dimzin = 0; ds.dxf.dimtix = 0   # สีตามต้นฉบับ ท12 (1-50AA) — ก้อน 2c
+        ds.dxf.dimexo = 0.15; ds.dxf.dimgap = 0.10; ds.dxf.dimtofl = 1
+        tick = 'UD-DIM-TICK' if 'UD-DIM-TICK' in doc.blocks else 'ARCHTICK'
+        ds.dxf.dimblk = tick; ds.dxf.dimblk1 = tick; ds.dxf.dimblk2 = tick
     return name
 
 
@@ -134,7 +137,7 @@ def tag_box(room, k, compact=False):
     """กรอบป้ายห้องเทียบจุดวาง (= กลางกรอบ F|ระดับ|C) (x0, x1, y0, y1): เต็ม = ชื่อ + กรอบ · ย่อ = กรอบอย่างเดียว"""
     s = 10 * k; hw = RM_W * s / 2; hh = RM_H * s / 2
     if compact: return -RM_WS * s / 2 - 0.3 * k, RM_WS * s / 2 + 0.3 * k, -hh - 0.3 * k, hh + 0.3 * k   # ป้ายย่อ UD-RM-TAG-S
-    tw = len(room) * 1.2 * k
+    tw = text_w(room, 0.2 * s)
     return -max(tw / 2, hw) - 0.3 * k, max(tw / 2, hw) + 0.3 * k, -hh - 0.3 * k, (RM_NAME - RM_H / 2) * s + 2.4 * k
 
 
@@ -180,7 +183,7 @@ def floor_codes(m):
 
 # ---------- ก้อน 2a: สุขภัณฑ์ · ป้ายวัสดุผนัง · ตารางรายการวัสดุ (Earth 5 ธ.ค. 2569) ----------
 FIXT_SKIP = {'faucet', 'spray'}       # ก๊อก/สายชำระ ไม่เขียนในแปลน 1:50 (ไปอยู่แปลนขยาย A.6)
-LEGEND_MM = 62                        # ความกว้างคอลัมน์ตารางรายการวัสดุ ด้านขวาแผ่น (มม. บนกระดาษ)
+LEGEND_MM = 78                        # ความกว้างคอลัมน์ตารางรายการวัสดุ ด้านขวาแผ่น (มม. บนกระดาษ)
 EXT_MM = 30                           # หัวกริดห่างขอบอาคาร (มิติ 3 แถว: 8 / 15 / 22 มม.)
 SEC_MM = 11                           # แถววงกลมแนวตัด นอกหัวกริด
 INNER = (0.142, 2.21, 40.218, 27.44)  # พื้นที่เขียนในกรอบ A3 (ซ้าย ล่าง=ขอบบนแถบรายละเอียด ขวา บน) ที่สเกลบล็อก 1
@@ -209,13 +212,13 @@ def fixture_shapes(kind, mount=None):
 
 
 FIXT_BLOCK = {('wc', None): 'UD-FX-WC', ('urinal', None): 'UD-FX-UR', ('lavatory', 'counter'): 'UD-FX-LAV-CT', ('lavatory', None): 'UD-FX-LAV-WH'}
-FIXT_SETBACK = {}                      # ท12: อ่างเคาน์เตอร์ (บล็อกต้นฉบับ) จุดเดิมชิดผนังแล้ว — ก้อน 2c
+FIXT_SETBACK = {}                      # ระยะเว้นจากผนัง ต่อบล็อก (json 'setback' · คลังฟรี wash-7 = 0.05 · ต้นฉบับ ท12 = 0) — ก้อน 2c
 FIXT_COLOR = 146                       # สีสุขภัณฑ์ตามต้นฉบับ ท12 (เลเยอร์ WC-OUTL สี 146 = 0.09 เทา ใน A2R) — ก้อน 2c
 
 
-def load_lib(doc, base):
-    """นำเข้าบล็อกจาก tools/drawing/<base>.dxf + <base>.json (คลังสไตล์ ท12 · make_t12style.py) · คืน meta หรือ {}"""
-    path = os.path.join(HERE, base + '.dxf'); meta = os.path.join(HERE, base + '.json')
+def load_lib(doc, base, folder=HERE):
+    """นำเข้าบล็อกจาก <folder>/<base>.dxf + <base>.json (คลังสไตล์ ท12 · make_t12style.py) · คืน meta หรือ {}"""
+    path = os.path.join(folder, base + '.dxf'); meta = os.path.join(folder, base + '.json')
     if not os.path.exists(path): return {}
     info = json.load(open(meta, encoding='utf-8'))
     need = [b for b in info if b not in doc.blocks]
@@ -228,7 +231,12 @@ def load_lib(doc, base):
 def fixture_blocks(doc):
     """บล็อกสุขภัณฑ์ ud_fixtures.dxf — ก้อน 2c: บล็อกจากต้นฉบับ ท12 (COTTO WC · U2-P · อ่าง) แทนคลังฟรี (Earth 6 ธ.ค. 2569)
     คืน {ชื่อบล็อก: (กว้าง, ลึก)} · ไม่มีไฟล์คลัง → {} (ใช้สัญลักษณ์วาดเอง)"""
-    return {b: (v['w'], v['d']) for b, v in load_lib(doc, 'ud_fixtures').items()}
+    kb = os.environ.get('UD_KB_DRAWING')     # บล็อกสุขภัณฑ์จากแบบหน่วยงาน (มียี่ห้อ) เก็บใน _claude_kb/drawing — Earth 6 ธ.ค. 2569
+    info = load_lib(doc, 'ud_fixtures_t12', kb) if kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf')) else {}
+    if not info: info = load_lib(doc, 'ud_fixtures')   # สำรอง: คลังฟรี BLOCKS.dwg ใน repo
+    FIXT_SETBACK.clear()
+    FIXT_SETBACK.update({b: v.get('setback', 0.05 if b == 'UD-FX-LAV-CT' and 'BLOCKS' in v.get('src', '') else 0.0) for b, v in info.items()})
+    return {b: (v['w'], v['d']) for b, v in info.items()}
 
 
 def sym_lib(doc):
@@ -360,7 +368,8 @@ def legend_items(m):
 
 def text_w(t, h):
     """ความกว้างโดยประมาณของข้อความ (สระบน/ล่าง วรรณยุกต์ไม่กินที่) — ใช้ตัดบรรทัด"""
-    return sum(0 if ('ั' == ch or 'ิ' <= ch <= 'ฺ' or '็' <= ch <= '๎') else (0.45 if ch == ' ' else 0.78) for ch in t) * h
+    # ก้อน 2c รอบ 2: ขนาดตาม cordia.shx ในแบบ ท12 ฉบับจริง (อักษรไทย ~0.96 h · ตัวเลข/ละติน ~0.8 h)
+    return sum(0 if ('ั' == ch or 'ิ' <= ch <= 'ฺ' or '็' <= ch <= '๎') else (0.45 if ch == ' ' else 0.96 if '\u0e00' <= ch <= '\u0e7f' else 0.8) for ch in t) * h
 
 
 def wrap(t, h, width):
@@ -397,30 +406,33 @@ def tri_pts(cx, cy, s):
 
 
 def draw_legend(msp, T, k, m, x0, x1, ytop):
-    """ตารางรายการวัสดุพื้น / ผนัง / ฝ้าเพดาน (ตามแบบ ท12) ในคอลัมน์ขวา · คืน y ล่างสุดที่ใช้"""
+    """ตารางรายการวัสดุพื้น / ผนัง / ฝ้าเพดาน (ตามแบบ ท12) ในคอลัมน์ขวา · คืน y ล่างสุดที่ใช้
+    ก้อน 2c รอบ 2: ขนาดตามต้นฉบับ — หัวตาราง 3 มม. · รายการ 2 มม. บรรทัดห่าง 4.5 มม. · กรอบ F 6×6 · สามเหลี่ยม ×1.4 · วงรี 8×4"""
     items = legend_items(m)
-    hH, hI = 3.5 * k, 2.3 * k; lead = 1.55 * hI; pad = 2 * k
-    xs = x0 + pad; xt = xs + 9 * k; tw = x1 - xt - pad
+    hH, hI = 3.0 * k, 2.0 * k; lead = 2.25 * hI; pad = 2 * k
+    xs = x0 + pad; xt = xs + 11 * k; tw = x1 - xt - pad
     Ln = lambda a, b: msp.add_line(a, b, dxfattribs={'layer': 'A-ANNO-TABL'})
     y = ytop
     for key, head in (('floor', 'รายการวัสดุพื้น'), ('wall', 'รายการวัสดุผนัง'), ('ceiling', 'รายการวัสดุฝ้าเพดาน')):
         rows = items.get(key) or []
         if not rows: continue
-        Ln((x0, y), (x1, y)); T(head, ((x0 + x1) / 2, y - 4.5 * k), h=hH, layer='A-ANNO-TABL', style='HEAD'); y -= 9 * k
-        Ln((x0, y), (x1, y)); y -= 3.5 * k
+        Ln((x0, y), (x1, y)); T(head, ((x0 + x1) / 2, y - 5.5 * k), h=hH, layer='A-ANNO-TABL'); y -= 11 * k
+        Ln((x0, y), (x1, y)); y -= 4.5 * k
         for code, txt in rows:
-            lines = wrap(txt, hI, tw); cy = y - hI / 2; sx = xs + 3.5 * k
+            lines = wrap(txt, hI, tw); cy = y - hI / 2; sx = xs + 4.5 * k
             if key == 'floor':
-                msp.add_lwpolyline([(sx - 3 * k, cy - 1.8 * k), (sx + 3 * k, cy - 1.8 * k), (sx + 3 * k, cy + 1.8 * k), (sx - 3 * k, cy + 1.8 * k)], close=True, dxfattribs={'layer': 'A-ANNO-SYMB'})
+                msp.add_lwpolyline([(sx - 3 * k, cy - 3 * k), (sx + 3 * k, cy - 3 * k), (sx + 3 * k, cy + 3 * k), (sx - 3 * k, cy + 3 * k)], close=True, dxfattribs={'layer': 'A-ANNO-SYMB', 'color': 9})
                 T(code, (sx, cy), h=2 * k, layer='A-ANNO-TABL')
             elif key == 'wall':
-                wall_tag_block(msp, Vec2(sx, cy + 0.344 * 10 * k / 2), Vec2(0, -1), code, k)
+                sb = 14 * k   # ×1.4 ของป้ายในแปลน (ตามต้นฉบับ)
+                ins = msp.add_blockref('UD-WALL-TAG', (sx, cy + 0.344 * sb / 2), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb})
+                add_attr(msp, ins, 'N', str(code), (sx, cy + 0.344 * sb / 2 - 0.204 * sb), 0.18 * sb * 0.8)
             else:
-                msp.add_ellipse((sx, cy), major_axis=(3.4 * k, 0), ratio=0.5, dxfattribs={'layer': 'A-ANNO-SYMB'})
-                T(code, (sx, cy), h=1.7 * k, layer='A-ANNO-TABL')
+                msp.add_ellipse((sx, cy), major_axis=(4 * k, 0), ratio=0.5, dxfattribs={'layer': 'A-ANNO-SYMB'})
+                T(code, (sx, cy), h=1.8 * k, layer='A-ANNO-TABL')
             for i, ln in enumerate(lines): T(ln, (xt, cy - i * lead), h=hI, layer='A-ANNO-TABL', align='MIDDLE_LEFT')
-            y -= max(len(lines), 1) * lead + 2.2 * k
-        y -= 1.5 * k
+            y -= max(len(lines) - 1, 0) * lead + 7.5 * k
+        y -= 0.5 * k
     Ln((x0, y), (x1, y))
     return y
 
@@ -734,46 +746,64 @@ def leader_notes(m):
 SEC_R, SEC_STUB = 0.532, 0.836   # หัวแนวตัด UD-SEC-HEAD (ต้นฉบับ ท12 sec_sym_h ที่ 1:100): รัศมีวงกลม · ปลายขีดข้าง
 
 
-def draw_section2(msp, T, k, sec, head, tail, r=None):
-    """แนวตัด (ลอกจากต้นฉบับ ท12 · ก้อน 2c): หัว = บล็อก UD-SEC-HEAD (วงกลม ชื่อรูปตัด/เลขแผ่น + ปีกแรเงาชี้ทิศมอง)
-    เส้น PHANTOM สี 3 (0.35) ltscale = มาตราส่วน/100 · ท้าย = บล็อก UD-SEC-END (ขีด + ธงครึ่งลูกศรแรเงาชี้ทิศมอง หันเข้าหัว)"""
+def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None):
+    """แนวตัด (ลอกจากต้นฉบับ ท12 · ก้อน 2c): หัว = บล็อก UD-SEC-HEAD/V วางข้างแนวเส้น (เยื้องไปทางทิศมอง 0.9×สเกล) + ขอเกี่ยวสั้นจากเส้นเข้าวงกลม
+    เส้น PHANTOM สี 3 (0.35) ltscale = มาตราส่วน/100 · ช่วงกลางอาคารเว้นไว้ (ตามต้นฉบับ: เส้นเข้าไป ~28% จากฝั่งหัว และ ~22% จากฝั่งท้าย)
+    ท้าย = บล็อก UD-SEC-END (ขีด + ธงครึ่งลูกศรแรเงา ชี้ทิศมอง หันเข้าหัว)
+    head = ปลายเส้นฝั่งหัว (จุดหักขอ) · tail = ปลายเส้นฝั่งท้าย · wb = ขอบเขตผนังอาคาร (x0, y0, x1, y1)"""
     head, tail = Vec2(head), Vec2(tail); look = Vec2(sec.get('look', [0, 1])).normalize()
-    sb = 10 * k; u = (tail - head).normalize()
-    msp.add_line(tuple(head + u * (SEC_STUB * sb)), tuple(tail), dxfattribs={'layer': 'A-ANNO-SECT', 'ltscale': sb})
-    ang = math.degrees(math.atan2(look.y, look.x)) - 90
-    # หัว: แนวนอน = UD-SEC-HEAD (ปีก ±Y) · แนวตั้ง = UD-SEC-V (ปีก ±X) — ไม่หมุนบล็อก เส้นแบ่งในวงกลมนอนเสมอ (ตามต้นฉบับ)
+    sb = 10 * k; u = (tail - head).normalize(); L = (tail - head).magnitude
+    A = lambda: {'layer': 'A-ANNO-SECT', 'ltscale': sb}
+    segs = [(0.0, L)]
+    if wb is not None:
+        lo, hi = ((wb[0], wb[2]) if abs(u.x) >= abs(u.y) else (wb[1], wb[3]))
+        p0 = (Vec2(lo, lo) - head).dot(u) if False else ((lo - head.x) / u.x if abs(u.x) >= abs(u.y) else (lo - head.y) / u.y)
+        p1 = (hi - head.x) / u.x if abs(u.x) >= abs(u.y) else (hi - head.y) / u.y
+        a_, b_ = min(p0, p1), max(p0, p1); span = b_ - a_
+        if span > 3.0: segs = [(0.0, a_ + 0.28 * span), (a_ + 0.78 * span, L)]
+    for s0, s1 in segs:
+        msp.add_line(tuple(head + u * s0), tuple(head + u * s1), dxfattribs=A())
+    hc = head + look * (0.9 * sb)                         # ศูนย์วงกลมหัว (ต้นฉบับ: ขอยาว 0.368 + รัศมี 0.532 ที่ 1:100)
+    msp.add_line(tuple(head), tuple(head + look * (0.368 * sb)), dxfattribs={'layer': 'A-ANNO-SECT', 'linetype': 'Continuous'})
     if abs(u.x) >= abs(u.y): hb, hx, hy = 'UD-SEC-HEAD', sb, sb * (1 if look.y >= 0 else -1)
     else: hb, hx, hy = 'UD-SEC-V', sb * (1 if look.x >= 0 else -1), sb
-    ins = msp.add_blockref(hb, tuple(head), dxfattribs={'layer': 'A-ANNO-SECT', 'color': 5, 'linetype': 'Continuous', 'xscale': hx, 'yscale': hy})
-    add_attr(msp, ins, 'ID', sec['id'], tuple(head + Vec2(0, 0.228 * sb)), 0.31 * sb, color=3)
-    add_attr(msp, ins, 'SHEET', sec.get('sheet', ''), tuple(head - Vec2(0, 0.228 * sb)), 0.19 * sb, color=2)
+    ins = msp.add_blockref(hb, tuple(hc), dxfattribs={'layer': 'A-ANNO-SECT', 'color': 5, 'linetype': 'Continuous', 'xscale': hx, 'yscale': hy})
+    add_attr(msp, ins, 'ID', sec['id'], tuple(hc + Vec2(0, 0.228 * sb)), 0.31 * sb, color=3)
+    add_attr(msp, ins, 'SHEET', sec.get('sheet', ''), tuple(hc - Vec2(0, 0.228 * sb)), 0.19 * sb, color=2)
+    ang = math.degrees(math.atan2(look.y, look.x)) - 90
     ex = Vec2.from_deg_angle(ang)                    # +x ของบล็อกหลังหมุน — ธงต้องหันเข้าหาหัว
     xs = sb if ex.dot(head - tail) > 0 else -sb
     msp.add_blockref('UD-SEC-END', tuple(tail), dxfattribs={'layer': 'A-ANNO-SECT', 'color': 5, 'linetype': 'Continuous', 'xscale': xs, 'yscale': sb, 'rotation': ang})
 
 
-def draw_leaders(msp, T, m, k, obst, ext_box, keep=None):
+def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None):
     """ป้ายชี้: เส้นชี้จากของ → เส้นนอน + ข้อความ (ตัดบรรทัด 45 มม.) วางนอกที่กีดขวาง · คืนจำนวน"""
-    n = 0; h = 2 * k; placed_boxes = Polygon()
-    region = sbox(ext_box[0] - 2 * k, ext_box[1] - 2 * k, ext_box[2] + 2 * k, ext_box[3] + 2 * k)   # อยู่ในขอบรูป ไม่ล้นไปแถวมิติ/ขอบกระดาษ
+    n = 0; h = 1.8 * k; placed_boxes = Polygon()   # ตัวอักษรป้ายชี้ 1.8 มม. (ต้นฉบับ ท12)
+    region = sbox(ext_box[0] - 2 * k, ext_box[1] - 2 * k, xmax if xmax is not None else ext_box[2] + 30 * k, ext_box[3] + 2 * k)   # ขวาเลยขอบอาคารได้ถึงคอลัมน์ตาราง (ต้นฉบับวางข้อความแผงเหล็กกล่องทางขวา)   # อยู่ในขอบรูป ไม่ล้นไปแถวมิติ/ขอบกระดาษ
     for txt, tgt in leader_notes(m):
         best = None
         cands = sorted(((0.2 * i, 0.15 * j) for i in range(-20, 21) if abs(i) >= 2 for j in range(-17, 18)), key=lambda t: math.hypot(t[0], t[1] * 1.5))
-        for wrap_mm in (45, 32, 24):
-            lines = wrap(txt, h, wrap_mm * k); w = max(text_w(l, h) for l in lines) + 2 * k; hh = len(lines) * 1.6 * h
+        for strict, clean in (((True, True), (False, True), (False, False)) if walls is not None else ((False, True), (False, False))):   # รอบแรก: เส้นชี้ไม่ข้ามผนังตัด/ไม่ผ่านป้าย → ค่อยผ่อน
+            WR = [(wm, wrap(txt, h, wm * k)) for wm in (60, 45, 32, 24)]   # บรรทัดยาวก่อน (ต้นฉบับเขียนป้ายชี้ 1–2 บรรทัด) · ที่ใกล้เป้าก่อน
             for dx, dy in cands:
-                land = Vec2(tgt[0] + dx, tgt[1] + dy)
-                bx0 = land.x if dx > 0 else land.x - w; box = sbox(bx0, land.y - 0.6 * k, bx0 + w, land.y + hh)
-                if box.within(region) and not box.intersects(obst) and not LineString([tgt, tuple(land)]).buffer(0.3 * k).intersects(placed_boxes):
-                    best = (land, dx, box); break
+                for wrap_mm, lines in WR:
+                    w = max(text_w(l, h) for l in lines) + 2 * k; hh = len(lines) * 2.25 * h
+                    land = Vec2(tgt[0] + dx, tgt[1] + dy)
+                    bx0 = land.x if dx > 0 else land.x - w; box = sbox(bx0, land.y - 0.6 * k, bx0 + w, land.y + hh)
+                    seg = LineString([tgt, tuple(land)])
+                    if strict and seg.difference(Point_(*tgt).buffer(0.6)).intersects(walls): continue   # ข้ามผนังใกล้เป้า (≤ 0.6 ม.) ได้
+                    if box.within(region) and not box.intersects(obst) and not seg.buffer(0.3 * k).intersects(placed_boxes) and not (clean and seg.difference(Point_(*tgt).buffer(0.6)).intersects(obst)):   # เส้นชี้ไม่ผ่านป้าย/ข้อความ
+                        best = (land, dx, box); break
+                if best: break
             if best: break
         if not best: continue
         land, dx, box = best
         end = Vec2(box.bounds[2], land.y) if dx > 0 else Vec2(box.bounds[0], land.y)
-        msp.add_lwpolyline([tgt, tuple(land), tuple(end)], dxfattribs={'layer': 'A-ANNO-TEXT'})
-        msp.add_circle(tgt, 0.6 * k, dxfattribs={'layer': 'A-ANNO-TEXT'})
+        msp.add_lwpolyline([tgt, tuple(land), tuple(end)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})   # เส้นชี้บาง 0.18 + หัวลูกศรทึบ (ต้นฉบับ: LEADER)
+        dv = (Vec2(tgt) - land).normalize(); ov_ = dv.orthogonal()
+        msp.add_solid([tgt, tuple(Vec2(tgt) - dv * 2.0 * k + ov_ * 0.5 * k), tuple(Vec2(tgt) - dv * 2.0 * k - ov_ * 0.5 * k)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
         for i, l in enumerate(lines):
-            T(l, (box.bounds[0] + 1 * k, land.y + 1.4 * k + (len(lines) - 1 - i) * 1.6 * h), h=h, align='BOTTOM_LEFT')
+            T(l, (box.bounds[0] + 1 * k, land.y + 1.4 * k + (len(lines) - 1 - i) * 2.25 * h), h=h, align='BOTTOM_LEFT')
         obst = obst.union(box); placed_boxes = placed_boxes.union(box); n += 1
     return n
 
@@ -785,8 +815,9 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     # มาตราส่วน: ใหญ่สุดที่พอ (เผื่อมิติ/หัวกริด 30 มม. รอบ + ชื่อรูป 20 มม. + แถบล่าง)
     if scale is None:
         for s in SCALES:   # คอลัมน์ขวา = ตารางรายการวัสดุ + ชื่อรูป (ตามแบบ ท12) · ซ้าย/บน: มิติ+หัวกริด
-            k = s / 1000; need_w = (x1 - x0) + (EXT_MM + 9 + SEC_MM + 6) * k; need_h = (y1 - y0) + (EXT_MM + 9 + SEC_MM + 20) * k
-            if need_w <= (INNER[2] - INNER[0]) * s / 100 - LEGEND_MM * k - 2 * 6 * k and need_h <= (INNER[3] - INNER[1]) * s / 100 - 2 * 4 * k: scale = s; break
+            k = s / 1000; need_w = (x1 - x0) + (EXT_MM + 4.5 + 6 + 5.5 + 2 + 10) * k;   # ซ้าย: มิติ+หัวกริด+หัวแนวตัด · ขวา: ท้ายแนวตัด 10 มม. (ตามต้นฉบับ)
+            need_h = (y1 - y0) + (EXT_MM + 4.5 + 6 + 5.5 + 2 + 20) * k
+            if need_w <= (INNER[2] - INNER[0]) * s / 100 - LEGEND_MM * k - 2 * k and need_h <= (INNER[3] - INNER[1]) * s / 100 - 2 * 4 * k: scale = s; break
         scale = scale or 100
     k = scale / 1000                       # มม.บนกระดาษ → ม.
     dimname = setup(doc, scale); ts = f'1-{scale}'; th = TXT_MM * k
@@ -803,6 +834,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
         msp.add_circle((x0 - ext - r, c), r, dxfattribs={'layer': 'A-GRID-IDEN'}); T(g['name'], (x0 - ext - r, c), h=3 * k, layer='A-GRID-IDEN')
 
     # --- มิติ: แถวใน = ขอบอาคาร/กริด · แถวนอก = กริดแรก–กริดสุดท้าย (บน + ซ้าย) ---
+    gxs = [g['coord'] for g in P.gx]; gys = [g['coord'] for g in P.gy]
     def chain(pts, base, horiz):
         pts = sorted(set(round(p, 4) for p in pts))
         tw = text_w('0.00', 2 * k) + 1.5 * k; prev_up = False   # ช่วงแคบกว่าตัวเลข: ยกตัวเลขขึ้นเหนือแถว สลับระดับ ไม่ให้ทับกัน
@@ -813,8 +845,12 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
                 lift = (3.2 if not prev_up else 5.6) * k; prev_up = not prev_up
                 loc = ((a + b) / 2, base + lift) if horiz else (base - lift, (a + b) / 2)
             else: prev_up = False
-            if horiz: d_ = msp.add_linear_dim(base=(a, base), p1=(a, base), p2=(b, base), location=loc, dimstyle=dimname, dxfattribs={'layer': 'A-ANNO-DIMS'})
-            else: d_ = msp.add_linear_dim(base=(base, a), p1=(base, a), p2=(base, b), angle=90, location=loc, dimstyle=dimname, dxfattribs={'layer': 'A-ANNO-DIMS'})
+            # ปลายที่เส้นกริด = วงกลม (ต้นฉบับ ท12 สไตล์ 1-50CA) · ปลายอื่น = ขีดเฉียง
+            gset = gxs if horiz else gys; dot = 'UD-DIM-DOT' if 'UD-DIM-DOT' in msp.doc.blocks else None
+            ov = {'dimsah': 1, 'dimblk1': dot if dot and any(abs(a - g) < 1e-4 for g in gset) else msp.doc.dimstyles.get(dimname).dxf.dimblk,
+                  'dimblk2': dot if dot and any(abs(b - g) < 1e-4 for g in gset) else msp.doc.dimstyles.get(dimname).dxf.dimblk}
+            if horiz: d_ = msp.add_linear_dim(base=(a, base), p1=(a, base), p2=(b, base), location=loc, dimstyle=dimname, override=ov, dxfattribs={'layer': 'A-ANNO-DIMS'})
+            else: d_ = msp.add_linear_dim(base=(base, a), p1=(base, a), p2=(base, b), angle=90, location=loc, dimstyle=dimname, override=ov, dxfattribs={'layer': 'A-ANNO-DIMS'})
             d_.render()
     # แถว 1 (ในสุด) = ผนัง/ช่องเปิด/ผนังกั้นตามแนวขอบ (ก้อน 2b) · แถว 2 = ขอบอาคาร+กริด · แถว 3 = กริดแรก–สุดท้าย · ล่าง = แถวละเอียด
     dt = detail_dim_points(m, P, 'top'); dl = detail_dim_points(m, P, 'left'); db = detail_dim_points(m, P, 'bottom')
@@ -932,15 +968,15 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     secs = (m.get('drawing') or {}).get('sections') or []
     rh = SEC_R * 10 * k
     for sec in secs:
-        if sec['axis'] == 'x': draw_section2(msp, T, k, sec, (sec['at'], y1 + ext + 2 * r + 2 * k + rh), (sec['at'], y0 - 14 * k))
-        else: draw_section2(msp, T, k, sec, (x0 - ext - 2 * r - 2 * k - rh, sec['at']), (x1 + 4 * k, sec['at']))
+        # หัวแนวตัดอยู่แถวเดียวกับหัวกริด เลยออกไป 6 มม. แล้วเยื้องข้างเส้นตามทิศมอง (ตามต้นฉบับ ท12)
+        if sec['axis'] == 'x': draw_section2(msp, T, k, sec, (sec['at'], y1 + ext + r + 6 * k), (sec['at'], y0 - 14 * k), wb=wall.bounds)
+        else: draw_section2(msp, T, k, sec, (x0 - ext - r - 6 * k, sec['at']), (x1 + 4 * k, sec['at']), wb=wall.bounds)
 
     # --- กรอบ A3: รูปอยู่กลางพื้นที่ซ้าย · คอลัมน์ขวา = ตารางรายการวัสดุ + ชื่อรูป (ตามแบบ ท12) ---
     s = scale / 100; FW, FH = FRAME_W * s, FRAME_H * s; LW = LEGEND_MM * k
-    gx_min, gx_max = x0 - ext - 2 * r - SEC_MM * k - 3 * k, x1 + 6 * k; gy_min, gy_max = y0 - 20 * k, y1 + ext + 2 * r + SEC_MM * k
+    gx_min, gx_max = x0 - ext - r - 6 * k - 5.5 * k - 4 * k, x1 + 6 * k; gy_min, gy_max = y0 - 20 * k, y1 + ext + r + 6 * k + 5.5 * k + 2 * k
     ox = (gx_min + gx_max) / 2 - (INNER[0] * s + INNER[2] * s - LW) / 2; oy = (gy_min + gy_max) / 2 - (INNER[1] + INNER[3]) / 2 * s
     xr, xl, yb, yt = ox + INNER[2] * s, ox + INNER[2] * s - LW, oy + INNER[1] * s, oy + INNER[3] * s
-    msp.add_line((xl, yb), (xl, yt), dxfattribs={'layer': 'A-ANNO-TABL'})
     # --- ป้ายชี้ของประกอบ (leader) — อยู่ในพื้นที่รูป ไม่ล้นเข้าคอลัมน์ตาราง ---
     lob = [obst, sbox(xl - 3 * k, yb - 1, xl + 1e3, yt + 1),                      # คอลัมน์ตาราง
            sbox(x0 - 1e3, y1 + 4 * k, x1 + 1e3, y1 + 25 * k), sbox(x0 - 25 * k, y0 - 1e3, x0 - 4 * k, y1 + 1e3),   # แถวมิติบน/ซ้าย
@@ -949,20 +985,26 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     if tw_: lob.append(sbox(*unary_union([LineString(w['path']) for w in tw_]).bounds).buffer(0.1))      # ข้อความชี้อยู่นอกตัวอาคาร (ตามแบบ ท12)
     for sec in secs:
         lob.append((LineString([(sec['at'], -1e3), (sec['at'], 1e3)]) if sec['axis'] == 'x' else LineString([(-1e3, sec['at']), (1e3, sec['at'])])).buffer(1.5 * k))
-    nlead = draw_leaders(msp, T, m, k, unary_union(lob), (x0, y0, x1, y1), keep=obst)
+        tl = Vec2(sec['at'], y0 - 14 * k) if sec['axis'] == 'x' else Vec2(x1 + 4 * k, sec['at']); lk = Vec2(sec.get('look', [0, 1])).normalize()
+        lob.append(LineString([tuple(tl - lk * 1 * k), tuple(tl + lk * 12.5 * k)]).buffer(2.5 * k))   # ธงท้ายแนวตัด
     ybot = draw_legend(msp, T, k, m, xl, xr, yt - 6 * k)
     tx, ty = (xl + xr) / 2, yb + 13 * k
+    msp.add_line((xl, ybot), (xl, yt), dxfattribs={'layer': 'A-ANNO-TABL'})   # เส้นขอบซ้ายตารางเฉพาะช่วงตาราง (ต้นฉบับไม่มีเส้นแบ่งเต็มความสูง)
+    lob[1] = unary_union([sbox(xl - 3 * k, ybot - 3 * k, xl + 1e3, yt + 1), sbox(xl - 3 * k, yb - 1, xl + 1e3, ty + 36 * k + 18 * k)])   # ใต้ตาราง–เหนือทิศรูปด้าน วางป้ายชี้ได้ (ต้นฉบับ)
+    nlead = draw_leaders(msp, T, m, k, unary_union(lob), (x0, y0, x1, y1), keep=obst, walls=wall, xmax=xr - 2 * k)
     elevs = (m.get('drawing') or {}).get('elevations') or default_elevations()
     ekey_y = ty + 36 * k                     # บล็อก UD-ELEV-KEY: บน +14 มม. · ชื่อใต้ −20 มม. จากศูนย์ (ที่ 1:100 ×10)
     if ybot > ekey_y + 16 * k: draw_elev_key(msp, T, k, (tx, ekey_y), elevs)
-    T(title, (tx, ty), h=5 * k, layer='A-ANNO-TITL', style='HEAD'); msp.add_line((tx - 25 * k, ty - 3.2 * k), (tx + 25 * k, ty - 3.2 * k), dxfattribs={'layer': 'A-ANNO-TITL'})
-    T(f'มาตราส่วน  1 : {scale}', (tx, ty - 6 * k), h=2.5 * k, layer='A-ANNO-TITL')
+    # ชื่อรูป (ตามต้นฉบับ ท12): ตัวหนา ขีดเส้นใต้เท่าความยาวชื่อ · "มาตราส่วน" ชิดซ้าย "1 : 50" ชิดขวา ใต้เส้น
+    tw_t = max(text_w(title, 5.5 * k) * 0.62, 36 * k); tl = tx - tw_t / 2
+    T(title, (tl, ty), h=5.5 * k, layer='A-ANNO-TITL', style='TITLE', align='LEFT'); msp.add_line((tl, ty - 1.8 * k), (tl + tw_t, ty - 1.8 * k), dxfattribs={'layer': 'A-ANNO-TITL'})
+    T('มาตราส่วน', (tl, ty - 6.5 * k), h=3 * k, layer='A-ANNO-TITL', style='TITLE', align='LEFT'); T(f'1 : {scale}', (tl + tw_t, ty - 6.5 * k), h=3 * k, layer='A-ANNO-TITL', style='TITLE', align='RIGHT')
     msp.add_blockref('UD-A3-FRAME', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'FLAME3'})
     msp.add_blockref('UD-A3-PLOT', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'DEFPOINTS'})
     sh = (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}
     FT = lambda txt, at, h, style='HEAD', align='LEFT': T(txt, (ox + at[0] * s, oy + at[1] * s), h=h * s, layer='FLAME3', style=style, align=align)
     proj = sh.get('project') or []
-    for line, y in zip(proj, PROJECT_CENTER[1]): FT(line, (PROJECT_CENTER[0], y), 0.18, style='HEAD', align='MIDDLE_CENTER')
+    for line, y in zip(proj, PROJECT_CENTER[1]): FT(line, (PROJECT_CENTER[0], y), 0.23, style='TITLE', align='MIDDLE_CENTER')   # ตัวหนาขนาดเท่าชื่อส่วนราชการ (ต้นฉบับ)
     for role, pts in SLOTS.items():
         for name, at in zip(sh.get('signers', {}).get(role, []) or [], pts): FT(name, at, 0.175)
     FT(sheet_no, SHEETNO_AT, 0.22, align='MIDDLE_CENTER')

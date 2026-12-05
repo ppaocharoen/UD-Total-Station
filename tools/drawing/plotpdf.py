@@ -12,15 +12,21 @@ from ezdxf.fonts import fonts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CTB = os.path.join(HERE, 'UDM_A2R.ctb')   # A3 ใช้ UDM A2R.ctb (Earth 4 ธ.ค. 2569) · --ctb เลือกตัวอื่นได้ (FSchinUD2.ctb = A1)
-THAI = 'Sarabun-Regular.ttf'
+# ฟอนต์พิมพ์แทน cordia.shx (ก้อน 2c รอบ 2 — ให้หน้าตา/ขนาดใกล้ต้นฉบับ ท12):
+#   Noto Sans Thai กว้าง 87.5 (ไม่มีหัว เหมือน Cordia) · ขนาดวัดจาก PDF ท12 ฉบับจริง (สไตล์ .shx): อักษรไทย em = 2.10 h · ตัวเลข/ละติน em = 1.45 h
+#   สไตล์ TrueType (upc*.ttf / CordiaUPC.ttf ในกรอบ) ใช้ em = 1.43 h ทั้งหมด (ตัวเล็กกว่า shx — ตามต้นฉบับ)
+#   ไม่มี → Sarabun (แบบเดิม em 1.43 h ทั้งหมด)
+FONTS = [('NotoSansThaiSC-Regular.ttf', 2.10, 1.45), ('Sarabun-Regular.ttf', 1.43, 1.43)]
+BOLD_TTF = ('upcfb.ttf', 'upcdb.ttf', 'cordiab.ttf')   # สไตล์ตัวหนา (TITLE ชื่อโครงการ/ชื่อรูป) → ฟอนต์ตัวหนา
 FONT_DIRS = ['/usr/local/share/fonts/th', '/usr/share/fonts/truetype/sarabun', os.path.join(HERE, 'fonts')]
-EM_PER_H = 1.43      # ขนาดฟอนต์ (em) ต่อความสูงตัวอักษร DXF (≈ cap height ของ Sarabun)
-BASE_PER_EM = 1.30   # ระยะบนกล่อง → เส้นฐาน (line-height 2) ที่วัดจาก PyMuPDF
+THAI, EM_TH, EM_LAT = next(((f, a, b) for f, a, b in FONTS if any(os.path.exists(os.path.join(d, f)) for d in FONT_DIRS)), FONTS[-1])
+EM_PER_H = EM_TH
+BASE_OFF = 0.32     # เส้นฐานต่ำกว่ากลางบรรทัด (× em) — ปรับด้วย calib ใน README
 
 
-def collect_texts(doc):
+def collect_texts(doc, shx=(), bold=()):
     """ดึง TEXT/ATTRIB ทั้งหมด (รวมในบล็อก ยกเว้นมิติ) เป็นพิกัดโลก แล้วลบออกจากที่ ezdxf จะวาด
-    คืน [(ข้อความ, x, y เส้นฐาน, สูง, มุม°, halign 0/1/2)]"""
+    คืน [(ข้อความ, x, y เส้นฐาน, สูง, มุม°, halign 0/1/2, สไตล์ shx?)]"""
     import math
     out = []
     def take(e):
@@ -33,7 +39,7 @@ def collect_texts(doc):
         off = {0: 0, 1: 0, 2: -h / 2, 3: -h}.get(va, 0) if ha != 4 else -h / 2   # middle(4) = กลางแนวตั้ง
         if ha == 4: ha = 1
         r = math.radians(ang)
-        out.append((t, p.x - math.sin(r) * off, p.y + math.cos(r) * off, h, ang, ha))   # เลื่อนไปเส้นฐานตามทิศ 'ขึ้น' ของข้อความ
+        out.append((t, p.x - math.sin(r) * off, p.y + math.cos(r) * off, h, ang, ha, e.dxf.get('style', 'Standard').lower() in shx, e.dxf.get('style', 'Standard').lower() in bold))   # เลื่อนไปเส้นฐานตามทิศ 'ขึ้น' ของข้อความ
     msp = doc.modelspace()
     def walk(container, depth=0):
         for e in list(container):
@@ -57,6 +63,13 @@ def collect_texts(doc):
     return out
 
 
+def runs_html(t):
+    """อักษรไทยขนาดตัวหลัก · ตัวเลข/ละติน ใน <span> ขนาดเล็กกว่า (Cordia: ตัวเลขเล็กกว่าตัวไทย)"""
+    import html, re
+    return ''.join(html.escape(m.group(0)) if '\u0e00' <= m.group(0)[0] <= '\u0e7f' else '<span>%s</span>' % html.escape(m.group(0))
+                   for m in re.finditer(r'[\u0e00-\u0e7f]+|[^\u0e00-\u0e7f]+', t))
+
+
 def draw_texts(page, texts, x0, y1, m2pt):
     """วาดข้อความด้วย HarfBuzz (insert_htmlbox) · มุม 0/90/180/270 เท่านั้น (มุมอื่นข้าม)"""
     import pymupdf, html
@@ -64,10 +77,13 @@ def draw_texts(page, texts, x0, y1, m2pt):
     if not fdir: return 0
     arch = pymupdf.Archive(fdir); n = 0
     W, H = page.rect.width, page.rect.height
-    for t, x, y, h, ang, ha in texts:
+    THAIB = THAI.replace('-Regular', '-Bold'); hasb = os.path.exists(os.path.join(fdir, THAIB))
+    for t, x, y, h, ang, ha, is_shx, is_b in texts:
         px, py = (x - x0) * m2pt, (y1 - y) * m2pt          # จุดอ้าง (เส้นฐาน) บนหน้า
         if px < -50 or py < -50 or px > W + 50 or py > H + 50: continue
-        F = h * m2pt * EM_PER_H; base = BASE_PER_EM * F + 1; Lh = 2 * F; L = max(len(t) * F * 1.2, F * 4) + 4
+        F = h * m2pt * (EM_TH if is_shx else 1.43); Fl = h * m2pt * (EM_LAT if is_shx else 1.43)
+        if not any('\u0e00' <= ch <= '\u0e7f' for ch in t): F = Fl        # ไม่มีอักษรไทย: ทั้งบรรทัดขนาดตัวเลข
+        Lh = 2 * F; base = Lh / 2 + BASE_OFF * F; L = max(len(t) * F * 1.2, F * 4) + 4
         a = int(round(ang / 90)) % 4
         if abs(ang - a * 90) > 0.5: continue
         al = {0: 'left', 1: 'center', 2: 'right'}[ha]
@@ -77,8 +93,9 @@ def draw_texts(page, texts, x0, y1, m2pt):
         elif a == 1: r = pymupdf.Rect(px - base, py - u0 - L, px - base + Lh, py - u0)          # 90°: อ่านล่างขึ้นบน · บนกล่อง = ซ้าย
         elif a == 2: r = pymupdf.Rect(px - u0 - L, py + base - Lh, px - u0, py + base)
         else: r = pymupdf.Rect(px + base - Lh, py + u0, px + base, py + u0 + L)
-        css = '@font-face{font-family:th;src:url(%s);} *{font-family:th;font-size:%.3fpx;margin:0;padding:0;line-height:2;text-align:%s;white-space:nowrap}' % (THAI, F, al)
-        page.insert_htmlbox(r, html.escape(t), css=css, archive=arch, rotate=a * 90); n += 1
+        css = ('@font-face{font-family:th;src:url(%s);} *{font-family:th;margin:0;padding:0;white-space:nowrap} div{font-size:%.3fpx;line-height:%.3fpx;text-align:%s} span{font-size:%.3fpx;vertical-align:baseline}'
+               % (THAIB if (is_b and hasb) else THAI, F, Lh, al, Fl))
+        page.insert_htmlbox(r, '<div>' + runs_html(t) + '</div>', css=css, archive=arch, rotate=a * 90); n += 1
     return n
 
 def ctb_pens(path=CTB):
@@ -109,7 +126,10 @@ def apply_ctb(doc, ctb=CTB):
         try: c = e.dxf.color
         except Exception: return
         if c == 256: c = lay.get(e.dxf.layer.lower(), 7)
-        elif c == 0: c = parent_color
+        elif c == 0:   # BYBLOCK: ให้รับสี/ความหนาจาก INSERT ตอนวาด (สุขภัณฑ์สี 146 · วงกลมแนวตัดสี 5 ตามต้นฉบับ ท12) — ก้อน 2c รอบ 2
+            e.dxf.lineweight = -2
+            if e.dxf.hasattr('true_color'): e.dxf.discard('true_color')
+            return
         c = abs(c)
         lw, rgb = pens.get(c, (None, None))
         if lw is not None: e.dxf.lineweight = max(0, int(round(lw * 100)))
@@ -122,13 +142,15 @@ def apply_ctb(doc, ctb=CTB):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('dxf'); ap.add_argument('pdf'); ap.add_argument('--png'); ap.add_argument('--ctb', default=CTB); a = ap.parse_args()
     doc = ezdxf.readfile(a.dxf)
+    shx = {st.dxf.name.lower() for st in doc.styles if (st.dxf.font or '').lower().endswith('.shx')}
+    bold = {st.dxf.name.lower() for st in doc.styles if (st.dxf.font or '').lower() in BOLD_TTF}
     for st in doc.styles:   # แทนฟอนต์ไทยเฉพาะตอนพิมพ์ (ไฟล์ DXF ยังอ้าง cordia.shx / upc*.ttf ตามมาตรฐาน)
         st.dxf.font = THAI
     msp = doc.modelspace()
     apply_ctb(doc, a.ctb)
     for l in doc.layers:   # DEFPOINTS ไม่พิมพ์ (เหมือน AutoCAD)
         if l.dxf.name.lower() == 'defpoints': l.off()
-    texts = collect_texts(doc)
+    texts = collect_texts(doc, shx, bold)
     frames = [e for e in msp.query('INSERT[name=="UD-A3-FRAME"]')]
     import pymupdf
     out = pymupdf.open()

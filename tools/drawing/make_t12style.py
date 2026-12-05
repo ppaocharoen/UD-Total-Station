@@ -1,7 +1,9 @@
 """ก้อน 2c (Earth 6 ธ.ค. 2569): สกัดบล็อกสัญลักษณ์ + สุขภัณฑ์ จาก DXF ต้นฉบับห้องน้ำ ท12 ของหน่วยงาน
 → ud_symbols.dxf/.json (แนวตัด ทิศมองรูปด้าน ป้ายห้อง ป้ายผนัง) + ud_fixtures.dxf/.json (WC UR อ่าง)
 
-ใช้: python3 make_t12style.py "<WIP ห้องน้ำ 1 ล้าน  10.10.68REV.dxf>"
+ใช้: python3 make_t12style.py "<WIP ห้องน้ำ 1 ล้าน  10.10.68REV.dxf>" [โฟลเดอร์ _claude_kb/drawing]
+  สุขภัณฑ์ (มียี่ห้อ) เขียนเป็น ud_fixtures_t12.dxf/.json ในโฟลเดอร์ที่ 2 (ไม่ใส่ = ไม่เขียน) — Earth 6 ธ.ค. 2569: ไม่เก็บใน repo สาธารณะ
+  ตอนเขียนแบบ: UD_KB_DRAWING=<โฟลเดอร์นั้น> python3 drawdxf.py ...
 
 กติกาที่ทำให้บล็อก
 - ขนาดตามต้นฉบับ (วาดที่ 1:100 · วางสเกล = มาตราส่วน/100 เหมือนกรอบ)
@@ -19,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WC = 'COTTO Toilet Two Piece S-Trap Boom C13445 - C13445-3036761-ระดับพื้นชั้นที่ 1'
 
 
-def main(src_path):
+def main(src_path, kb=None):
     src = ezdxf.readfile(src_path)
     lay = {l.dxf.name: l.color for l in src.layers}
 
@@ -115,20 +117,25 @@ def main(src_path):
     # ป้ายผนัง (A$C73884B84): สามเหลี่ยม + wipeout · จุดเดิม = ยอด ตัวสามเหลี่ยมอยู่ทาง −Y · เลข (ATTRIB หมุน 0) ห่างยอด 0.205
     put(sym, 'UD-WALL-TAG', flat('A$C73884B84', T(-0.199, -0.344)), attdefs=[('N', (0.004, -0.204), 0.18, 7, 'MIDDLE_CENTER')])
     meta['UD-WALL-TAG'] = dict(src='A$C73884B84', w=0.398, h=0.344, num=0.205, note='ยอดที่ (0,0) ตัวอยู่ทาง −Y · หมุน = มุม(ทิศออกจากผนัง) + 90°')
+    # หัวลูกศรมิติ (ต้นฉบับ: ARROW = ขีดเฉียง + กากบาทต่อเส้น · CIRCLE = วงกลมที่กริด) — ใช้เป็น dimblk ของสไตล์มิติ
+    put(sym, 'UD-DIM-TICK', flat('ARROW')); meta['UD-DIM-TICK'] = dict(src='ARROW', note='หัวมิติทั่วไป (1-50AA)')
+    put(sym, 'UD-DIM-DOT', flat('CIRCLE')); meta['UD-DIM-DOT'] = dict(src='CIRCLE', note='หัวมิติที่เส้นกริด (1-50CA)')
     sym.saveas(os.path.join(HERE, 'ud_symbols.dxf'))
     json.dump(meta, open(os.path.join(HERE, 'ud_symbols.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
     # ---------- สุขภัณฑ์ (Earth 6 ธ.ค. 2569: เปลี่ยนทั้งหมดตามต้นฉบับ ท12) · (0,0) = กลางหลังชิดผนัง หันหน้า −Y ----------
+    if not kb: print(json.dumps(meta, ensure_ascii=False)[:300]); return
     fx = mk(); fm = {}
     for name, sb, M in (('UD-FX-WC', WC, Matrix44()), ('UD-FX-UR', 'U2-P', Matrix44()), ('UD-FX-LAV-CT', 'A$Ceaccfaa9', Matrix44()),
                         ('UD-FX-LAV-WH', 'Top C014', T(-968.072, -1537.05))):
         it = flat(sb, M); put(fx, name, it)
         bb = bbox.extents([v for k, v, _ in it if k == 'E'])
         fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(-bb.extmin.y, 3), n=len(it))
-    fx.saveas(os.path.join(HERE, 'ud_fixtures.dxf'))
-    json.dump(fm, open(os.path.join(HERE, 'ud_fixtures.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    fm['UD-FX-LAV-CT']['setback'] = 0.0
+    os.makedirs(kb, exist_ok=True); fx.saveas(os.path.join(kb, 'ud_fixtures_t12.dxf'))
+    json.dump(fm, open(os.path.join(kb, 'ud_fixtures_t12.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps(meta, ensure_ascii=False)[:300]); print(json.dumps(fm, ensure_ascii=False))
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)

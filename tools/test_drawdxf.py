@@ -37,7 +37,7 @@ check('ข้อความไม่ทับผนังตัด', not onwall
 fr = list(msp.query('INSERT[name=="UD-A3-FRAME"]'))
 check('กรอบ A3 1 แผ่น สเกล 0.5', len(fr) == 1 and abs(fr[0].dxf.xscale - 0.5) < 1e-9)
 txt = [e.dxf.text for e in msp.query('TEXT')] + [a.dxf.text for a in ATT]
-check('ชื่อผู้ลงนาม + เลขแผ่น + ชื่อรูป', 'นายพชรพล เผ่าเจริญ' in txt and 'A.2.01' in txt and 'แปลนพื้น' in txt and 'มาตราส่วน  1 : 50' in txt)
+check('ชื่อผู้ลงนาม + เลขแผ่น + ชื่อรูป', 'นายพชรพล เผ่าเจริญ' in txt and 'A.2.01' in txt and 'แปลนพื้น' in txt and 'มาตราส่วน' in txt and '1 : 50' in txt)
 check('ป้ายห้องรหัสพื้นตามแบบ F1/F2/F3', {'F1', 'F2', 'F3'} <= set(txt))
 lay = {e.dxf.layer for e in msp}
 check('ใช้เฉพาะเลเยอร์มาตรฐาน', lay <= set(drawdxf.LAYERS), lay - set(drawdxf.LAYERS))
@@ -102,8 +102,8 @@ ek = list(msp.query('INSERT[name=="UD-ELEV-KEY"]'))
 eka = {a.dxf.tag: a.dxf.text for a in ek[0].attribs} if ek else {}
 check('สัญลักษณ์ทิศรูปด้าน 1–4 (บล็อกต้นฉบับ · หกเหลี่ยม = ฝั่งผู้มอง)', len(ek) == 1 and eka.get('NB') == '1' and eka.get('SB') == 'A.3.01' and eka.get('NR') == '2' and eka.get('NT') == '3' and eka.get('NL') == '4', eka)
 # --- ก้อน 2c (Earth 6 ธ.ค. 2569): ลอกสัญลักษณ์/เส้น/บล็อกจากต้นฉบับ ท12 ---
-sl = [e for e in msp.query('LINE[layer=="A-ANNO-SECT"]')]
-check('เส้นแนวตัด สี 3 (0.35) PHANTOM ltscale 0.5 ตามต้นฉบับ', len(sl) == 6 and doc.layers.get('A-ANNO-SECT').color == 3 and all(abs(e.dxf.ltscale - 0.5) < 1e-9 for e in sl), len(sl))
+sl = [e for e in msp.query('LINE[layer=="A-ANNO-SECT"]') if e.dxf.get('linetype', 'BYLAYER') != 'Continuous']   # ไม่นับขอเกี่ยวเข้าหัว
+check('เส้นแนวตัด สี 3 (0.35) PHANTOM ltscale 0.5 ตามต้นฉบับ', len(sl) == 12 and doc.layers.get('A-ANNO-SECT').color == 3 and all(abs(e.dxf.ltscale - 0.5) < 1e-9 for e in sl), len(sl))
 check('PHANTOM ตามต้นฉบับ (ยาว 2.5)', next(t.value for t in doc.linetypes.get('PHANTOM').pattern_tags.tags if t.code == 40) == 2.5)
 hb = collections.Counter(i.dxf.name for i in msp.query('INSERT[layer=="A-ANNO-SECT"]'))
 check('หัวแนวตัด UD-SEC-HEAD 3 (C D E) · UD-SEC-V 3 (A B F) · ท้าย 6', hb == {'UD-SEC-HEAD': 3, 'UD-SEC-V': 3, 'UD-SEC-END': 6}, hb)
@@ -113,7 +113,13 @@ check('ป้ายห้อง = บล็อก UD-RM-TAG (+ ย่อ UD-RM-T
 check('ป้ายผนัง = บล็อก UD-WALL-TAG ครบ (+ 7 ในตาราง)', len(WTP) == info['wall_tags'] and len(WT) == info['wall_tags'] + 7, (len(WTP), len(WT)))
 fxc = {i.dxf.color for i in msp.query('INSERT[layer=="A-FIXT"]')}
 check('สุขภัณฑ์สี 146 (0.09 เทา) ตามต้นฉบับ', fxc == {146}, fxc)
-check('บล็อกสุขภัณฑ์จากต้นฉบับ ท12 (COTTO/U2-P)', 'U2-P' in json.load(open(os.path.join(D, 'ud_fixtures.json'), encoding='utf-8'))['UD-FX-UR']['src'])
+_kb = os.environ.get('UD_KB_DRAWING')
+if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.json')):   # บล็อกต้นฉบับ ท12 (มียี่ห้อ) อยู่ใน _claude_kb ไม่อยู่ใน repo
+    check('บล็อกสุขภัณฑ์จากต้นฉบับ ท12 (COTTO/U2-P) จาก _claude_kb', 'U2-P' in json.load(open(os.path.join(_kb, 'ud_fixtures_t12.json'), encoding='utf-8'))['UD-FX-UR']['src'])
+check('ใน repo ไม่มีบล็อกยี่ห้อจากแบบหน่วยงาน (ใช้คลังฟรีสำรอง)', 'BLOCKS' in json.load(open(os.path.join(D, 'ud_fixtures.json'), encoding='utf-8'))['UD-FX-UR']['src'])
+check('ป้ายชี้มีหัวลูกศร (ต้นฉบับ LEADER)', len(list(msp.query('SOLID[layer=="A-ANNO-TEXT"]'))) == info['leaders'])
+check('หัวมิติ: ขีด UD-DIM-TICK · ที่เส้นกริด วงกลม UD-DIM-DOT', 'UD-DIM-TICK' in doc.blocks and 'UD-DIM-DOT' in doc.blocks and doc.dimstyles.get('1-50AA').dxf.dimblk == 'UD-DIM-TICK')
+check('แนวตัดเว้นช่วงกลางอาคาร (2 ท่อนต่อเส้น ตามต้นฉบับ)', len(sl) == 12, len(sl))
 
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)
