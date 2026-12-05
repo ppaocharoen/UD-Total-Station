@@ -50,14 +50,14 @@ check('ไม่มีเส้นผนังเตี้ยใต้แผ่�
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
 check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-FIXT"]'))) == 1, tc)
-check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 65–85 ป้าย', 65 <= info['wall_tags'] <= 85 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
+check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 65–80 ป้าย', 65 <= info['wall_tags'] <= 80 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
 hid = info['tag_hidden']
 check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย 12 ด้าน', sum(1 for t in hid if t.startswith('KW-')) == 12, hid)
 check('ฐานก่อใต้บล็อกช่องลม/แผงเหล็ก ไม่ติดป้าย (W-A1B W-A2B)', {t.split(':')[0] for t in hid if '(ฐาน)' in t} == {'W-A1B', 'W-A2B'}, hid)
 txt5 = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.text == '5']
 check('บล็อกแก้ว 2 ช่องติดกันผนังกริด 4 = ป้าย 5 อันเดียว', len(txt5) == 1, len(txt5))
 txt7 = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.text == '7']
-check('ระแนง 7 เหนือระนาบตัด: ป้าย 3 (หลังเคาน์เตอร์ชาย/หญิง + หน้าห้องคนพิการ) + เส้นประ A-HIDN', len(txt7) == 3 and len(list(msp.query('LINE[layer=="A-HIDN"]'))) >= 1, len(txt7))
+check('ระแนง 7 เหนือระนาบตัด: เส้นประ A-HIDN อย่างเดียว ไม่ติดป้าย (Earth 6 ธ.ค. รอบ 6)', len(txt7) == 0 and len(list(msp.query('LINE[layer=="A-HIDN"]'))) >= 1, len(txt7))
 from ezdxf.math import Vec2
 _tri_c = [Vec2(*list(e.get_points())[0][:2]) for e in msp.query('LWPOLYLINE[layer=="A-ANNO-SYMB"]') if len(e) == 3]
 check('ห้องส้วม 8 ห้อง ผนังหลังมีป้าย 2 ทุกห้อง', all(any(abs(p.y - 5.73) < 0.08 and x0 < p.x < x0 + 1.1 for p in _tri_c) for x0 in (2.05, 3.15, 4.25, 5.35, 6.45, 7.55, 8.65, 9.75)))
@@ -69,7 +69,8 @@ _wl = _uu([_LS(w['path']) for w in m['walls'] if len(w.get('path') or []) > 1 an
 def apex_in(e):
     pts = [Vec2(p[:2]) for p in e.get_points()]; ap = pts[0]; bc = (pts[1] + pts[2]) / 2
     return _wl.distance(_P(ap.x, ap.y)) < _wl.distance(_P(bc.x, bc.y))
-tris = [e for e in tris if _wl.distance(_P(*list(e.get_points())[0][:2])) < 1.0]   # ตัดสามเหลี่ยมในตารางรายการวัสดุ
+_xmax = max(q[0] for w in m['walls'] if w.get('path') for q in w['path']) + 0.6
+tris = [e for e in tris if _wl.distance(_P(*list(e.get_points())[0][:2])) < 1.0 and list(e.get_points())[0][0] < _xmax]   # ตัดสามเหลี่ยมในตารางรายการวัสดุ
 check('สามเหลี่ยมป้ายผนัง ยอดชี้เข้าผนัง (ยอดใกล้ผนังกว่าฐาน) ทุกป้าย', all(apex_in(e) for e in tris) and len(tris) == info['wall_tags'], (len(tris), info['wall_tags']))
 _dr = drawdxf  # ยอดต้องแตะผิวผนังที่วาด (ห่าง ≤ 2 มม.)
 check('ยอดสามเหลี่ยมชี้ถึงผนังจริง (ห่างแนวผนังไม่เกิน ครึ่งหนา + 1 + 5 มม. บนกระดาษ)', all(_wl.distance(_P(*list(e.get_points())[0][:2])) <= 0.11 + 0.26 for e in tris))
@@ -84,6 +85,17 @@ check('ตารางพอในคอลัมน์ (ไม่ทับช�
 li = drawdxf.legend_items({'finishes': m['finishes'], 'walls': m['walls'], 'opening_types': m['opening_types']})
 check('ไม่มี drawing.legend → ใช้ spec โมเดล (1..7)', [c for c, _ in li['wall']] == ['1', '2', '3', '4', '5', '6', '7'] and li['wall'][4][1] == 'ผนังบล็อกแก้วใส', li['wall'])
 check('ตัดบรรทัดไทย (สระ/วรรณยุกต์ไม่แยก)', all(not l[0] in 'ัิีึืุู่้๊๋็์' for l in drawdxf.wrap('ฝ้าสมาร์ทบอร์ดหนาหกมิลลิเมตรฉาบเรียบรอยต่อทาสีน้ำ', 0.1, 1.0)))
+# --- ก้อน 2b ---
+check('ยังได้มาตราส่วน 1:50 หลังเพิ่มแนวตัด/มิติ 3 แถว', info['scale'] == 50, info['scale'])
+check('แนวตัด A–F 6 เส้น (drawing.sections) เลขแผ่น A.4.01–06', info['sections'] == 6 and {e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-SECT"]')} >= {'A', 'B', 'C', 'D', 'E', 'F', 'A.4.01', 'A.4.06'})
+dimtxt = [e for e in msp.query('DIMENSION[layer=="A-ANNO-DIMS"]')]
+check('มิติ: แถวละเอียดบน/ซ้าย/ล่าง (> 40 มิติ)', len(dimtxt) > 40, len(dimtxt))
+dt = drawdxf.detail_dim_points(m, drawdxf.Plan(m), 'top')
+check('มิติแถวละเอียดบน: ห้องส้วม 1.00 + ผนังกั้น 0.10 (ตามฉบับจริง)', sum(1 for a, b in zip(dt, dt[1:]) if abs(b - a - 1.0) < 0.011) >= 4 and sum(1 for a, b in zip(dt, dt[1:]) if abs(b - a - 0.1) < 0.011) >= 6, dt)
+check('ทางลาด: ลาดขึ้น 1:12 ชี้ +X', info['ramps'] == 1 and any(e.dxf.text == 'ลาดขึ้น 1:12' for e in msp.query('TEXT')) and drawdxf.ramp_info(m)[0][1].x == 1)
+check('ป้ายชี้ 3 (บัวซุ้มซ้าย/ขวา + แผงเหล็กกล่อง)', info['leaders'] == 3, info['leaders'])
+check('สัญลักษณ์ทิศรูปด้าน 1–4', any(e.dxf.text == 'ทิศทางรูปด้าน' for e in msp.query('TEXT')))
+
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)
     r = subprocess.run([sys.executable, os.path.join(D, 'plotpdf.py'), p, os.path.join(td, 'p.pdf')], capture_output=True, text=True)
