@@ -660,8 +660,9 @@ def draw_section(msp, T, k, sec, ext_box):
 
 
 def default_elevations():
-    return [dict(id='1', look=[0, 1], sheet='A.3.01'), dict(id='2', look=[-1, 0], sheet='A.3.01'),
-            dict(id='3', look=[0, -1], sheet='A.3.02'), dict(id='4', look=[1, 0], sheet='A.3.02')]
+    # ตามชุด ท12 ฉบับจริง: รูปด้านละแผ่น A.3.01–A.3.04 (1 หน้า · 2 ขวา · 3 หลัง · 4 ซ้าย)
+    return [dict(id='1', look=[0, 1], sheet='A.3.01'), dict(id='2', look=[-1, 0], sheet='A.3.02'),
+            dict(id='3', look=[0, -1], sheet='A.3.03'), dict(id='4', look=[1, 0], sheet='A.3.04')]
 
 
 def draw_elev_key(msp, T, k, c, elevs):
@@ -674,8 +675,9 @@ def draw_elev_key(msp, T, k, c, elevs):
         msp.add_solid([tuple(src + lk * 4 * k), tuple(src + o * 3 * k), tuple(src - o * 3 * k)], dxfattribs={'layer': 'A-ANNO-SYMB'})
         T(e['id'], tuple(src - lk * 3.5 * k + o * 0.0), h=2.5 * k, layer='A-ANNO-TEXT')
     T('ทิศทางรูปด้าน', tuple(c - Vec2(0, R + 15 * k)), h=2.3 * k, layer='A-ANNO-TABL')
-    refs = ' · '.join(f"{e['id']} = {e['sheet']}" for e in elevs)
-    T(refs, tuple(c - Vec2(0, R + 19 * k)), h=1.8 * k, layer='A-ANNO-TABL')
+    refs = [f"{e['id']} = {e['sheet']}" for e in elevs]
+    T('   '.join(refs[:2]), tuple(c - Vec2(0, R + 19 * k)), h=1.8 * k, layer='A-ANNO-TABL')
+    T('   '.join(refs[2:]), tuple(c - Vec2(0, R + 22 * k)), h=1.8 * k, layer='A-ANNO-TABL')
 
 
 def leader_notes(m):
