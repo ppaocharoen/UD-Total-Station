@@ -6,10 +6,10 @@
   "n": 42
  },
  "UD-FX-UR": {
-  "src": "BLOCKS.dwg:urinal-1",
-  "w": 0.4,
-  "d": 0.35,
-  "n": 10
+  "src": "BLOCKS.dwg:urinal-3",
+  "w": 0.338,
+  "d": 0.406,
+  "n": 32
  },
  "UD-FX-LAV-CT": {
   "src": "BLOCKS.dwg:wash-7",

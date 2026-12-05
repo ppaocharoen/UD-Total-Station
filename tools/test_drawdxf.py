@@ -43,7 +43,10 @@ check('ใช้เฉพาะเลเยอร์มาตรฐาน', lay 
 for g in m['grids']: check(f'หัวกริด {g["name"]}', g['name'] in txt)
 
 # --- ก้อน 2a (Earth 5 ธ.ค. 2569): สุขภัณฑ์ · ป้ายวัสดุผนัง · ตารางรายการวัสดุ ---
-check('สุขภัณฑ์ในแปลน 35 ชิ้น (ไม่รวมก๊อก/สายชำระ)', info['fixtures'] == 35, info['fixtures'])
+check('สุขภัณฑ์ในแปลน 31 ชิ้น (ไม่รวมก๊อก/สายชำระ · ตะแกรงพื้นใต้เคาน์เตอร์ 4 ถูกบัง)', info['fixtures'] == 31 and len(info['under_counter']) == 4, (info['fixtures'], info['under_counter']))
+_ctr = drawdxf.counter_area(m).buffer(-0.02)
+_low = [e for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]') if _ctr.contains(drawdxf.Polygon([p[:2] for p in e.get_points()]).centroid)] if not _ctr.is_empty else []
+check('ไม่มีเส้นผนังเตี้ยใต้แผ่นเคาน์เตอร์', not _low, len(_low))
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
 check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-FIXT"]'))) == 1, tc)

@@ -214,6 +214,14 @@ def fixture_blocks(doc):
     return {b: (v['w'], v['d']) for b, v in info.items()}
 
 
+def counter_area(m):
+    """พื้นที่แผ่นเคาน์เตอร์ (มองจากบน บังทุกอย่างที่ต่ำกว่า: ผนังเตี้ย ตะแกรงพื้น)"""
+    from shapely.geometry import Polygon as _Pg
+    g = [sbox(*r_) for c in m.get('finishes', []) if c.get('kind') == 'counter' for r_ in c.get('rects', [])]
+    g += [_Pg(c['polygon']) for c in m.get('finishes', []) if c.get('kind') == 'counter' and c.get('polygon')]
+    return unary_union(g) if g else _Pg()
+
+
 def draw_fixtures(msp, m, wallgeo):
     """สุขภัณฑ์ (mep.plumbing.fixtures) + เคาน์เตอร์ + ราวจับ + วงหมุนรถเข็น Ø1.50 ห้องคนพิการ → เลเยอร์ A-FIXT
     คืน (พื้นที่สุขภัณฑ์สำหรับหลบข้อความ, ข้อมูลสรุป)"""
@@ -221,10 +229,13 @@ def draw_fixtures(msp, m, wallgeo):
     pl = m.get('mep', {}).get('plumbing', {}) or {}; types = pl.get('fixture_types', {}) or {}
     foot, n, info = [], 0, {}
     L = lambda pts, close: msp.add_lwpolyline(pts, close=close, dxfattribs={'layer': 'A-FIXT'})
-    lib = fixture_blocks(msp.doc)
+    lib = fixture_blocks(msp.doc); ctr = counter_area(m); info['under_counter'] = []
+    from shapely.geometry import Point as _Pt
     for f in pl.get('fixtures', []):
         t = types.get(f['type'], {}); kind = t.get('kind', '')
         if kind in FIXT_SKIP: continue
+        if kind == 'floor_drain' and ctr.buffer(0.01).contains(_Pt(f['xyz'][0], f['xyz'][1])):   # ตะแกรงพื้นใต้เคาน์เตอร์ถูกบัง (Earth 6 ธ.ค. 2569)
+            info['under_counter'].append(f['id']); continue
         bname = FIXT_BLOCK.get((kind, t.get('mount') if kind == 'lavatory' else None)) or FIXT_BLOCK.get((kind, None))
         sh = None if bname in lib else fixture_shapes(kind, t.get('mount'))
         if not sh and bname not in lib: continue
@@ -549,7 +560,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
         for ring in pg.interiors: h.paths.add_polyline_path(list(ring.coords), is_closed=True)
     lowu = unary_union([p for _, p in low])
     if not lowu.is_empty:
-        lowu = lowu.difference(wall)
+        lowu = lowu.difference(wall).difference(counter_area(m))   # ผนังเตี้ยใต้แผ่นเคาน์เตอร์ถูกบัง ไม่เห็นในแปลน (Earth 6 ธ.ค. 2569)
         for pg in polys(lowu): msp.add_lwpolyline(list(pg.exterior.coords), close=True, dxfattribs={'layer': 'A-ELEV'})
 
     # --- เสา/เสาเอ็น ---
