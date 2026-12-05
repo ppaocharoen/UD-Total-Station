@@ -1,0 +1,26 @@
+{
+ "UD-FX-WC": {
+  "src": "BLOCKS.dwg:toilet-1",
+  "w": 0.496,
+  "d": 0.65,
+  "n": 42
+ },
+ "UD-FX-UR": {
+  "src": "BLOCKS.dwg:urinal-1",
+  "w": 0.4,
+  "d": 0.35,
+  "n": 10
+ },
+ "UD-FX-LAV-CT": {
+  "src": "BLOCKS.dwg:wash-7",
+  "w": 0.56,
+  "d": 0.43,
+  "n": 24
+ },
+ "UD-FX-LAV-WH": {
+  "src": "BLOCKS.dwg:wash-1",
+  "w": 0.598,
+  "d": 0.467,
+  "n": 84
+ }
+}

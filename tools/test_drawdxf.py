@@ -1,5 +1,5 @@
 """ทดสอบเขียนแบบ M6 ก้อน 1–2a (แปลนพื้น ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
-import os, sys, json, tempfile, subprocess
+import collections, os, sys, json, tempfile, subprocess
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'tools', 'drawing')
 sys.path.insert(0, D)
 import ezdxf, drawdxf
@@ -47,7 +47,19 @@ check('สุขภัณฑ์ในแปลน 35 ชิ้น (ไม่ร�
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
 check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-FIXT"]'))) == 1, tc)
-check('ป้ายวัสดุผนัง ≥ 80 ป้าย · หาที่ไม่ได้ ≤ 6', info['wall_tags'] >= 80 and len(info['tag_miss']) <= 6, (info['wall_tags'], info['tag_miss']))
+check('ป้ายวัสดุผนังครบ (หาที่ไม่ได้ 0) ≥ 75 ป้าย', info['wall_tags'] >= 75 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
+check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย (ไปรูปด้าน) 12 ด้าน', len(info['tag_hidden']) == 12 and all(t.startswith('KW-') for t in info['tag_hidden']), info['tag_hidden'])
+from ezdxf.math import Vec2
+tris = [e for e in msp.query('LWPOLYLINE[layer=="A-ANNO-SYMB"]') if len(e) == 3]
+from shapely.geometry import LineString as _LS, Point as _P
+from shapely.ops import unary_union as _uu
+_wl = _uu([_LS(w['path']) for w in m['walls'] if len(w.get('path') or []) > 1])
+def apex_in(e):
+    pts = [Vec2(p[:2]) for p in e.get_points()]; ap = pts[0]; bc = (pts[1] + pts[2]) / 2
+    return _wl.distance(_P(ap.x, ap.y)) < _wl.distance(_P(bc.x, bc.y))
+check('สามเหลี่ยมป้ายผนัง ยอดชี้เข้าผนัง (ยอดใกล้ผนังกว่าฐาน)', sum(1 for e in tris if apex_in(e)) >= 75)
+ins = collections.Counter(e.dxf.name for e in msp.query('INSERT[layer=="A-FIXT"]'))
+check('สุขภัณฑ์ใช้บล็อกคลัง ud_fixtures (WC 9 UR 6 อ่างเคาน์เตอร์ 10 อ่างแขวน 1)', ins == {'UD-FX-WC': 9, 'UD-FX-UR': 6, 'UD-FX-LAV-CT': 10, 'UD-FX-LAV-WH': 1}, ins)
 tagn = {e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if len(e.dxf.text) == 1}
 check('ป้ายผนังเลข 1 2 3 4 5 6 อยู่ในแปลน', {'1', '2', '3', '4', '5', '6'} <= tagn, tagn)
 leg = [e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TABL"]')]

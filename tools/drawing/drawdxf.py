@@ -196,6 +196,24 @@ def fixture_shapes(kind, mount=None):
     return []
 
 
+FIXT_BLOCK = {('wc', None): 'UD-FX-WC', ('urinal', None): 'UD-FX-UR', ('lavatory', 'counter'): 'UD-FX-LAV-CT', ('lavatory', None): 'UD-FX-LAV-WH'}
+FIXT_SETBACK = {'UD-FX-LAV-CT': 0.05}   # อ่างเคาน์เตอร์เว้นจากขอบหลังเคาน์เตอร์ 5 ซม.
+
+
+def fixture_blocks(doc):
+    """นำเข้าบล็อกสุขภัณฑ์จาก tools/drawing/ud_fixtures.dxf (Earth เลือกให้ใช้คลังบล็อก 6 ธ.ค. 2569 — ไม่ใช้รูปวาดเอง)
+    คืน {ชื่อบล็อก: (กว้าง, ลึก)} · ไม่มีไฟล์คลัง → {} (ใช้สัญลักษณ์วาดเอง)"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ud_fixtures.dxf')
+    meta = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ud_fixtures.json')
+    if not os.path.exists(path): return {}
+    from ezdxf.addons import Importer
+    src = ezdxf.readfile(path); info = json.load(open(meta, encoding='utf-8'))
+    need = [b for b in info if b not in doc.blocks]
+    if need:
+        imp = Importer(src, doc); imp.import_blocks(need); imp.finalize()
+    return {b: (v['w'], v['d']) for b, v in info.items()}
+
+
 def draw_fixtures(msp, m, wallgeo):
     """สุขภัณฑ์ (mep.plumbing.fixtures) + เคาน์เตอร์ + ราวจับ + วงหมุนรถเข็น Ø1.50 ห้องคนพิการ → เลเยอร์ A-FIXT
     คืน (พื้นที่สุขภัณฑ์สำหรับหลบข้อความ, ข้อมูลสรุป)"""
@@ -203,11 +221,13 @@ def draw_fixtures(msp, m, wallgeo):
     pl = m.get('mep', {}).get('plumbing', {}) or {}; types = pl.get('fixture_types', {}) or {}
     foot, n, info = [], 0, {}
     L = lambda pts, close: msp.add_lwpolyline(pts, close=close, dxfattribs={'layer': 'A-FIXT'})
+    lib = fixture_blocks(msp.doc)
     for f in pl.get('fixtures', []):
         t = types.get(f['type'], {}); kind = t.get('kind', '')
         if kind in FIXT_SKIP: continue
-        sh = fixture_shapes(kind, t.get('mount'))
-        if not sh: continue
+        bname = FIXT_BLOCK.get((kind, t.get('mount') if kind == 'lavatory' else None)) or FIXT_BLOCK.get((kind, None))
+        sh = None if bname in lib else fixture_shapes(kind, t.get('mount'))
+        if not sh and bname not in lib: continue
         o = Vec2(f['xyz'][0], f['xyz'][1]); rot = f.get('rot')
         if rot is None: F, R = Vec2(0, 1), Vec2(1, 0)
         else:
@@ -216,10 +236,15 @@ def draw_fixtures(msp, m, wallgeo):
             for _ in range(80):                       # เลื่อนออกจากเนื้อผนังให้หลังสุขภัณฑ์ชิดผิวผนัง
                 if not wallgeo.contains(Point(o.x, o.y)): break
                 o = o + F * 0.005
-        for pts, close in sh:
-            w = [tuple(o + R * x + F * y) for x, y in pts]; L(w, close)
-        allp = [tuple(o + R * x + F * y) for pts, _ in sh for x, y in pts]
-        foot.append(Polygon(allp).convex_hull); n += 1
+        if bname in lib:                              # บล็อกจากคลัง ud_fixtures.dxf: (0,0) = กลางหลัง หันหน้า −Y
+            o = o + F * FIXT_SETBACK.get(bname, 0.0)
+            msp.add_blockref(bname, tuple(o), dxfattribs={'layer': 'A-FIXT', 'rotation': (rot if rot is not None else -90) + 90})
+            w, dd = lib[bname]; foot.append(Polygon([tuple(o + R * x + F * y) for x, y in ((-w / 2, 0), (w / 2, 0), (w / 2, dd), (-w / 2, dd))]))
+        else:
+            for pts, close in sh:
+                L([tuple(o + R * x + F * y) for x, y in pts], close)
+            foot.append(Polygon([tuple(o + R * x + F * y) for pts, _ in sh for x, y in pts]).convex_hull)
+        n += 1
     info['fixtures'] = n
     ct = 0
     for c in m.get('finishes', []):            # เคาน์เตอร์: เส้นขอบแผ่นบน (ต่ำกว่าระนาบตัด)
@@ -312,6 +337,12 @@ def wrap(t, h, width):
     return lines
 
 
+def tag_tri(apex, nrm, u, s):
+    """สามเหลี่ยมป้ายผนัง: ยอดอยู่ที่ apex ชี้เข้าผนัง ฐานห่างออกไปตามทิศ nrm"""
+    hT = s * 0.866; b = apex + nrm * hT
+    return [tuple(apex), tuple(b + u * (s / 2)), tuple(b - u * (s / 2))]
+
+
 def tri_pts(cx, cy, s):
     hT = s * 0.866
     return [(cx - s / 2, cy - hT / 2), (cx + s / 2, cy - hT / 2), (cx, cy + hT / 2)]
@@ -347,7 +378,8 @@ def draw_legend(msp, T, k, m, x0, x1, ytop):
     return y
 
 
-def wall_tags(msp, T, m, P, k, obst):
+def wall_tags(msp, T, m, P, k, obst, info_hidden=None):
+    info_hidden = [] if info_hidden is None else info_hidden
     """ป้ายวัสดุผนัง: สามเหลี่ยมเลขชิดผิวผนังด้านละ 1 ป้าย (ตามแบบ ท12) จาก finishes ผนังด้าน L/R
     + ช่องบล็อก/ผนังที่มีเลขในหมายเหตุ (3, 5) ติดด้านนอกอาคาร · หลบผนัง/สุขภัณฑ์/ป้ายห้อง/ป้ายอื่น
     คืน (obst ใหม่, จำนวน, รายการที่หาที่ว่างไม่ได้)"""
@@ -376,10 +408,13 @@ def wall_tags(msp, T, m, P, k, obst):
         t = (m.get('opening_types') or {}).get(o['type']) or {}
         r = pat.search(t.get('desc') or '') if t.get('kind') in ('window', 'vent') else None
         if r: todo.append((o['wall'], 'OUT', r.group(1), [o['at'] - t['w'] / 2, o['at'] + t['w'] / 2]))
-    n, miss = 0, []
+    n, miss, hidden = 0, [], []
+    counters = unary_union([sbox(*r_) for c in m.get('finishes', []) if c.get('kind') == 'counter' for r_ in c.get('rects', [])] + [Polygon(c['polygon']) for c in m.get('finishes', []) if c.get('kind') == 'counter' and c.get('polygon')]).buffer(0.02)
     for wid, side, tag, (u0, u1) in todo:
         w = walls.get(wid)
         if not w or len(w.get('path') or []) < 2 or w['bottom'] >= P.cut: continue   # ผนังเหนือระนาบตัด (ระแนง) ไม่เห็นในแปลน
+        if w['top'] < P.cut and LineString(w['path']).within(counters):                # ผนังเตี้ยใต้แผ่นเคาน์เตอร์ มองไม่เห็นในแปลน → ไปใส่ในรูปด้าน (Earth 6 ธ.ค. 2569)
+            hidden.append(f'{wid}:{side}:{tag}'); continue
         a, b = Vec2(w['path'][0]), Vec2(w['path'][-1]); Lw = (b - a).magnitude
         if Lw < 1e-6: continue
         u = (b - a) / Lw; nrm = u.orthogonal()
@@ -387,25 +422,26 @@ def wall_tags(msp, T, m, P, k, obst):
         elif side == 'OUT':
             mid = a + u * ((u0 + u1) / 2); pin = interior.contains(Point(*(mid + nrm * 0.3))) if not interior.is_empty else False
             if pin: nrm = -nrm
-        e = abs(nrm.x) * S / 2 + abs(nrm.y) * hT / 2
         um = (u0 + u1) / 2; pos = None
         # ลำดับค้นหา: ในช่วงของผิวนั้นชิดผนัง → ห่างผนังขึ้น → เลยปลายช่วงได้ 0.25 ม. · ไม่มีที่ว่าง = ไม่วาง (รายงาน) ดีกว่าซ้อน
-        for over in (0.0, 0.25):
+        for over in (0.0, 0.25, 0.6):
             lo, hi = max(u0, 0) + S / 2 + 0.02 - over, min(u1, Lw) - S / 2 - 0.02 + over
             if hi < lo: lo = hi = um
             cand = sorted({min(max(um + d * 0.025 * sg, lo), hi) for d in range(0, 240) for sg in (1, -1)}, key=lambda v: abs(v - um))
-            for extra in (0, 1.5 * k, 3 * k, 5 * k):
-                d = w['t'] / 2 + gap + e + extra
+            for extra in (0, 1.5 * k, 3 * k, 5 * k, 8 * k):
+                d = w['t'] / 2 + gap + extra      # ระยะจากแนวผนังถึงยอดสามเหลี่ยม (ยอดชี้เข้าผนัง · Earth 6 ธ.ค. 2569)
                 for uu in cand:
-                    c = a + u * uu + nrm * d; r_ = sbox(c.x - S / 2, c.y - hT / 2, c.x + S / 2, c.y + hT / 2)
-                    if not r_.intersects(obst): pos = (c, r_); break
+                    tp = tag_tri(a + u * uu + nrm * d, nrm, u, S); r_ = Polygon(tp)
+                    if not r_.intersects(obst): pos = (tp, r_); break
                 if pos: break
             if pos: break
         if not pos: miss.append(f'{wid}:{side}:{tag}'); continue
-        c, r_ = pos
-        msp.add_lwpolyline(tri_pts(c.x, c.y, S), close=True, dxfattribs={'layer': 'A-ANNO-SYMB'})
-        T(tag, (c.x, c.y - 0.3 * k), h=1.8 * k, layer='A-ANNO-TEXT')
+        tp, r_ = pos
+        msp.add_lwpolyline(tp, close=True, dxfattribs={'layer': 'A-ANNO-SYMB'})
+        cx, cy = sum(q[0] for q in tp) / 3, sum(q[1] for q in tp) / 3
+        T(tag, (cx, cy), h=1.6 * k, layer='A-ANNO-TEXT')
         obst = obst.union(r_.buffer(0.3 * k)); n += 1
+    info_hidden[:] = hidden
     return obst, n, miss
 
 
@@ -530,7 +566,8 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
 
     # --- ป้ายวัสดุผนัง (สามเหลี่ยมเลข) — ป้ายห้องข้ามเส้นวงหมุนได้ (ตามแบบ ท12) แต่ป้ายผนังหลบ ---
     if tc_geo is not None: obst = obst.union(tc_geo)
-    obst, ntag, miss = wall_tags(msp, T, m, P, k, obst)
+    tag_hidden = []
+    obst, ntag, miss = wall_tags(msp, T, m, P, k, obst, tag_hidden)
 
     # --- กรอบ A3: รูปอยู่กลางพื้นที่ซ้าย · คอลัมน์ขวา = ตารางรายการวัสดุ + ชื่อรูป (ตามแบบ ท12) ---
     s = scale / 100; FW, FH = FRAME_W * s, FRAME_H * s; LW = LEGEND_MM * k
@@ -551,7 +588,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     for role, pts in SLOTS.items():
         for name, at in zip(sh.get('signers', {}).get(role, []) or [], pts): FT(name, at, 0.175)
     FT(sheet_no, SHEETNO_AT, 0.22, align='MIDDLE_CENTER')
-    return dict(scale=scale, frame=(ox, oy, FW, FH), cut=P.cut, openings=len(ops), cols=len(cols), walls_cut=len(cut), wall_tags=ntag, tag_miss=miss, legend_fits=ybot > ty + 8 * k, **fx_info)
+    return dict(scale=scale, frame=(ox, oy, FW, FH), cut=P.cut, openings=len(ops), cols=len(cols), walls_cut=len(cut), wall_tags=ntag, tag_miss=miss, tag_hidden=tag_hidden, legend_fits=ybot > ty + 8 * k, **fx_info)
 
 
 def main():
