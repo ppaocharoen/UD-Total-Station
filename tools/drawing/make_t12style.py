@@ -1,0 +1,134 @@
+"""ก้อน 2c (Earth 6 ธ.ค. 2569): สกัดบล็อกสัญลักษณ์ + สุขภัณฑ์ จาก DXF ต้นฉบับห้องน้ำ ท12 ของหน่วยงาน
+→ ud_symbols.dxf/.json (แนวตัด ทิศมองรูปด้าน ป้ายห้อง ป้ายผนัง) + ud_fixtures.dxf/.json (WC UR อ่าง)
+
+ใช้: python3 make_t12style.py "<WIP ห้องน้ำ 1 ล้าน  10.10.68REV.dxf>"
+
+กติกาที่ทำให้บล็อก
+- ขนาดตามต้นฉบับ (วาดที่ 1:100 · วางสเกล = มาตราส่วน/100 เหมือนกรอบ)
+- เลเยอร์ในบล็อก = 0 · สีตามต้นฉบับ (BYLAYER บนเลเยอร์อื่น → สีเลเยอร์นั้น · บนเลเยอร์ 0 → BYBLOCK) · ชนิดเส้น Continuous
+- บล็อกซ้อน (แรเงาที่ระเบิดแล้ว *X..) แตกเข้าบล็อกแม่ (สี BYBLOCK ในบล็อกซ้อน → สีของ INSERT ซ้อน)
+- ตัดของบน DEFPOINTS ทิ้ง · WIPEOUT วางก่อนเส้นอื่น (บังเส้นกระเบื้องข้างใต้ ไม่บังสัญลักษณ์ของตัวเอง)
+- ข้อความที่ต้องเปลี่ยนต่อแผ่น → ATTDEF (ชื่อแท็กภาษาอังกฤษ)
+"""
+import sys, os, json, math
+import ezdxf
+from ezdxf.math import Matrix44, Vec3
+from ezdxf import bbox
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WC = 'COTTO Toilet Two Piece S-Trap Boom C13445 - C13445-3036761-ระดับพื้นชั้นที่ 1'
+
+
+def main(src_path):
+    src = ezdxf.readfile(src_path)
+    lay = {l.dxf.name: l.color for l in src.layers}
+
+    def mk():
+        d = ezdxf.new('R2010', setup=True); d.units = 6
+        if 'Cordia' not in d.styles: d.styles.add('Cordia', font='cordia.shx')
+        return d
+
+    def flat(bname, M=Matrix44(), parent_color=None, depth=0):
+        """คืนเอนทิตีในบล็อก (แตกบล็อกซ้อน) ที่แปลงพิกัดด้วย M แล้ว · สีแก้ตามกติกา"""
+        out = []
+        for e in src.blocks.get(bname):
+            if e.dxf.layer.upper() == 'DEFPOINTS': continue
+            if e.dxftype() == 'INSERT' and depth < 4:
+                c = e.dxf.get('color', 256); c = lay.get(e.dxf.layer, 7) if c == 256 and e.dxf.layer != '0' else c
+                out += flat(e.dxf.name, e.matrix44() @ M, c if c not in (0, 256) else parent_color, depth + 1); continue
+            if e.dxftype() in ('TEXT', 'ATTDEF'):
+                out.append(('T', e, M)); continue
+            try: v = e.copy(); v.transform(M)
+            except Exception as ex: print('skip', e.dxftype(), ex); continue
+            c = e.dxf.get('color', 256)
+            if c == 256: c = 0 if e.dxf.layer == '0' else lay.get(e.dxf.layer, 7)
+            if c == 0 and parent_color is not None: c = parent_color
+            v.dxf.color = c; v.dxf.layer = '0'; v.dxf.linetype = 'BYBLOCK' if c == 0 else 'Continuous'
+            out.append(('E', v, M))
+        return out
+
+    def put(doc, name, items, attdefs=(), texts=()):
+        b = doc.blocks.new(name)
+        es = [v for k, v, _ in items if k == 'E']
+        for v in sorted(es, key=lambda v: v.dxftype() != 'WIPEOUT'):   # WIPEOUT ก่อน
+            b.add_entity(v)
+        for tag, at, h, color, align in attdefs:
+            a = b.add_attdef(tag, at, dxfattribs={'height': h, 'style': 'Cordia', 'color': color, 'layer': '0'})
+            a.set_placement(at, align=ezdxf.enums.TextEntityAlignment[align])
+        for txt, at, h, color in texts:
+            b.add_text(txt, height=h, dxfattribs={'style': 'Cordia', 'color': color, 'layer': '0'}).set_placement(at, align=ezdxf.enums.TextEntityAlignment.CENTER)
+        return b
+
+    T = lambda dx, dy: Matrix44.translate(dx, dy, 0)
+    R = lambda deg: Matrix44.z_rotate(math.radians(deg))
+    meta = {}
+
+    # ---------- สัญลักษณ์ ----------
+    sym = mk()
+    # หัวแนวตัด: sec_sym_h (ปีกชี้ +Y · ขีดซ้าย/ขวา) → จุดเดิม = ศูนย์วงกลม · วางหมุนตามทิศมอง (ตัวอักษรตั้งตรงเสมอ — วาง ATTRIB เอง)
+    c = next(e for e in src.blocks.get('sec_sym_h') if e.dxftype() == 'CIRCLE'); cx, cy = c.dxf.center.x, c.dxf.center.y
+    put(sym, 'UD-SEC-HEAD', flat('sec_sym_h', T(-cx, -cy)),
+        attdefs=[('ID', (0, 148.4383591049286 - cy), 0.31, 3, 'MIDDLE_CENTER'), ('SHEET', (0, 147.9823591049448 - cy), 0.19, 2, 'MIDDLE_CENTER')])
+    cv = next(e for e in src.blocks.get('sec_sym_V') if e.dxftype() == 'CIRCLE'); vx, vy = cv.dxf.center.x, cv.dxf.center.y
+    put(sym, 'UD-SEC-V', flat('sec_sym_V', T(-vx, -vy)),
+        attdefs=[('ID', (0, 148.4383591049286 - cy), 0.31, 3, 'MIDDLE_CENTER'), ('SHEET', (0, 147.9823591049448 - cy), 0.19, 2, 'MIDDLE_CENTER')])
+    meta['UD-SEC-V'] = dict(src='sec_sym_V', r=round(cv.dxf.radius, 3), note='แนวตัดแนวตั้ง: ปีกชี้ +X · มองไป −X ใช้ xscale ติดลบ (ATTRIB วางเอง ไม่กลับด้าน) · เส้นแบ่งในวงกลมแนวนอนเสมอ')
+    meta['UD-SEC-HEAD'] = dict(src='sec_sym_h', r=round(c.dxf.radius, 3), stub=0.836, wing=0.781,
+                               attr={'ID': [0, round(148.4383591049286 - cy, 4)], 'SHEET': [0, round(147.9823591049448 - cy, 4)]},
+                               note='แนวตัดแนวนอน: ปีกชี้ +Y = ทิศมอง · มองไป −Y ใช้ yscale ติดลบ · ATTRIB วางเอง หมุน 0 · สีวงกลม BYBLOCK → INSERT สี 5 (0.50) ตามต้นฉบับ')
+    # ปลายท้าย: ขีด + ธงครึ่งลูกศรแรเงา (A$C2d219b25) · +Y = ทิศมอง · ธงอยู่ด้าน +X (หันเข้าหัวแนวตัด)
+    put(sym, 'UD-SEC-END', flat('A$C2d219b25'))
+    meta['UD-SEC-END'] = dict(src='A$C2d219b25', len=1.165, note='+Y = ทิศมอง · ธงด้าน +x ให้หันเข้าหาหัวแนวตัด (xscale ติดลบเมื่อจำเป็น)')
+    # ทิศทางการมองรูปด้าน (A$C6F4C747D): ศูนย์กลางกากบาท = (1.629, 2.054) · หกเหลี่ยม บน/ล่าง/ซ้าย/ขวา = ตำแหน่งผู้มอง
+    ox, oy = 1.629058643069583, 2.054
+    items = flat('A$C6F4C747D', T(-ox, -oy))
+    hexes = {'T': (0, 0.89), 'B': (0, -0.889), 'L': (-0.898, 0), 'R': (0.9, 0)}
+    att = []; title = []
+    for k, e, M in items:
+        if k != 'T': continue
+        p = e.dxf.align_point if e.dxf.halign else e.dxf.insert; p = Vec3(p.x - ox, p.y - oy)
+        t = e.dxf.text
+        if t.startswith('ทิศ'): title.append((t, (p.x, p.y), e.dxf.height, 7)); continue
+        side = min(hexes, key=lambda s_: (hexes[s_][0] - p.x) ** 2 + (hexes[s_][1] - p.y) ** 2)
+        tag = ('N' if len(t) == 1 else 'S') + side
+        att.append((tag, (p.x, p.y), e.dxf.height, 7, 'CENTER'))
+    put(sym, 'UD-ELEV-KEY', items, attdefs=att, texts=[(t, p, h, c_) for t, p, h, c_ in title])
+    meta['UD-ELEV-KEY'] = dict(src='A$C6F4C747D', hex=hexes, note='N?/S? = เลขรูปด้าน/เลขแผ่น ของหกเหลี่ยม T B L R (หกเหลี่ยม = ฝั่งผู้มอง)')
+    # ป้ายห้อง (A$C70C402D3): กรอบ F | ระดับ | (C) + ชื่อห้องด้านบน · จุดเดิม = มุมล่างซ้ายกรอบ
+    put(sym, 'UD-RM-TAG', flat('A$C70C402D3'),
+        attdefs=[('NAME', (1.114, 0.641), 0.2, 7, 'CENTER'), ('F', (0.2655, 0.225), 0.18, 7, 'MIDDLE_CENTER'),
+                 ('LEV', (1.039, 0.224), 0.18, 7, 'MIDDLE_CENTER'), ('C', (1.909, 0.225), 0.18, 7, 'MIDDLE_CENTER')])
+    meta['UD-RM-TAG'] = dict(src='A$C70C402D3', w=2.277, h=0.428, name_top=0.95)
+    # ป้ายห้องย่อ (ห้องเล็ก เช่น ชานพักทางลาด): F | ระดับ ไม่มีชื่อ/ฝ้า (ตามที่ต้นฉบับเขียนที่ชานพัก) — ก้อน 2c
+    short = []
+    for k_, v, M in flat('A$C70C402D3'):
+        if k_ != 'E': continue
+        bb_ = bbox.extents([v])
+        if bb_.extmin.x > 1.5: continue                       # วงรีฝ้า
+        if v.dxftype() == 'LWPOLYLINE' and bb_.size.x > 2: continue   # กรอบเต็ม → วาดใหม่สั้น
+        if v.dxftype() == 'LINE' and bb_.extmin.x > 1.5: continue
+        short.append((k_, v, M))
+    b2 = put(sym, 'UD-RM-TAG-S', [x for x in short if not (x[1].dxftype() == 'LINE' and abs(x[1].dxf.start.x - 1.521) < 0.01)],
+             attdefs=[('F', (0.2655, 0.225), 0.18, 7, 'MIDDLE_CENTER'), ('LEV', (1.039, 0.224), 0.18, 7, 'MIDDLE_CENTER')])
+    b2.add_lwpolyline([(0, 0), (1.521, 0), (1.521, 0.428), (0, 0.428)], close=True, dxfattribs={'layer': '0', 'color': 9})
+    meta['UD-RM-TAG-S'] = dict(src='A$C70C402D3 (ตัดช่องฝ้า)', w=1.521, h=0.428)
+    # ป้ายผนัง (A$C73884B84): สามเหลี่ยม + wipeout · จุดเดิม = ยอด ตัวสามเหลี่ยมอยู่ทาง −Y · เลข (ATTRIB หมุน 0) ห่างยอด 0.205
+    put(sym, 'UD-WALL-TAG', flat('A$C73884B84', T(-0.199, -0.344)), attdefs=[('N', (0.004, -0.204), 0.18, 7, 'MIDDLE_CENTER')])
+    meta['UD-WALL-TAG'] = dict(src='A$C73884B84', w=0.398, h=0.344, num=0.205, note='ยอดที่ (0,0) ตัวอยู่ทาง −Y · หมุน = มุม(ทิศออกจากผนัง) + 90°')
+    sym.saveas(os.path.join(HERE, 'ud_symbols.dxf'))
+    json.dump(meta, open(os.path.join(HERE, 'ud_symbols.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+
+    # ---------- สุขภัณฑ์ (Earth 6 ธ.ค. 2569: เปลี่ยนทั้งหมดตามต้นฉบับ ท12) · (0,0) = กลางหลังชิดผนัง หันหน้า −Y ----------
+    fx = mk(); fm = {}
+    for name, sb, M in (('UD-FX-WC', WC, Matrix44()), ('UD-FX-UR', 'U2-P', Matrix44()), ('UD-FX-LAV-CT', 'A$Ceaccfaa9', Matrix44()),
+                        ('UD-FX-LAV-WH', 'Top C014', T(-968.072, -1537.05))):
+        it = flat(sb, M); put(fx, name, it)
+        bb = bbox.extents([v for k, v, _ in it if k == 'E'])
+        fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(-bb.extmin.y, 3), n=len(it))
+    fx.saveas(os.path.join(HERE, 'ud_fixtures.dxf'))
+    json.dump(fm, open(os.path.join(HERE, 'ud_fixtures.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(json.dumps(meta, ensure_ascii=False)[:300]); print(json.dumps(fm, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1])

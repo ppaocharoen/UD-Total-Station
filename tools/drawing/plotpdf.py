@@ -105,6 +105,7 @@ def apply_ctb(doc, ctb=CTB):
     pens = ctb_pens(ctb)
     lay = {l.dxf.name.lower(): l.dxf.color for l in doc.layers}
     def fix(e, parent_color=7):
+        if e.dxftype() == 'WIPEOUT': return   # wipeout = บังด้วยสีพื้น (ไม่ใช่สีปากกา) — บล็อกต้นฉบับ ท12 (ก้อน 2c)
         try: c = e.dxf.color
         except Exception: return
         if c == 256: c = lay.get(e.dxf.layer.lower(), 7)

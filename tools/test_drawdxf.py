@@ -1,4 +1,4 @@
-"""ทดสอบเขียนแบบ M6 ก้อน 1–2a (แปลนพื้น ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
+"""ทดสอบเขียนแบบ M6 ก้อน 1–2c (แปลนพื้น ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
 import collections, os, sys, json, tempfile, subprocess
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'tools', 'drawing')
 sys.path.insert(0, D)
@@ -20,13 +20,14 @@ from shapely.geometry import box as _b
 P = drawdxf.Plan(m); cut, low, holes, ops = P.walls()
 from shapely.ops import unary_union as _u
 wl = _u([p for _, p in cut]).difference(holes) if holes is not None else _u([p for _, p in cut])
-tags = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.height > 0.12]
+ATT = [a for i in msp.query('INSERT') for a in i.attribs]   # ก้อน 2c: ป้าย/สัญลักษณ์เป็นบล็อก + ATTRIB (ต้นฉบับ ท12)
+tags = [a for a in ATT if a.dxf.tag == 'NAME' and a.dxf.text]
 hit = [e.dxf.text for e in tags if wl.contains(__import__('shapely.geometry', fromlist=['Point']).Point(e.dxf.insert.x, e.dxf.insert.y))]
 check('ชื่อห้องไม่ทับผนัง', not hit, hit)
 # ตัวหนังสือห้ามซ้อนกัน (Earth 4 ธ.ค. 2569): กรอบข้อความบนแปลน (ไม่รวมกรอบแผ่น/มิติ) ต้องไม่ทับกันเอง และไม่ทับผนังตัด
 from ezdxf import bbox as _bb
 rects = []
-for e in msp.query('TEXT'):
+for e in list(msp.query('TEXT')) + [a for a in ATT if a.dxf.text]:
     if e.dxf.layer in ('FLAME3',) or e.dxf.layer.startswith('A-GRID'): continue
     b = _bb.extents([e]); rects.append((e.dxf.text, _b(b.extmin.x + 0.005, b.extmin.y + 0.005, b.extmax.x - 0.005, b.extmax.y - 0.005)))
 over = [(a[0], c[0]) for i, a in enumerate(rects) for c in rects[i + 1:] if a[1].intersects(c[1])]
@@ -35,7 +36,7 @@ onwall = [t for t, r in rects if r.intersects(wl)]
 check('ข้อความไม่ทับผนังตัด', not onwall, onwall)
 fr = list(msp.query('INSERT[name=="UD-A3-FRAME"]'))
 check('กรอบ A3 1 แผ่น สเกล 0.5', len(fr) == 1 and abs(fr[0].dxf.xscale - 0.5) < 1e-9)
-txt = [e.dxf.text for e in msp.query('TEXT')]
+txt = [e.dxf.text for e in msp.query('TEXT')] + [a.dxf.text for a in ATT]
 check('ชื่อผู้ลงนาม + เลขแผ่น + ชื่อรูป', 'นายพชรพล เผ่าเจริญ' in txt and 'A.2.01' in txt and 'แปลนพื้น' in txt and 'มาตราส่วน  1 : 50' in txt)
 check('ป้ายห้องรหัสพื้นตามแบบ F1/F2/F3', {'F1', 'F2', 'F3'} <= set(txt))
 lay = {e.dxf.layer for e in msp}
@@ -54,29 +55,32 @@ check('ป้ายวัสดุผนังครบทุกผิวที�
 hid = info['tag_hidden']
 check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย 12 ด้าน', sum(1 for t in hid if t.startswith('KW-')) == 12, hid)
 check('ฐานก่อใต้บล็อกช่องลม/แผงเหล็ก ไม่ติดป้าย (W-A1B W-A2B)', {t.split(':')[0] for t in hid if '(ฐาน)' in t} == {'W-A1B', 'W-A2B'}, hid)
-txt5 = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.text == '5']
+import math
+WT = [i for i in msp.query('INSERT[name=="UD-WALL-TAG"]')]
+_xmax0 = max(q[0] for w in m['walls'] if w.get('path') for q in w['path']) + 0.6
+WTP = [i for i in WT if i.dxf.insert.x < _xmax0]                 # ป้ายในแปลน (ไม่รวมตาราง)
+wnum = lambda i: next((a.dxf.text for a in i.attribs if a.dxf.tag == 'N'), '')
+txt5 = [i for i in WTP if wnum(i) == '5']
 check('บล็อกแก้ว 2 ช่องติดกันผนังกริด 4 = ป้าย 5 อันเดียว', len(txt5) == 1, len(txt5))
-txt7 = [e for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.text == '7']
+txt7 = [i for i in WTP if wnum(i) == '7']
 check('ระแนง 7 เหนือระนาบตัด: เส้นประ A-HIDN อย่างเดียว ไม่ติดป้าย (Earth 6 ธ.ค. รอบ 6)', len(txt7) == 0 and len(list(msp.query('LINE[layer=="A-HIDN"]'))) >= 1, len(txt7))
 from ezdxf.math import Vec2
-_tri_c = [Vec2(*list(e.get_points())[0][:2]) for e in msp.query('LWPOLYLINE[layer=="A-ANNO-SYMB"]') if len(e) == 3]
+_tri_c = [Vec2(i.dxf.insert.x, i.dxf.insert.y) for i in WTP if wnum(i) == '2']
 check('ห้องส้วม 8 ห้อง ผนังหลังมีป้าย 2 ทุกห้อง', all(any(abs(p.y - 5.73) < 0.08 and x0 < p.x < x0 + 1.1 for p in _tri_c) for x0 in (2.05, 3.15, 4.25, 5.35, 6.45, 7.55, 8.65, 9.75)))
 from ezdxf.math import Vec2
-tris = [e for e in msp.query('LWPOLYLINE[layer=="A-ANNO-SYMB"]') if len(e) == 3]
 from shapely.geometry import LineString as _LS, Point as _P
 from shapely.ops import unary_union as _uu
 _wl = _uu([_LS(w['path']) for w in m['walls'] if len(w.get('path') or []) > 1 and not w['id'].startswith('KW-')])   # KW = ผนังเตี้ยใต้เคาน์เตอร์ (ไม่วาด)
-def apex_in(e):
-    pts = [Vec2(p[:2]) for p in e.get_points()]; ap = pts[0]; bc = (pts[1] + pts[2]) / 2
+def apex_in(i):   # บล็อก UD-WALL-TAG: ยอด = จุดวาง · ตัวอยู่ทาง (มุมหมุน − 90°)
+    ap = Vec2(i.dxf.insert.x, i.dxf.insert.y); bc = ap + Vec2.from_deg_angle(i.dxf.rotation - 90) * (0.344 * i.dxf.xscale)
     return _wl.distance(_P(ap.x, ap.y)) < _wl.distance(_P(bc.x, bc.y))
-_xmax = max(q[0] for w in m['walls'] if w.get('path') for q in w['path']) + 0.6
-tris = [e for e in tris if _wl.distance(_P(*list(e.get_points())[0][:2])) < 1.0 and list(e.get_points())[0][0] < _xmax]   # ตัดสามเหลี่ยมในตารางรายการวัสดุ
+tris = [i for i in WTP if _wl.distance(_P(i.dxf.insert.x, i.dxf.insert.y)) < 1.0]
 check('สามเหลี่ยมป้ายผนัง ยอดชี้เข้าผนัง (ยอดใกล้ผนังกว่าฐาน) ทุกป้าย', all(apex_in(e) for e in tris) and len(tris) == info['wall_tags'], (len(tris), info['wall_tags']))
 _dr = drawdxf  # ยอดต้องแตะผิวผนังที่วาด (ห่าง ≤ 2 มม.)
-check('ยอดสามเหลี่ยมชี้ถึงผนังจริง (ห่างแนวผนังไม่เกิน ครึ่งหนา + 1 + 5 มม. บนกระดาษ)', all(_wl.distance(_P(*list(e.get_points())[0][:2])) <= 0.11 + 0.26 for e in tris))
+check('ยอดสามเหลี่ยมชี้ถึงผนังจริง (ห่างแนวผนังไม่เกิน ครึ่งหนา + 1 + 5 มม. บนกระดาษ)', all(_wl.distance(_P(i.dxf.insert.x, i.dxf.insert.y)) <= 0.11 + 0.26 for i in tris))
 ins = collections.Counter(e.dxf.name for e in msp.query('INSERT[layer=="A-FIXT"]'))
 check('สุขภัณฑ์ใช้บล็อกคลัง ud_fixtures (WC 9 UR 6 อ่างเคาน์เตอร์ 10 อ่างแขวน 1)', ins == {'UD-FX-WC': 9, 'UD-FX-UR': 6, 'UD-FX-LAV-CT': 10, 'UD-FX-LAV-WH': 1}, ins)
-tagn = {e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if len(e.dxf.text) == 1}
+tagn = {wnum(i) for i in WTP}
 check('ป้ายผนังเลข 1 2 3 4 5 6 อยู่ในแปลน', {'1', '2', '3', '4', '5', '6'} <= tagn, tagn)
 leg = [e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TABL"]')]
 check('ตารางรายการวัสดุ 3 หมวด', all(h in leg for h in ('รายการวัสดุพื้น', 'รายการวัสดุผนัง', 'รายการวัสดุฝ้าเพดาน')), leg[:5])
@@ -87,14 +91,29 @@ check('ไม่มี drawing.legend → ใช้ spec โมเดล (1..7)'
 check('ตัดบรรทัดไทย (สระ/วรรณยุกต์ไม่แยก)', all(not l[0] in 'ัิีึืุู่้๊๋็์' for l in drawdxf.wrap('ฝ้าสมาร์ทบอร์ดหนาหกมิลลิเมตรฉาบเรียบรอยต่อทาสีน้ำ', 0.1, 1.0)))
 # --- ก้อน 2b ---
 check('ยังได้มาตราส่วน 1:50 หลังเพิ่มแนวตัด/มิติ 3 แถว', info['scale'] == 50, info['scale'])
-check('แนวตัด A–F 6 เส้น (drawing.sections) เลขแผ่น A.4.01–06', info['sections'] == 6 and {e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-SECT"]')} >= {'A', 'B', 'C', 'D', 'E', 'F', 'A.4.01', 'A.4.06'})
+check('แนวตัด A–F 6 เส้น (drawing.sections) เลขแผ่น A.4.01–06', info['sections'] == 6 and {a.dxf.text for i in msp.query('INSERT[layer=="A-ANNO-SECT"]') for a in i.attribs} >= {'A', 'B', 'C', 'D', 'E', 'F', 'A.4.01', 'A.4.06'})
 dimtxt = [e for e in msp.query('DIMENSION[layer=="A-ANNO-DIMS"]')]
 check('มิติ: แถวละเอียดบน/ซ้าย/ล่าง (> 40 มิติ)', len(dimtxt) > 40, len(dimtxt))
 dt = drawdxf.detail_dim_points(m, drawdxf.Plan(m), 'top')
 check('มิติแถวละเอียดบน: ห้องส้วม 1.00 + ผนังกั้น 0.10 (ตามฉบับจริง)', sum(1 for a, b in zip(dt, dt[1:]) if abs(b - a - 1.0) < 0.011) >= 4 and sum(1 for a, b in zip(dt, dt[1:]) if abs(b - a - 0.1) < 0.011) >= 6, dt)
 check('ทางลาด: ลาดขึ้น 1:12 ชี้ +X', info['ramps'] == 1 and any(e.dxf.text == 'ลาดขึ้น 1:12' for e in msp.query('TEXT')) and drawdxf.ramp_info(m)[0][1].x == 1)
 check('ป้ายชี้ 3 (บัวซุ้มซ้าย/ขวา + แผงเหล็กกล่อง)', info['leaders'] == 3, info['leaders'])
-check('สัญลักษณ์ทิศรูปด้าน 1–4', any(e.dxf.text == 'ทิศทางรูปด้าน' for e in msp.query('TEXT')))
+ek = list(msp.query('INSERT[name=="UD-ELEV-KEY"]'))
+eka = {a.dxf.tag: a.dxf.text for a in ek[0].attribs} if ek else {}
+check('สัญลักษณ์ทิศรูปด้าน 1–4 (บล็อกต้นฉบับ · หกเหลี่ยม = ฝั่งผู้มอง)', len(ek) == 1 and eka.get('NB') == '1' and eka.get('SB') == 'A.3.01' and eka.get('NR') == '2' and eka.get('NT') == '3' and eka.get('NL') == '4', eka)
+# --- ก้อน 2c (Earth 6 ธ.ค. 2569): ลอกสัญลักษณ์/เส้น/บล็อกจากต้นฉบับ ท12 ---
+sl = [e for e in msp.query('LINE[layer=="A-ANNO-SECT"]')]
+check('เส้นแนวตัด สี 3 (0.35) PHANTOM ltscale 0.5 ตามต้นฉบับ', len(sl) == 6 and doc.layers.get('A-ANNO-SECT').color == 3 and all(abs(e.dxf.ltscale - 0.5) < 1e-9 for e in sl), len(sl))
+check('PHANTOM ตามต้นฉบับ (ยาว 2.5)', next(t.value for t in doc.linetypes.get('PHANTOM').pattern_tags.tags if t.code == 40) == 2.5)
+hb = collections.Counter(i.dxf.name for i in msp.query('INSERT[layer=="A-ANNO-SECT"]'))
+check('หัวแนวตัด UD-SEC-HEAD 3 (C D E) · UD-SEC-V 3 (A B F) · ท้าย 6', hb == {'UD-SEC-HEAD': 3, 'UD-SEC-V': 3, 'UD-SEC-END': 6}, hb)
+dsec = next(x for x in m['drawing']['sections'] if x['id'] == 'D')
+check('แนวตัด D ผ่านห้องน้ำคนพิการ (y 0.95–3.05) ตัดชักโครก/อ่าง', 0.95 < dsec['at'] < 3.05 and dsec['axis'] == 'y', dsec)
+check('ป้ายห้อง = บล็อก UD-RM-TAG (+ ย่อ UD-RM-TAG-S ห้องเล็ก)', len(list(msp.query('INSERT[name=="UD-RM-TAG"]'))) >= 8, collections.Counter(i.dxf.name for i in msp.query('INSERT')))
+check('ป้ายผนัง = บล็อก UD-WALL-TAG ครบ (+ 7 ในตาราง)', len(WTP) == info['wall_tags'] and len(WT) == info['wall_tags'] + 7, (len(WTP), len(WT)))
+fxc = {i.dxf.color for i in msp.query('INSERT[layer=="A-FIXT"]')}
+check('สุขภัณฑ์สี 146 (0.09 เทา) ตามต้นฉบับ', fxc == {146}, fxc)
+check('บล็อกสุขภัณฑ์จากต้นฉบับ ท12 (COTTO/U2-P)', 'U2-P' in json.load(open(os.path.join(D, 'ud_fixtures.json'), encoding='utf-8'))['UD-FX-UR']['src'])
 
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)

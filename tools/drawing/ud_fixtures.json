@@ -1,26 +1,26 @@
 {
  "UD-FX-WC": {
-  "src": "BLOCKS.dwg:toilet-1",
-  "w": 0.496,
-  "d": 0.65,
-  "n": 42
+  "src": "ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:COTTO Toilet Two Piece S-Trap Boom C1344",
+  "w": 0.393,
+  "d": 0.718,
+  "n": 74
  },
  "UD-FX-UR": {
-  "src": "BLOCKS.dwg:urinal-3",
-  "w": 0.338,
-  "d": 0.406,
-  "n": 32
+  "src": "ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:U2-P",
+  "w": 0.33,
+  "d": 0.31,
+  "n": 64
  },
  "UD-FX-LAV-CT": {
-  "src": "BLOCKS.dwg:wash-7",
-  "w": 0.56,
-  "d": 0.43,
-  "n": 24
+  "src": "ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:A$Ceaccfaa9",
+  "w": 0.45,
+  "d": 0.5,
+  "n": 36
  },
  "UD-FX-LAV-WH": {
-  "src": "BLOCKS.dwg:wash-1",
-  "w": 0.598,
-  "d": 0.467,
-  "n": 84
+  "src": "ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:Top C014",
+  "w": 0.55,
+  "d": 0.433,
+  "n": 13
  }
 }
