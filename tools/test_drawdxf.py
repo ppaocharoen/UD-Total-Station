@@ -1,4 +1,4 @@
-"""ทดสอบเขียนแบบ M6 ก้อน 1 (แปลนพื้น ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
+"""ทดสอบเขียนแบบ M6 ก้อน 1–2a (แปลนพื้น ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
 import os, sys, json, tempfile, subprocess
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'tools', 'drawing')
 sys.path.insert(0, D)
@@ -41,6 +41,22 @@ check('ป้ายห้องรหัสพื้นตามแบบ F1/F2/
 lay = {e.dxf.layer for e in msp}
 check('ใช้เฉพาะเลเยอร์มาตรฐาน', lay <= set(drawdxf.LAYERS), lay - set(drawdxf.LAYERS))
 for g in m['grids']: check(f'หัวกริด {g["name"]}', g['name'] in txt)
+
+# --- ก้อน 2a (Earth 5 ธ.ค. 2569): สุขภัณฑ์ · ป้ายวัสดุผนัง · ตารางรายการวัสดุ ---
+check('สุขภัณฑ์ในแปลน 35 ชิ้น (ไม่รวมก๊อก/สายชำระ)', info['fixtures'] == 35, info['fixtures'])
+check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
+tc = info['turning_circles']
+check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-FIXT"]'))) == 1, tc)
+check('ป้ายวัสดุผนัง ≥ 80 ป้าย · หาที่ไม่ได้ ≤ 6', info['wall_tags'] >= 80 and len(info['tag_miss']) <= 6, (info['wall_tags'], info['tag_miss']))
+tagn = {e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if len(e.dxf.text) == 1}
+check('ป้ายผนังเลข 1 2 3 4 5 6 อยู่ในแปลน', {'1', '2', '3', '4', '5', '6'} <= tagn, tagn)
+leg = [e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TABL"]')]
+check('ตารางรายการวัสดุ 3 หมวด', all(h in leg for h in ('รายการวัสดุพื้น', 'รายการวัสดุผนัง', 'รายการวัสดุฝ้าเพดาน')), leg[:5])
+check('ข้อความตารางตาม drawing.legend (ถ้อยคำฉบับจริง)', 'ผนังก่ออิฐมอญแดง ฉาบเรียบทาสี' in leg and 'CL1' in leg and 'C1' not in leg, leg)
+check('ตารางพอในคอลัมน์ (ไม่ทับชื่อรูป)', info['legend_fits'])
+li = drawdxf.legend_items({'finishes': m['finishes'], 'walls': m['walls'], 'opening_types': m['opening_types']})
+check('ไม่มี drawing.legend → ใช้ spec โมเดล (1..7)', [c for c, _ in li['wall']] == ['1', '2', '3', '4', '5', '6', '7'] and li['wall'][4][1] == 'ผนังบล็อกแก้วใส', li['wall'])
+check('ตัดบรรทัดไทย (สระ/วรรณยุกต์ไม่แยก)', all(not l[0] in 'ัิีึืุู่้๊๋็์' for l in drawdxf.wrap('ฝ้าสมาร์ทบอร์ดหนาหกมิลลิเมตรฉาบเรียบรอยต่อทาสีน้ำ', 0.1, 1.0)))
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)
     r = subprocess.run([sys.executable, os.path.join(D, 'plotpdf.py'), p, os.path.join(td, 'p.pdf')], capture_output=True, text=True)
