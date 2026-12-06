@@ -41,8 +41,8 @@ def ramp_info(m):
 
 
 def draw_ramps(msp, T, m, k, obst):
-    """ทางลาด (ลอกต้นฉบับ ท12 · ข้อ 18): เส้นกลาง สี 1 + บั้งเต็มความกว้าง (ขอบ → เส้นกลาง) ห่าง 0.30 สี 8 ยอดชี้ทางขึ้น (A-FLOR)
-    + ลูกศรขึ้นบนเส้นกลาง + ข้อความ 'ลาดขึ้น 1:12' (Earth 6 ธ.ค.: คงข้อความของเรา) · คืน obst"""
+    """ทางลาด (ลอกต้นฉบับ ท12 · ข้อ 18): เส้นกลาง สี 1 + บั้งเต็มความกว้าง (ขอบ → เส้นกลาง) ห่าง 0.30 สี 8 (A-FLOR)
+    · บั้งและลูกศรชี้ไปทางปลายต่ำ ตามต้นฉบับ (Earth 6 ธ.ค. 2569) · ข้อความ 'ลาดขึ้น 1:12' คงของเรา · คืน obst"""
     for pg, d, txt in ramp_info(m):
         x0_, y0_, x1_, y1_ = pg.bounds; n = Vec2(-d.y, d.x)
         along = (x1_ - x0_) if d.x else (y1_ - y0_); across = (y1_ - y0_) if d.x else (x1_ - x0_)
@@ -50,18 +50,18 @@ def draw_ramps(msp, T, m, k, obst):
         hw = across / 2; depth = 0.6 * hw; step = 0.30
         msp.add_line(tuple(start), tuple(start + d * along), dxfattribs={'layer': 'A-FLOR', 'color': 1})
         clip = pg.buffer(1e-4)
-        i = 0
+        hi = start + d * along; i = 0                       # เริ่มจากปลายสูง ยอดบั้งชี้ลง (−d)
         while i * step < along - 1e-6:
-            b0 = start + d * (i * step)
+            b0 = hi - d * (i * step)
             for sg in (1, -1):
-                ln = LineString([tuple(b0 + n * (hw * sg)), tuple(b0 + d * depth)]).intersection(clip)
+                ln = LineString([tuple(b0 + n * (hw * sg)), tuple(b0 - d * depth)]).intersection(clip)
                 if not ln.is_empty and ln.length > 0.01: msp.add_line(ln.coords[0], ln.coords[-1], dxfattribs={'layer': 'A-FLOR', 'color': 8})
             i += 1
         c = start + d * (along / 2); L = min(along * 0.6, 1.4)
-        a0, a1 = c - d * (L / 2), c + d * (L / 2)
+        a0, a1 = c + d * (L / 2), c - d * (L / 2)           # หัวลูกศรที่ปลายต่ำ (ต้นฉบับ)
         msp.add_line(tuple(a0), tuple(a1), dxfattribs={'layer': 'A-ANNO-SYMB'})
         ah = 2.5 * k
-        msp.add_solid([tuple(a1), tuple(a1 - d * ah + n * ah * 0.4), tuple(a1 - d * ah - n * ah * 0.4)], dxfattribs={'layer': 'A-ANNO-SYMB'})
+        msp.add_solid([tuple(a1), tuple(a1 + d * ah + n * ah * 0.4), tuple(a1 + d * ah - n * ah * 0.4)], dxfattribs={'layer': 'A-ANNO-SYMB'})
         rot = 0 if d.x else 90
         tp = c - n * 3.0 * k if d.x else c + n * 3.0 * k          # ใต้เส้นกลาง (ต้นฉบับ)
         T(txt, tuple(tp), h=2 * k, rot=rot)
