@@ -35,13 +35,13 @@ def default_elevations():
 
 def draw_elev_key(msp, T, k, c, elevs):
     """ทิศทางการมองรูปด้าน = บล็อก UD-ELEV-KEY (ต้นฉบับ ท12): หกเหลี่ยม 4 ด้าน = ฝั่งผู้มอง · เลขรูปด้าน + เลขแผ่น — ก้อน 2c"""
-    sb = 10 * k; vals = {}
+    sb = 9 * k; vals = {}                            # ต้นฉบับวางสเกล 0.45 ที่ 1:50 (ก้อนแนวตัด 6 ธ.ค. 2569)
     for e in elevs:
         lk = Vec2(e['look']); v = -lk                    # ผู้มองอยู่ฝั่งตรงข้ามทิศมอง
         side = ('R' if v.x > 0 else 'L') if abs(v.x) > abs(v.y) else ('T' if v.y > 0 else 'B')
         vals['N' + side] = e['id']; vals['S' + side] = e.get('sheet', '')
     for sd in 'TBLR': vals.setdefault('N' + sd, ''); vals.setdefault('S' + sd, '')
-    msp.add_blockref('UD-ELEV-KEY', tuple(c), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb}).add_auto_attribs(vals)
+    msp.add_blockref('UD-ELEV-KEY', tuple(c), dxfattribs={'layer': 'A-ANNO-SYMB', 'color': 2, 'xscale': sb, 'yscale': sb}).add_auto_attribs(vals)   # ชื่อ/เลขแผ่น BYBLOCK → สี 2 · เลขรูปด้านสี 3
 
 
 
@@ -70,7 +70,7 @@ def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None):
     if abs(u.x) >= abs(u.y): hb, hx, hy = 'UD-SEC-HEAD', sb, sb * (1 if look.y >= 0 else -1)
     else: hb, hx, hy = 'UD-SEC-V', sb * (1 if look.x >= 0 else -1), sb
     ins = msp.add_blockref(hb, tuple(hc), dxfattribs={'layer': 'A-ANNO-SECT', 'color': 5, 'linetype': 'Continuous', 'xscale': hx, 'yscale': hy})
-    add_attr(msp, ins, 'ID', sec['id'], tuple(hc + Vec2(0, 0.228 * sb)), 0.31 * sb, color=3)
+    add_attr(msp, ins, 'ID', sec['id'], tuple(hc + Vec2(0, 0.228 * sb)), 0.31 * sb, color=5)   # สี 5 ตามต้นฉบับ
     add_attr(msp, ins, 'SHEET', sec.get('sheet', ''), tuple(hc - Vec2(0, 0.228 * sb)), 0.19 * sb, color=2)
     ang = math.degrees(math.atan2(look.y, look.x)) - 90
     ex = Vec2.from_deg_angle(ang)                    # +x ของบล็อกหลังหมุน — ธงต้องหันเข้าหาหัว
@@ -83,9 +83,9 @@ ROLES = ('section', 'elev_key')
 
 
 def draw(c):
-    """แนวตัด (drawing.sections) — หัวแถวเดียวกับหัวกริด เลยออกไป 6 มม. แล้วเยื้องข้างเส้นตามทิศมอง (ตามต้นฉบับ ท12)"""
+    """แนวตัด (drawing.sections) — หัวนอกหัวกริด 4.5 มม. แล้วเยื้องข้างเส้นตามทิศมอง · ท้ายนอกแถวมิติ ล่าง 23.2 / ขวา 10 มม. จากขอบอาคาร (ต้นฉบับ ท12 · ก้อนแนวตัด 6 ธ.ค. 2569)"""
     k = c.k
     for sec in c.secs:
-        if sec['axis'] == 'x': draw_section2(c.msp, c.T, k, sec, (sec['at'], c.y1 + c.ext + c.r + 6 * k), (sec['at'], c.y0 - 14 * k), wb=c.wall.bounds)
-        else: draw_section2(c.msp, c.T, k, sec, (c.x0 - c.ext - c.r - 6 * k, sec['at']), (c.x1 + 4 * k, sec['at']), wb=c.wall.bounds)
+        if sec['axis'] == 'x': draw_section2(c.msp, c.T, k, sec, (sec['at'], c.y1 + c.ext + c.r + 4.5 * k), (sec['at'], c.y0 - 23.2 * k), wb=c.wall.bounds)
+        else: draw_section2(c.msp, c.T, k, sec, (c.x0 - c.ext - c.r - 4.5 * k, sec['at']), (c.x1 + 10 * k, sec['at']), wb=c.wall.bounds)
     c.info['sections'] = len(c.secs)

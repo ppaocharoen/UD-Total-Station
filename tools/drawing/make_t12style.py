@@ -90,12 +90,19 @@ def main(src_path, kb=None):
         if k != 'T': continue
         p = e.dxf.align_point if e.dxf.halign else e.dxf.insert; p = Vec3(p.x - ox, p.y - oy)
         t = e.dxf.text
-        if t.startswith('ทิศ'): title.append((t, (p.x, p.y), e.dxf.height, 7)); continue
+        # สีตามต้นฉบับ (ก้อนแนวตัด 6 ธ.ค. 2569): ชื่อ/เลขแผ่น BYBLOCK (INSERT สี 2) · เลขรูปด้าน BYLAYER ชั้น A-TEXT-TITL = สี 3
+        col = e.dxf.get('color', 256); col = lay.get(e.dxf.layer, 7) if col == 256 else col
+        if t.startswith('ทิศ'): title.append((t, (p.x, p.y), e.dxf.height, col)); continue
         side = min(hexes, key=lambda s_: (hexes[s_][0] - p.x) ** 2 + (hexes[s_][1] - p.y) ** 2)
         tag = ('N' if len(t) == 1 else 'S') + side
-        att.append((tag, (p.x, p.y), e.dxf.height, 7, 'CENTER'))
+        att.append((tag, (p.x, p.y), e.dxf.height, col, 'CENTER'))
     put(sym, 'UD-ELEV-KEY', items, attdefs=att, texts=[(t, p, h, c_) for t, p, h, c_ in title])
-    meta['UD-ELEV-KEY'] = dict(src='A$C6F4C747D', hex=hexes, note='N?/S? = เลขรูปด้าน/เลขแผ่น ของหกเหลี่ยม T B L R (หกเหลี่ยม = ฝั่งผู้มอง)')
+    meta['UD-ELEV-KEY'] = dict(src='A$C6F4C747D', hex=hexes, note='N?/S? = เลขรูปด้าน/เลขแผ่น ของหกเหลี่ยม T B L R (หกเหลี่ยม = ฝั่งผู้มอง) · ต้นฉบับวางสเกล 0.45 ที่ 1:50 (= มาตราส่วน × 9/1000) INSERT สี 2')
+    # หัวกริด (A$C15B253FF ใน main Grid · ต้นฉบับวางสเกล 0.3605 ที่ 1:50) → ขนาดที่ 1:100 · (0,0) = ปลายขีดสั้นฝั่งเส้นกริด วงกลมทาง +Y
+    G = Matrix44.translate(-0.5159966707815329, 0, 0) @ Matrix44.scale(0.3604651162790594 * 2)
+    put(sym, 'UD-GRID-TAG', flat('A$C15B253FF', G), attdefs=[('N', (0, 0.946 * 0.72093), 0.31, 5, 'MIDDLE_CENTER')])
+    meta['UD-GRID-TAG'] = dict(src='A$C15B253FF', r=round(0.516 * 0.72093, 4), center=round(0.946 * 0.72093, 4), tick=round(0.43 * 0.72093, 4),
+                               note='วงกลม/ขีดสี 11 · ชื่อกริด ATTRIB สี 5 สูง 0.31 (ที่ 1:100) วางเองตั้งตรง · หมุน 90 = หัวกริดด้านซ้าย')
     # ป้ายห้อง (A$C70C402D3): กรอบ F | ระดับ | (C) + ชื่อห้องด้านบน · จุดเดิม = มุมล่างซ้ายกรอบ
     put(sym, 'UD-RM-TAG', flat('A$C70C402D3'),
         attdefs=[('NAME', (1.114, 0.641), 0.2, 7, 'CENTER'), ('F', (0.2655, 0.225), 0.18, 7, 'MIDDLE_CENTER'),

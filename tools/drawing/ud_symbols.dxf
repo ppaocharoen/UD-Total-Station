@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461381.542314815
+2461381.9622800928
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461381.542314815
+2461381.9622800928
   9
 $TDUUPDATE
  40
@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-2BE
+2C5
   9
 $SURFTAB1
  70
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{97D4EF46-B243-45EC-91A9-6D60EAC39D41}
+{82706925-24A6-4D13-B98F-8A3CABA5D8A9}
   9
 $VERSIONGUID
   2
-{3266C7A0-7BCB-4718-B55B-336867923437}
+{27664089-19DF-4463-BB97-5A5D22EDC5BC}
   9
 $EXTNAMES
 290
@@ -1323,22 +1323,6 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
-  2
-AcDbPlaceHolder
-  3
-ObjectDBX Classes
- 90
-0
- 91
-0
-280
-0
-281
-0
-  0
-CLASS
-  1
 LAYOUT
   2
 AcDbLayout
@@ -1368,6 +1352,22 @@ WipeOut
 0
 281
 1
+  0
+CLASS
+  1
+ACDBPLACEHOLDER
+  2
+AcDbPlaceHolder
+  3
+ObjectDBX Classes
+ 90
+0
+ 91
+0
+280
+0
+281
+0
   0
 ENDSEC
   0
@@ -3129,7 +3129,7 @@ ACAD
   0
 APPID
   5
-2BB
+2C2
 330
 3
 100
@@ -3143,7 +3143,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-2BC
+2C3
 330
 3
 100
@@ -4845,7 +4845,7 @@ BLOCK_RECORD
 100
 AcDbSymbolTable
  70
-14
+15
   0
 BLOCK_RECORD
   5
@@ -5037,6 +5037,26 @@ AcDbSymbolTableRecord
 100
 AcDbBlockTableRecord
   2
+UD-GRID-TAG
+340
+0
+ 70
+0
+280
+1
+281
+0
+  0
+BLOCK_RECORD
+  5
+29C
+330
+9
+100
+AcDbSymbolTableRecord
+100
+AcDbBlockTableRecord
+  2
 UD-RM-TAG
 340
 0
@@ -5049,7 +5069,7 @@ UD-RM-TAG
   0
 BLOCK_RECORD
   5
-2A1
+2A8
 330
 9
 100
@@ -5069,7 +5089,7 @@ UD-RM-TAG-S
   0
 BLOCK_RECORD
   5
-2A9
+2B0
 330
 9
 100
@@ -5089,7 +5109,7 @@ UD-WALL-TAG
   0
 BLOCK_RECORD
   5
-2AF
+2B6
 330
 9
 100
@@ -5109,7 +5129,7 @@ UD-DIM-TICK
   0
 BLOCK_RECORD
   5
-2B5
+2BC
 330
 9
 100
@@ -19985,7 +20005,7 @@ AcDbEntity
   8
 0
  62
-7
+3
 100
 AcDbText
  10
@@ -20027,7 +20047,7 @@ AcDbEntity
   8
 0
  62
-7
+0
 100
 AcDbText
  10
@@ -20069,7 +20089,7 @@ AcDbEntity
   8
 0
  62
-7
+3
 100
 AcDbText
  10
@@ -20111,7 +20131,7 @@ AcDbEntity
   8
 0
  62
-7
+0
 100
 AcDbText
  10
@@ -20153,7 +20173,7 @@ AcDbEntity
   8
 0
  62
-7
+3
 100
 AcDbText
  10
@@ -20195,7 +20215,7 @@ AcDbEntity
   8
 0
  62
-7
+0
 100
 AcDbText
  10
@@ -20237,7 +20257,7 @@ AcDbEntity
   8
 0
  62
-7
+3
 100
 AcDbText
  10
@@ -20279,7 +20299,7 @@ AcDbEntity
   8
 0
  62
-7
+0
 100
 AcDbText
  10
@@ -20321,7 +20341,7 @@ AcDbEntity
   8
 0
  62
-7
+0
 100
 AcDbText
  10
@@ -20371,6 +20391,168 @@ AcDbEntity
 100
 AcDbBlockBegin
   2
+UD-GRID-TAG
+ 70
+2
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  3
+UD-GRID-TAG
+  1
+
+  0
+CIRCLE
+  5
+298
+330
+295
+100
+AcDbEntity
+  8
+0
+  6
+Continuous
+ 62
+11
+100
+AcDbCircle
+ 10
+0.0
+ 20
+0.6820013654102901
+ 30
+0.0
+ 40
+0.3719999999993887
+  0
+LINE
+  5
+299
+330
+295
+100
+AcDbEntity
+  8
+0
+  6
+Continuous
+ 62
+11
+100
+AcDbLine
+ 10
+0.0
+ 20
+0.22348973750433365
+ 30
+0.0
+ 11
+0.0
+ 21
+1.3654116839836818e-06
+ 31
+0.0
+  0
+LINE
+  5
+29A
+330
+295
+100
+AcDbEntity
+  8
+0
+  6
+Continuous
+ 62
+11
+100
+AcDbLine
+ 10
+0.0
+ 20
+0.31000136541090145
+ 30
+0.0
+ 11
+0.0
+ 21
+1.3654116839836818e-06
+ 31
+0.0
+  0
+ATTDEF
+  5
+29B
+330
+295
+100
+AcDbEntity
+  8
+0
+ 62
+5
+100
+AcDbText
+ 10
+0.0
+ 20
+0.6819997799999999
+ 30
+0.0
+ 40
+0.31
+  1
+
+  7
+Cordia
+ 72
+1
+ 11
+0.0
+ 21
+0.6819997799999999
+ 31
+0.0
+100
+AcDbAttributeDefinition
+  3
+
+  2
+N
+ 70
+0
+ 74
+2
+  0
+ENDBLK
+  5
+297
+330
+295
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+29D
+330
+29C
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
 UD-RM-TAG
  70
 2
@@ -20387,9 +20569,9 @@ UD-RM-TAG
   0
 LWPOLYLINE
   5
-298
+29F
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20423,9 +20605,9 @@ AcDbPolyline
   0
 LINE
   5
-299
+2A0
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20451,9 +20633,9 @@ AcDbLine
   0
 LINE
   5
-29A
+2A1
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20479,9 +20661,9 @@ AcDbLine
   0
 LWPOLYLINE
   5
-29B
+2A2
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20515,9 +20697,9 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-29C
+2A3
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20631,9 +20813,9 @@ AcDbPolyline
   0
 ATTDEF
   5
-29D
+2A4
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20673,9 +20855,9 @@ NAME
   0
 ATTDEF
   5
-29E
+2A5
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20717,9 +20899,9 @@ F
   0
 ATTDEF
   5
-29F
+2A6
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20761,9 +20943,9 @@ LEV
   0
 ATTDEF
   5
-2A0
+2A7
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20805,9 +20987,9 @@ C
   0
 ENDBLK
   5
-297
+29E
 330
-295
+29C
 100
 AcDbEntity
   8
@@ -20817,9 +20999,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-2A2
+2A9
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -20843,9 +21025,9 @@ UD-RM-TAG-S
   0
 LINE
   5
-2A4
+2AB
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -20871,9 +21053,9 @@ AcDbLine
   0
 LWPOLYLINE
   5
-2A5
+2AC
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -20907,9 +21089,9 @@ AcDbPolyline
   0
 ATTDEF
   5
-2A6
+2AD
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -20951,9 +21133,9 @@ F
   0
 ATTDEF
   5
-2A7
+2AE
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -20995,9 +21177,9 @@ LEV
   0
 LWPOLYLINE
   5
-2A8
+2AF
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -21029,9 +21211,9 @@ AcDbPolyline
   0
 ENDBLK
   5
-2A3
+2AA
 330
-2A1
+2A8
 100
 AcDbEntity
   8
@@ -21041,9 +21223,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-2AA
+2B1
 330
-2A9
+2B0
 100
 AcDbEntity
   8
@@ -21067,9 +21249,9 @@ UD-WALL-TAG
   0
 WIPEOUT
   5
-2AC
+2B3
 330
-2A9
+2B0
 100
 AcDbEntity
   8
@@ -21161,9 +21343,9 @@ AcDbWipeout
   0
 LWPOLYLINE
   5
-2AD
+2B4
 330
-2A9
+2B0
 100
 AcDbEntity
   8
@@ -21205,9 +21387,9 @@ AcDbPolyline
   0
 ATTDEF
   5
-2AE
+2B5
 330
-2A9
+2B0
 100
 AcDbEntity
   8
@@ -21249,9 +21431,9 @@ N
   0
 ENDBLK
   5
-2AB
+2B2
 330
-2A9
+2B0
 100
 AcDbEntity
   8
@@ -21261,9 +21443,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-2B0
+2B7
 330
-2AF
+2B6
 100
 AcDbEntity
   8
@@ -21287,9 +21469,9 @@ UD-DIM-TICK
   0
 LINE
   5
-2B2
+2B9
 330
-2AF
+2B6
 100
 AcDbEntity
   8
@@ -21315,9 +21497,9 @@ AcDbLine
   0
 LINE
   5
-2B3
+2BA
 330
-2AF
+2B6
 100
 AcDbEntity
   8
@@ -21343,9 +21525,9 @@ AcDbLine
   0
 LINE
   5
-2B4
+2BB
 330
-2AF
+2B6
 100
 AcDbEntity
   8
@@ -21371,9 +21553,9 @@ AcDbLine
   0
 ENDBLK
   5
-2B1
+2B8
 330
-2AF
+2B6
 100
 AcDbEntity
   8
@@ -21383,9 +21565,9 @@ AcDbBlockEnd
   0
 BLOCK
   5
-2B6
+2BD
 330
-2B5
+2BC
 100
 AcDbEntity
   8
@@ -21409,9 +21591,9 @@ UD-DIM-DOT
   0
 LINE
   5
-2B8
+2BF
 330
-2B5
+2BC
 100
 AcDbEntity
   8
@@ -21437,9 +21619,9 @@ AcDbLine
   0
 LINE
   5
-2B9
+2C0
 330
-2B5
+2BC
 100
 AcDbEntity
   8
@@ -21465,9 +21647,9 @@ AcDbLine
   0
 CIRCLE
   5
-2BA
+2C1
 330
-2B5
+2BC
 100
 AcDbEntity
   8
@@ -21489,9 +21671,9 @@ AcDbCircle
   0
 ENDBLK
   5
-2B7
+2BE
 330
-2B5
+2BC
 100
 AcDbEntity
   8
@@ -22595,7 +22777,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-2BD
+2C4
   0
 DICTIONARYVAR
   5
@@ -22607,7 +22789,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-06T06:00:56.908896+00:00
+1.4.5 @ 2026-12-06T16:05:41.762204+00:00
   0
 VISUALSTYLE
   5
@@ -23311,7 +23493,7 @@ X-Ray
   0
 DICTIONARYVAR
   5
-2BD
+2C4
 330
 2D
 100
@@ -23319,7 +23501,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-06T06:00:56.930039+00:00
+1.4.5 @ 2026-12-06T16:05:41.794198+00:00
   0
 ENDSEC
   0

@@ -256,6 +256,8 @@ def draw(c):
             edge = _edge(m, P, side); rs = ramp_spans(m, side, edge) if edge is not None else []
             if rs: R.append(([(snap(min(a for a, _ in rs), gs), snap(max(b for _, b in rs), gs))], False))
         rows[side] = R
+    # จุดมิติต่อด้าน (ก้อนกริด 6 ธ.ค. 2569): grid.draw_proj ลากเส้นฉาย HIDDEN จากผิวอาคารถึงปลายเส้นกริด
+    c.dim_pts = {side: sorted(set(round(v, 4) for segs, _ in R for ab in segs for v in ab)) for side, R in rows.items()}
     n = 0
     for side, R in rows.items():
         horiz = side in ('top', 'bottom'); out = 1 if side in ('top', 'right') else -1

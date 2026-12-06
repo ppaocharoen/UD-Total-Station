@@ -38,6 +38,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     grid.draw(c)
     dims.draw(c)
     walls.geometry(c); walls.draw(c)
+    grid.draw_proj(c)                             # เส้นฉายจากจุดมิติ (ต้องมี c.dim_pts + c.wall)
     floors.draw_edges(c)
     walls.draw_columns(c)
     doors.draw(c)

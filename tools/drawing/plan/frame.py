@@ -97,7 +97,7 @@ def finish(c, sheet_no, title):
     from .sections import draw_elev_key, default_elevations
     msp, k, T, m, L = c.msp, c.k, c.T, c.m, c.lay; tx, ty, s, ox, oy = L['tx'], L['ty'], L['s'], L['ox'], L['oy']
     elevs = (m.get('drawing') or {}).get('elevations') or default_elevations()
-    ekey_y = ty + 36 * k
+    ekey_y = ty - 1.8 * k + 31.5 * k          # ศูนย์ทิศรูปด้านเหนือเส้นใต้ชื่อรูป 31.5 มม. (ต้นฉบับ ท12)
     if L['ybot'] > ekey_y + 16 * k: draw_elev_key(msp, T, k, (tx, ekey_y), elevs)
     tw_t = max(text_w(title, 5.5 * k) * 0.62, 36 * k); tl = tx - tw_t / 2
     T(title, (tl, ty), h=5.5 * k, layer='A-ANNO-TITL', style='TITLE', align='LEFT'); msp.add_line((tl, ty - 1.8 * k), (tl + tw_t, ty - 1.8 * k), dxfattribs={'layer': 'A-ANNO-TITL'})
