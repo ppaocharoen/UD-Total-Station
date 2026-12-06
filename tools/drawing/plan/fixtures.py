@@ -105,7 +105,7 @@ def draw_fixtures(msp, m, wallgeo):
         for g in foot: free = free.difference(g)
         if free.is_empty: continue
         big = max(polys(free), key=lambda q: q.area); c = polylabel(big, tolerance=0.005)
-        msp.add_circle((c.x, c.y), 0.75, dxfattribs={'layer': 'A-FIXT', 'linetype': 'HIDDEN'})
+        msp.add_circle((c.x, c.y), 0.75, dxfattribs={'layer': 'A-ACCS', 'linetype': 'HIDDEN'})   # ต้นฉบับ: ชั้น 8 HIDDEN2
         tc.append(dict(room=fl['room'], center=(round(c.x, 3), round(c.y, 3)), clear=round(big.exterior.distance(c), 3)))
         tcg.append(Point_(c.x, c.y).buffer(0.75).exterior.buffer(0.01))
     info['turning_circles'] = tc

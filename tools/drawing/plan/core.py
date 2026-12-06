@@ -12,16 +12,16 @@ TEMPLATE = os.path.join(HERE, 'ud_a3_template.dxf')
 LAYERS = {   # ชื่อ: (สี, ชนิดเส้น) — สีเลือกให้พิมพ์ด้วย UDM A2R.ctb (A3 · Earth 4 ธ.ค. 2569) ได้น้ำหนักเส้นตามแบบ ท12 ฉบับจริง
     # A2R: 1 = 0.13 · 2 = 0.20 · 3 = 0.35 · 4 = 0.45 · 5 = 0.50 · 6 = 0.65 · 7 = 0.25 · 8 = 0.15 เทา · 9 = 0.13 เทา
     'A-GRID': (8, 'CENTER2'), 'A-GRID-IDEN': (7, 'Continuous'), 'A-WALL': (2, 'Continuous'), 'A-WALL-HATC': (8, 'Continuous'),
-    'A-COLS': (5, 'Continuous'), 'A-COLS-TIE': (7, 'Continuous'), 'A-DOOR': (2, 'Continuous'), 'A-FLOR': (3, 'Continuous'), 'A-ELEV': (8, 'Continuous'),
+    'A-COLS': (5, 'Continuous'), 'A-COLS-TIE': (7, 'Continuous'), 'A-DOOR': (2, 'Continuous'), 'A-FLOR': (8, 'Continuous'), 'A-ELEV': (8, 'Continuous'),
     'A-STRS': (3, 'Continuous'), 'A-ROOF': (1, 'Continuous'), 'A-CLNG': (8, 'Continuous'), 'A-FIXT': (1, 'Continuous'),
     'A-HIDN': (8, 'HIDDEN'), 'A-PATT': (8, 'Continuous'),
     'A-ANNO-TEXT': (7, 'Continuous'), 'A-ANNO-SPEC': (1, 'Continuous'), 'A-ANNO-DIMS': (1, 'Continuous'), 'A-ANNO-LEVL': (2, 'Continuous'),
     'A-ANNO-SYMB': (1, 'Continuous'), 'A-ANNO-SECT': (3, 'PHANTOM'), 'A-ANNO-TITL': (3, 'Continuous'), 'A-ANNO-TABL': (1, 'Continuous'),
     'FLAME3': (7, 'Continuous'), 'DEFPOINTS': (7, 'Continuous'),
     # เพิ่ม 6 ธ.ค. 2569 (แยกโมดูล · สีตามต้นฉบับ ท12 · Earth อนุมัติ): wipeout ใต้เสาเอ็น/ป้ายผนัง (Wall-H 250) · ลายกระเบื้อง/ทรายล้าง (hatch foor 252)
-    # รางระบายฝาตะแกรง (P1 15 = 0.18 เทา) · วงหมุนรถเข็น/ตะแกรง 45° (ชั้น 8) · ป้ายประตู (SYMB_DOO 7 วงกลมสี 9)
-    'A-WALL-MASK': (250, 'Continuous'), 'A-FLOR-PATT': (252, 'Continuous'), 'A-DRAN': (15, 'Continuous'), 'A-ACCS': (8, 'Continuous'),
-    'A-ANNO-DOOR': (7, 'Continuous'),
+    # รางตื้นหน้าห้องส้วม (สี 1) · วงหมุนรถเข็น/แผงเหล็กกล่อง 45° (ชั้น 8 · ชิ้นแผง สี 15 ตาม P1) · ป้ายประตู (SYMB_DOO 7 วงกลมสี 9)
+    'A-WALL-MASK': (250, 'Continuous'), 'A-FLOR-PATT': (252, 'Continuous'), 'A-DRAN': (1, 'Continuous'), 'A-ACCS': (8, 'Continuous'),
+    'A-ANNO-DOOR': (7, 'Continuous'), 'A-GLAZ': (8, 'Continuous'),   # A-GLAZ = บล็อกแก้ว (ชิ้นสี 15/8 ตามต้นฉบับ A_DW_line)
 }
 SCALES = (50, 75, 100)            # ไม่เล็กกว่า 1:100 · เลือกใหญ่สุดที่พอ
 FRAME_W, FRAME_H = 40.305, 27.578  # UD-A3-FRAME ที่สเกล 1 (= 1:100)

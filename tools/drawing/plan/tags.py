@@ -98,6 +98,7 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
         if f.get('kind') != 'wall' or f.get('side') not in ('L', 'R') or not f.get('tag') or not f.get('u'): continue
         w = walls.get(f['wall'])
         if not w or len(w.get('path') or []) < 2 or w['bottom'] >= P.cut: continue          # เหนือระนาบตัด (ระแนง)
+        if w.get('kind') == 'other' and w['top'] < P.cut: hidden.append(f"{f['wall']}:{f['side']}:{f['tag']}(คันขอบ)"); continue   # คันขอบทางลาด ไม่ติดป้าย (ข้อ 18 · ต้นฉบับ)
         if w['top'] < P.cut and LineString(w['path']).within(counters):                       # ใต้แผ่นเคาน์เตอร์ → รูปด้าน
             hidden.append(f"{f['wall']}:{f['side']}:{f['tag']}"); continue
         if w['top'] < P.cut and w['id'] in stacked:                                            # ฐานก่อใต้ผนัง/แผงอื่น → รูปด้าน

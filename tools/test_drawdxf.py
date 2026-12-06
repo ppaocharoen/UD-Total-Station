@@ -50,7 +50,7 @@ _low = [e for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]') if _ctr.contains(dra
 check('ไม่มีเส้นผนังเตี้ยใต้แผ่นเคาน์เตอร์', not _low, len(_low))
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
-check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-FIXT"]'))) == 1, tc)
+check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง (A-ACCS)', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-ACCS"]'))) == 1, tc)
 check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 65–80 ป้าย', 65 <= info['wall_tags'] <= 80 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
 hid = info['tag_hidden']
 check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย 12 ด้าน', sum(1 for t in hid if t.startswith('KW-')) == 12, hid)
@@ -81,7 +81,11 @@ check('ยอดสามเหลี่ยมชี้ถึงผนังจ�
 ins = collections.Counter(e.dxf.name for e in msp.query('INSERT[layer=="A-FIXT"]'))
 check('สุขภัณฑ์ใช้บล็อกคลัง ud_fixtures (WC 9 UR 6 อ่างเคาน์เตอร์ 10 อ่างแขวน 1)', ins == {'UD-FX-WC': 9, 'UD-FX-UR': 6, 'UD-FX-LAV-CT': 10, 'UD-FX-LAV-WH': 1}, ins)
 tagn = {wnum(i) for i in WTP}
-check('ป้ายผนังเลข 1 2 3 4 5 6 อยู่ในแปลน', {'1', '2', '3', '4', '5', '6'} <= tagn, tagn)
+check('ป้ายผนังเลข 1–5 อยู่ในแปลน · 6 (คันขอบทางลาด) ไม่ติด (ต้นฉบับ ท12 · ข้อ 18)', {'1', '2', '3', '4', '5'} <= tagn and '6' not in tagn, tagn)
+check('แยกโมดูล: บล็อกแก้ว/ช่องลม 18 ก้อน · ป้ายประตู 9 · แผงเฉียง 15 · รางตื้น 2', (info.get('block_units'), info.get('door_tags'), info.get('grate'), info.get('trench')) == (18, 9, 15, 2),
+      (info.get('block_units'), info.get('door_tags'), info.get('grate'), info.get('trench')))
+check('แรเงาผนังสี BYLAYER (ไม่ดำ)', all(h.dxf.color == 256 for h in msp.query('HATCH[layer=="A-WALL-HATC"]')))
+check('wipeout ใต้เสาเอ็นทุกต้น', len(list(msp.query('WIPEOUT[layer=="A-WALL-MASK"]'))) == len(list(msp.query('LWPOLYLINE[layer=="A-COLS-TIE"]'))))
 leg = [e.dxf.text for e in msp.query('TEXT[layer=="A-ANNO-TABL"]')]
 check('ตารางรายการวัสดุ 3 หมวด', all(h in leg for h in ('รายการวัสดุพื้น', 'รายการวัสดุผนัง', 'รายการวัสดุฝ้าเพดาน')), leg[:5])
 check('ข้อความตารางตาม drawing.legend (ถ้อยคำฉบับจริง)', 'ผนังก่ออิฐมอญแดง ฉาบเรียบทาสี' in leg and 'CL1' in leg and 'C1' not in leg, leg)

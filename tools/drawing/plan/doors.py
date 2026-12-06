@@ -72,7 +72,7 @@ def draw(c):
             _rect(c, near, -ud, n, 0, 0.05, -hw, hw, color=C_FRAME)
             _rect(c, far, ud, n, 0, 0.05, -hw * side, (hw + th) * side, color=C_FRAME)   # วงกบไกลยื่นถึงผิวนอกบาน (ต้นฉบับ)
             _rect(c, near, -ud, nn, -0.05, Wd - 0.05, hw, hw + th, color=C_LEAF)            # บานปิด: เลยวงกบใกล้ 0.05 ถึงผิวในวงกบไกล
-            _rect(c, near, ud, nn, -0.05, pw - 0.05, hw, hw + th, color=C_SWING, linetype='HIDDEN3', ltscale=lts)   # ตำแหน่งเก็บบาน
+            _rect(c, near, ud, nn, -0.05, pw - 0.05, hw, hw + th, layer='A-FLOR', color=C_SWING, linetype='HIDDEN3', ltscale=lts)   # ตำแหน่งเก็บบาน
             ac = mid + nn * (hw + th + 0.10); al = 0.37 / 2   # ลูกศรทิศเลื่อน
             tail, head = ac - ud * al, ac + ud * al
             c.L([tail, head], 'A-DOOR', color=C_ARROW)

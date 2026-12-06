@@ -101,3 +101,31 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
   จำนวนชิ้นบล็อก, ข้อความ, ค่าระยะ DIMENSION, ภาพ (raster 2 ซม. ยอมคลาด 6 ซม.)
   → `report.md/json`, `role_*.png` (ซ้าย=ต้นฉบับ ขวา=เรา), `zone_XX.png` (เฉพาะ role รูปทรง)
 - ใช้ร่วมกับผู้ตรวจแยก (subagent) ดูรูปทั้งหมดก่อนส่ง Earth
+
+## แยกโมดูล (6 ธ.ค. 2569 · Earth อนุมัติ)
+
+`drawdxf.py` = ตัวสั่งงาน (คำสั่งเดิม) · โค้ดวาดอยู่ `plan/` ไฟล์ละเรื่อง แต่ละไฟล์มี `ROLES` สำหรับตรวจแยก
+
+| โมดูล | ข้อ (รายการ 35) | ชั้น |
+|---|---|---|
+| `core.py` | ข้อมูลกลาง `Ctx` · `Plan` · LAYERS · ตัวช่วย (`wipeout()`) | — |
+| `frame.py` | 31–33 ตาราง/ชื่อแบบ/กรอบ | A-ANNO-TABL A-ANNO-TITL FLAME3 |
+| `grid.py` | 1–2 กริด/เส้นฉาย | A-GRID A-GRID-IDEN |
+| `walls.py` | 3–8 ✔ | A-WALL A-WALL-HATC A-WALL-MASK A-COLS A-COLS-TIE A-GLAZ A-ELEV |
+| `doors.py` | 9–11 ✔ | A-DOOR A-ANNO-DOOR |
+| `floors.py` | 16–19 ✔ + รางตื้น (12) | A-FLOR A-FLOR-PATT A-DRAN A-ACCS |
+| `fixtures.py` | 12–15 | A-FIXT A-ACCS |
+| `dims.py` | 20–22 | A-ANNO-DIMS |
+| `tags.py` | 23–26 | A-ANNO-SYMB |
+| `leaders.py` | 27–28 | A-ANNO-TEXT |
+| `sections.py` | 29–30 | A-ANNO-SECT A-ANNO-SYMB |
+
+ตรวจรายโมดูล: `check_sheet.py <orig_inv> <ours_inv> <out> --module walls` → บรรทัด `VERDICT` (รูปทรง ขาด/เกิน ≤ 5% · ไม่มีข้อความ/ระยะขาด)
+· `roles_t12.json` มี `direct_block_roles` (เฉพาะบล็อกชั้นในสุด เช่น เคาน์เตอร์ใน M PLAN ชั้น WALL)
+
+กติกาที่ลอกจากต้นฉบับ ท12 (6 ธ.ค. 2569)
+- ผนัง: ผิวสี 2 · เส้นฉาบสี 8 เข้าไป 0.02 · แรเงา ANSI31 BYLAYER (ezdxf ใส่สี 7 ให้เอง ต้องตั้ง 256) ระยะ 1 มม. เอียง \ เฉพาะเนื้ออิฐ · ผนัง ≥ 0.20 แยก 2 แผ่น
+  · เส้นผิว/แรเงาต่อเนื่องผ่านเสาเอ็น แล้ว wipeout ใต้เสาเอ็น (A-WALL-MASK) · บล็อกช่องลม/บล็อกแก้ว = ก้อน 0.20 ในแนวผนัง (ไม่ใช่หน้าต่าง) · บัวขาซุ้ม (place arch_moulding) สี 3
+- ประตู: วงกบสี 4 · บานสี่เหลี่ยมหนา 0.04 สี 15 · โค้ง HIDDEN3 สี 8 · บานเลื่อนนอกแนวผนังด้านนอกห้อง + ตำแหน่งเก็บบาน (A-FLOR) + ลูกศร · ป้ายประตู วงกลม สี 9 + เลขแบบ (DR1 → 1)
+- พื้น: ขอบ A-FLOR สี 8 · ทางลาด/ชานพัก/คันขอบ สี 1 (คันขอบไม่ติดป้ายผนัง) · บั้งเต็มความกว้างห่าง 0.30 · กระเบื้อง `_USER` 0.30 สี 252 ไม่หักสุขภัณฑ์
+  จุดตั้งแนวต่อผืน `drawing.tile_origin {id: [x, y]}` · ทรายล้าง AR-SAND 0.05 · รางตื้น = รอยบากของโซน "(ห้องส้วม)" · แผงเหล็กกล่องเฉียง 45° = ชิ้น 0.075×0.038 @ ตามหมายเหตุ
