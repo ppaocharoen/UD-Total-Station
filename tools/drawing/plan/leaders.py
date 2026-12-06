@@ -109,7 +109,8 @@ def draw(c):
     """ป้ายชี้ของประกอบ — อยู่ในพื้นที่รูป ไม่ล้นเข้าคอลัมน์ตาราง (ต้องเรียกหลัง frame.layout + frame.legend)"""
     k = c.k; x0, y0, x1, y1 = c.x0, c.y0, c.x1, c.y1; xl, xr, yb, yt = c.lay['xl'], c.lay['xr'], c.lay['yb'], c.lay['yt']
     ybot, ty = c.lay['ybot'], c.lay['ty']
-    lob = [c.obst, unary_union([sbox(xl - 3 * k, ybot - 3 * k, xl + 1e3, yt + 1), sbox(xl - 3 * k, yb - 1, xl + 1e3, ty + 36 * k + 18 * k)]),   # คอลัมน์ตาราง (ใต้ตาราง–เหนือทิศรูปด้าน วางได้)
+    lob = [c.obst, unary_union([sbox(xl - 3 * k, ybot - 3 * k, xl + 1e3, yt + 1), sbox(xl - 3 * k, yb - 1, xl + 1e3, c.lay['uy'] + 7 * k),          # คอลัมน์ตาราง + ชื่อรูป (ใต้ตารางวางได้)
+                                 sbox(c.lay['tx'] - 14 * k, c.lay['uy'] + 11.5 * k, c.lay['tx'] + 14 * k, c.lay['uy'] + 44.5 * k)]),   # ทิศรูปด้าน (ข้างๆ วางได้ เหมือนต้นฉบับ ท12)
            sbox(x0 - 1e3, y1 + 4 * k, x1 + 1e3, y1 + 25 * k), sbox(x0 - 25 * k, y0 - 1e3, x0 - 4 * k, y1 + 1e3),
            sbox(x0 - 1e3, y0 - 12 * k, x1 + 1e3, y0 - 4 * k)]
     tw_ = [w for w in c.m.get('walls', []) if len(w.get('path') or []) > 1 and w['top'] >= c.P.cut and w['bottom'] < c.P.cut]
@@ -117,7 +118,7 @@ def draw(c):
     sob = []
     for sec in c.secs:
         sob.append((LineString([(sec['at'], -1e3), (sec['at'], 1e3)]) if sec['axis'] == 'x' else LineString([(-1e3, sec['at']), (1e3, sec['at'])])).buffer(1.5 * k))
-        tl = Vec2(sec['at'], y0 - 14 * k) if sec['axis'] == 'x' else Vec2(x1 + 4 * k, sec['at']); lk = Vec2(sec.get('look', [0, 1])).normalize()
+        tl = Vec2(sec['at'], y0 - 23.2 * k) if sec['axis'] == 'x' else Vec2(x1 + 10 * k, sec['at']); lk = Vec2(sec.get('look', [0, 1])).normalize()   # ท้ายแนวตัด (ตาม sections.draw)
         lob.append(LineString([tuple(tl - lk * 1 * k), tuple(tl + lk * 12.5 * k)]).buffer(2.5 * k))
     fl_r = [Polygon(f['polygon']) for f in c.m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon') and ('ทางลาด' in (f.get('room') or '') or 'ชานพัก' in (f.get('room') or ''))]
     lob += fl_r                                      # ข้อความไม่ทับลายทางลาด/ชานพัก
