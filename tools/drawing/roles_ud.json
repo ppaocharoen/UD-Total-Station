@@ -1,0 +1,77 @@
+{
+ "region": null,
+ "origin": [
+  0,
+  0
+ ],
+ "ignore_layers": [
+  "DEFPOINTS",
+  "Defpoints"
+ ],
+ "block_roles": {
+  "UD-RM-TAG": "room_tag",
+  "UD-RM-TAG-S": "room_tag",
+  "UD-WALL-TAG": "wall_tag",
+  "UD-ELEV-KEY": "elev_key",
+  "UD-SEC-HEAD": "section",
+  "UD-SEC-V": "section",
+  "UD-SEC-END": "section",
+  "UD-DIM-TICK": "dims",
+  "UD-DIM-DOT": "dims"
+ },
+ "zones": [
+  {
+   "role": "legend",
+   "box": [
+    12.25,
+    1.0,
+    16.6,
+    9.7
+   ]
+  },
+  {
+   "role": "title",
+   "box": [
+    12.9,
+    -2.6,
+    15.6,
+    -1.85
+   ]
+  },
+  {
+   "role": "frame",
+   "box": [
+    -4.5,
+    -4.6,
+    17.5,
+    -2.8
+   ]
+  }
+ ],
+ "layer_roles": {
+  "A-GRID": "grid",
+  "A-GRID-IDEN": "grid_tag",
+  "A-WALL": "wall",
+  "A-WALL-HATC": "wall_hatch",
+  "A-COLS": "column",
+  "A-COLS-TIE": "column_tie",
+  "A-DOOR": "door_window",
+  "A-GLAZ": "door_window",
+  "A-FLOR": "floor_edge",
+  "A-ELEV": "floor_edge",
+  "A-PATT": "floor_hatch",
+  "A-FIXT": "fixture",
+  "A-HIDN": "fixture",
+  "A-ANNO-DIMS": "dims",
+  "A-ANNO-SECT": "section",
+  "A-ANNO-SYMB": "symbol",
+  "A-ANNO-TEXT": "leader",
+  "A-ANNO-SPEC": "leader",
+  "A-ANNO-TABL": "legend",
+  "A-ANNO-TITL": "title",
+  "FLAME3": "frame",
+  "A-ANNO-LEVL": "level"
+ },
+ "default_role": "misc",
+ "type_rules": []
+}

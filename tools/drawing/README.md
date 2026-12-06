@@ -90,3 +90,14 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
 - Earth คัดลอกฟอนต์ไว้ที่ `_claude_kb/fonts` (cordia.ttc · upcdl.ttf · upcdb.ttf …) → stage มาแล้วตั้ง `UD_FONT_DIR=<โฟลเดอร์นั้น>` ตอนรัน plotpdf
 - `FontReg`: cordia.shx → Cordia New (.ttc #0) · upcdl → DilleniaUPC · upcdb → DilleniaUPC Bold · upcfb (TITLE) → FreesiaUPC Bold ถ้ามี ไม่มี → Cordia New Bold (#1) · ไม่มีไฟล์ใดเลย → Noto/Sarabun
 - ขนาด/เส้นฐาน วัดจากการวาดทดสอบต่อไฟล์ (calib) แล้วตั้งให้ได้ความสูงตามต้นฉบับ (shx ไทย 1.15 h ตัวเลข 1.05 h · ttf 0.84 / 1.02 h)
+
+## ตัวเรียนรู้แผ่น + ตัวตรวจเทียบ (6 ธ.ค. 2569)
+
+- `learn_sheet.py <dxf> <roles.json> <inv.json>` — แตกทุกอย่างในแผ่น (บล็อกซ้อน/MLINE/DIMENSION/hatch pattern) เป็น primitive
+  พร้อมสี/linetype/ความหนาที่ resolve แล้ว แล้วติดบทบาท (role) ตาม `block_roles` → `zones` → `layer_roles`
+  - `roles_t12.json` = แผนที่ชั้น/บล็อกของแบบต้นฉบับ ท12 (แผ่น A.2.01: region + origin กริด 1/A)
+  - `roles_ud.json` = แผนที่ชั้น A- ของเรา (ใช้ zone ตาราง/ชื่อแบบชุดเดียวกัน)
+- `check_sheet.py <orig_inv> <ours_inv> <out_dir>` — เทียบต่อ role: สไตล์ (ปากกาตาม ctb/สี/linetype/ตัวอักษร/hatch),
+  จำนวนชิ้นบล็อก, ข้อความ, ค่าระยะ DIMENSION, ภาพ (raster 2 ซม. ยอมคลาด 6 ซม.)
+  → `report.md/json`, `role_*.png` (ซ้าย=ต้นฉบับ ขวา=เรา), `zone_XX.png` (เฉพาะ role รูปทรง)
+- ใช้ร่วมกับผู้ตรวจแยก (subagent) ดูรูปทั้งหมดก่อนส่ง Earth
