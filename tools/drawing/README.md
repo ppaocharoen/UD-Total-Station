@@ -85,3 +85,8 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
 - มิติช่วงแคบ (ผนัง 0.10): ตัวเลขใต้เส้นมิติฝั่งอาคาร + ขีดเส้นใต้ (ตามต้นฉบับ) ไม่ยกขึ้นไปทับแถวนอก
 - สุขภัณฑ์ทุกบล็อกเส้น BYBLOCK (อ่างต้นฉบับฝังสี 1 + lw 0.25 ไว้ → หนากว่าตัวอื่น)
 - ป้ายห้องแคบ: ถ้าป้ายล้นห้องเพราะเส้นแนวตัด ลองใหม่โดยยอมทับเส้นแนวตัด (ชานพักทางลาดกลับมาเป็นป้ายย่อในห้อง)
+
+ก้อน 2c รอบ 4 (6 ธ.ค. 2569): ฟอนต์จริงตามต้นฉบับ
+- Earth คัดลอกฟอนต์ไว้ที่ `_claude_kb/fonts` (cordia.ttc · upcdl.ttf · upcdb.ttf …) → stage มาแล้วตั้ง `UD_FONT_DIR=<โฟลเดอร์นั้น>` ตอนรัน plotpdf
+- `FontReg`: cordia.shx → Cordia New (.ttc #0) · upcdl → DilleniaUPC · upcdb → DilleniaUPC Bold · upcfb (TITLE) → FreesiaUPC Bold ถ้ามี ไม่มี → Cordia New Bold (#1) · ไม่มีไฟล์ใดเลย → Noto/Sarabun
+- ขนาด/เส้นฐาน วัดจากการวาดทดสอบต่อไฟล์ (calib) แล้วตั้งให้ได้ความสูงตามต้นฉบับ (shx ไทย 1.15 h ตัวเลข 1.05 h · ttf 0.84 / 1.02 h)
