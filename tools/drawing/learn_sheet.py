@@ -10,6 +10,7 @@ roles.json:
     "origin": [ox, oy],               # จุดกริด 1/A  -> พิกัดในผลลัพธ์เป็นแบบ local (เมตร)
     "ignore_layers": [...],
     "block_roles": {"ชื่อบล็อก": "role"},   # บล็อกตรงชื่อ (ชั้นใดก็ได้) -> ทุกอย่างข้างในเป็น role นี้
+    "direct_block_roles": {"ชื่อบล็อก": "role"},   # เฉพาะ entity ที่อยู่ในบล็อกนี้ชั้นในสุด (บล็อกห่อแผ่น เช่น M PLAN)
     "zones": [{"role": "legend", "box": [x0,y0,x1,y1], "layers": [...]}],  # พิกัด local, layers ไม่ใส่ = ทุกชั้น
     "layer_roles": {"layer": "role"},
     "default_role": "misc"
@@ -37,6 +38,7 @@ class Learner:
         self.ign = set(cfg.get('ignore_layers', []))
         self.lay_role = cfg.get('layer_roles', {})
         self.blk_role = cfg.get('block_roles', {})
+        self.dblk_role = cfg.get('direct_block_roles', {})   # ตรงเฉพาะบล็อกชั้นในสุด (ไม่ใช่บล็อกที่ห่อทั้งแผ่น)
         self.zones = cfg.get('zones', [])
         self.default = cfg.get('default_role', 'misc')
         self.iids = []      # id ของ INSERT แต่ละชั้นที่กำลังเดินอยู่ (ขนานกับ chain)
@@ -77,6 +79,8 @@ class Learner:
 
     # ---------- role ----------
     def role_of(self, a, chain, pts):
+        if chain and chain[-1] in self.dblk_role and not any(b in self.blk_role for b in chain):
+            return self.dblk_role[chain[-1]]
         for b in chain:
             if b in self.blk_role:
                 return self.blk_role[b]

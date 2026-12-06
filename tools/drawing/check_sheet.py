@@ -1,6 +1,9 @@
 """check_sheet.py — เทียบแผ่นแบบของเรากับต้นฉบับ (inventory จาก learn_sheet.py) แยกตาม role
 
-    python3 check_sheet.py <orig_inv.json> <ours_inv.json> <out_dir> [--zones N]
+    python3 check_sheet.py <orig_inv.json> <ours_inv.json> <out_dir> [--zones N] [--roles a,b | --module walls]
+
+--roles / --module: ตรวจเฉพาะ role ของโมดูลที่เพิ่งแก้ (plan/<module>.py ROLES) — จบด้วยบรรทัด VERDICT
+เกณฑ์ผ่าน (Earth 6 ธ.ค. 2569): role รูปทรง ขาด/เกิน ≤ 5% · ไม่มีข้อความขาด · ไม่มีค่าระยะขาด/เกิน
 
 ตรวจ 3 ชั้น
  1) สไตล์ต่อ role: ชนิด entity / สี / linetype / lineweight / ความสูงตัวอักษร / ฟอนต์ / hatch
@@ -153,6 +156,12 @@ def main():
     O, U = json.load(open(fo, encoding='utf-8')), json.load(open(fu, encoding='utf-8'))
     axes = grid_axes(O)
     roles = sorted(set(O['summary']) | set(U['summary']))
+    only = None
+    if '--roles' in sys.argv: only = set(sys.argv[sys.argv.index('--roles') + 1].split(','))
+    if '--module' in sys.argv:
+        import importlib; sys.path.insert(0, HERE)
+        only = set(importlib.import_module('plan.' + sys.argv[sys.argv.index('--module') + 1]).ROLES)
+    if only is not None: roles = [r for r in roles if r in only] + sorted(only - set(roles))
     bbs = [s['bb'] for s in list(O['summary'].values()) + list(U['summary'].values()) if s.get('bb')]
     box = (min(b[0] for b in bbs) - .2, min(b[1] for b in bbs) - .2,
            max(b[2] for b in bbs) + .2, max(b[3] for b in bbs) + .2)
@@ -173,6 +182,7 @@ def main():
     zones = []
     for role in roles:
         so, su = O['summary'].get(role), U['summary'].get(role)
+        if not so and not su: continue
         ent = dict(orig_n=so['n'] if so else 0, ours_n=su['n'] if su else 0,
                    orig_inst=so.get('inst', 0) if so else 0, ours_inst=su.get('inst', 0) if su else 0)
         if (so or {}).get('meas') or (su or {}).get('meas'):
@@ -277,6 +287,14 @@ def main():
     open(os.path.join(od, 'report.md'), 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     print('\n'.join(L[:60]))
     print(f'... zones={len(zones)}')
+    bad = []
+    for role, e in rep['roles'].items():
+        if role in GEOM and ((e.get('missing_pct') or 0) > 5 or (e.get('extra_pct') or 0) > 5): bad.append(f"{role} ขาด {e.get('missing_pct')}% เกิน {e.get('extra_pct')}%")
+        if e['text_missing']: bad.append(f"{role} ข้อความขาด {len(e['text_missing'])}")
+        if e.get('dim_missing') or e.get('dim_extra'): bad.append(f"{role} ระยะขาด {len(e.get('dim_missing', []))} เกิน {len(e.get('dim_extra', []))}")
+    rep['verdict'] = bad
+    json.dump(rep, open(os.path.join(od, 'report.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('VERDICT:', 'ผ่าน' if not bad else 'ไม่ผ่าน — ' + ' · '.join(bad))
 
 
 if __name__ == '__main__':

@@ -11,6 +11,7 @@ def draw(c):
         o, t, w, u, n, c0, c1 = d['o'], d['t'], d['w'], d['u'], d['n'], d['c0'], d['c1']
         st = (t.get('look') or {}).get('style', ''); kind = t.get('kind')
         if not d['cutting']: continue
+        if st in ('vent_block', 'glass_block'): c.tags.setdefault(o['type'], []).append(d); continue   # ผนังมีลายก้อน → โมดูลผนัง (ข้อ 4)
         hw = w['t'] / 2
         if kind == 'door' and st == 'swing':
             pl = (m.get('drawing', {}).get('openings', {}) or {}).get(o['id']) or o.get('plan') or {}; hinge_end = pl.get('hinge', 'end' if (t.get('look') or {}).get('handle_at') == 'start' else 'start'); side = pl.get('side', 1)

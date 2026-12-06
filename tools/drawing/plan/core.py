@@ -18,6 +18,10 @@ LAYERS = {   # ชื่อ: (สี, ชนิดเส้น) — สีเล
     'A-ANNO-TEXT': (7, 'Continuous'), 'A-ANNO-SPEC': (1, 'Continuous'), 'A-ANNO-DIMS': (1, 'Continuous'), 'A-ANNO-LEVL': (2, 'Continuous'),
     'A-ANNO-SYMB': (1, 'Continuous'), 'A-ANNO-SECT': (3, 'PHANTOM'), 'A-ANNO-TITL': (3, 'Continuous'), 'A-ANNO-TABL': (1, 'Continuous'),
     'FLAME3': (7, 'Continuous'), 'DEFPOINTS': (7, 'Continuous'),
+    # เพิ่ม 6 ธ.ค. 2569 (แยกโมดูล · สีตามต้นฉบับ ท12 · Earth อนุมัติ): wipeout ใต้เสาเอ็น/ป้ายผนัง (Wall-H 250) · ลายกระเบื้อง/ทรายล้าง (hatch foor 252)
+    # รางระบายฝาตะแกรง (P1 15 = 0.18 เทา) · วงหมุนรถเข็น/ตะแกรง 45° (ชั้น 8) · ป้ายประตู (SYMB_DOO 7 วงกลมสี 9)
+    'A-WALL-MASK': (250, 'Continuous'), 'A-FLOR-PATT': (252, 'Continuous'), 'A-DRAN': (15, 'Continuous'), 'A-ACCS': (8, 'Continuous'),
+    'A-ANNO-DOOR': (7, 'Continuous'),
 }
 SCALES = (50, 75, 100)            # ไม่เล็กกว่า 1:100 · เลือกใหญ่สุดที่พอ
 FRAME_W, FRAME_H = 40.305, 27.578  # UD-A3-FRAME ที่สเกล 1 (= 1:100)
@@ -247,3 +251,9 @@ def pick_scale(P):
         need_h = (y1 - y0) + (EXT_MM + 4.5 + 6 + 5.5 + 2 + 20) * k
         if need_w <= (INNER[2] - INNER[0]) * s / 100 - LEGEND_MM * k - 2 * k and need_h <= (INNER[3] - INNER[1]) * s / 100 - 2 * 4 * k: return s
     return 100
+
+
+def wipeout(msp, pts, layer):
+    """WIPEOUT บนเลเยอร์ที่กำหนด (ezdxf add_wipeout ไม่รับ layer ใน dxfattribs — ตั้งทีหลัง)"""
+    w = msp.add_wipeout([tuple(p)[:2] for p in pts]); w.dxf.layer = layer
+    return w

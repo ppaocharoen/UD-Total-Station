@@ -70,7 +70,12 @@
   "A-ANNO-TABL": "legend",
   "A-ANNO-TITL": "title",
   "FLAME3": "frame",
-  "A-ANNO-LEVL": "level"
+  "A-ANNO-LEVL": "level",
+  "A-WALL-MASK": "wall_mask",
+  "A-FLOR-PATT": "floor_hatch",
+  "A-DRAN": "drain",
+  "A-ACCS": "access",
+  "A-ANNO-DOOR": "door_tag"
  },
  "default_role": "misc",
  "type_rules": []

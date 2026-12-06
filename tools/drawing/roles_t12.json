@@ -94,5 +94,8 @@
   "TEXT": "room_tag",
   "DIM": "symbol"
  },
- "default_role": "misc"
+ "default_role": "misc",
+ "direct_block_roles": {
+  "M PLAN": "fixture"
+ }
 }
