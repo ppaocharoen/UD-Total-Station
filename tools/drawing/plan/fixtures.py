@@ -28,7 +28,8 @@ def fixture_shapes(kind, mount=None):
     return []
 
 
-FIXT_BLOCK = {('wc', None): 'UD-FX-WC', ('urinal', None): 'UD-FX-UR', ('lavatory', 'counter'): 'UD-FX-LAV-CT', ('lavatory', None): 'UD-FX-LAV-WH'}
+FIXT_BLOCK = {('wc', None): 'UD-FX-WC', ('urinal', None): 'UD-FX-UR', ('lavatory', 'counter'): 'UD-FX-LAV-CT', ('lavatory', None): 'UD-FX-LAV-WH',
+              ('spray', None): 'UD-FX-CS', ('faucet', None): 'UD-FX-K1', ('faucet', 'wall'): 'UD-FX-K2', ('floor_drain', None): 'UD-FX-FD'}   # 4 ตัวหลัง: ก้อนสุขภัณฑ์ 6 ธ.ค. 2569 (ต้นฉบับ ท12 วาดในแปลน 1:50)
 FIXT_SETBACK = {}                      # ระยะเว้นจากผนัง ต่อบล็อก (json 'setback' · คลังฟรี wash-7 = 0.05 · ต้นฉบับ ท12 = 0) — ก้อน 2c
 FIXT_COLOR = 146                       # สีสุขภัณฑ์ตามต้นฉบับ ท12 (เลเยอร์ WC-OUTL สี 146 = 0.09 เทา ใน A2R) — ก้อน 2c
 
@@ -44,6 +45,81 @@ def fixture_blocks(doc):
     return {b: (v['w'], v['d']) for b, v in info.items()}
 
 
+FAUCET_ON_LAV = 0.06                   # ก๊อกบนอ่าง: จุดวางห่างหลังอ่าง (รูก๊อกบล็อกอ่าง ท12 0.12 − ฐานก๊อกในบล็อก 0.06) · None = ตามโมเดล
+COUNTER_COLOR = 15                     # ขอบแผ่นเคาน์เตอร์ (ต้นฉบับ ท12 ชั้น WALL สี 15 · 0.05)
+GB_D, GB_FL, GB_FT, GB_R = 0.032, 0.062, 0.012, 0.025   # ราวจับ: ท่อ Ø · หน้าแปลนกว้าง × หนา · รัศมีดัด (แนวศูนย์กลาง · ต้นฉบับ ท12)
+
+
+def fillet(path, r, n=6):
+    """มุมโค้งรัศมี r ที่จุดหักของแนว (ท่อดัด)"""
+    out = [path[0]]
+    for a, b, c in zip(path, path[1:], path[2:]):
+        u, v = (a - b), (c - b)
+        if u.magnitude < 1e-9 or v.magnitude < 1e-9: out.append(b); continue
+        u, v = u.normalize(), v.normalize(); cs = max(-1.0, min(1.0, u.dot(v))); th = math.acos(cs)
+        if th < 1e-3 or th > math.pi - 1e-3: out.append(b); continue
+        t = r / math.tan(th / 2); t = min(t, (a - b).magnitude * 0.49, (c - b).magnitude * 0.49)
+        p0, p1 = b + u * t, b + v * t; bis = (u + v).normalize(); ctr = b + bis * (t * math.tan(th / 2) / math.sin(th / 2))
+        a0, a1 = math.atan2(p0.y - ctr.y, p0.x - ctr.x), math.atan2(p1.y - ctr.y, p1.x - ctr.x)
+        da = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi; R_ = (p0 - ctr).magnitude
+        out += [Vec2(ctr.x + R_ * math.cos(a0 + da * k / n), ctr.y + R_ * math.sin(a0 + da * k / n)) for k in range(n + 1)]
+    out.append(path[-1])
+    return [tuple(v) for v in out]
+
+
+def grab_bar(msp, pts, wallgeo, used, reach=0.12):
+    """ราวจับในแปลน: แนวศูนย์กลาง pts (จากโมเดล) → ปลายที่ห่างผิวผนัง ≤ reach หักเข้าผนัง (ตั้งฉากกับท่อนปลาย · โค้ง) + หน้าแปลนที่ผิวผนัง
+    ปลายที่ชนจุดหักของราวอื่น (used) ร่นเข้า 0.07 ให้พ้นกัน (ต้นฉบับ ท12 ราวตรงคู่มุมห้อง) · เส้นคู่ = ขอบท่อ (buffer ปลายตัด มุมโค้ง)"""
+    from shapely.geometry import LineString as LS, Point as Pt
+    face = wallgeo.boundary
+    path = [Vec2(p) for p in pts]; ends = []
+    for i, j in ((0, 1), (-1, -2)):
+        p, d = path[i], (path[i] - path[j]).normalize()
+        if any((p - u).magnitude < 0.05 for u in used): p = p - d * 0.07; path[i] = p
+        best = None
+        for n in (Vec2(-d.y, d.x), Vec2(d.y, -d.x)):          # ยิงตั้งฉากทั้งสองข้าง หาผิวผนังที่ใกล้สุด
+            hit = LS([tuple(p), tuple(p + n * reach)]).intersection(face)
+            if hit.is_empty: continue
+            q = min([Vec2(g.x, g.y) for g in getattr(hit, 'geoms', [hit]) if g.geom_type == 'Point'], key=lambda v: (v - p).magnitude, default=None)
+            if q is not None and (best is None or (q - p).magnitude < (best - p).magnitude): best = q
+        if best is not None and not wallgeo.contains(Pt(p.x, p.y)):
+            ends.append((best, p)); used.append(Vec2(pts[i]))
+            if i == 0: path.insert(0, best)
+            else: path.append(best)
+    line = LS(fillet(path, GB_R))
+    if line.length < 1e-3: return []
+    sk = line.buffer(GB_D / 2, cap_style=2, join_style=1, resolution=8)
+    out = [sk]
+    for g in polys(sk):
+        msp.add_lwpolyline(list(g.exterior.coords), close=True, dxfattribs={'layer': 'A-FIXT'})
+    for q, p in ends:                          # หน้าแปลน: สี่เหลี่ยมแนบผิวผนัง
+        n = (p - q).normalize(); t = Vec2(-n.y, n.x)
+        fl = [q + t * (GB_FL / 2), q - t * (GB_FL / 2), q - t * (GB_FL / 2) + n * GB_FT, q + t * (GB_FL / 2) + n * GB_FT]
+        msp.add_lwpolyline([tuple(v) for v in fl], close=True, dxfattribs={'layer': 'A-FIXT'})
+        out.append(Polygon([tuple(v) for v in fl]))
+    return out
+
+
+def draw_mirrors(msp, m, wallgeo, t1=0.025, t2=0.005):
+    """กระจกเงา (finishes spec มี "กระจกเงา" · place panel xyz/w/rot): แถบ t1 + t2 จากผิวผนังเข้าห้อง (ต้นฉบับ ท12 · สี 146)"""
+    from shapely.geometry import Point as Pt
+    from shapely.ops import nearest_points
+    n = 0
+    for a in m.get('finishes', []):
+        if 'กระจกเงา' not in (a.get('spec') or ''): continue
+        for pc in a.get('place', []):
+            if pc.get('shape') != 'panel' or pc.get('rot') is None: continue
+            F = Vec2.from_deg_angle(pc['rot']); R = Vec2(F.y, -F.x); c = Vec2(pc['xyz'][0], pc['xyz'][1])
+            # ผิวผนังด้านหลังกระจก: จุดบนผิวที่ใกล้ที่สุดในแนว −F
+            q = nearest_points(wallgeo.boundary, Pt(c.x, c.y))[0]; c = c - F * F.dot(c - Vec2(q.x, q.y))
+            hw = pc['w'] / 2
+            for d0, d1 in ((0, t1), (t1, t1 + t2)):
+                msp.add_lwpolyline([tuple(c + R * x + F * y) for x, y in ((-hw, d0), (hw, d0), (hw, d1), (-hw, d1))], close=True,
+                                   dxfattribs={'layer': 'A-FIXT', 'color': FIXT_COLOR})
+            n += 1
+    return n
+
+
 def draw_fixtures(msp, m, wallgeo):
     """สุขภัณฑ์ (mep.plumbing.fixtures) + เคาน์เตอร์ + ราวจับ + วงหมุนรถเข็น Ø1.50 ห้องคนพิการ → เลเยอร์ A-FIXT
     คืน (พื้นที่สุขภัณฑ์สำหรับหลบข้อความ, ข้อมูลสรุป)"""
@@ -51,22 +127,31 @@ def draw_fixtures(msp, m, wallgeo):
     pl = m.get('mep', {}).get('plumbing', {}) or {}; types = pl.get('fixture_types', {}) or {}
     foot, n, info = [], 0, {}
     L = lambda pts, close: msp.add_lwpolyline(pts, close=close, dxfattribs={'layer': 'A-FIXT'})
+    LC = lambda pts: msp.add_lwpolyline(pts, close=True, dxfattribs={'layer': 'A-FIXT', 'color': COUNTER_COLOR})   # เคาน์เตอร์สี 15 บาง (ต้นฉบับ WALL สี 15)
     lib = fixture_blocks(msp.doc); ctr = counter_area(m); info['under_counter'] = []
     from shapely.geometry import Point as _Pt
     for f in pl.get('fixtures', []):
         t = types.get(f['type'], {}); kind = t.get('kind', '')
-        if kind in FIXT_SKIP: continue
+        if kind in FIXT_SKIP and FIXT_BLOCK.get((kind, t.get('mount'))) not in lib and FIXT_BLOCK.get((kind, None)) not in lib: continue   # ไม่มีบล็อก (คลังฟรี) → ไม่เขียน
         if kind == 'floor_drain' and ctr.buffer(0.01).contains(_Pt(f['xyz'][0], f['xyz'][1])):   # ตะแกรงพื้นใต้เคาน์เตอร์ถูกบัง (Earth 6 ธ.ค. 2569)
             info['under_counter'].append(f['id']); continue
-        bname = FIXT_BLOCK.get((kind, t.get('mount') if kind == 'lavatory' else None)) or FIXT_BLOCK.get((kind, None))
+        bname = FIXT_BLOCK.get((kind, t.get('mount') if kind in ('lavatory', 'faucet') else None)) or FIXT_BLOCK.get((kind, None))
         sh = None if bname in lib else fixture_shapes(kind, t.get('mount'))
         if not sh and bname not in lib: continue
         o = Vec2(f['xyz'][0], f['xyz'][1]); rot = f.get('rot')
+        if rot is None and kind == 'faucet':          # ก๊อกบนอ่าง: หันตามอ่างที่ใกล้ที่สุด
+            lv = [g for g in pl.get('fixtures', []) if types.get(g['type'], {}).get('kind') == 'lavatory' and g.get('rot') is not None]
+            g = min(lv, key=lambda g: (g['xyz'][0] - o.x) ** 2 + (g['xyz'][1] - o.y) ** 2, default=None)
+            if g is not None and math.hypot(g['xyz'][0] - o.x, g['xyz'][1] - o.y) < 0.4:
+                rot = g['rot']
+                if 'UD-FX-K1' in lib and FIXT_BLOCK.get((types[g['type']]['kind'], types[g['type']].get('mount'))) in lib:   # ก๊อกวางที่รูก๊อกของบล็อกอ่าง (ต้นฉบับ ท12)
+                    gF = Vec2.from_deg_angle(rot); q = Vec2(g['xyz'][0], g['xyz'][1]); o = q + gF * (gF.dot(o - q) if FAUCET_ON_LAV is None else FAUCET_ON_LAV)
+        if rot is None and kind == 'floor_drain': rot = -90   # วางไม่หมุน
         if rot is None: F, R = Vec2(0, 1), Vec2(1, 0)
         else:
             F = Vec2.from_deg_angle(rot); R = Vec2(F.y, -F.x)
             from shapely.geometry import Point
-            for _ in range(80):                       # เลื่อนออกจากเนื้อผนังให้หลังสุขภัณฑ์ชิดผิวผนัง
+            for _ in range(80 if kind not in ('faucet', 'floor_drain') else 0):                       # เลื่อนออกจากเนื้อผนังให้หลังสุขภัณฑ์ชิดผิวผนัง
                 if not wallgeo.contains(Point(o.x, o.y)): break
                 o = o + F * 0.005
         if bname in lib:                              # บล็อกจากคลัง ud_fixtures.dxf: (0,0) = กลางหลัง หันหน้า −Y
@@ -82,11 +167,12 @@ def draw_fixtures(msp, m, wallgeo):
     ct = 0
     for c in m.get('finishes', []):            # เคาน์เตอร์: เส้นขอบแผ่นบน (ต่ำกว่าระนาบตัด)
         if c.get('kind') != 'counter': continue
-        for r_ in c.get('rects', []): L([(r_[0], r_[1]), (r_[2], r_[1]), (r_[2], r_[3]), (r_[0], r_[3])], True); foot.append(sbox(*r_).exterior.buffer(0.01)); ct += 1
-        if c.get('polygon'): L([tuple(p) for p in c['polygon']], True); foot.append(Polygon(c['polygon']).exterior.buffer(0.01)); ct += 1
+        for r_ in c.get('rects', []): LC([(r_[0], r_[1]), (r_[2], r_[1]), (r_[2], r_[3]), (r_[0], r_[3])]); foot.append(sbox(*r_).exterior.buffer(0.01)); ct += 1
+        if c.get('polygon'): LC([tuple(p) for p in c['polygon']]); foot.append(Polygon(c['polygon']).exterior.buffer(0.01)); ct += 1
     info['counters'] = ct
-    gb = 0
-    for a in m.get('finishes', []):            # ราวจับ: ภาพฉายแนวนอน เยื้องจากผิวผนัง 0.04
+    info['mirrors'] = draw_mirrors(msp, m, wallgeo)
+    gb = 0; used = []
+    for a in m.get('finishes', []):            # ราวจับ: ท่อ Ø0.032 เส้นคู่ + ปลายหักเข้าผนัง + หน้าแปลน (ต้นฉบับ ท12)
         if not re.search(r'ราวจับ', a.get('spec', '')): continue
         for pc in a.get('place', []):
             for seg in pc.get('segs', []):
@@ -94,9 +180,7 @@ def draw_fixtures(msp, m, wallgeo):
                 for q in seg:
                     if not pts or abs(pts[-1][0] - q[0]) + abs(pts[-1][1] - q[1]) > 1e-4: pts.append((q[0], q[1]))
                 if len(pts) < 2: continue
-                ls = LineString(pts); cands = [ls.offset_curve(0.04), ls.offset_curve(-0.04)]
-                best = min(cands, key=lambda g: g.intersection(wallgeo).length)
-                L(list(best.coords), False); foot.append(best.buffer(0.02)); gb += 1
+                es = grab_bar(msp, pts, wallgeo, used); foot += es; gb += bool(es)
     info['grab_bars'] = gb
     tc, tcg = [], []
     for fl in m.get('finishes', []):           # วงหมุนรถเข็น Ø1.50 (กฎกระทรวงสิ่งอำนวยความสะดวกฯ) — Earth 5 ธ.ค. 2569

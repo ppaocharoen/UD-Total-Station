@@ -135,6 +135,30 @@ def main(src_path, kb=None):
         bb = bbox.extents([v for k, v, _ in it if k == 'E'])
         fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(-bb.extmin.y, 3), n=len(it))
     fm['UD-FX-LAV-CT']['setback'] = 0.0
+    # ก้อนสุขภัณฑ์ (6 ธ.ค. 2569): สายฉีดชำระ · ก๊อก · ตะแกรงพื้น — ต้นฉบับวาดไว้ในแปลน 1:50
+    # หาตำแหน่งบล็อกจากตัวที่วางใน M PLAN แล้วแปลงให้ (0,0) = จุดในโมเดล หันหน้า −Y (เหมือนบล็อกอื่น)
+    O = (5589.239, -2186.175)       # จุดกริด 1/A ในพิกัดบล็อก M PLAN (เทียบจาก Ts103bxp/สายฉีดชำระกับโมเดล ท12)
+    mplan = [e for e in src.blocks.get('M PLAN') if e.dxftype() == 'INSERT']
+    for name, sb, (mx, my, rot), keep_color in (
+            ('UD-FX-CS', 'A$C3e8bf91a', (2.248, 5.8, -90), False),                     # สายฉีดชำระ (CS-1)
+            ('UD-FX-K1', 'Sanitary_Taps-Mixers_COTTO_CT1276A_SA_HM_ - Single Basin Faucet-3041712-ระดับพื้นชั้นที่ 1', (2.098, 1.62, 90), False),   # ก๊อกอ่าง (K1-MI1 · ทิศตามอ่าง)
+            ('UD-FX-K2', 'Ts103bxp', (5.4, 3.602, 0), False),                          # ก๊อกติดผนัง (K2-F)
+            ('UD-FX-FD', 'A$C50e6cda8', (2.25, 4.03, -90), True)):                     # ตะแกรงพื้น (FD-M1 · สีเทา 252 ตามต้นฉบับ)
+        def at(e):                    # ศูนย์กลางชิ้นจริงในพิกัดโมเดล (จุดฐานบล็อกบางตัวไม่อยู่กลางชิ้น)
+            b_ = bbox.extents([v for k_, v, _ in flat(sb, e.matrix44() @ T(-O[0], -O[1])) if k_ == 'E']); return b_.center
+        ins = min((e for e in mplan if e.dxf.name == sb), key=lambda e: (at(e).x - mx) ** 2 + (at(e).y - my) ** 2)
+        L = ins.matrix44() @ T(-O[0] - mx, -O[1] - my) @ R(-(rot + 90))
+        it = flat(sb, L)
+        if keep_color:                # ตะแกรงพื้น: จุดเดิม = กลางชิ้น
+            c_ = bbox.extents([v for k_, v, _ in it if k_ == 'E']).center; it = flat(sb, L @ T(-c_.x, -c_.y))
+        for k_, v, _ in it:
+            if k_ == 'E' and v.dxftype() != 'WIPEOUT':
+                v.dxf.lineweight = -2; v.dxf.linetype = 'BYBLOCK'
+                if not keep_color: v.dxf.color = 0
+        put(fx, name, it)
+        bb = bbox.extents([v for k, v, _ in it if k == 'E'])
+        fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(-bb.extmin.y, 3), n=len(it),
+                        bb=[round(v, 3) for v in (bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y)])
     os.makedirs(kb, exist_ok=True); fx.saveas(os.path.join(kb, 'ud_fixtures_t12.dxf'))
     json.dump(fm, open(os.path.join(kb, 'ud_fixtures_t12.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print(json.dumps(meta, ensure_ascii=False)[:300]); print(json.dumps(fm, ensure_ascii=False))

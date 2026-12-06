@@ -44,7 +44,7 @@ check('ใช้เฉพาะเลเยอร์มาตรฐาน', lay 
 for g in m['grids']: check(f'หัวกริด {g["name"]}', g['name'] in txt)
 
 # --- ก้อน 2a (Earth 5 ธ.ค. 2569): สุขภัณฑ์ · ป้ายวัสดุผนัง · ตารางรายการวัสดุ ---
-check('สุขภัณฑ์ในแปลน 31 ชิ้น (ไม่รวมก๊อก/สายชำระ · ตะแกรงพื้นใต้เคาน์เตอร์ 4 ถูกบัง)', info['fixtures'] == 31 and len(info['under_counter']) == 4, (info['fixtures'], info['under_counter']))
+check('สุขภัณฑ์ในแปลน 31 ชิ้น (+ ก๊อก/สายชำระ 23 เมื่อมีบล็อก ท12 · ตะแกรงพื้นใต้เคาน์เตอร์ 4 ถูกบัง)', info['fixtures'] in (31, 54) and len(info['under_counter']) == 4, (info['fixtures'], info['under_counter']))
 _ctr = drawdxf.counter_area(m).buffer(-0.02)
 _low = [e for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]') if _ctr.contains(drawdxf.Polygon([p[:2] for p in e.get_points()]).centroid)] if not _ctr.is_empty else []
 check('ไม่มีเส้นผนังเตี้ยใต้แผ่นเคาน์เตอร์', not _low, len(_low))
@@ -79,7 +79,7 @@ check('สามเหลี่ยมป้ายผนัง ยอดชี้
 _dr = drawdxf  # ยอดต้องแตะผิวผนังที่วาด (ห่าง ≤ 2 มม.)
 check('ยอดสามเหลี่ยมชี้ถึงผนังจริง (ห่างแนวผนังไม่เกิน ครึ่งหนา + 1 + 5 มม. บนกระดาษ)', all(_wl.distance(_P(i.dxf.insert.x, i.dxf.insert.y)) <= 0.11 + 0.26 for i in tris))
 ins = collections.Counter(e.dxf.name for e in msp.query('INSERT[layer=="A-FIXT"]'))
-check('สุขภัณฑ์ใช้บล็อกคลัง ud_fixtures (WC 9 UR 6 อ่างเคาน์เตอร์ 10 อ่างแขวน 1)', ins == {'UD-FX-WC': 9, 'UD-FX-UR': 6, 'UD-FX-LAV-CT': 10, 'UD-FX-LAV-WH': 1}, ins)
+check('สุขภัณฑ์ใช้บล็อกคลัง ud_fixtures (WC 9 UR 6 อ่างเคาน์เตอร์ 10 อ่างแขวน 1)', {k: v for k, v in ins.items() if k not in ('UD-FX-CS', 'UD-FX-K1', 'UD-FX-K2')} | {'UD-FX-FD': 0} == {'UD-FX-WC': 9, 'UD-FX-UR': 6, 'UD-FX-LAV-CT': 10, 'UD-FX-LAV-WH': 1, 'UD-FX-FD': 0}, ins)
 tagn = {wnum(i) for i in WTP}
 check('ป้ายผนังเลข 1–5 อยู่ในแปลน · 6 (คันขอบทางลาด) ไม่ติด (ต้นฉบับ ท12 · ข้อ 18)', {'1', '2', '3', '4', '5'} <= tagn and '6' not in tagn, tagn)
 check('แยกโมดูล: บล็อกแก้ว/ช่องลม 18 ก้อน · ป้ายประตู 9 · แผงเฉียง 15 · รางตื้น 2', (info.get('block_units'), info.get('door_tags'), info.get('grate'), info.get('trench')) == (18, 9, 15, 2),
@@ -146,6 +146,13 @@ with tempfile.TemporaryDirectory() as td:
     pt = pymupdf.open(os.path.join(td, 'p.pdf'))[0].get_text()
     # ข้อความไทยวาดด้วย HarfBuzz (วรรณยุกต์ซ้อนสระบนถูกต้อง เช่น พื้น น้ำ) → อยู่ใน PDF เป็นข้อความจริง ไม่ใช่เส้น
     check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])   # คำที่มีวรรณยุกต์ซ้อน glyph ถูกรวม คัดลอกข้อความออกมาอาจเพี้ยน (ภาพถูกต้อง)
+# --- ก้อนสุขภัณฑ์ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
+_fxb = collections.Counter(i.dxf.name for i in msp.query('INSERT[layer=="A-FIXT"]'))
+if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.json')) and 'UD-FX-CS' in json.load(open(os.path.join(_kb, 'ud_fixtures_t12.json'), encoding='utf-8')):
+    check('สายฉีดชำระ 9 · ก๊อกอ่าง 11 · ก๊อกผนัง 3 · ตะแกรงพื้น 5 (ใต้เคาน์เตอร์ไม่เขียน)', (_fxb['UD-FX-CS'], _fxb['UD-FX-K1'], _fxb['UD-FX-K2'], _fxb['UD-FX-FD']) == (9, 11, 3, 5), _fxb)
+check('เคาน์เตอร์สี 15 (เส้นบาง ตามต้นฉบับ)', {e.dxf.color for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) in (4, 5, 6) and e.closed and abs(e.dxf.color - 15) < 1} == {15})
+check('กระจกเงา 5 บาน (แถบ 0.025 + 0.005 จากผิวผนัง)', info['mirrors'] == 5, info.get('mirrors'))
+check('ราวจับ: ท่อคู่ + ปลายหักเข้าผนังมีหน้าแปลน (5 ราว · หน้าแปลน 6)', info['grab_bars'] == 5 and sum(1 for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) == 4 and e.closed and 0.0007 < abs(__import__('shapely.geometry', fromlist=['Polygon']).Polygon([v[:2] for v in e.get_points()]).area) < 0.0008) == 6, info['grab_bars'])
 # --- ก้อนระยะ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
 from plan import dims as _dm
 _pts, _th = _dm.edge_dims(m, drawdxf.Plan(m), 'top')
