@@ -22,7 +22,8 @@
   "A$C2d219b25": "section",
   "sym SEC SET": "section",
   "A$C4a4e4b9a": "door_tag",
-  "A$C15B253FF": "grid_tag"
+  "A$C15B253FF": "grid_tag",
+  "A$C0df5e6e8": "door_window"
  },
  "zones": [
   {
@@ -96,6 +97,11 @@
  },
  "default_role": "misc",
  "direct_block_roles": {
-  "M PLAN": "fixture"
+  "M PLAN": {
+   "role": "fixture",
+   "layers": [
+    "WALL"
+   ]
+  }
  }
 }
