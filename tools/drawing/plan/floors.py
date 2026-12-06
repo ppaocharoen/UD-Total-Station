@@ -40,6 +40,13 @@ def ramp_info(m):
     return out
 
 
+def rm_slope(doc):
+    """บล็อก UD-RM-SLOPE: คำ SLOPE สี 2 สูง 0.19 (0.095 ที่ 1:50) จุดวาง = กลางล่างข้อความ (ต้นฉบับ ท12 ชั้น text_s)"""
+    if 'UD-RM-SLOPE' in doc.blocks: return
+    b = doc.blocks.new('UD-RM-SLOPE')
+    b.add_text('SLOPE', height=0.19, dxfattribs={'style': 'Cordia', 'color': 2, 'layer': '0'}).set_placement((0, 0), align=ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER)
+
+
 def draw_ramps(msp, T, m, k, obst):
     """ทางลาด (ลอกต้นฉบับ ท12 · ข้อ 18): เส้นกลาง สี 1 + บั้งเต็มความกว้าง (ขอบ → เส้นกลาง) ห่าง 0.30 สี 8 (A-FLOR)
     · บั้งและลูกศรชี้ไปทางปลายต่ำ ตามต้นฉบับ (Earth 6 ธ.ค. 2569) · ข้อความ 'ลาดขึ้น 1:12' คงของเรา · คืน obst"""
@@ -59,9 +66,14 @@ def draw_ramps(msp, T, m, k, obst):
             i += 1
         c = start + d * (along / 2); L = min(along * 0.6, 1.4)
         a0, a1 = c + d * (L / 2), c - d * (L / 2)           # หัวลูกศรที่ปลายต่ำ (ต้นฉบับ)
-        msp.add_line(tuple(a0), tuple(a1), dxfattribs={'layer': 'A-ANNO-SYMB'})
-        ah = 2.5 * k
-        msp.add_solid([tuple(a1), tuple(a1 + d * ah + n * ah * 0.4), tuple(a1 + d * ah - n * ah * 0.4)], dxfattribs={'layer': 'A-ANNO-SYMB'})
+        # ลูกศร SLOPE (ต้นฉบับ ท12 บล็อก SYM RM): เส้นสี 15 + หัวบั้งโปร่ง (ลึก 1.74k กว้าง 3.84k หนา 0.54k) + คำ SLOPE เหนือเส้น — ก้อนลูกศรชี้ 6 ธ.ค. 2569
+        msp.add_line(tuple(a0), tuple(a1), dxfattribs={'layer': 'A-FLOR', 'color': 15})
+        hd, hw_, th = 1.74 * k, 1.92 * k, 0.54 * k
+        msp.add_lwpolyline([tuple(a1 + d * hd - n * hw_), tuple(a1 + d * th - n * 0), tuple(a1 + d * hd + n * hw_), tuple(a1 + d * (hd - th) + n * hw_),
+                            tuple(a1 + d * 0), tuple(a1 + d * (hd - th) - n * hw_)], close=True, dxfattribs={'layer': 'A-FLOR', 'color': 15})
+        rm_slope(msp.doc)
+        sp = c + n * 1.7 * k if d.x else c - n * 1.7 * k
+        msp.add_blockref('UD-RM-SLOPE', tuple(sp), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': 10 * k, 'yscale': 10 * k, 'rotation': 0 if d.x else 90})
         rot = 0 if d.x else 90
         tp = c - n * 3.0 * k if d.x else c + n * 3.0 * k          # ใต้เส้นกลาง (ต้นฉบับ)
         T(txt, tuple(tp), h=2 * k, rot=rot)

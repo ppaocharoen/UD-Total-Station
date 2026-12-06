@@ -400,7 +400,10 @@ def room_tags(c):
         fits = lambda q_, c_: q_ is not None and pg.buffer(-0.025).contains(tag_rect((q_.x, q_.y), tag_box(room, k, c_), rot))
         good = lambda q_, c_: fits(q_, c_) and (small or not c_)       # ห้องปกติ: ต้องได้ป้ายเต็ม
         q = None
-        for ob_ in ([ob_rm.union(wband)] if not small else []) + [ob_rm]:      # เว้นแถบป้ายผนังก่อน
+        LL = getattr(c, 'lead_lines', None)
+        tries = ([ob_rm.union(wband)] if not small else []) + [ob_rm]
+        if LL is not None: tries = [t_.union(LL) for t_ in tries] + [ob_rm]     # หลบเส้นชี้ก่อน · ที่แคบจริงคร่อมเส้นชี้ได้
+        for ob_ in tries:      # เว้นแถบป้ายผนังก่อน
             q, compact = place_tag(pg, ob_.union(secg) if secg is not None else ob_, room, k, rot, small, ctr)
             if secg is not None and not good(q, compact):          # ข้ามเส้นแนวตัดได้ (ต้นฉบับ ท12: ป้ายทางเข้าคร่อมแนวตัด)
                 q2, c2 = place_tag(pg, ob_, room, k, rot, small, ctr)

@@ -18,7 +18,8 @@
   "UD-SEC-END": "section",
   "UD-DIM-TICK": "dims",
   "UD-DIM-DOT": "dims",
-  "UD-RM-TAG-F": "room_tag"
+  "UD-RM-TAG-F": "room_tag",
+  "UD-RM-SLOPE": "room_tag"
  },
  "zones": [
   {

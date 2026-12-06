@@ -47,11 +47,12 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     c.obst = unary_union([c.wall, c.lowu if not c.lowu.is_empty else c.wall] + ([c.colu] if c.colu is not None else []) + c.swings + c.door_tags + ([c.fx_geo] if c.fx_geo is not None else []) + ([c.dim_geo] if getattr(c, 'dim_geo', None) is not None else []))
     floors.draw_ramp_step(c)
     # --- คำอธิบาย ---
+    # ลำดับ (ก้อนลูกศรชี้ 6 ธ.ค. 2569): ป้ายชี้ (ต้องอยู่ใกล้ของ) → ป้ายห้อง (เว้นแถบป้ายผนัง) → ป้ายผนัง (ผูกกับผิว)
+    frame.layout(c); frame.legend(c)
+    leaders.draw(c)
     tags.room_tags(c)
     tags.wall_tag_step(c)
     sections.draw(c)
-    frame.layout(c); frame.legend(c)
-    leaders.draw(c)
     frame.finish(c, sheet_no, title)
     return dict(scale=c.scale, frame=c.info.pop('frame'), cut=c.P.cut, openings=len(c.ops), cols=len(c.cols), walls_cut=len(c.cut), **c.info)
 

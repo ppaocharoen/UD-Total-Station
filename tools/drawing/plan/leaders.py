@@ -4,59 +4,100 @@ import ezdxf
 from ezdxf.math import Vec2
 from shapely.geometry import LineString, Polygon, Point, box as sbox
 from shapely.ops import unary_union
+from shapely.affinity import translate
 from .core import *
 
 def leader_notes(m):
     """ป้ายชี้ของประกอบที่ไม่มีเลขในตารางวัสดุ: drawing.notes (แก้ทับ) > finishes kind other ที่ผูกผนัง/ช่องเปิดและไม่มี (เลข)
-    คืน [(ข้อความ, จุดเป้า (x, y))]"""
+    คืน [(ข้อความ, [จุดเป้า (x, y), …])] — หลายเป้า = ข้อความเดียวหลายลูกศร (ต้นฉบับ ท12: บัวซุ้มชี้ขาซ้าย/ขวา)
+    · ของที่ตั้งบนฐานก่อ (ผนังอื่นใต้แนวเดียวกัน) ต่อท้าย "ก่ออิฐสูง xx ซม." (ต้นฉบับเขียนไว้ที่แผงเหล็กกล่อง)"""
     ov = (m.get('drawing') or {}).get('notes')
-    if ov is not None: return [(n['text'], tuple(n['at'])) for n in ov]
+    if ov is not None: return [(n['text'], [tuple(p) for p in (n['at'] if isinstance(n['at'][0], (list, tuple)) else [n['at']])]) for n in ov]
     walls = {w['id']: w for w in m.get('walls', [])}; out = []
     ops = {o['id']: o for o in m.get('openings', []) if o.get('id')}
+    def base_of(w):
+        for v in m.get('walls', []):
+            if v is not w and len(v.get('path') or []) > 1 and abs(v['top'] - w['bottom']) < 0.02 and v.get('kind') != 'other' \
+                    and LineString(v['path']).buffer(0.06).contains(LineString(w['path'])):
+                return v
     for f in m.get('finishes', []):
         if f.get('kind') != 'other' or re.search(r'\(\d{1,2}\)', f.get('spec') or '') or 'ราวจับ' in (f.get('spec') or ''): continue
-        tgt = None
+        txt = f['spec']
         if f.get('wall') in walls and len(walls[f['wall']].get('path') or []) > 1:
-            q = LineString(walls[f['wall']]['path']).interpolate(0.5, normalized=True); tgt = (q.x, q.y)
-        else:
-            for oid in re.findall(r'[A-Z]-[A-Z0-9]+-[A-Z]+\d*', f.get('note') or ''):
-                o = ops.get(oid)
-                if o and o['wall'] in walls:
-                    w = walls[o['wall']]; a, b = Vec2(w['path'][0]), Vec2(w['path'][-1]); q = a + (b - a).normalize() * o['at']
-                    out.append((f['spec'], (q.x, q.y)))   # ทุกช่องที่หมายเหตุอ้าง (บัวซุ้มซ้าย/ขวา)
-        if tgt: out.append((f['spec'], tgt))
+            w = walls[f['wall']]; q = LineString(w['path']).interpolate(0.5, normalized=True)
+            bw = base_of(w)
+            if bw is not None: txt += f" ก่ออิฐสูง {round((bw['top'] - bw['bottom']) * 100):g} ซม."
+            out.append((txt, [(q.x, q.y)])); continue
+        pl = [p_ for p_ in f.get('place') or [] if p_.get('opening') in ops]
+        if pl:                                   # บัวซุ้ม: ชี้ขาทั้งสองข้างของแต่ละซุ้ม ด้านที่ติด (side) · 1 ข้อความต่อซุ้ม
+            for p_ in pl:
+                o = ops[p_['opening']]; w = walls.get(o['wall']); ty = (m.get('opening_types') or {}).get(o['type']) or {}
+                if not w: continue
+                a, b_ = Vec2(w['path'][0]), Vec2(w['path'][-1]); u = (b_ - a).normalize(); nrm = u.orthogonal() * (-1 if p_.get('side') == 'R' else 1)
+                off = ty.get('w', 0) / 2 + p_.get('gap', 0) + p_.get('w', 0) / 2
+                fc = a + u * o['at'] + nrm * (w['t'] / 2 + p_.get('d', 0))
+                out.append((txt, [tuple(fc - u * off), tuple(fc + u * off)]))
+            continue
+        for oid in re.findall(r'[A-Z]-[A-Z0-9]+-[A-Z]+\d*', f.get('note') or ''):
+            o = ops.get(oid)
+            if o and o['wall'] in walls:
+                w = walls[o['wall']]; a, b_ = Vec2(w['path'][0]), Vec2(w['path'][-1]); q = a + (b_ - a).normalize() * o['at']
+                out.append((txt, [(q.x, q.y)]))
     return out
 
 
-def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None):
-    """ป้ายชี้: เส้นชี้จากของ → เส้นนอน + ข้อความ (ตัดบรรทัด 45 มม.) วางนอกที่กีดขวาง · คืนจำนวน"""
-    n = 0; h = 1.8 * k; placed_boxes = Polygon()   # ตัวอักษรป้ายชี้ 1.8 มม. (ต้นฉบับ ท12)
-    region = sbox(ext_box[0] - 2 * k, ext_box[1] - 2 * k, xmax if xmax is not None else ext_box[2] + 30 * k, ext_box[3] + 2 * k)   # ขวาเลยขอบอาคารได้ถึงคอลัมน์ตาราง (ต้นฉบับวางข้อความแผงเหล็กกล่องทางขวา)   # อยู่ในขอบรูป ไม่ล้นไปแถวมิติ/ขอบกระดาษ
-    for txt, tgt in leader_notes(m):
+def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None):
+    """ป้ายชี้ (ต้นฉบับ ท12): เป้า → เส้นเฉียงชัน (dx = 0.27·dy) → เส้นนอนร่วม → ข้อความสี 2 สูง 2 มม. กึ่งกลางที่เส้นนอน
+    ข้อความอยู่ปลายเส้นนอน (ซ้าย = ชิดขวา) · ตัดบรรทัดยาวก่อน · วางนอกที่กีดขวาง · คืนจำนวน"""
+    n = 0; h = 2.0 * k; lead = 1.9 * h; placed_boxes = Polygon()   # ระยะบรรทัดเผื่อสระบน/ล่าง Cordia
+    region = sbox(ext_box[0] - 2 * k, ext_box[1] - 2 * k, xmax if xmax is not None else ext_box[2] + 30 * k, ext_box[3] + 2 * k)
+    for txt, tgts in leader_notes(m):
         best = None
-        cands = sorted(((0.2 * i, 0.15 * j) for i in range(-20, 21) if abs(i) >= 2 for j in range(-17, 18)), key=lambda t: math.hypot(t[0], t[1] * 1.5))
-        for strict, clean in (((True, True), (False, True), (False, False)) if walls is not None else ((False, True), (False, False))):   # รอบแรก: เส้นชี้ไม่ข้ามผนังตัด/ไม่ผ่านป้าย → ค่อยผ่อน
-            WR = [(wm, wrap(txt, h, wm * k)) for wm in (60, 45, 32, 24)]   # บรรทัดยาวก่อน (ต้นฉบับเขียนป้ายชี้ 1–2 บรรทัด) · ที่ใกล้เป้าก่อน
-            for dx, dy in cands:
+        cx = sum(t[0] for t in tgts) / len(tgts); cy = sum(t[1] for t in tgts) / len(tgts)
+        cands = sorted(((sg, 0.1 * i, 0.075 * j) for sg in (1, -1) for i in range(1, 49) for j in range(-36, 37) if j),
+                       key=lambda t: math.hypot(t[1], t[2] * 1.5))
+        # ลำดับ: นอกอาคาร (เส้นชี้ ≤ 3.5 ม.) → ในห้องใกล้ของ (≤ 2.5 ม. · คร่อมเส้นแนวตัดได้ถ้าจำเป็น) → ที่ไหนก็ได้ (Earth 6 ธ.ค. 2569: เลือกตำแหน่งที่เหมาะสม)
+        base = [(st_, cl_) for st_, cl_ in (((True, True), (False, True), (False, False)) if walls is not None else ((False, True), (False, False)))]
+        stages = [(st_, cl_, True, True, 3.5) for st_, cl_ in base]
+        if pref is not None: stages += [(False, True, False, True, 2.5), (False, True, False, False, 2.5)]
+        stages += [(st_, cl_, True, True, 1e9) for st_, cl_ in base] + ([(False, False, False, False, 1e9)] if pref is not None else [])
+        for strict, clean, outside, use_sec, maxlen in stages:
+            ob_all = unary_union([obst] + ([pref] if (pref is not None and outside) else []) + ([secob] if (secob is not None and use_sec) else []))
+            WR = [(wm, wrap(txt, h, wm * k)) for wm in (80, 60, 45, 32)]
+            for sg, gap, dy in cands:
+                ly = cy + dy
+                elb = [Vec2(t[0] + sg * min(0.27 * abs(ly - t[1]), 0.12), ly) for t in tgts]   # เฉียงชันแบบต้นฉบับ · ลงยาวไม่เฉียงเกิน 0.12
+                xe = (max(e.x for e in elb) if sg > 0 else min(e.x for e in elb)) + sg * gap
+                segs = [LineString([t, tuple(e)]) for t, e in zip(tgts, elb)] + [LineString([(min(e.x for e in elb + [Vec2(xe, ly)]), ly), (max(e.x for e in elb + [Vec2(xe, ly)]), ly)])]
+                if strict and any(sg_.difference(unary_union([Point_(*t).buffer(0.6) for t in tgts])).intersects(walls) for sg_ in segs): continue
+                if max(g.length for g in segs) > maxlen: continue
                 for wrap_mm, lines in WR:
-                    w = max(text_w(l, h) for l in lines) + 2 * k; hh = len(lines) * 2.25 * h
-                    land = Vec2(tgt[0] + dx, tgt[1] + dy)
-                    bx0 = land.x if dx > 0 else land.x - w; box = sbox(bx0, land.y - 0.6 * k, bx0 + w, land.y + hh)
-                    seg = LineString([tgt, tuple(land)])
-                    if strict and seg.difference(Point_(*tgt).buffer(0.6)).intersects(walls): continue   # ข้ามผนังใกล้เป้า (≤ 0.6 ม.) ได้
-                    if box.within(region) and not box.intersects(obst) and not seg.buffer(0.3 * k).intersects(placed_boxes) and not (clean and seg.difference(Point_(*tgt).buffer(0.6)).intersects(obst)):   # เส้นชี้ไม่ผ่านป้าย/ข้อความ
-                        best = (land, dx, box); break
+                    w = max(text_w(l, h) for l in lines) + 1 * k; hh = len(lines) * lead
+                    bx0 = xe + 0.5 * k if sg > 0 else xe - 0.5 * k - w
+                    box = sbox(bx0, ly - hh / 2, bx0 + w, ly + hh / 2).buffer(0.8 * k, join_style=2)
+                    near = unary_union([Point_(*t).buffer(0.6) for t in tgts])
+                    if box.within(region) and not box.intersects(ob_all) and not any(g.buffer(0.3 * k).intersects(placed_boxes) for g in segs) \
+                            and not (clean and any(g.difference(near).intersects(obst) for g in segs)):
+                        best = (sg, ly, elb, xe, box, lines); break
                 if best: break
             if best: break
         if not best: continue
-        land, dx, box = best
-        end = Vec2(box.bounds[2], land.y) if dx > 0 else Vec2(box.bounds[0], land.y)
-        msp.add_lwpolyline([tgt, tuple(land), tuple(end)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})   # เส้นชี้บาง 0.18 + หัวลูกศรทึบ (ต้นฉบับ: LEADER)
-        dv = (Vec2(tgt) - land).normalize(); ov_ = dv.orthogonal()
-        msp.add_solid([tgt, tuple(Vec2(tgt) - dv * 2.0 * k + ov_ * 0.5 * k), tuple(Vec2(tgt) - dv * 2.0 * k - ov_ * 0.5 * k)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
+        sg, ly, elb, xe, box, lines = best
+        for _ in range(6):     # เลื่อนข้อความออกตามเส้นนอนได้อีกถึง 0.30 ม. ถ้ายังว่าง — เหลือที่ให้ป้ายห้องที่วางทีหลัง
+            b2 = translate(box, xoff=sg * 0.05)
+            if b2.within(region) and not b2.intersects(ob_all) and not b2.intersects(placed_boxes): box = b2; xe += sg * 0.05
+            else: break
+        for t, e in zip(tgts, elb):
+            msp.add_lwpolyline([t, tuple(e), (xe, ly)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})   # เส้นชี้บาง 0.18 + หัวลูกศรทึบ (ต้นฉบับ: LEADER สี 11)
+            dv = (Vec2(t) - e).normalize(); ov_ = dv.orthogonal()
+            msp.add_solid([t, tuple(Vec2(t) - dv * 2.0 * k + ov_ * 0.5 * k), tuple(Vec2(t) - dv * 2.0 * k - ov_ * 0.5 * k)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
+        x_t = box.bounds[0] if sg > 0 else box.bounds[2]
         for i, l in enumerate(lines):
-            T(l, (box.bounds[0] + 1 * k, land.y + 1.4 * k + (len(lines) - 1 - i) * 2.25 * h), h=h, align='BOTTOM_LEFT')
+            yy = ly + (len(lines) - 1) * lead / 2 - i * lead
+            msp.add_text(l, height=h, dxfattribs={'layer': 'A-ANNO-TEXT', 'style': 'Cordia', 'color': 2}).set_placement(
+                (x_t, yy), align=ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT if sg > 0 else ezdxf.enums.TextEntityAlignment.MIDDLE_RIGHT)
         obst = obst.union(box); placed_boxes = placed_boxes.union(box); n += 1
+        if out_geo is not None: out_geo.append((box, [LineString([t, tuple(e), (xe, ly)]).buffer(0.6 * k) for t, e in zip(tgts, elb)]))
     return n
 
 
@@ -72,9 +113,16 @@ def draw(c):
            sbox(x0 - 1e3, y1 + 4 * k, x1 + 1e3, y1 + 25 * k), sbox(x0 - 25 * k, y0 - 1e3, x0 - 4 * k, y1 + 1e3),
            sbox(x0 - 1e3, y0 - 12 * k, x1 + 1e3, y0 - 4 * k)]
     tw_ = [w for w in c.m.get('walls', []) if len(w.get('path') or []) > 1 and w['top'] >= c.P.cut and w['bottom'] < c.P.cut]
-    if tw_: lob.append(sbox(*unary_union([LineString(w['path']) for w in tw_]).bounds).buffer(0.1))   # ข้อความชี้อยู่นอกตัวอาคาร (ตามแบบ ท12)
+    pref = sbox(*unary_union([LineString(w['path']) for w in tw_]).bounds).buffer(0.05) if tw_ else None   # ข้อความชี้อยู่นอกตัวอาคารก่อน (ตามแบบ ท12)
+    sob = []
     for sec in c.secs:
-        lob.append((LineString([(sec['at'], -1e3), (sec['at'], 1e3)]) if sec['axis'] == 'x' else LineString([(-1e3, sec['at']), (1e3, sec['at'])])).buffer(1.5 * k))
+        sob.append((LineString([(sec['at'], -1e3), (sec['at'], 1e3)]) if sec['axis'] == 'x' else LineString([(-1e3, sec['at']), (1e3, sec['at'])])).buffer(1.5 * k))
         tl = Vec2(sec['at'], y0 - 14 * k) if sec['axis'] == 'x' else Vec2(x1 + 4 * k, sec['at']); lk = Vec2(sec.get('look', [0, 1])).normalize()
         lob.append(LineString([tuple(tl - lk * 1 * k), tuple(tl + lk * 12.5 * k)]).buffer(2.5 * k))
-    c.info['leaders'] = draw_leaders(c.msp, c.T, c.m, k, unary_union(lob), (x0, y0, x1, y1), keep=c.obst, walls=c.wall, xmax=xr - 2 * k)
+    fl_r = [Polygon(f['polygon']) for f in c.m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon') and ('ทางลาด' in (f.get('room') or '') or 'ชานพัก' in (f.get('room') or ''))]
+    lob += fl_r                                      # ข้อความไม่ทับลายทางลาด/ชานพัก
+    geo = []
+    c.info['leaders'] = draw_leaders(c.msp, c.T, c.m, k, unary_union(lob), (x0, y0, x1, y1), keep=c.obst, walls=c.wall, xmax=xr - 2 * k, pref=pref,
+                                     secob=unary_union(sob) if sob else None, out_geo=geo)
+    if geo: c.obst = c.obst.union(unary_union([b for b, _ in geo]))   # ป้ายห้อง/ป้ายผนังวางหลังป้ายชี้ — หลบข้อความ (ก้อนลูกศรชี้ 6 ธ.ค. 2569)
+    c.lead_lines = unary_union([g for _, ls in geo for g in ls]) if geo else None   # เส้นชี้: ป้ายห้องหลบก่อน ที่แคบจริงคร่อมได้

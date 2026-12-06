@@ -133,7 +133,11 @@ _kb = os.environ.get('UD_KB_DRAWING')
 if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.json')):   # บล็อกต้นฉบับ ท12 (มียี่ห้อ) อยู่ใน _claude_kb ไม่อยู่ใน repo
     check('บล็อกสุขภัณฑ์จากต้นฉบับ ท12 (COTTO/U2-P) จาก _claude_kb', 'U2-P' in json.load(open(os.path.join(_kb, 'ud_fixtures_t12.json'), encoding='utf-8'))['UD-FX-UR']['src'])
 check('ใน repo ไม่มีบล็อกยี่ห้อจากแบบหน่วยงาน (ใช้คลังฟรีสำรอง)', 'BLOCKS' in json.load(open(os.path.join(D, 'ud_fixtures.json'), encoding='utf-8'))['UD-FX-UR']['src'])
-check('ป้ายชี้มีหัวลูกศร (ต้นฉบับ LEADER)', len(list(msp.query('SOLID[layer=="A-ANNO-TEXT"]'))) == info['leaders'])
+from plan.leaders import leader_notes as _ln
+_nt = _ln(m)
+check('ป้ายชี้มีหัวลูกศรทุกเป้า (บัวซุ้มชี้ขาซ้าย/ขวา = 2 ลูกศร/ซุ้ม · ต้นฉบับ LEADER)', info['leaders'] == len(_nt) and len(list(msp.query('SOLID[layer=="A-ANNO-TEXT"]'))) == sum(len(t) for _, t in _nt) == 5, (info['leaders'], len(_nt)))
+check('ข้อความป้ายชี้สี 2 สูง 2 มม. · แผงเหล็กกล่องต่อท้ายก่ออิฐสูง 10 ซม.', all(e.dxf.color == 2 for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if 'ลาด' not in e.dxf.text) and any('ก่ออิฐสูง 10 ซม.' in t for t, _ in _nt))
+check('ทางลาด: คำ SLOPE + ลาดขึ้น 1:12 ครบทั้งสอง', len(list(msp.query('INSERT[name=="UD-RM-SLOPE"]'))) == 1 and any('ลาดขึ้น' in e.dxf.text for e in msp.query('TEXT')))
 check('หัวมิติ: ขีด UD-DIM-TICK · ที่เส้นกริด วงกลม UD-DIM-DOT', 'UD-DIM-TICK' in doc.blocks and 'UD-DIM-DOT' in doc.blocks and doc.dimstyles.get('1-50AA').dxf.dimblk == 'UD-DIM-TICK')
 check('แนวตัดเว้นช่วงกลางอาคาร (2 ท่อนต่อเส้น ตามต้นฉบับ)', len(sl) == 12, len(sl))
 # --- ก้อน 2c รอบ 3 (Earth 6 ธ.ค. 2569) ---
