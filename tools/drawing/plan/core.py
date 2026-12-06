@@ -64,6 +64,7 @@ def setup(doc, scale):
         ds.dxf.dimexo = 0.15; ds.dxf.dimgap = 0.10; ds.dxf.dimtofl = 1
         tick = 'UD-DIM-TICK' if 'UD-DIM-TICK' in doc.blocks else 'ARCHTICK'
         ds.dxf.dimblk = tick; ds.dxf.dimblk1 = tick; ds.dxf.dimblk2 = tick
+        if 'CENTER2' in doc.linetypes: ds.dxf.dimltex1 = 'CENTER2'; ds.dxf.dimltex2 = 'CENTER2'   # เส้นช่วยตามต้นฉบับ ท12 (1-50CA)
     return name
 
 
@@ -158,7 +159,7 @@ def floor_codes(m):
 # ---------- ก้อน 2a: สุขภัณฑ์ · ป้ายวัสดุผนัง · ตารางรายการวัสดุ (Earth 5 ธ.ค. 2569) ----------
 FIXT_SKIP = {'faucet', 'spray'}       # ก๊อก/สายชำระ ไม่เขียนในแปลน 1:50 (ไปอยู่แปลนขยาย A.6)
 LEGEND_MM = 78                        # ความกว้างคอลัมน์ตารางรายการวัสดุ ด้านขวาแผ่น (มม. บนกระดาษ)
-EXT_MM = 30                           # หัวกริดห่างขอบอาคาร (มิติ 3 แถว: 8 / 15 / 22 มม.)
+EXT_MM = 32.7                         # หัวกริดห่างขอบอาคาร (ต้นฉบับ ท12 · มิติด้านบน 5 แถว 10.8–26.8 มม.)
 SEC_MM = 11                           # แถววงกลมแนวตัด นอกหัวกริด
 INNER = (0.142, 2.21, 40.218, 27.44)  # พื้นที่เขียนในกรอบ A3 (ซ้าย ล่าง=ขอบบนแถบรายละเอียด ขวา บน) ที่สเกลบล็อก 1
 

@@ -146,4 +146,12 @@ with tempfile.TemporaryDirectory() as td:
     pt = pymupdf.open(os.path.join(td, 'p.pdf'))[0].get_text()
     # ข้อความไทยวาดด้วย HarfBuzz (วรรณยุกต์ซ้อนสระบนถูกต้อง เช่น พื้น น้ำ) → อยู่ใน PDF เป็นข้อความจริง ไม่ใช่เส้น
     check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])   # คำที่มีวรรณยุกต์ซ้อน glyph ถูกรวม คัดลอกข้อความออกมาอาจเพี้ยน (ภาพถูกต้อง)
+# --- ก้อนระยะ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
+from plan import dims as _dm
+_pts, _th = _dm.edge_dims(m, drawdxf.Plan(m), 'top')
+check('มิติบน: ความหนาผนังกั้น 0.10 แยกแถว 8 ตัว · แถวละเอียด 0.50/1.00/0.50/1.00×8 (ไม่เอาปลายผนังชนเสา)', len(_th) == 8 and [round(b - a, 2) for a, b in zip(_pts, _pts[1:]) if (a, b) not in _th] == [0.5, 1.0, 0.5] + [1.0] * 8, (_th, _pts))
+_pb = _dm.detail_dim_points(m, drawdxf.Plan(m), 'bottom')
+check('มิติล่าง: ปลายผนังเปิดโล่ง + ทางลาด/ชานพัก ใช้กริด 3 (0–1.60–3.00–5.40–6.50–9.x–10.80)', _pb[:5] == [0.0, 1.6, 3.0, 5.4, 6.5] and _pb[-1] == 10.8, _pb)
+check('มิติทั้งแผ่น 55 ตัว (= ต้นฉบับ A.2.01) · เส้นช่วย CENTER2', len(dimtxt) == 55 and doc.dimstyles.get('1-50AA').dxf.dimltex1 == 'CENTER2', len(dimtxt))
+check('แยกห้อง/เคาน์เตอร์: drawing.dims (split บน 2.00 ซ้าย 3.10 · add 8 · remove 2)', m['drawing']['dims']['split'] == {'top': [2.0], 'left': [3.1]} and len(m['drawing']['dims']['add']) == 8)
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
