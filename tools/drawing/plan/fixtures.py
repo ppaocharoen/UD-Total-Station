@@ -120,6 +120,9 @@ def draw_mirrors(msp, m, wallgeo, t1=0.025, t2=0.005):
     return n
 
 
+def bname_fd_missing(lib): return 'UD-FX-FD' not in lib
+
+
 def draw_fixtures(msp, m, wallgeo):
     """สุขภัณฑ์ (mep.plumbing.fixtures) + เคาน์เตอร์ + ราวจับ + วงหมุนรถเข็น Ø1.50 ห้องคนพิการ → เลเยอร์ A-FIXT
     คืน (พื้นที่สุขภัณฑ์สำหรับหลบข้อความ, ข้อมูลสรุป)"""
@@ -133,8 +136,9 @@ def draw_fixtures(msp, m, wallgeo):
     for f in pl.get('fixtures', []):
         t = types.get(f['type'], {}); kind = t.get('kind', '')
         if kind in FIXT_SKIP and FIXT_BLOCK.get((kind, t.get('mount'))) not in lib and FIXT_BLOCK.get((kind, None)) not in lib: continue   # ไม่มีบล็อก (คลังฟรี) → ไม่เขียน
-        if kind == 'floor_drain' and ctr.buffer(0.01).contains(_Pt(f['xyz'][0], f['xyz'][1])):   # ตะแกรงพื้นใต้เคาน์เตอร์ถูกบัง (Earth 6 ธ.ค. 2569)
-            info['under_counter'].append(f['id']); continue
+        if kind == 'floor_drain' and ctr.buffer(0.01).contains(_Pt(f['xyz'][0], f['xyz'][1])):   # ตะแกรงพื้นใต้เคาน์เตอร์: วาดเทาตามต้นฉบับ ท12 (Earth 6 ธ.ค. 2569 รอบ 2 · เดิมไม่วาด)
+            info['under_counter'].append(f['id'])
+            if bname_fd_missing(lib): continue                 # คลังฟรีไม่มีบล็อกเทา → ไม่วาด (เส้นทึบจะดูเหมือนอยู่บนเคาน์เตอร์)
         bname = FIXT_BLOCK.get((kind, t.get('mount') if kind in ('lavatory', 'faucet') else None)) or FIXT_BLOCK.get((kind, None))
         sh = None if bname in lib else fixture_shapes(kind, t.get('mount'))
         if not sh and bname not in lib: continue

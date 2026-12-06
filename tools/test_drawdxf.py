@@ -44,7 +44,7 @@ check('ใช้เฉพาะเลเยอร์มาตรฐาน', lay 
 for g in m['grids']: check(f'หัวกริด {g["name"]}', g['name'] in txt)
 
 # --- ก้อน 2a (Earth 5 ธ.ค. 2569): สุขภัณฑ์ · ป้ายวัสดุผนัง · ตารางรายการวัสดุ ---
-check('สุขภัณฑ์ในแปลน 31 ชิ้น (+ ก๊อก/สายชำระ 23 เมื่อมีบล็อก ท12 · ตะแกรงพื้นใต้เคาน์เตอร์ 4 ถูกบัง)', info['fixtures'] in (31, 54) and len(info['under_counter']) == 4, (info['fixtures'], info['under_counter']))
+check('สุขภัณฑ์ในแปลน 31 ชิ้น (คลังฟรี · ตะแกรงใต้เคาน์เตอร์ 4 ไม่วาด) / 58 (บล็อก ท12: + ก๊อก/สายชำระ 23 + ตะแกรงใต้เคาน์เตอร์เทา 4)', info['fixtures'] in (31, 58) and len(info['under_counter']) == 4, (info['fixtures'], info['under_counter']))
 _ctr = drawdxf.counter_area(m).buffer(-0.02)
 _low = [e for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]') if _ctr.contains(drawdxf.Polygon([p[:2] for p in e.get_points()]).centroid)] if not _ctr.is_empty else []
 check('ไม่มีเส้นผนังเตี้ยใต้แผ่นเคาน์เตอร์', not _low, len(_low))
@@ -149,7 +149,7 @@ with tempfile.TemporaryDirectory() as td:
 # --- ก้อนสุขภัณฑ์ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
 _fxb = collections.Counter(i.dxf.name for i in msp.query('INSERT[layer=="A-FIXT"]'))
 if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.json')) and 'UD-FX-CS' in json.load(open(os.path.join(_kb, 'ud_fixtures_t12.json'), encoding='utf-8')):
-    check('สายฉีดชำระ 9 · ก๊อกอ่าง 11 · ก๊อกผนัง 3 · ตะแกรงพื้น 5 (ใต้เคาน์เตอร์ไม่เขียน)', (_fxb['UD-FX-CS'], _fxb['UD-FX-K1'], _fxb['UD-FX-K2'], _fxb['UD-FX-FD']) == (9, 11, 3, 5), _fxb)
+    check('สายฉีดชำระ 9 · ก๊อกอ่าง 11 · ก๊อกผนัง 3 · ตะแกรงพื้น 9 (ใต้เคาน์เตอร์เทาตามต้นฉบับ)', (_fxb['UD-FX-CS'], _fxb['UD-FX-K1'], _fxb['UD-FX-K2'], _fxb['UD-FX-FD']) == (9, 11, 3, 9), _fxb)
 check('เคาน์เตอร์สี 15 (เส้นบาง ตามต้นฉบับ)', {e.dxf.color for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) in (4, 5, 6) and e.closed and abs(e.dxf.color - 15) < 1} == {15})
 check('กระจกเงา 5 บาน (แถบ 0.025 + 0.005 จากผิวผนัง)', info['mirrors'] == 5, info.get('mirrors'))
 check('ราวจับ: ท่อคู่ + ปลายหักเข้าผนังมีหน้าแปลน (5 ราว · หน้าแปลน 6)', info['grab_bars'] == 5 and sum(1 for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) == 4 and e.closed and 0.0007 < abs(__import__('shapely.geometry', fromlist=['Polygon']).Polygon([v[:2] for v in e.get_points()]).area) < 0.0008) == 6, info['grab_bars'])
