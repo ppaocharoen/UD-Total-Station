@@ -87,6 +87,21 @@ class Plan:
         self.gx = sorted((g for g in m.get('grids', []) if g['axis'] == 'X'), key=lambda g: g['coord'])
         self.gy = sorted((g for g in m.get('grids', []) if g['axis'] == 'Y'), key=lambda g: g['coord'])
 
+    def floor_z(self, x, y):
+        """ระดับผิวพื้นสูงสุดที่จุด (x, y) จาก finishes พื้น (ทางลาดเอียงตาม ramp low→high) · ไม่มี → −inf"""
+        best = float('-inf')
+        for f in self.m.get('finishes', []):
+            if f.get('kind') != 'floor' or not f.get('polygon'): continue
+            pg = Polygon(f['polygon'])
+            if not pg.buffer(0.06).contains(Point_(x, y)): continue
+            z = f.get('z', 0); rp = f.get('ramp')
+            if rp:
+                x0_, y0_, x1_, y1_ = pg.bounds; d = rp.get('dir', '+X')
+                t = {'+X': (x - x0_) / (x1_ - x0_), '-X': (x1_ - x) / (x1_ - x0_), '+Y': (y - y0_) / (y1_ - y0_), '-Y': (y1_ - y) / (y1_ - y0_)}.get(d, 1)
+                z = rp['low'] + (rp['high'] - rp['low']) * max(0, min(1, t))
+            best = max(best, z)
+        return best
+
     def walls(self):
         """ผนังถูกตัด (โพลิกอนหลังหักช่องเปิด) · ผนังต่ำกว่าระนาบตัด (เส้นเห็น)"""
         ot = self.m.get('opening_types', {}); byw = {}
@@ -108,6 +123,8 @@ class Plan:
                     if z0 < self.cut < z1: holes.append(hole)
                     ops.append(dict(o=o, t=t, w=w, a=a, u=u, n=n, c0=c0, c1=c1, cutting=z0 < self.cut < z1))
             elif w['top'] <= self.cut and w['top'] - w['bottom'] > 0.02 and w['top'] > 0.01:
+                mid = ls.interpolate(0.5, normalized=True)
+                if self.floor_z(mid.x, mid.y) >= w['top'] + (w.get('rise') or 0) / 2 - 1e-3: continue   # อยู่ใต้พื้น (เช่น ผนังกันดิน RW ใต้ทางลาด) — มองไม่เห็นในแปลน (Earth 6 ธ.ค. 2569)
                 low.append((w, poly))
         return cut, low, unary_union(holes) if holes else None, ops
 
@@ -249,6 +266,19 @@ def add_attr(msp, ins, tag, text, at, h, color=7, rot=0, align='MIDDLE_CENTER'):
     a = ins.add_attrib(tag, text, at, dxfattribs={'height': h, 'style': 'Cordia', 'color': color, 'rotation': rot, 'layer': ins.dxf.layer})
     a.set_placement(at, align=ezdxf.enums.TextEntityAlignment[align])
     return a
+
+
+def floor_edges(m):
+    """เส้นขอบพื้น (ก้อน 2c รอบ 3 · Earth 6 ธ.ค. 2569): ขอบผืนพื้นทุกผืนจาก finishes พื้น ยกเว้นขอบที่ติดผืนอื่นระดับเท่ากัน
+    (ขอบนอกทางเดิน · ขอบทางลาด/ชานพัก · ธรณีที่ระดับต่างกัน) — ส่วนที่อยู่ใต้ผนัง/เสา/เคาน์เตอร์ ตัดทีหลัง"""
+    fl = [(Polygon(f['polygon']), round(f.get('z', 0), 3), bool(f.get('ramp'))) for f in m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon')]
+    out = []
+    for i, (pg, z, rp) in enumerate(fl):
+        same = unary_union([q for j, (q, z2, rp2) in enumerate(fl) if j != i and not rp and not rp2 and abs(z2 - z) < 1e-3])
+        b = pg.exterior
+        if not same.is_empty: b = b.difference(same.buffer(0.16))   # ผืนระดับเท่ากันที่ห่างกันแค่แนวผนังกั้น (≤ 0.15) ถือว่าต่อกัน
+        if not b.is_empty: out.append(b)
+    return unary_union(out) if out else None
 
 
 def counter_area(m):
@@ -760,7 +790,7 @@ def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None):
         p0 = (Vec2(lo, lo) - head).dot(u) if False else ((lo - head.x) / u.x if abs(u.x) >= abs(u.y) else (lo - head.y) / u.y)
         p1 = (hi - head.x) / u.x if abs(u.x) >= abs(u.y) else (hi - head.y) / u.y
         a_, b_ = min(p0, p1), max(p0, p1); span = b_ - a_
-        if span > 3.0: segs = [(0.0, a_ + 0.28 * span), (a_ + 0.78 * span, L)]
+        if span > 3.0: segs = [(0.0, a_ + 0.28 * span), (b_ + 0.15, L)]   # ท่อนท้ายเริ่มนอกอาคาร (Earth 6 ธ.ค.: เส้นแนวตัด A โผล่ที่ประตูห้องคนพิการ)
     for s0, s1 in segs:
         msp.add_line(tuple(head + u * s0), tuple(head + u * s1), dxfattribs=A())
     hc = head + look * (0.9 * sb)                         # ศูนย์วงกลมหัว (ต้นฉบับ: ขอยาว 0.368 + รัศมี 0.532 ที่ 1:100)
@@ -835,15 +865,21 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
 
     # --- มิติ: แถวใน = ขอบอาคาร/กริด · แถวนอก = กริดแรก–กริดสุดท้าย (บน + ซ้าย) ---
     gxs = [g['coord'] for g in P.gx]; gys = [g['coord'] for g in P.gy]
-    def chain(pts, base, horiz):
+    def chain(pts, base, horiz, inward=-1):
+        """แถวมิติ · ช่วงแคบกว่าตัวเลข (เช่น ผนัง 0.10): ตัวเลขไว้ใต้เส้นมิติฝั่งอาคาร + ขีดเส้นใต้ (ตามต้นฉบับ ท12) ไม่ยกขึ้นไปทับแถวนอก
+        inward = ทิศเข้าหาอาคารตามแนวตั้งฉากแถว (บน −1 · ล่าง +1 · ซ้าย +1)"""
         pts = sorted(set(round(p, 4) for p in pts))
-        tw = text_w('0.00', 2 * k) + 1.5 * k; prev_up = False   # ช่วงแคบกว่าตัวเลข: ยกตัวเลขขึ้นเหนือแถว สลับระดับ ไม่ให้ทับกัน
+        tw = text_w('0.00', 2 * k) + 1.5 * k; prev_up = False
         for a, b in zip(pts, pts[1:]):
             if b - a < 1e-3: continue
             loc = None
             if b - a < tw:
-                lift = (3.2 if not prev_up else 5.6) * k; prev_up = not prev_up
-                loc = ((a + b) / 2, base + lift) if horiz else (base - lift, (a + b) / 2)
+                lift = (3.4 if not prev_up else 6.4) * k * inward; prev_up = not prev_up
+                c = (a + b) / 2; ty_ = base + lift
+                loc = (c, ty_) if horiz else (ty_, c)
+                ul = ty_ - 1.3 * k if horiz else ty_ + 1.3 * k          # ขีดเส้นใต้ตัวเลข (ตัวเลขแนวตั้งหมุน 90°: เส้นใต้อยู่ฝั่ง +x)
+                hw = text_w('0.00', 2 * k) / 2 + 0.5 * k
+                msp.add_line(((c - hw, ul) if horiz else (ul, c - hw)), ((c + hw, ul) if horiz else (ul, c + hw)), dxfattribs={'layer': 'A-ANNO-DIMS'})
             else: prev_up = False
             # ปลายที่เส้นกริด = วงกลม (ต้นฉบับ ท12 สไตล์ 1-50CA) · ปลายอื่น = ขีดเฉียง
             gset = gxs if horiz else gys; dot = 'UD-DIM-DOT' if 'UD-DIM-DOT' in msp.doc.blocks else None
@@ -854,9 +890,9 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
             d_.render()
     # แถว 1 (ในสุด) = ผนัง/ช่องเปิด/ผนังกั้นตามแนวขอบ (ก้อน 2b) · แถว 2 = ขอบอาคาร+กริด · แถว 3 = กริดแรก–สุดท้าย · ล่าง = แถวละเอียด
     dt = detail_dim_points(m, P, 'top'); dl = detail_dim_points(m, P, 'left'); db = detail_dim_points(m, P, 'bottom')
-    if len(dt) > 1: chain(dt, y1 + 8 * k, True)
-    if len(dl) > 1: chain(dl, x0 - 8 * k, False)
-    if len(db) > 1: chain(db, y0 - 8 * k, True)
+    if len(dt) > 1: chain(dt, y1 + 8 * k, True, -1)
+    if len(dl) > 1: chain(dl, x0 - 8 * k, False, +1)
+    if len(db) > 1: chain(db, y0 - 8 * k, True, +1)
     chain([x0] + [g['coord'] for g in P.gx] + [x1], y1 + 15 * k, True); chain([gx0, gx1], y1 + 22 * k, True)
     chain([y0] + [g['coord'] for g in P.gy] + [y1], x0 - 15 * k, False); chain([gy0, gy1], x0 - 22 * k, False)
 
@@ -880,6 +916,14 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     if not lowu.is_empty:
         lowu = lowu.difference(wall).difference(counter_area(m))   # ผนังเตี้ยใต้แผ่นเคาน์เตอร์ถูกบัง ไม่เห็นในแปลน (Earth 6 ธ.ค. 2569)
         for pg in polys(lowu): msp.add_lwpolyline(list(pg.exterior.coords), close=True, dxfattribs={'layer': 'A-ELEV'})
+
+    # --- ขอบพื้น (A-FLOR) · ตัดส่วนใต้ผนัง/เสา/ผนังเตี้ย/เคาน์เตอร์ ---
+    fe = floor_edges(m)
+    if fe is not None:
+        mask = unary_union([wall, colu if colu is not None else Polygon(), lowu if not lowu.is_empty else Polygon(), counter_area(m)])
+        fe = fe.difference(mask.buffer(0.005))
+        for g in getattr(fe, 'geoms', [fe]):
+            if g.length > 0.03: msp.add_lwpolyline(list(g.coords), dxfattribs={'layer': 'A-FLOR'})
 
     # --- เสา/เสาเอ็น ---
     for x, b in cols:
@@ -942,9 +986,10 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
         x_0, y_0, x_1, y_1 = pg.bounds; rot = 90 if (y_1 - y_0) > 1.8 * (x_1 - x_0) else 0   # ห้องแคบแนวตั้ง: ป้ายหมุน 90°
         ob_rm = obst.union(dimband)
         q, compact = place_tag(pg, ob_rm.union(secg) if secg is not None else ob_rm, room, k, rot, pg.area < 1.5)
-        if secg is not None and (q is None or not pg.contains(q)):   # ห้องแคบที่แนวตัดผ่าน (ทางลาด): ยอมทับเส้นแนวตัด ดีกว่าห่างห้อง
+        fits = lambda q_, c_: q_ is not None and pg.buffer(-0.025).contains(tag_rect((q_.x, q_.y), tag_box(room, k, c_), rot))
+        if secg is not None and not fits(q, compact):   # ห้องแคบที่แนวตัดผ่าน (ทางลาด/ชานพัก): ยอมทับเส้นแนวตัด ดีกว่าป้ายล้นออกนอกห้อง
             q2, c2 = place_tag(pg, ob_rm, room, k, rot, pg.area < 1.5)
-            if q2 is not None and (q is None or pg.distance(q2) < pg.distance(q) - 1e-6 or pg.contains(q2)): q, compact = q2, c2
+            if q2 is not None and (q is None or fits(q2, c2) or pg.distance(q2) < pg.distance(q) - 1e-6): q, compact = q2, c2
         pt = q or pt
         obst = obst.union(tag_rect((pt.x, pt.y), tag_box(room, k, compact), rot))   # ป้ายที่วางแล้วเป็นสิ่งกีดขวางของป้ายถัดไป
         loc = (lambda dx, dy: (pt.x + dx, pt.y + dy)) if not rot else (lambda dx, dy: (pt.x - dy, pt.y + dx))
@@ -1004,7 +1049,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     sh = (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}
     FT = lambda txt, at, h, style='HEAD', align='LEFT': T(txt, (ox + at[0] * s, oy + at[1] * s), h=h * s, layer='FLAME3', style=style, align=align)
     proj = sh.get('project') or []
-    for line, y in zip(proj, PROJECT_CENTER[1]): FT(line, (PROJECT_CENTER[0], y), 0.23, style='TITLE', align='MIDDLE_CENTER')   # ตัวหนาขนาดเท่าชื่อส่วนราชการ (ต้นฉบับ)
+    for line, y in zip(proj, PROJECT_CENTER[1]): FT(line, (PROJECT_CENTER[0], y), 0.21, style='TITLE', align='MIDDLE_CENTER')   # ตัวหนาขนาดเท่าชื่อส่วนราชการ (ต้นฉบับ)
     for role, pts in SLOTS.items():
         for name, at in zip(sh.get('signers', {}).get(role, []) or [], pts): FT(name, at, 0.175)
     FT(sheet_no, SHEETNO_AT, 0.22, align='MIDDLE_CENTER')

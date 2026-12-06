@@ -120,6 +120,19 @@ check('ใน repo ไม่มีบล็อกยี่ห้อจากแ�
 check('ป้ายชี้มีหัวลูกศร (ต้นฉบับ LEADER)', len(list(msp.query('SOLID[layer=="A-ANNO-TEXT"]'))) == info['leaders'])
 check('หัวมิติ: ขีด UD-DIM-TICK · ที่เส้นกริด วงกลม UD-DIM-DOT', 'UD-DIM-TICK' in doc.blocks and 'UD-DIM-DOT' in doc.blocks and doc.dimstyles.get('1-50AA').dxf.dimblk == 'UD-DIM-TICK')
 check('แนวตัดเว้นช่วงกลางอาคาร (2 ท่อนต่อเส้น ตามต้นฉบับ)', len(sl) == 12, len(sl))
+# --- ก้อน 2c รอบ 3 (Earth 6 ธ.ค. 2569) ---
+_P_ = __import__('shapely.geometry', fromlist=['Point']).Point
+_el = [e for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]')]
+check('ผนังกันดิน RW ใต้ทางลาดไม่เขียน (อยู่ใต้พื้น)', not any(min(p_[1] for p_ in e.get_points()) > -0.3 and max(p_[1] for p_ in e.get_points()) < -0.1 for e in _el))
+from shapely.geometry import LineString
+_fe = _u([LineString([p_[:2] for p_ in e.get_points()]) for e in msp.query('LWPOLYLINE[layer=="A-FLOR"]')])
+check('เส้นขอบพื้น: ขอบนอกทางเดิน + ขอบทางลาด (บน/ซ้าย) + แนวแบ่งทางลาด/ชานพัก', all(_fe.distance(_P_(*q)) < 0.02 for q in [(-1.1, 2.0), (3.0, -0.6), (4.2, -0.1), (5.4, -0.6), (11.9, 2.0)]), _fe.length)
+check('ไม่มีขอบพื้นซ้อนแนวหน้าห้องส้วม (ระดับเท่ากัน)', _fe.distance(_P_(3.0, 4.02)) > 0.05)
+_bot = min(q[1] for w in m['walls'] if w.get('path') for q in w['path'])
+check('ท่อนท้ายแนวตัดแนวตั้งเริ่มนอกอาคาร (ไม่โผล่ที่ประตูห้องคนพิการ)', all(max(e.dxf.start.y, e.dxf.end.y) < -0.1 or min(e.dxf.start.y, e.dxf.end.y) > 2.0 for e in sl if abs(e.dxf.start.x - e.dxf.end.x) < 1e-6))
+if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.dxf')):
+    _fd = ezdxf.readfile(os.path.join(_kb, 'ud_fixtures_t12.dxf'))
+    check('สุขภัณฑ์ทุกบล็อกเส้น BYBLOCK (อ่างไม่หนากว่าตัวอื่น)', all(e.dxf.get('color', 256) == 0 and e.dxf.get('lineweight', -1) in (-2,) for b in ('UD-FX-WC', 'UD-FX-UR', 'UD-FX-LAV-CT', 'UD-FX-LAV-WH') for e in _fd.blocks.get(b) if e.dxftype() != 'WIPEOUT'))
 
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)

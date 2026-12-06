@@ -12,16 +12,57 @@ from ezdxf.fonts import fonts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CTB = os.path.join(HERE, 'UDM_A2R.ctb')   # A3 ใช้ UDM A2R.ctb (Earth 4 ธ.ค. 2569) · --ctb เลือกตัวอื่นได้ (FSchinUD2.ctb = A1)
-# ฟอนต์พิมพ์แทน cordia.shx (ก้อน 2c รอบ 2 — ให้หน้าตา/ขนาดใกล้ต้นฉบับ ท12):
-#   Noto Sans Thai กว้าง 87.5 (ไม่มีหัว เหมือน Cordia) · ขนาดวัดจาก PDF ท12 ฉบับจริง (สไตล์ .shx): อักษรไทย em = 2.10 h · ตัวเลข/ละติน em = 1.45 h
-#   สไตล์ TrueType (upc*.ttf / CordiaUPC.ttf ในกรอบ) ใช้ em = 1.43 h ทั้งหมด (ตัวเล็กกว่า shx — ตามต้นฉบับ)
-#   ไม่มี → Sarabun (แบบเดิม em 1.43 h ทั้งหมด)
-FONTS = [('NotoSansThaiSC-Regular.ttf', 2.10, 1.45), ('Sarabun-Regular.ttf', 1.43, 1.43)]
+# ฟอนต์พิมพ์แทน cordia.shx (ก้อน 2c รอบ 3 · Earth 6 ธ.ค. 2569: "เปลี่ยนฟอนต์ให้เป็นตามต้นฉบับ")
+#   ลำดับ: Cordia New / CordiaUPC (ไฟล์จากเครื่อง Earth ใน UD_FONT_DIR — ไม่เก็บใน repo) → Noto Sans Thai กว้าง 87.5 → Sarabun
+#   ขนาด: ปรับอัตโนมัติจากรูปตัวอักษรจริง (font_setup) ให้สูงเท่าที่วัดจาก PDF ท12 ฉบับจริง
+#     สไตล์ .shx: ตัวไทย (น) สูง 1.15 h · ตัวเลข (0) สูง 1.05 h   ·   สไตล์ .ttf (กรอบ): ตัวไทย 0.84 h · ตัวเลข 1.02 h
+FONT_CANDS = [(('cordia.ttf', 'CORDIA.TTF', 'cordia.ttc', 'CORDIA.TTC', 'cordiau.ttf', 'CORDIAU.TTF'), ('cordiab.ttf', 'CORDIAB.TTF', 'cordiab.ttc', 'CORDIAB.TTC', 'cordiaub.ttf', 'CORDIAUB.TTF')),
+              (('NotoSansThaiSC-Regular.ttf',), ('NotoSansThaiSC-Bold.ttf',)),
+              (('Sarabun-Regular.ttf',), ('Sarabun-Bold.ttf',))]
 BOLD_TTF = ('upcfb.ttf', 'upcdb.ttf', 'cordiab.ttf')   # สไตล์ตัวหนา (TITLE ชื่อโครงการ/ชื่อรูป) → ฟอนต์ตัวหนา
-FONT_DIRS = ['/usr/local/share/fonts/th', '/usr/share/fonts/truetype/sarabun', os.path.join(HERE, 'fonts')]
-THAI, EM_TH, EM_LAT = next(((f, a, b) for f, a, b in FONTS if any(os.path.exists(os.path.join(d, f)) for d in FONT_DIRS)), FONTS[-1])
-EM_PER_H = EM_TH
-BASE_OFF = 0.32     # เส้นฐานต่ำกว่ากลางบรรทัด (× em) — ปรับด้วย calib ใน README
+FONT_DIRS = [d for d in (os.environ.get('UD_FONT_DIR'), '/usr/local/share/fonts/th', '/usr/share/fonts/truetype/sarabun', os.path.join(HERE, 'fonts')) if d]
+TARGET = {'shx': (1.15, 1.05), 'ttf': (0.84, 1.02)}
+_FONT = {}
+
+
+def _ttf(path):
+    """.ttc → แยกฟอนต์แรกเป็น .ttf ชั่วคราว (insert_htmlbox ใช้ .ttc ไม่ได้)"""
+    if not path.lower().endswith('.ttc'): return path
+    from fontTools.ttLib import TTCollection
+    out = os.path.join('/tmp/ud_fonts', os.path.basename(path)[:-4] + '.ttf'); os.makedirs('/tmp/ud_fonts', exist_ok=True)
+    if not os.path.exists(out): TTCollection(path).fonts[0].save(out)
+    return out
+
+
+def font_setup():
+    """เลือกฟอนต์ + วัดขนาดจริง (สูงตัว น / 0 ต่อ em · เส้นฐาน) ด้วยการวาดทดสอบ — คืน dict"""
+    if _FONT: return _FONT
+    import pymupdf, numpy as np
+    reg = bold = None
+    for regs, bolds in FONT_CANDS:
+        reg = next((os.path.join(d, f) for f in regs for d in FONT_DIRS if os.path.exists(os.path.join(d, f))), None)
+        if reg:
+            bold = next((os.path.join(d, f) for f in bolds for d in FONT_DIRS if os.path.exists(os.path.join(d, f))), None); break
+    if not reg: return _FONT
+    reg = _ttf(reg); bold = _ttf(bold) if bold else None
+    fdir = os.path.dirname(reg)
+    if bold and os.path.dirname(bold) != fdir:   # ให้อยู่โฟลเดอร์เดียวกัน (Archive เดียว)
+        import shutil; nb = os.path.join(fdir, os.path.basename(bold))
+        try: shutil.copy(bold, nb); bold = nb
+        except OSError: bold = None
+    F = 100.0
+    def meas(t):
+        d = pymupdf.open(); pg = d.new_page(width=600, height=400)
+        css = '@font-face{font-family:th;src:url(%s);} *{font-family:th;margin:0;padding:0;white-space:nowrap} div{font-size:%.1fpx;line-height:%.1fpx}' % (os.path.basename(reg), F, 2 * F)
+        pg.insert_htmlbox(pymupdf.Rect(10, 0, 590, 2 * F), '<div>%s</div>' % t, css=css, archive=pymupdf.Archive(fdir))
+        pix = pg.get_pixmap(dpi=144, colorspace=pymupdf.csGRAY); a = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.h, pix.w) < 128
+        ys = np.where(a.any(1))[0] / 2.0
+        return ys[0], ys[-1]
+    t0, b0 = meas('นนนน'); t1, b1 = meas('0000')
+    th, dg = (b0 - t0) / F, (b1 - t1) / F
+    _FONT.update(dir=fdir, reg=os.path.basename(reg), bold=os.path.basename(bold) if bold else None, off=b0 / F - 1,
+                 em={k_: (v[0] / th, v[1] / dg) for k_, v in TARGET.items()})
+    return _FONT
 
 
 def collect_texts(doc, shx=(), bold=()):
@@ -73,17 +114,16 @@ def runs_html(t):
 def draw_texts(page, texts, x0, y1, m2pt):
     """วาดข้อความด้วย HarfBuzz (insert_htmlbox) · มุม 0/90/180/270 เท่านั้น (มุมอื่นข้าม)"""
     import pymupdf, html
-    fdir = next((d for d in FONT_DIRS if os.path.exists(os.path.join(d, THAI))), None)
-    if not fdir: return 0
-    arch = pymupdf.Archive(fdir); n = 0
+    fs = font_setup()
+    if not fs: return 0
+    arch = pymupdf.Archive(fs['dir']); n = 0
     W, H = page.rect.width, page.rect.height
-    THAIB = THAI.replace('-Regular', '-Bold'); hasb = os.path.exists(os.path.join(fdir, THAIB))
     for t, x, y, h, ang, ha, is_shx, is_b in texts:
         px, py = (x - x0) * m2pt, (y1 - y) * m2pt          # จุดอ้าง (เส้นฐาน) บนหน้า
         if px < -50 or py < -50 or px > W + 50 or py > H + 50: continue
-        F = h * m2pt * (EM_TH if is_shx else 1.43); Fl = h * m2pt * (EM_LAT if is_shx else 1.43)
+        emt, eml = fs['em']['shx' if is_shx else 'ttf']; F = h * m2pt * emt; Fl = h * m2pt * eml
         if not any('\u0e00' <= ch <= '\u0e7f' for ch in t): F = Fl        # ไม่มีอักษรไทย: ทั้งบรรทัดขนาดตัวเลข
-        Lh = 2 * F; base = Lh / 2 + BASE_OFF * F; L = max(len(t) * F * 1.2, F * 4) + 4
+        Lh = 2 * F; base = Lh / 2 + fs['off'] * F; L = max(len(t) * F * 1.2, F * 4) + 4
         a = int(round(ang / 90)) % 4
         if abs(ang - a * 90) > 0.5: continue
         al = {0: 'left', 1: 'center', 2: 'right'}[ha]
@@ -94,7 +134,7 @@ def draw_texts(page, texts, x0, y1, m2pt):
         elif a == 2: r = pymupdf.Rect(px - u0 - L, py + base - Lh, px - u0, py + base)
         else: r = pymupdf.Rect(px + base - Lh, py + u0, px + base, py + u0 + L)
         css = ('@font-face{font-family:th;src:url(%s);} *{font-family:th;margin:0;padding:0;white-space:nowrap} div{font-size:%.3fpx;line-height:%.3fpx;text-align:%s} span{font-size:%.3fpx;vertical-align:baseline}'
-               % (THAIB if (is_b and hasb) else THAI, F, Lh, al, Fl))
+               % (fs['bold'] if (is_b and fs['bold']) else fs['reg'], F, Lh, al, Fl))
         page.insert_htmlbox(r, '<div>' + runs_html(t) + '</div>', css=css, archive=arch, rotate=a * 90); n += 1
     return n
 
@@ -144,8 +184,12 @@ def main():
     doc = ezdxf.readfile(a.dxf)
     shx = {st.dxf.name.lower() for st in doc.styles if (st.dxf.font or '').lower().endswith('.shx')}
     bold = {st.dxf.name.lower() for st in doc.styles if (st.dxf.font or '').lower() in BOLD_TTF}
+    fs = font_setup()
+    if fs and not fonts.font_manager.has_font(fs['reg']):
+        try: fonts.font_manager.scan_folder(fs['dir'])   # ฟอนต์จาก UD_FONT_DIR (Cordia) ให้ ezdxf ใช้วาดตัวเลขมิติด้วย
+        except Exception: pass
     for st in doc.styles:   # แทนฟอนต์ไทยเฉพาะตอนพิมพ์ (ไฟล์ DXF ยังอ้าง cordia.shx / upc*.ttf ตามมาตรฐาน)
-        st.dxf.font = THAI
+        st.dxf.font = fs['reg'] if fs else 'Sarabun-Regular.ttf'
     msp = doc.modelspace()
     apply_ctb(doc, a.ctb)
     for l in doc.layers:   # DEFPOINTS ไม่พิมพ์ (เหมือน AutoCAD)

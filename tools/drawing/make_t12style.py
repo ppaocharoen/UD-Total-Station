@@ -128,7 +128,10 @@ def main(src_path, kb=None):
     fx = mk(); fm = {}
     for name, sb, M in (('UD-FX-WC', WC, Matrix44()), ('UD-FX-UR', 'U2-P', Matrix44()), ('UD-FX-LAV-CT', 'A$Ceaccfaa9', Matrix44()),
                         ('UD-FX-LAV-WH', 'Top C014', T(-968.072, -1537.05))):
-        it = flat(sb, M); put(fx, name, it)
+        it = flat(sb, M)
+        for k_, v, _ in it:   # สุขภัณฑ์ทุกเส้น BYBLOCK (สี/ความหนา) — อ่างต้นฉบับมีสี 1 + lw 0.25 ฝังไว้ ทำให้หนากว่าตัวอื่น (Earth 6 ธ.ค. 2569)
+            if k_ == 'E' and v.dxftype() != 'WIPEOUT': v.dxf.color = 0; v.dxf.lineweight = -2; v.dxf.linetype = 'BYBLOCK'
+        put(fx, name, it)
         bb = bbox.extents([v for k, v, _ in it if k == 'E'])
         fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(-bb.extmin.y, 3), n=len(it))
     fm['UD-FX-LAV-CT']['setback'] = 0.0
