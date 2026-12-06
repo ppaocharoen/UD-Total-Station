@@ -78,7 +78,7 @@ class Learner:
                     off=(L.is_off() or L.is_frozen()) if L else False)
 
     # ---------- role ----------
-    def role_of(self, a, chain, pts):
+    def role_of(self, a, chain, pts, etype=None):
         if chain and chain[-1] in self.dblk_role and not any(b in self.blk_role for b in chain):
             d = self.dblk_role[chain[-1]]
             if isinstance(d, str): return d
@@ -92,7 +92,8 @@ class Learner:
             for z in self.zones:
                 x0, y0, x1, y1 = z['box']
                 if x0 <= cx <= x1 and y0 <= cy <= y1 and \
-                        (not z.get('layers') or a['layer'] in z['layers']):
+                        (not z.get('layers') or a['layer'] in z['layers']) and \
+                        (not z.get('types') or etype in z['types']):
                     return z['role']
         return self.lay_role.get(a['layer'], self.default)
 
@@ -191,7 +192,7 @@ class Learner:
         if extra:
             r.update(extra)
         pts = [p for pl in r.get('pl', []) for p in pl]
-        r['role'] = self.role_of(a, chain, pts)
+        r['role'] = self.role_of(a, chain, pts, t)
         if pts:
             xs = [p[0] for p in pts]
             ys = [p[1] for p in pts]

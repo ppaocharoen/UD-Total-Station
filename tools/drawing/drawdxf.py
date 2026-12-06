@@ -44,7 +44,7 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     fixtures.draw(c)
     floors.draw_patterns(c); floors.draw_trench(c); floors.draw_grate(c)
     # สิ่งกีดขวางสำหรับคำอธิบาย: ผนัง ผนังเตี้ย เสา วงเปิดประตู สุขภัณฑ์
-    c.obst = unary_union([c.wall, c.lowu if not c.lowu.is_empty else c.wall] + ([c.colu] if c.colu is not None else []) + c.swings + c.door_tags + ([c.fx_geo] if c.fx_geo is not None else []))
+    c.obst = unary_union([c.wall, c.lowu if not c.lowu.is_empty else c.wall] + ([c.colu] if c.colu is not None else []) + c.swings + c.door_tags + ([c.fx_geo] if c.fx_geo is not None else []) + ([c.dim_geo] if getattr(c, 'dim_geo', None) is not None else []))
     floors.draw_ramp_step(c)
     # --- คำอธิบาย ---
     tags.room_tags(c)

@@ -57,9 +57,9 @@ def draw_legend(msp, T, k, m, x0, x1, ytop):
                 msp.add_lwpolyline([(sx - 3 * k, cy - 3 * k), (sx + 3 * k, cy - 3 * k), (sx + 3 * k, cy + 3 * k), (sx - 3 * k, cy + 3 * k)], close=True, dxfattribs={'layer': 'A-ANNO-SYMB', 'color': 9})
                 T(code, (sx, cy), h=2 * k, layer='A-ANNO-TABL')
             elif key == 'wall':
-                sb = 14 * k   # ×1.4 ของป้ายในแปลน (ตามต้นฉบับ)
+                sb = 14.26 * k   # ×1.426 ของป้ายในแปลน (ต้นฉบับ: สามเหลี่ยมกว้าง 0.284 · เลข 0.1283 ที่ 1:50)
                 ins = msp.add_blockref('UD-WALL-TAG', (sx, cy + 0.344 * sb / 2), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb})
-                add_attr(msp, ins, 'N', str(code), (sx, cy + 0.344 * sb / 2 - 0.204 * sb), 0.18 * sb * 0.8)
+                add_attr(msp, ins, 'N', str(code), (sx, cy + 0.344 * sb / 2 - 0.204 * sb), 0.18 * sb)   # เลข 0.1283 ที่ 1:50 ตามต้นฉบับ (ก้อนป้าย)
             else:
                 msp.add_ellipse((sx, cy), major_axis=(4 * k, 0), ratio=0.5, dxfattribs={'layer': 'A-ANNO-SYMB'})
                 T(code, (sx, cy), h=1.8 * k, layer='A-ANNO-TABL')

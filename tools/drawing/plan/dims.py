@@ -263,7 +263,22 @@ def draw(c):
         for i, (segs, center) in enumerate(R):
             base = edge + out * (FIRST_MM[side] + i * ROW_MM) * k
             n += chain(c, segs, base, horiz, -out, center, EXT_DIM_MM * k)
+    before = len(c.msp)
     for p1, p2, e in interior_dims(m, P, k):              # ภายในอาคาร: e = จุดวัด − เส้นมิติ (เคาน์เตอร์ = ที่ขอบเคาน์เตอร์/ผิวผนัง)
         if abs(p1[1] - p2[1]) < 1e-6: n += chain(c, [tuple(sorted((p1[0], p2[0])))], p1[1], True, +1, True, e)
         else: n += chain(c, [tuple(sorted((p1[1], p2[1])))], p1[0], False, +1, True, e)
     c.info['dims'] = n
+    # มิติภายในเป็นสิ่งกีดขวางของป้ายห้อง/ป้ายผนัง (ก้อนป้าย 6 ธ.ค. 2569: ป้ายทางเข้าทับเลข 1.20 · ป้ายผนังทับ 0.60)
+    from ezdxf import bbox as _bb
+    from shapely.geometry import LineString as _L, box as _B
+    from shapely.ops import unary_union as _U
+    g, gl = [], []
+    for e in list(c.msp)[before:]:
+        if e.dxftype() != 'DIMENSION': continue
+        for v in e.virtual_entities():
+            if v.dxftype() == 'LINE': gl.append(_L([(v.dxf.start.x, v.dxf.start.y), (v.dxf.end.x, v.dxf.end.y)]).buffer(0.5 * k))
+            elif v.dxftype() in ('MTEXT', 'TEXT'):
+                b = _bb.extents([v])
+                if b.has_data: g.append(_B(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y).buffer(0.5 * k))
+    c.dim_geo = _U(g + gl) if g or gl else None      # drawdxf รวมเข้า c.obst ก่อนวางคำอธิบาย
+    c.dim_lines = _U(gl) if gl else None             # เส้นมิติ: ป้ายผนังที่ที่แคบยอมทับได้ (ตัวเลขห้ามทับ)

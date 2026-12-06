@@ -172,7 +172,18 @@ def load_lib(doc, base, folder=HERE):
     need = [b for b in info if b not in doc.blocks]
     if need:
         from ezdxf.addons import Importer
-        imp = Importer(ezdxf.readfile(path), doc); imp.import_blocks(need); imp.finalize()
+        src = ezdxf.readfile(path)
+        imp = Importer(src, doc); imp.import_blocks(need); imp.finalize()
+        for b in need:   # Importer ทิ้ง WIPEOUT — ใส่คืนไว้ก่อนเส้นอื่น (บังของข้างใต้ เช่นแรเงาผนังใต้ป้ายผนัง · ก้อนป้าย 6 ธ.ค. 2569)
+            wos = [e for e in src.blocks.get(b) if e.dxftype() == 'WIPEOUT'] if b in src.blocks else []
+            blk = doc.blocks.get(b)
+            if not wos or blk is None or any(e.dxftype() == 'WIPEOUT' for e in blk): continue
+            rest = list(blk)
+            for e in rest: blk.unlink_entity(e)
+            for w in wos:
+                n = blk.add_wipeout([(v.x, v.y) for v in w.boundary_path_wcs()])
+                n.dxf.layer = w.dxf.layer; n.dxf.color = w.dxf.get('color', 256)
+            for e in rest: blk.add_entity(e)
     return info
 
 

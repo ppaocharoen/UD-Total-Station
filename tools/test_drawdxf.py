@@ -51,7 +51,7 @@ check('ไม่มีเส้นผนังเตี้ยใต้แผ่�
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
 check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง (A-ACCS)', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-ACCS"]'))) == 1, tc)
-check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 65–80 ป้าย', 65 <= info['wall_tags'] <= 80 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
+check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 92–102 ป้าย (ป้ายคู่หน้า–หลัง ต้นฉบับ 97 ในแปลน)', 92 <= info['wall_tags'] <= 102 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
 hid = info['tag_hidden']
 check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย 12 ด้าน', sum(1 for t in hid if t.startswith('KW-')) == 12, hid)
 check('ฐานก่อใต้บล็อกช่องลม/แผงเหล็ก ไม่ติดป้าย (W-A1B W-A2B)', {t.split(':')[0] for t in hid if '(ฐาน)' in t} == {'W-A1B', 'W-A2B'}, hid)
@@ -61,7 +61,18 @@ _xmax0 = max(q[0] for w in m['walls'] if w.get('path') for q in w['path']) + 0.6
 WTP = [i for i in WT if i.dxf.insert.x < _xmax0]                 # ป้ายในแปลน (ไม่รวมตาราง)
 wnum = lambda i: next((a.dxf.text for a in i.attribs if a.dxf.tag == 'N'), '')
 txt5 = [i for i in WTP if wnum(i) == '5']
-check('บล็อกแก้ว 2 ช่องติดกันผนังกริด 4 = ป้าย 5 อันเดียว', len(txt5) == 1, len(txt5))
+check('บล็อกแก้ว 2 ช่องผนังกริด 4 แยกด้วยผนัง W-F1 ด้านใน = ป้าย 5 สองอัน (ต้นฉบับ ท12)', len(txt5) == 2, len(txt5))
+# ก้อนป้าย (6 ธ.ค. 2569): ป้ายคู่หน้า–หลัง · สันปลายผนังกั้นห้องส้วม · ห้องยาว 2 ป้าย · ป้ายโซนย่อย · ทางลาด F ในกรอบ
+_n1 = [i for i in WTP if wnum(i) == '1' and i.dxf.insert.y > 5.9]
+check('ผนังนอกแนว C ป้าย 1 ตรงห้องส้วม/โซนปัสสาวะ 10 ป้าย', len(_n1) == 10, len(_n1))
+_end = [i for i in WTP if wnum(i) == '2' and abs(i.dxf.insert.y - 4.1) < 0.08 and any(abs(i.dxf.insert.x - x_) < 0.03 for x_ in (3.15, 4.25, 6.45, 7.55, 8.65, 9.75))]
+check('สันปลายผนังกั้นห้องส้วม 6 ป้าย (y 4.10)', len(_end) == 6, len(_end))
+_rt = [a.dxf.text for i in msp.query('INSERT[name=="UD-RM-TAG"]') for a in i.attribs if a.dxf.tag == 'NAME']
+check('ป้ายห้อง: ทางเดินรอบอาคาร 6 · ทางเข้า 2 · โซนปัสสาวะชาย 1', (_rt.count('ทางเดินรอบอาคาร'), _rt.count('ทางเข้า'), _rt.count('โซนปัสสาวะชาย')) == (6, 2, 1), _rt)
+_rf = [{a.dxf.tag: a.dxf.text for a in i.attribs} for i in msp.query('INSERT[name=="UD-RM-TAG-F"]')]
+check('ทางลาด/ชานพัก: F3 ในกรอบ 2 ป้าย (ชานพักมี +0.25)', sorted(str(x.get('LEV')) for x in _rf) == ['+0.25', 'None'] and all(x['F'] == 'F3' for x in _rf), _rf)
+_wo = [e for e in doc.blocks.get('UD-WALL-TAG') if e.dxftype() == 'WIPEOUT']
+check('ป้ายผนังมี WIPEOUT ใต้สามเหลี่ยม (นำเข้าบล็อกไม่ทิ้ง)', len(_wo) == 1, len(_wo))
 txt7 = [i for i in WTP if wnum(i) == '7']
 check('ระแนง 7 เหนือระนาบตัด: เส้นประ A-HIDN อย่างเดียว ไม่ติดป้าย (Earth 6 ธ.ค. รอบ 6)', len(txt7) == 0 and len(list(msp.query('LINE[layer=="A-HIDN"]'))) >= 1, len(txt7))
 from ezdxf.math import Vec2
@@ -73,7 +84,8 @@ from shapely.ops import unary_union as _uu
 _wl = _uu([_LS(w['path']) for w in m['walls'] if len(w.get('path') or []) > 1 and not w['id'].startswith('KW-')])   # KW = ผนังเตี้ยใต้เคาน์เตอร์ (ไม่วาด)
 def apex_in(i):   # บล็อก UD-WALL-TAG: ยอด = จุดวาง · ตัวอยู่ทาง (มุมหมุน − 90°)
     ap = Vec2(i.dxf.insert.x, i.dxf.insert.y); bc = ap + Vec2.from_deg_angle(i.dxf.rotation - 90) * (0.344 * i.dxf.xscale)
-    return _wl.distance(_P(ap.x, ap.y)) < _wl.distance(_P(bc.x, bc.y))
+    ip = ap - (bc - ap).normalize() * 0.06          # เลยยอดเข้าไปทางผนัง ต้องใกล้ผนังกว่ายอด (ผนังสองแนวห่างเท่ากันที่มุมก็ใช้ได้)
+    return _wl.distance(_P(ap.x, ap.y)) < _wl.distance(_P(bc.x, bc.y)) or _wl.distance(_P(ip.x, ip.y)) < _wl.distance(_P(ap.x, ap.y))
 tris = [i for i in WTP if _wl.distance(_P(i.dxf.insert.x, i.dxf.insert.y)) < 1.0]
 check('สามเหลี่ยมป้ายผนัง ยอดชี้เข้าผนัง (ยอดใกล้ผนังกว่าฐาน) ทุกป้าย', all(apex_in(e) for e in tris) and len(tris) == info['wall_tags'], (len(tris), info['wall_tags']))
 _dr = drawdxf  # ยอดต้องแตะผิวผนังที่วาด (ห่าง ≤ 2 มม.)

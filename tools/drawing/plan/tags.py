@@ -22,12 +22,12 @@ def tag_rect(pt, bb, rot):
     return sbox(pt[0] + x0, pt[1] + y0, pt[0] + x1, pt[1] + y1) if not rot else sbox(pt[0] - y1, pt[1] + x0, pt[0] - y0, pt[1] + x1)
 
 
-def place_tag(pg, obst, room, k, rot, small=False):
+def place_tag(pg, obst, room, k, rot, small=False, center=None):
     """หาจุดวางป้ายห้องไม่ให้ทับผนัง/เสา/วงเปิดประตู/ป้ายอื่น (Earth 4 ธ.ค. 2569: ตัวหนังสือห้ามซ้อน)
     ลำดับ: ป้ายเต็มในห้อง → ป้ายย่อ (ไม่มีชื่อ/ฝ้า) ในห้อง → ป้ายเต็มรอบห้อง 1 ม. · คืน (จุด, ย่อ?) หรือ (None, False)"""
     from shapely.geometry import Point
     inner = pg.buffer(-0.03); obs = obst.buffer(1.5 * k)   # เว้นห่างเส้น 1.5 มม.
-    c = pg.representative_point() if not rot else Point(pg.centroid.x, pg.centroid.y)
+    c = center if center is not None else (pg.representative_point() if not rot else Point(pg.centroid.x, pg.centroid.y))
     bx0, by0, bx1, by1 = pg.bounds; st = 0.05
     def grid(m):
         xs = [bx0 - m + i * st for i in range(int((bx1 - bx0 + 2 * m) / st) + 1)]; ys = [by0 - m + j * st for j in range(int((by1 - by0 + 2 * m) / st) + 1)]
@@ -60,7 +60,7 @@ def tri_pts(cx, cy, s):
     return [(cx - s / 2, cy - hT / 2), (cx + s / 2, cy - hT / 2), (cx, cy + hT / 2)]
 
 
-def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, hard_base=None):
+def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, hard_base=None, cols=None, main_cols=None):
     """ป้ายวัสดุผนัง (สามเหลี่ยมเลข ยอดชี้เข้าผนัง) — **เฉพาะผิวที่เห็นในแปลน** (Earth 6 ธ.ค. 2569)
     - ผิวผนัง finishes ด้าน L/R: วางได้เฉพาะช่วงที่เป็นผนังทึบที่วาดในแปลน (`drawn` = ผนังตัด ∪ ผนังเตี้ย)
       ไม่วางตรงช่องเปิด/ผนังเหนือช่องเปิด/ผนังเหนือระนาบตัด/ผนังเตี้ยใต้เคาน์เตอร์ · ยอดสามเหลี่ยมต้องชี้ถึงผิวนั้นจริง
@@ -92,8 +92,18 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
             if not interior.is_empty and interior.contains(Point(*(mid + nrm * 0.3))): nrm = -nrm
         return a, u, nrm, Lw
 
-    # 1) ผิวผนัง → ช่วงบนแนวผิว (พิกัดโลก) แล้วรวมช่วงแนวเดียวกัน
-    runs = {}   # (เลข ห้อง ทิศผิว ระยะผิว) → [(ปลาย 1, ปลาย 2, -, nrm, wid)]
+    # 1) ผิวผนัง: ป้ายคู่หน้า–หลัง (ก้อนป้าย 6 ธ.ค. 2569 · ตามต้นฉบับ ท12)
+    #    ผนังแนวเดียวกัน (ข้ามเสา) = 1 แนว · แบ่งช่วงที่ (ก) ผนังอื่นมาชนผิวด้านใดด้านหนึ่ง (ข) ห้อง/พื้นเปลี่ยนด้านใดด้านหนึ่ง
+    #    (ค) ช่องเปิด/ผนังไม่ได้ตัด (ง) เลขผิวเปลี่ยน → แต่ละช่วงติดป้ายทั้งสองด้าน ตรงข้ามกัน
+    flr = [(Polygon(fl['polygon']), fl.get('room') or '') for fl in m.get('finishes', []) if fl.get('kind') == 'floor' and fl.get('polygon')]
+    def room_at(q):
+        for pg, rm in flr:
+            if pg.contains(Point(q.x, q.y)): return rm
+        return None
+    solid = unary_union([drawn] + ([cols] if cols is not None else []))
+    part = unary_union([LineString(w['path']).buffer(w['t'] / 2, cap_style=2) for w in m.get('walls', [])
+                        if len(w.get('path') or []) > 1 and w['bottom'] < P.cut and w.get('kind') != 'other' and LineString(w['path']).length >= 1.0]).intersection(drawn.buffer(0.01))
+    lines = {}   # (dx dy ศูนย์กลาง t) → [{s0 s1 wid sides{+1/-1: [(s0 s1 tag room)]}}]
     for f in m.get('finishes', []):
         if f.get('kind') != 'wall' or f.get('side') not in ('L', 'R') or not f.get('tag') or not f.get('u'): continue
         w = walls.get(f['wall'])
@@ -103,33 +113,100 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
             hidden.append(f"{f['wall']}:{f['side']}:{f['tag']}"); continue
         if w['top'] < P.cut and w['id'] in stacked:                                            # ฐานก่อใต้ผนัง/แผงอื่น → รูปด้าน
             hidden.append(f"{f['wall']}:{f['side']}:{f['tag']}(ฐาน)"); continue
-        a, u, nrm, Lw = frame(w, f['side'])
+        a, uw, nrm, Lw = frame(w, f['side'])
         if Lw < 1e-6: continue
-        face = a + nrm * (w['t'] / 2)                       # จุดบนผิวที่ u = 0
-        off = round(face.dot(nrm), 2)
-        key = (str(f['tag']), f.get('room'), round(nrm.x, 3), round(nrm.y, 3), off)
-        runs.setdefault(key, []).append((a + u * f['u'][0], a + u * f['u'][1], None, nrm, f['wall']))   # ปลายช่วงในพิกัดโลก
+        d = uw if (uw.x > 1e-6 or (abs(uw.x) <= 1e-6 and uw.y > 0)) else -uw      # ทิศแนวผนังมาตรฐาน
+        n0 = d.orthogonal(); sg = 1 if nrm.dot(n0) > 0 else -1
+        key = (round(d.x, 3), round(d.y, 3), round(a.dot(n0), 2), round(w['t'], 3))
+        p0, p1 = (a + uw * f['u'][0]).dot(d), (a + uw * f['u'][1]).dot(d)
+        lines.setdefault(key, []).append((min(p0, p1), max(p0, p1), sg, str(f['tag']), f.get('room'), f['wall']))
     todo = []
-    for (tag, room, nx, ny, off), lst in runs.items():
-        nrm = lst[0][3]; u = Vec2(-nrm.y, nrm.x)          # u ทิศเดียวกันทั้งกลุ่ม (หมุนจาก nrm)
-        spans = sorted([min(x[0].dot(u), x[1].dot(u)), max(x[0].dot(u), x[1].dot(u)), x[4]] for x in lst)
-        cur = list(spans[0])
-        def free(sv):   # หน้าผิว 0.08 / 0.20 ม. ไม่ติดผนังกั้นตั้งฉาก (ผนังกั้นห้องส้วม ฯลฯ — บางท่อนเริ่มถัดจากเสา)
-            return not any(drawn.contains(Point(*(u * sv + nrm * (off + dd)))) for dd in (0.08, 0.2))
-        merged = []
-        for sp in spans:
-            if merged and sp[0] - merged[-1][1] <= 0.35: merged[-1][1] = max(merged[-1][1], sp[1]); merged[-1][2] += '+' + sp[2]
-            else: merged.append(list(sp))
-        for g0, g1, wid in merged:     # ตัดช่วงที่ผนังกั้นตั้งฉากมาชน → แต่ละห้องย่อย 1 ป้าย
-            sv, st = g0, None
-            while sv <= g1 + 1e-9:
-                if free(sv):
-                    st = sv if st is None else st
-                elif st is not None:
-                    if sv - st > 0.1: todo.append(dict(tag=tag, room=room, wid=wid, nrm=nrm, u=u, s0=st, s1=sv, face=off, kind='face'))
-                    st = None
-                sv += 0.02
-            if st is not None and g1 - st > 0.1: todo.append(dict(tag=tag, room=room, wid=wid, nrm=nrm, u=u, s0=st, s1=g1, face=off, kind='face'))
+    for (dx, dy, c0, tw), lst in lines.items():
+        d = Vec2(dx, dy); n0 = d.orthogonal()
+        lst.sort()
+        chains = []                                                    # ผนังแนวเดียวกันที่ต่อกัน (ข้ามเสา ≤ 0.35)
+        for x in lst:
+            if chains and x[0] - chains[-1][1] <= 0.35: chains[-1][1] = max(chains[-1][1], x[1]); chains[-1][2].append(x)
+            else: chains.append([x[0], x[1], [x]])
+        for g0, g1, items in chains:
+            P_ = lambda s, sg, dd: d * s + n0 * (c0 + sg * (tw / 2 + dd))
+            def has(s, sg):                                             # เลขผิวด้าน sg ที่ s
+                for x in items:
+                    if x[2] == sg and x[0] - 1e-6 <= s <= x[1] + 1e-6: return x
+                return None
+            lastr = {}
+            def side_q(s, sg):
+                x = has(s, sg)
+                r_ = room_at(P_(s, sg, 0.3))
+                if r_ is None: r_ = lastr.get(sg)        # แถบไม่มีพื้น (ใต้วงกบหน้าห้องส้วม) = ห้องเดิม
+                lastr[sg] = r_
+                return (x[3] if x else None,
+                        not any(drawn.contains(Point(*P_(s, sg, dd))) for dd in (0.08, 0.2)),        # ผนังอื่นชนผิวนี้
+                        not any(part.contains(Point(*P_(s, sg, dd))) for dd in (0.08, 0.2)),         # ผนังกั้นยาว ≥ 1 ม. ชนผิวนี้
+                        r_)
+            # ห้องเปลี่ยนโดยไม่มีผนังกั้นตรงนั้น (เช่น ทางเดิน → ห้องส้วม ที่แนววงกบ) แบ่งผิวอีกด้านด้วยเสมอ
+            # ห้องเปลี่ยนที่ผนังกั้น (W-MF ชนผนังหลังห้องคนพิการ) ไม่แบ่งผิวอีกด้าน (ยกเว้นผิวนอกอาคาร/ที่เสา — กติกาผนังกั้นยาว)
+            brk = {}
+            for sg_ in (1, -1):
+                lastr.clear(); prev, out_ = None, []
+                ss = [g0 + i * 0.02 for i in range(int((g1 - g0) / 0.02) + 1)]
+                for sv in ss:
+                    r_ = side_q(sv, sg_)[3]
+                    if prev is not None and r_ != prev and not any(not side_q(sv + dv, sg_)[1] for dv in (-0.16, -0.08, 0, 0.08, 0.16)):
+                        out_.append(sv)
+                    prev = r_
+                brk[sg_] = out_
+            def state(s, sg):
+                # ผิวด้าน sg แบ่งที่: ผนังไม่ได้ตัด/ช่องเปิด · เลข/ผนังชน/ห้อง ของตัวเอง · ห้องอีกด้านเปลี่ยนโดยไม่มีผนัง
+                # · ผนังกั้นยาว (≥ 1 ม.) ชนอีกด้าน: แบ่งเมื่อผิวนี้เป็นผิวนอกอาคาร หรือชนที่เสาโครงสร้าง (ต้นฉบับ ท12: ผนังนอกแนว C
+                #   แบ่งตามห้องส้วม · ผนังหลังห้องคนพิการด้านในไม่แบ่งตาม W-MF · ผนังห้องคนพิการด้านในแบ่งที่เสาแนว B)
+                # ผนังสั้น (ปลายเคาน์เตอร์ W-B1R) และเลขผิวที่เปลี่ยนของอีกด้าน ไม่แบ่ง
+                me, ot = side_q(s, sg), side_q(s, -sg)
+                ctr = Point(*(d * s + n0 * c0))
+                at_col = main_cols is not None and main_cols.contains(ctr)     # เสาโครงสร้าง (ไม่นับเสาเอ็น)
+                outside = interior.is_empty or not interior.contains(Point(*P_(s, sg, 0.3)))
+                return (solid.contains(ctr), me, ot[2] if (outside or at_col) else True, sum(1 for b_ in brk[-sg] if b_ <= s))
+            for sg in (1, -1):
+                lastr.clear()
+                segs, st, cur = [], None, None
+                sv = g0
+                while sv <= g1 + 1e-9:
+                    k_ = state(sv, sg)
+                    if k_ != cur:
+                        if cur is not None: segs.append((st, sv, cur))
+                        st, cur = sv, k_
+                    sv += 0.02
+                segs.append((st, g1, cur))
+                for s0, s1, (sol, (tag, free_, _, rm), *_) in segs:
+                    if not sol or not tag or not free_ or s1 - s0 <= 0.15: continue     # ช่องเปิด / ช่วงสั้น
+                    x = has((s0 + s1) / 2, sg); nrm = n0 * sg
+                    todo.append(dict(tag=tag, room=x[4], wid=x[5], nrm=nrm, u=Vec2(-nrm.y, nrm.x), s0=None, s1=None, d=d,
+                                     a0=s0, a1=s1, face=sg * c0 + tw / 2, kind='face', line=(dx, dy, c0, g0), side=sg))
+    # ช่วงบนแกน u ของแต่ละป้าย (u = nrm หมุน 90° · อาจกลับทิศกับ d)
+    for t in todo:
+        if t.get('kind') == 'face':
+            q0, q1 = (t['d'] * t['a0']).dot(t['u']), (t['d'] * t['a1']).dot(t['u'])
+            t['s0'], t['s1'] = min(q0, q1), max(q0, q1)
+    # 1b) สันปลายผนัง (ผิว E) ที่หันไปห้องอื่นจากผิวสองข้างของผนัง — สันผนังกั้นห้องส้วมหันเข้าทางเดิน (ต้นฉบับ ท12)
+    for f in m.get('finishes', []):
+        if f.get('kind') != 'wall' or f.get('side') != 'E' or not f.get('tag'): continue
+        w = walls.get(f['wall'])
+        if not w or len(w.get('path') or []) < 2: continue
+        a, uw, nrm_w, Lw = frame(w, 'L'); mid = a + uw * (Lw / 2)
+        side_rooms = {room_at(mid + nrm_w * (w['t'] / 2 + 0.3)), room_at(mid - nrm_w * (w['t'] / 2 + 0.3))}
+        for fc in f.get('faces', []):
+            z0, z1 = (fc.get('z') or [w['bottom'], w['top']])[:2]
+            if not (z0 < P.cut < z1): continue
+            p0, p1 = Vec2(fc['p'][0]), Vec2(fc['p'][1]); nrm = Vec2(fc['n']).normalize()
+            if abs(nrm.dot(uw)) < 0.9: continue                    # เฉพาะสันปลาย (หันตามแนวผนัง)
+            rm = room_at((p0 + p1) / 2 + nrm * 0.3)
+            if rm is None or rm in side_rooms: continue
+            mid = (p0 + p1) / 2; off = 0.0
+            for i in range(-30, 31):                 # ผิวปลายที่วาดจริง (ปลายผนังที่วาด อาจไม่ตรงกับผิวในโมเดล)
+                if drawn.contains(Point(*(mid + nrm * (i * 0.01 - 0.015)))): off = i * 0.01
+            p0, p1 = p0 + nrm * off, p1 + nrm * off
+            u = Vec2(-nrm.y, nrm.x); q0, q1 = p0.dot(u), p1.dot(u)
+            todo.append(dict(tag=str(f['tag']), room=rm, wid=w['id'] + ':E', nrm=nrm, u=u, s0=min(q0, q1), s1=max(q0, q1), face=p0.dot(nrm), kind='end'))
     # 2) ช่องบล็อก (เลขใน desc) ด้านนอก · ช่องเลขเดียวกันติดกันในผนังเดียว = 1 ป้าย
     pat = re.compile(r'\((\d{1,2})\)')
     tagged_w = {x.split('+')[0] for t in todo for x in t['wid'].split('+')}
@@ -142,12 +219,15 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
         r = pat.search(w.get('note') or '') if w['id'] not in tagged_w and len(w.get('path') or []) > 1 else None
         if r and w['bottom'] < P.cut: ops.setdefault((w['id'], r.group(1)), []).append([0, LineString(w['path']).length])
     for (wid, tag), us in ops.items():
+        w = walls[wid]
+        a_, uw_, n_, _ = frame(w, 'L')
+        def touch(v):   # ผนังอื่นมาชนผิวด้านใดด้านหนึ่งที่ระยะ v บนผนัง → แยกป้าย (บล็อกแก้ว 5 สองช่องแยกด้วย W-F1 · ต้นฉบับ ท12)
+            return any(drawn.contains(Point(*(a_ + uw_ * v + n_ * sg * (w['t'] / 2 + dd)))) for sg in (1, -1) for dd in (0.08, 0.2))
         us.sort(); cur = us[0]; grp = []
         for x in us[1:]:
-            if x[0] - cur[1] <= 0.6: cur = [cur[0], max(cur[1], x[1])]
+            if x[0] - cur[1] <= 0.6 and not any(touch(cur[1] + (x[0] - cur[1]) * i / 10) for i in range(11)): cur = [cur[0], max(cur[1], x[1])]
             else: grp.append(cur); cur = x
         grp.append(cur)
-        w = walls[wid]
         for g in grp:
             a, uw, nrm, Lw = frame(w, 'OUT', (g[0] + g[1]) / 2)
             u = Vec2(-nrm.y, nrm.x); p0, p1 = (a + uw * g[0]).dot(u), (a + uw * g[1]).dot(u)
@@ -178,8 +258,8 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
             else: todo.append(dict(tag=tag, room=room, wid=cur[2], nrm=cur[3], u=cur[4], s0=cur[0], s1=cur[1], face=cur[5], kind='above')); cur = list(x)
         todo.append(dict(tag=tag, room=room, wid=cur[2], nrm=cur[3], u=cur[4], s0=cur[0], s1=cur[1], face=cur[5], kind='above'))
 
-    n, miss, placed = 0, [], []
-    todo.sort(key=lambda t: (t['kind'] == 'above', -(t['s1'] - t['s0'])) if t['kind'] == 'above' else (False, 0))
+    n, miss, placed, pair_at = 0, [], [], {}
+    todo.sort(key=lambda t: (t['kind'] == 'above', -(t['s1'] - t['s0']) if t['kind'] == 'above' else min(t['s1'] - t['s0'], 1.0)))   # ช่วงสั้น (ที่วางน้อย) ก่อน
 
     for t in todo:
         nrm, u = t['nrm'], t['u']; face = t['face']
@@ -187,13 +267,16 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
         def visible(s):
             q = P0(s) - nrm * 0.02
             if t['kind'] in ('opening', 'above'): return True
-            return drawn.contains(Point(q.x, q.y))
+            return solid.contains(Point(q.x, q.y))        # ผิวผนังหรือเสาเอ็นในแนวผนัง (ต้นฉบับชี้ที่เสาเอ็นข้างช่องบล็อกได้)
         sm = (t['s0'] + t['s1']) / 2; half = S / 2 + 0.02
         # ยอดอยู่ตรงไหนก็ได้บนช่วงผิว (ฐานยื่นเลยปลายได้ถ้าผิวสั้น) · เริ่มจากกลาง เว้นปลาย half ถ้ายาวพอ
         lo, hi = t['s0'] + 0.01, t['s1'] - 0.01
         inner = lambda v: t['s0'] + half <= v <= t['s1'] - half
         cand = sorted({min(max(sm + d * 0.01 * sg, lo), hi) for d in range(0, 1000) for sg in (1, -1)}, key=lambda v: (not inner(v), abs(v - sm)))
         cand = [s for s in cand if visible(s)]          # ยอดต้องชี้ถึงผิวผนังทึบที่เห็นในแปลน
+        if t.get('line'):    # ป้ายคู่: วางตรงข้ามป้ายอีกด้านที่อยู่ในช่วงเดียวกัน
+            pp = [q for q in pair_at.get((t['line'], -t['side']), []) if t['a0'] - 1e-6 <= q <= t['a1'] + 1e-6]
+            if pp: cand.sort(key=lambda v: min(abs(P0(v).dot(t['d']) - q) for q in pp))
         if not cand:
             hidden.append(f"{t['wid']}:{t['tag']}(ไม่เห็น)"); continue
         if t['kind'] == 'above': continue   # ระแนงเหนือระนาบตัด: เส้นประอย่างเดียว ไม่ติดป้าย 7 (Earth 6 ธ.ค. 2569 รอบ 6)
@@ -217,6 +300,7 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
             miss.append(f"{t['wid']}:{t['tag']}"); continue
         tp, r_ = pos
         placed.append((t['tag'], t.get('room'), Polygon(tp)))
+        if t.get('line'): pair_at.setdefault((t['line'], t['side']), []).append(Vec2(tp[0]).dot(t['d']))
         wall_tag_block(msp, Vec2(tp[0]), nrm, t['tag'], k)
         obst = obst.union(r_.buffer(0.3 * k)); n += 1
     info_hidden[:] = hidden
@@ -226,8 +310,45 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
 ROLES = ('room_tag', 'wall_tag')
 
 
+LONG_ROOM = 8.0   # ห้อง/พื้นยาว ≥ 8 ม. ติดป้าย 2 ตัว (ครึ่งละตัว) — ทางเดินรอบอาคาร 13 ม. · ทางเข้า 10.9 ม. ต้นฉบับ ท12 (Earth 6 ธ.ค. 2569)
+
+
+def rm_tag_f(doc):
+    """บล็อก UD-RM-TAG-F: รหัสพื้นในกรอบ 0.316 (สี 11) + ระดับใต้กรอบ (สี 2) — ป้ายทางลาด/ชานพัก ต้นฉบับ ท12 (บล็อก SYM RM) · หน่วยที่ 1:100"""
+    if 'UD-RM-TAG-F' in doc.blocks: return
+    b = doc.blocks.new('UD-RM-TAG-F'); h = 0.158
+    b.add_lwpolyline([(h, h), (-h, h), (-h, -h), (h, -h)], close=True, dxfattribs={'layer': '0', 'color': 11})
+    for tag, at, col in (('F', (0, 0), 7), ('LEV', (-0.06, -0.41), 2)):
+        d = b.add_attdef(tag, at, dxfattribs={'height': 0.18, 'style': 'Cordia', 'color': col, 'layer': '0'})
+        d.set_placement(at, align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+
+
+def ramp_tag(c, pg, code, lev, obst):
+    """ทางลาด/ชานพัก (ต้นฉบับ ท12): รหัสพื้นในกรอบสี่เหลี่ยมเล็ก สี 11 · ชานพักมีระดับ (สี 2) ใต้กรอบ · ทางลาดไม่มีระดับ
+    (ต้นฉบับมีคำ SLOPE + ลูกศรด้วย — ของเราใช้ 'ลาดขึ้น 1:12' ของ floors ตามที่ Earth ให้คงไว้) · คืนรูปที่ใช้ (กันทับ)"""
+    msp, k = c.msp, c.k; sb = 10 * k
+    rm_tag_f(c.doc)
+    bw = 0.316 * sb
+    def shape(q):
+        g = sbox(q.x - bw / 2, q.y - bw / 2, q.x + bw / 2, q.y + bw / 2)
+        if lev: g = g.union(sbox(q.x - 0.4 * sb, q.y - 0.53 * sb, q.x + 0.28 * sb, q.y - 0.29 * sb))
+        return g
+    inner = pg.buffer(-0.05); ob = obst.buffer(1.0 * k); ctr = pg.centroid
+    bx0, by0, bx1, by1 = pg.bounds; st = 0.05
+    pts = sorted((Point(bx0 + i * st, by0 + j * st) for i in range(int((bx1 - bx0) / st) + 1) for j in range(int((by1 - by0) / st) + 1)),
+                 key=lambda q: q.distance(ctr))
+    q = next((q for q in pts if inner.contains(shape(q)) and not shape(q).intersects(ob)), None) or next((q for q in pts if inner.contains(shape(q))), ctr)
+    ins = msp.add_blockref('UD-RM-TAG-F', (q.x, q.y), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb})
+    ins.add_auto_attribs({'F': code, 'LEV': lev or ''})
+    if not lev: ins.delete_attrib('LEV', ignore=True)
+    return shape(q)
+
+
 def room_tags(c):
-    """ป้ายห้อง: ชื่อ + [รหัสพื้น] +ระดับ + (รหัสฝ้า) = บล็อก UD-RM-TAG (ต้นฉบับ ท12)"""
+    """ป้ายห้อง: ชื่อ + [รหัสพื้น] +ระดับ + (รหัสฝ้า) = บล็อก UD-RM-TAG (ต้นฉบับ ท12)
+    - ห้องยาว ≥ LONG_ROOM: 2 ป้าย ครึ่งละตัว · ทางลาด/ชานพัก: ramp_tag (ไม่ใช่ป้ายห้อง)
+    - drawing.room_tags.add = [{name, at: [x, y]}] ป้ายโซนย่อยที่ไม่มีในโมเดล (โซนปัสสาวะชาย) · รหัส/ระดับ/ฝ้าตามพื้นที่จุดนั้น (Earth 6 ธ.ค. 2569)
+    - หาที่วาง: เว้นแถบ 0.25 ม. จากผิวผนังก่อน (ที่ของป้ายผนัง) แล้วจึงยอมชิด"""
     msp, m, k, P = c.msp, c.m, c.k, c.P; x0, y0, x1, y1 = c.x0, c.y0, c.x1, c.y1
     codes = floor_codes(m); cl = [f for f in m.get('finishes', []) if f.get('kind') == 'ceiling']
     def ceil_code(pt):
@@ -241,26 +362,58 @@ def room_tags(c):
     secg = unary_union(_sl) if _sl else None
     dimband = unary_union([sbox(x0 - 1e3, y1 + 4 * k, x1 + 1e3, y1 + 1e3), sbox(x0 - 1e3, y0 - 1e3, x0 - 4 * k, y1 + 1e3),
                            sbox(x0 - 1e3, y0 - 1e3, x1 + 1e3, y0 - 4 * k)])
+    wband = unary_union([c.wall] + ([c.lowu] if not c.lowu.is_empty else [])).buffer(0.25)
     obst = c.obst
+    lev_of = lambda f: f"{'+' if f.get('z', 0) >= 0 else ''}{f.get('z', 0):.2f}"
+    jobs = []      # (พื้นที่วาง, ชื่อ, finish พื้น, จุดเริ่มค้น)
     for f in sorted(P.floors(), key=lambda f: Polygon(f['polygon']).area):
         room = f.get('room') or ''
         if '(' in room: continue
         pg = Polygon(f['polygon'])
+        if 'ทางลาด' in room or 'ชานพัก' in room:
+            g = ramp_tag(c, pg, codes.get(f['spec'], ''), lev_of(f) if 'ชานพัก' in room else None, obst)
+            obst = obst.union(g); continue
         if pg.area < 0.8: continue
         pt = pg.representative_point(); key = (room, round(pt.x), round(pt.y))
         if key in seen: continue
         seen.add(key)
+        bx0, by0, bx1, by1 = pg.bounds
+        if max(bx1 - bx0, by1 - by0) >= LONG_ROOM:
+            if bx1 - bx0 >= by1 - by0: hs = [sbox(bx0, by0, (bx0 + bx1) / 2, by1), sbox((bx0 + bx1) / 2, by0, bx1, by1)]
+            else: hs = [sbox(bx0, by0, bx1, (by0 + by1) / 2), sbox(bx0, (by0 + by1) / 2, bx1, by1)]
+            for h in hs:
+                part = pg.intersection(h)
+                part = max(polys(part), key=lambda g: g.area) if not part.is_empty else None
+                if part is not None: jobs.append((part, room, f, None, pg))
+        else: jobs.append((pg, room, f, None, pg))
+    fl_all = [(Polygon(f['polygon']), f) for f in P.floors()]
+    for a in ((m.get('drawing') or {}).get('room_tags') or {}).get('add', []):
+        q0 = Point(*a['at'])
+        hit = [(g, f) for g, f in fl_all if g.buffer(1e-6).contains(q0)]
+        if not hit: continue
+        g, f = min(hit, key=lambda x: x[0].area)
+        jobs.append((g, a['name'], f, q0, g))
+    for pg, room, f, ctr, whole in jobs:
         x_0, y_0, x_1, y_1 = pg.bounds; rot = 90 if (y_1 - y_0) > 1.8 * (x_1 - x_0) else 0
         ob_rm = obst.union(dimband)
-        q, compact = place_tag(pg, ob_rm.union(secg) if secg is not None else ob_rm, room, k, rot, pg.area < 1.5)
+        small = whole.area < 1.5
         fits = lambda q_, c_: q_ is not None and pg.buffer(-0.025).contains(tag_rect((q_.x, q_.y), tag_box(room, k, c_), rot))
-        if secg is not None and not fits(q, compact):
-            q2, c2 = place_tag(pg, ob_rm, room, k, rot, pg.area < 1.5)
-            if q2 is not None and (q is None or fits(q2, c2) or pg.distance(q2) < pg.distance(q) - 1e-6): q, compact = q2, c2
-        pt = q or pt
+        good = lambda q_, c_: fits(q_, c_) and (small or not c_)       # ห้องปกติ: ต้องได้ป้ายเต็ม
+        q = None
+        for ob_ in ([ob_rm.union(wband)] if not small else []) + [ob_rm]:      # เว้นแถบป้ายผนังก่อน
+            q, compact = place_tag(pg, ob_.union(secg) if secg is not None else ob_, room, k, rot, small, ctr)
+            if secg is not None and not good(q, compact):          # ข้ามเส้นแนวตัดได้ (ต้นฉบับ ท12: ป้ายทางเข้าคร่อมแนวตัด)
+                q2, c2 = place_tag(pg, ob_, room, k, rot, small, ctr)
+                if q2 is not None and (q is None or good(q2, c2) or (not fits(q, compact) and pg.distance(q2) < pg.distance(q) - 1e-6)): q, compact = q2, c2
+            if good(q, compact): break
+        if not small and not good(q, compact) and c.fx_geo is not None:      # ที่แคบ: ป้ายเต็มทับเส้นสุขภัณฑ์ได้ ดีกว่าป้ายย่อที่ไม่มีชื่อ
+            hard_ = obst.difference(c.fx_geo).union(unary_union([c.wall] + ([c.colu] if c.colu is not None else []))).union(dimband)
+            q3, c3 = place_tag(pg, hard_, room, k, rot, small, ctr)
+            if good(q3, c3): q, compact = q3, c3
+        pt = q or ctr or pg.representative_point()
         obst = obst.union(tag_rect((pt.x, pt.y), tag_box(room, k, compact), rot))
         loc = (lambda dx, dy: (pt.x + dx, pt.y + dy)) if not rot else (lambda dx, dy: (pt.x - dy, pt.y + dx))
-        code = codes.get(f['spec'], ''); lev = f"{'+' if f.get('z', 0) >= 0 else ''}{f.get('z', 0):.2f}"
+        code = codes.get(f['spec'], ''); lev = lev_of(f)
         sb = 10 * k
         if compact:
             msp.add_blockref('UD-RM-TAG-S', loc(-RM_WS * sb / 2, -RM_H * sb / 2), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb, 'rotation': rot}).add_auto_attribs({'F': code, 'LEV': lev})
@@ -275,7 +428,8 @@ def wall_tag_step(c):
     if c.tc_geo is not None: c.obst = c.obst.union(c.tc_geo)
     tag_hidden = []
     lw = [c.lowu] if not c.lowu.is_empty else []
-    soft = unary_union(c.swings + [g for g in (c.fx_geo, c.tc_geo) if g is not None])
+    soft = unary_union(c.swings + [g for g in (c.fx_geo, c.tc_geo, getattr(c, 'dim_lines', None)) if g is not None])
     hard_base = unary_union([c.wall] + lw + ([c.colu] if c.colu is not None else []))
-    c.obst, ntag, miss = wall_tags(c.msp, c.T, c.m, c.P, c.k, c.obst, tag_hidden, drawn=unary_union([c.wall] + lw), soft=soft, hard_base=hard_base)
+    c.obst, ntag, miss = wall_tags(c.msp, c.T, c.m, c.P, c.k, c.obst, tag_hidden, drawn=unary_union([c.wall] + lw), soft=soft, hard_base=hard_base, cols=c.colu,
+                                   main_cols=unary_union([b for x, b in c.cols if x['type'] in ('column', 'steel_column')]) if c.cols else None)
     c.info.update(wall_tags=ntag, tag_miss=miss, tag_hidden=tag_hidden)
