@@ -5,7 +5,7 @@
   จำนวน = 1 ตัวต่อความกว้างหลังคาราว 3.5 ม. (ขวางทางลาด) อย่างน้อย 1 · แบ่งเท่า ๆ ตามขอบหลังคา กลางความลึก
 - ข้อความสเปก สี 2 สูง 2 มม. wf 0.9: 1 จุดต่อระนาบหลังคา (กลางความกว้าง กลางช่วงด้านสูงระหว่างหางลูกศรกับขอบ)
   แก้ต่อโครงการ drawing.roof.spec (ข้อความ) · drawing.roof.spec_at [[x, y], …] (ท12 = 2 จุดตามต้นฉบับ)
-- ป้ายชี้ครอบ: เป้ากลางแถบครอบด้านขวาสุด → เฉียง 0.27 ขึ้น 18 มม. → นอน 10 มม. → ข้อความ (สเปกครอบ) · แก้เป้า drawing.roof.cap_leader_at
+- ป้ายชี้ครอบ: เป้ากลางแถบครอบด้านขวาสุด → เฉียง 0.27 ขึ้น 18 มม. → นอน 10 มม. → ข้อความ (สเปกครอบ) · หลบแนวตัดแกน y โดยเลื่อนตามแถบครอบ · แก้เป้า drawing.roof.cap_leader_at
 """
 import math, re
 import ezdxf
@@ -90,7 +90,13 @@ def draw_cap_leader(c):
         inn = Vec2(c.roof_geo[0].centroid.coords[0]) - mid; u = (b - a).normalize(); nn = Vec2(-u.y, u.x)
         if nn.dot(inn) < 0: nn = -nn
         t = mid + nn * (CAP_W / 2)
-    dy = 18.24 * k; e = t + Vec2(0.27 * dy, dy); x_e = e.x + 10.14 * k
+    dy = 18.24 * k
+    # หลบแนวตัดแกน y (เส้น + ธงท้ายยื่นพ้นขอบขวา): ช่วงเป้า−2 มม. ถึงเส้นนอน+3 มม. ต้องไม่มีแนวตัด · ขยับตามแถบครอบทีละ 5 ซม. (ใกล้เป้าเดิมก่อน)
+    ys = [sc['at'] for sc in c.secs if sc.get('axis') == 'y']
+    ok = lambda ty: not any(ty - 2 * k <= a <= ty + dy + 3 * k for a in ys) and c.y0 + 0.1 < ty < c.y1 - dy - 0.1
+    for j in sorted(range(-80, 81), key=abs):
+        if ok(t.y + 0.05 * j): t = Vec2(t.x, t.y + 0.05 * j); break
+    e = t + Vec2(0.27 * dy, dy); x_e = e.x + 10.14 * k
     pl = c.msp.add_lwpolyline([tuple(t), tuple(e), (x_e, e.y)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
     dv = (t - e).normalize(); ov = dv.orthogonal()
     c.msp.add_solid([tuple(t), tuple(t - dv * 2.0 * k + ov * 0.5 * k), tuple(t - dv * 2.0 * k - ov * 0.5 * k)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
