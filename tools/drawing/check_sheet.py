@@ -160,7 +160,7 @@ def main():
     if '--roles' in sys.argv: only = set(sys.argv[sys.argv.index('--roles') + 1].split(','))
     if '--module' in sys.argv:
         import importlib; sys.path.insert(0, HERE)
-        only = set(importlib.import_module('plan.' + sys.argv[sys.argv.index('--module') + 1]).ROLES)
+        only = set(importlib.import_module(next(f'{pk}.{nm}' for nm in [sys.argv[sys.argv.index('--module') + 1]] for pk in ('plan', 'common', 'roof') if os.path.exists(os.path.join(HERE, pk, nm + '.py')))).ROLES)
     if only is not None: roles = [r for r in roles if r in only] + sorted(only - set(roles))
     bbs = [s['bb'] for s in list(O['summary'].values()) + list(U['summary'].values()) if s.get('bb')]
     box = (min(b[0] for b in bbs) - .2, min(b[1] for b in bbs) - .2,

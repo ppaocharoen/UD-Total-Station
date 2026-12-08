@@ -252,13 +252,13 @@ class Ctx:
     - อ่าน: doc msp m P scale k T (ฟังก์ชันเขียนข้อความ) x0 y0 x1 y1 (ขอบอาคาร) ext r (หัวกริด)
     - รูปทรงที่โมดูลก่อนหน้าสร้าง: cut low holes ops cols colu wall hatchable lowu swings fx_geo tc_geo
     - obst = สิ่งกีดขวางสะสม (โมดูลวาดแล้ว union เพิ่ม ให้โมดูลถัดไปหลบ) · info = ผลสรุปส่งออก"""
-    def __init__(self, doc, m, scale):
+    def __init__(self, doc, m, scale, extent=None):
         self.doc, self.m, self.scale = doc, m, scale
         self.msp = doc.modelspace(); self.P = Plan(m)
         self.k = k = scale / 1000
         self.dimname = setup(doc, scale); ts = f'1-{scale}'; th = TXT_MM * k; msp = self.msp
         self.T = lambda txt, at, h=th, layer='A-ANNO-TEXT', align='MIDDLE_CENTER', style=ts, rot=0: msp.add_text(txt, height=h, rotation=rot, dxfattribs={'layer': layer, 'style': style}).set_placement(at, align=ezdxf.enums.TextEntityAlignment[align])
-        self.x0, self.y0, self.x1, self.y1 = self.P.extent()
+        self.x0, self.y0, self.x1, self.y1 = extent or self.P.extent()   # แปลนหลังคา: ขอบหลังคา (roof/)
         self.ext = EXT_MM * k; self.r = 4.5 * k
         self.secs = (m.get('drawing') or {}).get('sections') or []
         self.obst = Polygon(); self.info = {}

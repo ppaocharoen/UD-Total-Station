@@ -4,7 +4,7 @@ import ezdxf
 from ezdxf.math import Vec2
 from shapely.geometry import LineString, Polygon, Point, box as sbox
 from shapely.ops import unary_union
-from .core import *
+from common.core import *
 from ezdxf.tools import pattern as _pat
 
 def floor_edges(m, split=False):

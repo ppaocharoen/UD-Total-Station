@@ -1,0 +1,100 @@
+{
+ "region": [
+  1052.3796428571443,
+  1451.0,
+  1073.579642857144,
+  1466.0
+ ],
+ "origin": [
+  1057.407642857144,
+  1455.664
+ ],
+ "ignore_layers": [
+  "DEFPOINTS",
+  "Defpoints"
+ ],
+ "block_roles": {
+  "A$C6F4C747D": "elev_key",
+  "A$C70C402D3": "room_tag",
+  "A$C73884B84": "wall_tag",
+  "sec_sym_h": "section",
+  "sec_sym_V": "section",
+  "A$C2d219b25": "section",
+  "sym SEC SET": "section",
+  "A$C4a4e4b9a": "door_tag",
+  "A$C15B253FF": "grid_tag",
+  "A$C0df5e6e8": "door_window"
+ },
+ "zones": [
+  {
+   "role": "title",
+   "box": [
+    12.9,
+    -2.6,
+    15.6,
+    -1.85
+   ]
+  },
+  {
+   "role": "frame",
+   "box": [
+    -4.5,
+    -4.6,
+    17.5,
+    -2.8
+   ]
+  }
+ ],
+ "layer_roles": {
+  "grid": "grid",
+  "NAME-COL": "grid_tag",
+  "WALL": "wall",
+  "arch_WALL": "wall",
+  "hatch": "wall_hatch",
+  "Wall-H": "wall_mask",
+  "COL": "column",
+  "clom_n": "column_tie",
+  "A_DW_line": "door_window",
+  "DW_line": "door_window",
+  "door-win": "door_window",
+  "SYMB_DOO": "door_tag",
+  "Floor_line": "floor_edge",
+  "hatch foor": "floor_hatch",
+  "WC-OUT": "fixture",
+  "WC-OUTL": "fixture",
+  "WC-DET1": "fixture",
+  "0_5 WC San 8": "fixture",
+  "SANI": "fixture",
+  "SANI-DETL": "fixture",
+  "WIP": "fixture",
+  "DIMS": "dims",
+  "L-DIM": "dims",
+  "text_s": "room_tag",
+  "SYMB_W": "wall_tag",
+  "SPEC_D": "leader",
+  "SECT": "section",
+  "A-TEXT-TITL": "title",
+  "FLAME3": "frame",
+  "TitleBlock": "frame",
+  "ตัวอักษร": "leader",
+  "8": "access",
+  "P1": "access",
+  "0.30": "frame",
+  "LAYER2": "section",
+  "SYMB-1": "room_tag",
+  "TEXT2": "room_tag",
+  "TEXT": "room_tag",
+  "DIM": "symbol",
+  "ROOF": "roof",
+  "P2": "roof_patt"
+ },
+ "default_role": "misc",
+ "direct_block_roles": {
+  "M PLAN": {
+   "role": "fixture",
+   "layers": [
+    "WALL"
+   ]
+  }
+ }
+}

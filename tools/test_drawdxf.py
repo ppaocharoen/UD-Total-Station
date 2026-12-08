@@ -250,4 +250,22 @@ _rh = [h for h in msp.query('HATCH[layer=="A-FLOR"]') if h.dxf.pattern_name == '
 check('บั้งทางลาด = hatch 2 ผืน ±60° ระยะ 0.25', len(_rh) == 2 and sorted(round(h.pattern.lines[0].angle) for h in _rh) == [60, 120], [h.pattern.lines[0].angle for h in _rh])
 check('ไม่มีเส้นผนังเตี้ยหน้าเคาน์เตอร์/ฐานใต้แผง (A-ELEV)', not any(Polygon([tuple(p[:2]) for p in e.get_points()]).area < 1e-3 for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]')))
 
+# --- ก้อน 3 A.2.02 แปลนหลังคา (9 ธ.ค. 2569 · ต้นฉบับ ท12) ---
+rdoc = ezdxf.readfile(drawdxf.TEMPLATE); rinfo = drawdxf.draw_roof(rdoc, m); rmsp = rdoc.modelspace()
+check('หลังคา: 1:50 เท่าแปลนพื้น · หลังคา 1 · ครอบ 3 ด้าน · เสา 10 · มิติ 11 · SLOPE 3 · สเปก 2 จุด · ป้ายครอบ · แนวตัด 6',
+      (rinfo['scale'], rinfo['roofs'], rinfo['caps'], rinfo['col_marks'], rinfo['dims'], rinfo['slopes'], rinfo['roof_notes'], rinfo['cap_leader'], rinfo['sections']) == (50, 1, 3, 10, 11, 3, 2, 1, 6), rinfo)
+_rl = sorted(tuple(round(v, 3) for v in e.get_points()[0][:2]) for e in rmsp.query('LWPOLYLINE[layer=="A-ROOF"]'))
+check('หลังคา: ขอบ −1.10 · ครอบ 0.28 · ขอบแผ่น 0.307 (ต้นฉบับ)', [-1.1, -0.82, -0.793] == sorted({p[0] for p in _rl}), _rl)
+check('หลังคา: มุมเฉียง 2 มุม (ครอบชนกัน)', len(rmsp.query('LINE[layer=="A-ROOF"]')) == 2)
+_rh = [h for h in rmsp.query('HATCH[layer=="A-PATT"]')]
+check('หลังคา: ลายลอนเส้นคู่ตามทางลาด ระยะ 0.1905', len(_rh) == 1 and abs(_rh[0].pattern.lines[0].angle - 90) < 1e-6 and abs(abs(_rh[0].pattern.lines[0].offset[0]) - 0.1905) < 1e-6)
+_dt = sorted(d.get_measurement() for d in rmsp.query('DIMENSION'))
+check('หลังคา: มิติ 1.10×4 · 4.20 2.30 4.30 4.30 1.50 · 10.80 5.80', [round(v, 2) for v in _dt] == [1.1, 1.1, 1.1, 1.1, 1.5, 2.3, 4.2, 4.3, 4.3, 5.8, 10.8], _dt)
+_rr = []
+for e in rmsp.query('TEXT'):
+    if e.dxf.layer == 'FLAME3' or e.dxf.layer.startswith('A-GRID'): continue
+    b = _bb.extents([e]); _rr.append((e.dxf.text, _b(b.extmin.x + 0.005, b.extmin.y + 0.005, b.extmax.x - 0.005, b.extmax.y - 0.005)))
+_ov = [(a[0], c[0]) for i, a in enumerate(_rr) for c in _rr[i + 1:] if a[1].intersects(c[1])]
+check('หลังคา: ข้อความไม่ซ้อนกัน', not _ov, _ov)
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

@@ -11,7 +11,7 @@
   ที่กลางช่อง ด้านวงเปิด (บานเปิด) / ด้านห้อง (บานเลื่อน)
 - หน้าต่าง/ช่องอื่น: เส้นคู่ + ปลายช่อง (เดิม) · บล็อกช่องลม/บล็อกแก้ว → โมดูลผนัง
 """
-from .core import *
+from common.core import *
 
 ROLES = ('door_window', 'door_tag')
 C_FRAME, C_LEAF, C_SWING, C_ARROW = 4, 15, 8, 1

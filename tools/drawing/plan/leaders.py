@@ -5,7 +5,7 @@ from ezdxf.math import Vec2
 from shapely.geometry import LineString, Polygon, Point, box as sbox
 from shapely.ops import unary_union
 from shapely.affinity import translate
-from .core import *
+from common.core import *
 
 def leader_notes(m):
     """ป้ายชี้ของประกอบที่ไม่มีเลขในตารางวัสดุ: drawing.notes (แก้ทับ) > finishes kind other ที่ผูกผนัง/ช่องเปิดและไม่มี (เลข)

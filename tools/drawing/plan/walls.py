@@ -8,7 +8,7 @@
 - บัวปูนปั้นขาซุ้มโค้ง (finishes place shape arch_moulding): สี่เหลี่ยม w×d ด้านที่ระบุ ห่างขอบช่อง gap สี 3
 - ผนัง kind other (แผงเหล็กกล่อง ฯลฯ) ไม่เขียนเป็นผนัง — ไปอยู่โมดูลพื้น/ตะแกรง
 """
-from .core import *
+from common.core import *
 
 ROLES = ('wall', 'wall_hatch', 'wall_mask', 'column', 'column_tie')
 PLASTER = 0.02          # เส้นฉาบห่างผิว (ต้นฉบับ ท12)

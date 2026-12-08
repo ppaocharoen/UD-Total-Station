@@ -4,7 +4,7 @@ import ezdxf
 from ezdxf.math import Vec2
 from shapely.geometry import LineString, Polygon, Point, box as sbox
 from shapely.ops import unary_union
-from .core import *
+from common.core import *
 
 def _ell(c, ax, ay, n=24, a0=0, a1=360):
     return [(c[0] + ax * math.cos(math.radians(a0 + (a1 - a0) * i / n)), c[1] + ay * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]

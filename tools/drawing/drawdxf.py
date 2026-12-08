@@ -10,7 +10,7 @@
 - ข้อความตารางวัสดุ: drawing.legend {floor|wall|ceiling: {รหัส: ข้อความ}} แก้ทับ · ไม่มี = spec ในโมเดล (Earth 5 ธ.ค. 2569)
 - เลเยอร์/สี ตามตาราง LAYERS (พิมพ์ด้วย UDM A2R.ctb: น้ำหนักเส้นตามสี)
 
-ใช้: python3 drawdxf.py <model.bm.json> <out.dxf> [--sheet <โครงการ.sheet.json>] [--scale 50|75|100]
+ใช้: python3 drawdxf.py <model.bm.json> <out.dxf> [--page A.2.01|A.2.02] [--sheet <โครงการ.sheet.json>] [--scale 50|75|100]
 
 ตัวสั่งงาน (6 ธ.ค. 2569): โค้ดวาดแยกเป็นโมดูลใน plan/ (ดู plan/__init__.py) — ไฟล์นี้เรียงลำดับ + ส่งต่อชื่อเดิมให้เทส
 """
@@ -19,16 +19,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ezdxf
 from shapely.geometry import LineString, Polygon, box as sbox
 from shapely.ops import unary_union
-from plan.core import *                      # noqa — ชื่อเดิม (LAYERS Plan TEMPLATE counter_area wrap …) ให้เทส/สคริปต์เดิมใช้ได้
-from plan.core import Ctx, pick_scale
+from common.core import *                      # noqa — ชื่อเดิม (LAYERS Plan TEMPLATE counter_area wrap …) ให้เทส/สคริปต์เดิมใช้ได้
+from common.core import Ctx, pick_scale
 from plan.fixtures import *
-from plan.frame import legend_items, draw_legend
+from common.frame import legend_items, draw_legend
 from plan.tags import *
 from plan.dims import detail_dim_points
 from plan.floors import floor_edges, ramp_info, draw_ramps
-from plan.sections import default_elevations, draw_elev_key, draw_section2
+from common.sections import default_elevations, draw_elev_key, draw_section2
 from plan.leaders import leader_notes, draw_leaders
-from plan import grid, walls, doors, floors, fixtures, dims, tags, leaders, sections, frame
+from plan import walls, doors, floors, fixtures, dims, tags, leaders
+from common import grid, sections, frame
+from roof import outline as r_outline, marks as r_marks, dims as r_dims
 
 
 def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื้น'):
@@ -58,13 +60,34 @@ def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื�
     return dict(scale=c.scale, frame=c.info.pop('frame'), cut=c.P.cut, openings=len(c.ops), cols=len(c.cols), walls_cut=len(c.cut), **c.info)
 
 
+def draw_roof(doc, m, scale=None, sheet_no='A.2.02', title='แปลนหลังคา'):
+    """ก้อน 3: แปลนหลังคา (roof/ · ต้นฉบับ ท12 A.2.02) — มาตราส่วนเท่าแปลนพื้น (เลือกจากรูปทรงอาคารเดียวกัน)"""
+    sym_lib(doc)
+    ext = r_outline.extent(m)
+    if ext is None: raise SystemExit('โมเดลไม่มี roofs[].outline — เขียนแปลนหลังคาไม่ได้')
+    c = Ctx(doc, m, scale or pick_scale(Plan(m)), extent=ext)
+    c.wall = unary_union([sbox(*ext)])            # ขอบเขตสำหรับเว้นช่วงกลางแนวตัด (= ขอบหลังคา)
+    grid.draw(c)
+    r_outline.draw(c)
+    r_marks.draw_columns(c)
+    r_dims.draw(c)
+    r_marks.draw_slopes(c); r_marks.draw_spec(c); r_marks.draw_cap_leader(c)
+    frame.layout(c); c.lay['ybot'] = c.lay['ft']  # ไม่มีตารางวัสดุ → ทิศรูปด้านวางได้เสมอ
+    sections.draw(c)
+    frame.finish(c, sheet_no, title)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
+
+
+PAGES = {'A.2.01': draw_plan, 'A.2.02': draw_roof}
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
+    ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()
     m = json.load(open(a.model, encoding='utf-8'))
     if a.sheet: m.setdefault('drawing', {})['sheet'] = json.load(open(a.sheet, encoding='utf-8'))
     doc = ezdxf.readfile(TEMPLATE)
-    info = draw_plan(doc, m, a.scale)
+    info = PAGES[a.page](doc, m, a.scale)
     doc.saveas(a.out)
     print(json.dumps(info, ensure_ascii=False))
 
