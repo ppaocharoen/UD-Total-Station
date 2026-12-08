@@ -54,6 +54,7 @@ def _leader_notes(m):
 
 
 WF = 0.9
+LEAD_DY = 5.25   # ระยะดิ่งขั้นต่ำจากเป้าถึงเส้นนอน (มม. บนกระดาษ)
 
 
 def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None, xmin=None):
@@ -64,8 +65,9 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
     for txt, tgts in leader_notes(m):
         best = None
         cx = sum(t[0] for t in tgts) / len(tgts); cy = sum(t[1] for t in tgts) / len(tgts)
-        cands = sorted(((sg, 0.1 * i, 0.075 * j) for sg in (1, -1) for i in range(1, 49) for j in range(-36, 37) if j),
-                       key=lambda t: math.hypot(t[1], t[2] * 1.5))
+        dys = [0.075 * j for j in range(-36, 37) if j] + [5.3 * k, -5.3 * k]   # + ระยะดิ่งแบบต้นฉบับพอดี
+        cands = sorted(((sg, 0.1 * i, dy_) for sg in (1, -1) for i in range(1, 49) for dy_ in dys),
+                       key=lambda t: math.hypot(t[1], t[2] * (1.5 if t[2] < 0 else 4.5)))   # เส้นนอนอยู่ใต้เป้าก่อน (ต้นฉบับ ท12 ทุกป้ายชี้ลง)
         # ลำดับ: นอกอาคาร (เส้นชี้ ≤ 3.5 ม.) → ในห้องใกล้ของ (≤ 2.5 ม. · คร่อมเส้นแนวตัดได้ถ้าจำเป็น) → ที่ไหนก็ได้ (Earth 6 ธ.ค. 2569: เลือกตำแหน่งที่เหมาะสม)
         base = [(st_, cl_) for st_, cl_ in (((True, True), (False, True), (False, False)) if walls is not None else ((False, True), (False, False)))]
         stages = [(st_, cl_, True, True, 3.5) for st_, cl_ in base]
@@ -77,6 +79,7 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
             WR = [(wm, wrap(txt, h * WF, wm * k)) for wm in ((80, 60, 45, 32) if narrow else (80, 60, 45))]
             for sg, gap, dy in cands:
                 ly = cy + dy
+                if min(abs(ly - t[1]) for t in tgts) < LEAD_DY * k: continue   # เส้นเฉียงต้องยาวพอ (ต้นฉบับ ท12: ลง 0.264 ที่ 1:50 = 5.3 มม. · ภาพ 3 Earth 8 ธ.ค. 2569)
                 elb = [Vec2(t[0] + sg * min(0.27 * abs(ly - t[1]), 0.12), ly) for t in tgts]   # เฉียงชันแบบต้นฉบับ · ลงยาวไม่เฉียงเกิน 0.12
                 xe = (max(e.x for e in elb) if sg > 0 else min(e.x for e in elb)) + sg * gap
                 segs = [LineString([t, tuple(e)]) for t, e in zip(tgts, elb)] + [LineString([(min(e.x for e in elb + [Vec2(xe, ly)]), ly), (max(e.x for e in elb + [Vec2(xe, ly)]), ly)])]

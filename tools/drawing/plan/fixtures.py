@@ -91,13 +91,32 @@ def grab_bar(msp, pts, wallgeo, used, reach=0.12):
     sk = line.buffer(GB_D / 2, cap_style=2, join_style=1, resolution=8)
     out = [sk]
     for g in polys(sk):
-        msp.add_lwpolyline(list(g.exterior.coords), close=True, dxfattribs={'layer': 'A-FIXT'})
+        msp.add_lwpolyline(list(g.exterior.coords), close=True, dxfattribs={'layer': 'A-FIXT', 'color': FIXT_COLOR})   # สี 146 เส้นบาง (ต้นฉบับ · ภาพ 2 Earth 8 ธ.ค. 2569)
     for q, p in ends:                          # หน้าแปลน: สี่เหลี่ยมแนบผิวผนัง
         n = (p - q).normalize(); t = Vec2(-n.y, n.x)
         fl = [q + t * (GB_FL / 2), q - t * (GB_FL / 2), q - t * (GB_FL / 2) + n * GB_FT, q + t * (GB_FL / 2) + n * GB_FT]
-        msp.add_lwpolyline([tuple(v) for v in fl], close=True, dxfattribs={'layer': 'A-FIXT'})
+        msp.add_lwpolyline([tuple(v) for v in fl], close=True, dxfattribs={'layer': 'A-FIXT', 'color': FIXT_COLOR})
         out.append(Polygon([tuple(v) for v in fl]))
     return out
+
+
+def fold_bar(msp, pts):
+    """ราวจับแบบพับได้ (ภาพ 2 Earth 8 ธ.ค. 2569 · ต้นฉบับ ท12 RAL.2): ในแปลนเขียนในท่าพับขึ้น = ท่อเดี่ยวตั้งฉากผนังกลางระหว่างขาราว
+    ยื่นจากผิวผนัง = ระยะราว + 0.054 (หัวบานพับ) · กล่องบานพับ 3 ช่อง (กว้าง 0.115 × 0.038 ห่างผนัง 0.051) · หน้าแปลนคู่ 0.062×0.012 ที่ ±0.038
+    · ขีดขวางท่อห่างปลาย 0.094 · สี 146 — pts = แนวราว U จากโมเดล (ผนัง → ยื่น → ขวาง → ผนัง)"""
+    P = [Vec2(p) for p in pts]
+    a, b = P[0], P[-1]; c = (a + b) / 2                       # กลางขาราวที่ผิวผนัง
+    F = (P[1] - P[0]).normalize(); T = Vec2(-F.y, F.x); L = (P[1] - P[0]).magnitude
+    A = {'layer': 'A-FIXT', 'color': FIXT_COLOR}
+    W = lambda pts_, close=False: msp.add_lwpolyline([tuple(v) for v in pts_], close=close, dxfattribs=A)
+    at = lambda u, v: c + T * u + F * v                       # u ตามผนัง · v ออกจากผนัง
+    tip = L + 0.054; r = GB_D / 2
+    for u in (-r, r): W([at(u, 0.089), at(u, tip)]); W([at(u, 0.012), at(u, 0.051)])
+    W([at(-r, tip), at(r, tip)]); W([at(-r, tip - 0.094), at(r, tip - 0.094)])
+    for u0, u1 in ((-0.0575, -0.019), (-0.019, 0.019), (0.019, 0.0575)): W([at(u0, 0.051), at(u1, 0.051), at(u1, 0.089), at(u0, 0.089)], True)
+    for u in (-0.054, -0.022, 0.022, 0.054): W([at(u, 0.012), at(u, 0.051)])
+    for uc in (-0.038, 0.038): W([at(uc - 0.031, 0), at(uc + 0.031, 0), at(uc + 0.031, 0.012), at(uc - 0.031, 0.012)], True)
+    return [Polygon([tuple(at(-0.06, 0)), tuple(at(0.06, 0)), tuple(at(0.06, tip)), tuple(at(-0.06, tip))])]
 
 
 def draw_mirrors(msp, m, wallgeo, t1=0.025, t2=0.005):
@@ -184,6 +203,8 @@ def draw_fixtures(msp, m, wallgeo):
                 for q in seg:
                     if not pts or abs(pts[-1][0] - q[0]) + abs(pts[-1][1] - q[1]) > 1e-4: pts.append((q[0], q[1]))
                 if len(pts) < 2: continue
+                if 'พับ' in a.get('spec', '') and len(pts) == 4:
+                    es = fold_bar(msp, pts); foot += es; gb += 1; continue
                 es = grab_bar(msp, pts, wallgeo, used); foot += es; gb += bool(es)
     info['grab_bars'] = gb
     tc, tcg = [], []

@@ -216,7 +216,9 @@ if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.json')) and 'UD-FX-
     check('สายฉีดชำระ 9 · ก๊อกอ่าง 11 · ก๊อกผนัง 3 · ตะแกรงพื้น 9 (ใต้เคาน์เตอร์เทาตามต้นฉบับ)', (_fxb['UD-FX-CS'], _fxb['UD-FX-K1'], _fxb['UD-FX-K2'], _fxb['UD-FX-FD']) == (9, 11, 3, 9), _fxb)
 check('เคาน์เตอร์สี 15 (เส้นบาง ตามต้นฉบับ)', {e.dxf.color for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) in (4, 5, 6) and e.closed and abs(e.dxf.color - 15) < 1} == {15})
 check('กระจกเงา 5 บาน (แถบ 0.025 + 0.005 จากผิวผนัง)', info['mirrors'] == 5, info.get('mirrors'))
-check('ราวจับ: ท่อคู่ + ปลายหักเข้าผนังมีหน้าแปลน (5 ราว · หน้าแปลน 6)', info['grab_bars'] == 5 and sum(1 for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) == 4 and e.closed and 0.0007 < abs(__import__('shapely.geometry', fromlist=['Polygon']).Polygon([v[:2] for v in e.get_points()]).area) < 0.0008) == 6, info['grab_bars'])
+check('ราวจับ: ท่อคู่ + ปลายหักเข้าผนังมีหน้าแปลน (5 ราว · หน้าแปลน 6 + ราวพับ 2)', info['grab_bars'] == 5 and sum(1 for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if len(e) == 4 and e.closed and 0.0007 < abs(__import__('shapely.geometry', fromlist=['Polygon']).Polygon([v[:2] for v in e.get_points()]).area) < 0.0008) == 8, info['grab_bars'])
+_gb = [e for e in msp.query('LWPOLYLINE[layer=="A-FIXT"]') if e.dxf.color == 1]
+check('ภาพ 2: ราวจับสี 146 เส้นบาง (ไม่ใช่สีเลเยอร์ 1)', not _gb, len(_gb))
 # --- ก้อนระยะ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
 from plan import dims as _dm
 _pts, _th = _dm.edge_dims(m, drawdxf.Plan(m), 'top')
