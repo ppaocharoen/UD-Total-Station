@@ -191,7 +191,10 @@ with tempfile.TemporaryDirectory() as td:
         # ข้อความวาดเป็นเส้นโครงร่าง (HarfBuzz · 8 ธ.ค. 2569 ผู้ตรวจแยก ข้อ 2/6) — วรรณยุกต์บนสระบนใช้ glyph ยกสูง (พื้น)
         _S = _pp.shaper(_pp.font_reg().face('cordia')); _g = [g for g, *_ in _S.run('พื้น')[0]]
         check('PDF ข้อความวาดเป็นเส้น ≥ 100 ชิ้น + วรรณยุกต์ซ้อนสระบนจัดตำแหน่ง', _nt >= 100 and 'uni0E49' not in _g, f'{_nt} {_g}')
-        _w = _S.run('ผนังก่ออิฐ')[1]
+        _F = _pp.shx_font('cordia.shx')
+        if _F is not None:   # มี cordia.shx (_claude_kb/fonts/CAD Fonts) → ตารางความกว้าง text_w ต้องตรงกับไฟล์จริง
+            _t = 'ระแนงเหล็กกล่องขนาด 25x25x1.0 มม. @0.05 ม.'
+            check('text_w ตรงความกว้าง cordia.shx จริง', abs(drawdxf.text_w(_t, 1) - _F.render_text(_t).end.x / _F.above) < 0.05)
         check('ความกว้างตัวไทยบีบเท่า cordia.shx (0.89) และตาราง width factor 0.9', abs(_pp.SHX_X['th'] - 0.89) < 1e-9 and any(abs(e.dxf.get('width', 1) - 0.9) < 1e-9 for e in doc.modelspace().query('TEXT[layer=="A-ANNO-TABL"]')))
     else:
         check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])

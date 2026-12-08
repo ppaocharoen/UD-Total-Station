@@ -35,9 +35,30 @@ try:
     SHAPED = True
 except ImportError:
     SHAPED = False
-# cordia.shx ไม่มีในเครื่อง (Earth ตรวจ AutoCAD 2022 แล้ว 8 ธ.ค. 2569) → แทนด้วย Cordia New แล้วปรับให้ขนาดเท่า shx ที่วัดจาก PDF ท12 ฉบับจริง:
+# มีไฟล์ .shx ของสไตล์ (เช่น cordia.shx ใน _claude_kb/fonts/CAD Fonts) → วาดจาก shx จริง (shx_font) · ไม่มี → แทนด้วย Cordia New แล้วปรับให้ขนาดเท่า shx ที่วัดจาก PDF ท12 ฉบับจริง:
 #   ตัวไทยกว้างกว่า shx ~12% → บีบ 0.89 · ตัวเลข/ละตินสูง 1.12 h (shx) กว้างกว่า Cordia ที่ความสูงเท่ากัน ~7% → ขยาย 1.07
 #   เส้น shx หนาเท่าปากกา ctb → เติมเส้นขอบตัวอักษร STROKE × ความหนาปากกาของสีข้อความ (ชื่อโครงการ/เลขแผ่นหนาตามต้นฉบับ)
+_SHX = {}
+def shx_font(name):
+    """ไฟล์ .shx ตามชื่อสไตล์ (ค้นใน UD_FONT_DIR รวมโฟลเดอร์ย่อย เช่น _claude_kb/fonts/CAD Fonts · ไม่สนตัวพิมพ์) → ShapeFile หรือ None"""
+    key = (name or '').lower()
+    if not key.endswith('.shx'): return None
+    if key not in _SHX:
+        _SHX[key] = None
+        for d in FONT_DIRS:
+            if not os.path.isdir(d): continue
+            for root, _, files in os.walk(d):
+                hit = next((f for f in files if f.lower() == key), None)
+                if hit:
+                    try:
+                        from ezdxf.fonts import shapefile as _sf
+                        _SHX[key] = _sf.readfile(os.path.join(root, hit))
+                    except Exception: pass
+                    break
+            if _SHX[key] is not None: break
+    return _SHX[key]
+
+
 SHX_X = {'th': 0.89, 'lat': 1.07}; SHX_DIGIT_H = 1.12; STEM_EM = 0.04   # ความหนาก้านตัวอักษร Cordia ≈ 0.04 em → เติมขอบให้ก้านหนาเท่าปากกา (shx = เส้นเดียวหนาเท่าปากกา)
 
 
@@ -236,11 +257,26 @@ def draw_texts_shaped(page, texts, x0, y1, m2pt, style_font, pens):
     reg = font_reg()
     if not reg.face('cordia'): return 0
     W, H = page.rect.width, page.rect.height; n = 0; mm = 72 / 25.4
-    sh = page.new_shape()
+    sh = page.new_shape(); shs = page.new_shape()
     for t, x, y, h, ang, ha, st, wf, col, olw in texts:
-        fn, kind = reg.for_style(style_font.get(st, 'cordia.shx')); S = shaper(fn)
         px, py = (x - x0) * m2pt, (y1 - y) * m2pt
         if px < -80 or py < -80 or px > W + 80 or py > H + 80: continue
+        pen = olw or pens.get(col, (0.25, None))[0] or 0.25
+        F = shx_font(style_font.get(st, 'cordia.shx'))
+        if F is not None:
+            # cordia.shx จริง (Earth 8 ธ.ค. 2569 · _claude_kb/fonts/CAD Fonts): เส้นเดี่ยวหนาเท่าปากกา เหมือน AutoCAD พิมพ์ · สูงข้อความ = above ของ shx
+            gp = F.render_text(t); sc = h * m2pt / F.above; sx = sc * wf; adv = gp.end.x * sx
+            u0 = {0: 0, 1: -adv / 2, 2: -adv}.get(ha, 0)
+            r = math.radians(ang); c, s_ = math.cos(r), math.sin(r)
+            P = lambda u, v: pymupdf.Point(px + (u0 + u) * c - v * s_, py - ((u0 + u) * s_ + v * c))
+            seg = 0
+            for sub in gp.sub_paths():
+                q = [P(v.x * sx, v.y * sc) for v in sub.flattening(0.02 / max(sc, 1e-9))]
+                for a_, b_ in zip(q, q[1:]): shs.draw_line(a_, b_); seg += 1
+                if len(q) == 1: shs.draw_line(q[0], q[0] + (0.01, 0)); seg += 1   # จุด (เช่น . ใน 0.05)
+            if seg: shs.finish(color=(0, 0, 0), width=pen * mm, closePath=False, lineCap=1, lineJoin=1); n += 1
+            continue
+        fn, kind = reg.for_style(style_font.get(st, 'cordia.shx')); S = shaper(fn)
         hp = h * m2pt; tgt_th, tgt_dg = (TARGET[kind][0], SHX_DIGIT_H) if kind == 'shx' else TARGET[kind]
         has_th = any('\u0e00' <= ch <= '\u0e7f' for ch in t)
         glyphs = []; ux = 0.0; em_max = 0.0
@@ -275,10 +311,9 @@ def draw_texts_shaped(page, texts, x0, y1, m2pt, style_font, pens):
                     if op == 'closePath' and abs(cur - start) > 1e-6: sh.draw_line(cur, start)
                     cur = start
         if not drew: continue
-        pen = olw or pens.get(col, (0.25, None))[0] or 0.25   # ข้อความที่ตั้งความหนาเอง (ชื่อโครงการตัวหนา) ใช้ค่านั้นแทนปากกา
         pw = max(0.0, pen * mm - STEM_EM * em_max * (wf if kind == 'shx' else 1)) if kind == 'shx' else 0.0
         sh.finish(color=(0, 0, 0), fill=(0, 0, 0), width=pw, even_odd=False, closePath=False, lineJoin=1, lineCap=1); n += 1
-    sh.commit()
+    sh.commit(); shs.commit()
     return n
 
 

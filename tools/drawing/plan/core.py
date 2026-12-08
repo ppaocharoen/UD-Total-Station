@@ -217,20 +217,30 @@ def polys(g): return [g] if g.geom_type == 'Polygon' else [q for q in getattr(g,
 
 
 def text_w(t, h):
-    """ความกว้างโดยประมาณของข้อความ (สระบน/ล่าง วรรณยุกต์ไม่กินที่) — ใช้ตัดบรรทัด"""
-    # ก้อน 2c รอบ 2: ขนาดตาม cordia.shx ในแบบ ท12 ฉบับจริง (อักษรไทย ~0.96 h · ตัวเลข/ละติน ~0.8 h)
-    return sum(0 if ('ั' == ch or 'ิ' <= ch <= 'ฺ' or '็' <= ch <= '๎') else (0.45 if ch == ' ' else 0.96 if '\u0e00' <= ch <= '\u0e7f' else 0.8) for ch in t) * h
+    """ความกว้างข้อความ cordia.shx (width factor 1) — ตารางความกว้างจริงจากไฟล์ shx (plan/shx_metrics · 8 ธ.ค. 2569)
+    สระบน/ล่าง วรรณยุกต์กว้าง 0 · ตัวที่ไม่มีในตาราง 0.8 h · ข้อความ wf ≠ 1 ให้ส่ง h × wf"""
+    from .shx_metrics import ADV
+    return sum(ADV.get(ord(ch) if ch != '\x00' else 32, 0.8) for ch in t) * h
+
+
+THAI_MARKS = set('\u0e31\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e\u0e33')   # สระบน/ล่าง ำ/ล่าง วรรณยุกต์ — ห้ามขึ้นบรรทัดใหม่ก่อน
 
 
 def wrap(t, h, width):
+    """ตัดบรรทัดที่ช่องว่าง · ตัวเลขกับหน่วยตามหลัง (6 มม. · @0.05 ม.) ไม่แยกบรรทัด (ผู้ตรวจแยก 8 ธ.ค. 2569)"""
+    t = re.sub(r'(\d) (?=(?:ม|มม|ซม|ตร\.ม)\.?(?:\s|$))', '\\1\x00', t)
+    return [l.replace('\x00', ' ') for l in _wrap(t, h, width)]
+
+
+def _wrap(t, h, width):
     lines, cur = [], ''
-    for tok in re.split(r'(\s+)', t):
+    for tok in re.split(r'([ \t\n]+)', t):
         if text_w(cur + tok, h) <= width or not cur.strip(): cur += tok
         else: lines.append(cur.strip()); cur = tok.lstrip()
         while text_w(cur, h) > width:            # คำยาวไม่มีช่องว่าง: ตัดตามตัวอักษร (ไม่แยกสระ/วรรณยุกต์ออกจากพยัญชนะ)
             i = len(cur)
             while i > 1 and text_w(cur[:i], h) > width: i -= 1
-            while i > 1 and text_w(cur[i], h) == 0: i -= 1
+            while i > 1 and cur[i] in THAI_MARKS: i -= 1
             lines.append(cur[:i]); cur = cur[i:]
     if cur.strip(): lines.append(cur.strip())
     return lines

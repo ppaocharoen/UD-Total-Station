@@ -48,7 +48,7 @@ def draw_legend(msp, T, k, m, x0, x1, ytop):
     T0 = T
     def T(*a, **kw):                               # ข้อความตาราง width factor 0.9 (ต้นฉบับ ท12 · ข้อ 2 ผู้ตรวจแยก 8 ธ.ค. 2569)
         e = T0(*a, **kw); e.dxf.width = 0.9; return e
-    hH, hI = 3.0 * k, 2.0 * k; tw = 68 * k
+    hH, hI = 3.0 * k, 2.0 * k; tw = 63.5 * k          # ขอบข้อความ 11.5–12.6 มม. ถึงขอบขวา 77.5 เหลือ ~1.5 มม. (ความกว้าง shx จริง)
     box = lambda ya, yb_: msp.add_lwpolyline([(x0, yb_), (x1, yb_), (x1, ya), (x0, ya)], close=True, dxfattribs={'layer': 'A-ANNO-TABL', 'color': 1})
     y = ytop
     for key, head in (('floor', 'รายการวัสดุพื้น'), ('wall', 'รายการวัสดุผนัง'), ('ceiling', 'รายการวัสดุฝ้าเพดาน')):
@@ -57,7 +57,7 @@ def draw_legend(msp, T, k, m, x0, x1, ytop):
         box(y, y - 10.1 * k); T(head, ((x0 + x1) / 2, y - 5.05 * k), h=hH, layer='A-ANNO-TABL').dxf.color = 3
         y -= 10.1 * k; top = y; cy = y - 6.6 * k; xt = x0 + (11.5 if key == 'wall' else 12.6) * k; last = 1
         for code, txt in rows:
-            lines = [l2 for para in str(txt).split('\n') for l2 in wrap(para, hI, tw)]
+            lines = [l2 for para in str(txt).split('\n') for l2 in wrap(para, hI * 0.9, tw)]   # wf 0.9
             if key == 'floor':
                 sx = x0 + 6.4 * k; e = 3.35 * k
                 msp.add_lwpolyline([(sx - e, cy - e), (sx + e, cy - e), (sx + e, cy + e), (sx - e, cy + e)], close=True, dxfattribs={'layer': 'A-ANNO-SYMB', 'color': 9})

@@ -67,7 +67,7 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
         stages = [st_ + (False,) for st_ in stages] + [st_ + (True,) for st_ in stages]   # 3 บรรทัด (ตัด 32 มม.) เป็นทางสุดท้าย — ต้นฉบับเขียนบรรทัดยาวนอกอาคาร (ผู้ตรวจแยก 8 ธ.ค. 2569)
         for strict, clean, outside, use_sec, maxlen, narrow in stages:
             ob_all = unary_union([obst] + ([pref] if (pref is not None and outside) else []) + ([secob] if (secob is not None and use_sec) else []))
-            WR = [(wm, wrap(txt, h, wm * k)) for wm in ((80, 60, 45, 32) if narrow else (80, 60, 45))]
+            WR = [(wm, wrap(txt, h * WF, wm * k)) for wm in ((80, 60, 45, 32) if narrow else (80, 60, 45))]
             for sg, gap, dy in cands:
                 ly = cy + dy
                 elb = [Vec2(t[0] + sg * min(0.27 * abs(ly - t[1]), 0.12), ly) for t in tgts]   # เฉียงชันแบบต้นฉบับ · ลงยาวไม่เฉียงเกิน 0.12
@@ -76,7 +76,7 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
                 if strict and any(sg_.difference(unary_union([Point_(*t).buffer(0.6) for t in tgts])).intersects(walls) for sg_ in segs): continue
                 if max(g.length for g in segs) > maxlen: continue
                 for wrap_mm, lines in WR:
-                    w = max(text_w(l, h) for l in lines) * WF + 1 * k; hh = len(lines) * lead
+                    w = max(text_w(l, h * WF) for l in lines) + 1 * k; hh = len(lines) * lead
                     bx0 = xe + 0.5 * k if sg > 0 else xe - 0.5 * k - w
                     box = sbox(bx0, ly + lead / 2 - hh, bx0 + w, ly + lead / 2).buffer(0.8 * k, join_style=2)   # เส้นนอนอยู่ที่บรรทัดแรก (ต้นฉบับ)
                     near = unary_union([Point_(*t).buffer(0.6) for t in tgts])
