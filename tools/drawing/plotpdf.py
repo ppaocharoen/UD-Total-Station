@@ -39,6 +39,39 @@ except ImportError:
 #   ตัวไทยกว้างกว่า shx ~12% → บีบ 0.89 · ตัวเลข/ละตินสูง 1.12 h (shx) กว้างกว่า Cordia ที่ความสูงเท่ากัน ~7% → ขยาย 1.07
 #   เส้น shx หนาเท่าปากกา ctb → เติมเส้นขอบตัวอักษร STROKE × ความหนาปากกาของสีข้อความ (ชื่อโครงการ/เลขแผ่นหนาตามต้นฉบับ)
 _SHX = {}
+def _fix_penup_arcs(F):
+    """AutoCAD วาดส่วนโค้ง bulge (คำสั่ง 12) แม้ยกปากกาอยู่ — ezdxf ไม่วาด → ส ศ ฅ ใน cordia.shx หายหัว (ส กลายเป็น ล · Earth 8 ธ.ค. 2569)
+    แทรก ปากกาลง/ยก (1 … 2) รอบคำสั่ง 12 ที่อยู่ช่วงยกปากกา"""
+    for cp, sh in F.shapes.items():
+        if cp == 0x0E05: continue                  # ฅ ใน cordia.shx ซ่อนข้อความลิขสิทธิ์ไว้ด้วยเส้นยกปากกา — ไม่แตะ
+        c = list(sh.data); out = []; i = 0; pen = True; changed = False
+        def take(n):
+            nonlocal i
+            out.extend(c[i:i + n]); i += n
+        while i < len(c):
+            x = c[i]
+            if x == 0: take(len(c) - i); break
+            if x > 15 or x == 14: take(1); continue
+            if x == 1: pen = True; take(1)
+            elif x == 2: pen = False; take(1)
+            elif x in (3, 4, 7): take(2)
+            elif x == 8: take(3)
+            elif x in (9, 13):
+                take(1)
+                while i + 1 < len(c):
+                    a, b = c[i], c[i + 1]; take(2)
+                    if a == 0 and b == 0: break
+                    if x == 13: take(1)
+            elif x == 10: take(3)
+            elif x == 11: take(6)
+            elif x == 12:
+                if pen: take(4)
+                else: out.append(1); take(4); out.append(2); changed = True
+            else: take(1)
+        if changed: sh.data = bytes(v & 255 for v in out) if isinstance(sh.data, (bytes, bytearray)) else out
+    return F
+
+
 def shx_font(name):
     """ไฟล์ .shx ตามชื่อสไตล์ (ค้นใน UD_FONT_DIR รวมโฟลเดอร์ย่อย เช่น _claude_kb/fonts/CAD Fonts · ไม่สนตัวพิมพ์) → ShapeFile หรือ None"""
     key = (name or '').lower()
@@ -52,7 +85,7 @@ def shx_font(name):
                 if hit:
                     try:
                         from ezdxf.fonts import shapefile as _sf
-                        _SHX[key] = _sf.readfile(os.path.join(root, hit))
+                        _SHX[key] = _fix_penup_arcs(_sf.readfile(os.path.join(root, hit)))
                     except Exception: pass
                     break
             if _SHX[key] is not None: break

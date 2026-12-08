@@ -11,6 +11,13 @@ def leader_notes(m):
     """ป้ายชี้ของประกอบที่ไม่มีเลขในตารางวัสดุ: drawing.notes (แก้ทับ) > finishes kind other ที่ผูกผนัง/ช่องเปิดและไม่มี (เลข)
     คืน [(ข้อความ, [จุดเป้า (x, y), …])] — หลายเป้า = ข้อความเดียวหลายลูกศร (ต้นฉบับ ท12: บัวซุ้มชี้ขาซ้าย/ขวา)
     · ของที่ตั้งบนฐานก่อ (ผนังอื่นใต้แนวเดียวกัน) ต่อท้าย "ก่ออิฐสูง xx ซม." (ต้นฉบับเขียนไว้ที่แผงเหล็กกล่อง)"""
+    out = _leader_notes(m)
+    rep = (m.get('drawing') or {}).get('note_replace') or []   # แก้ถ้อยคำเฉพาะในแบบ [[เดิม, ใหม่]] (Earth 8 ธ.ค. 2569: ตัด "ขาลงถึงพื้น" — ดูรูปด้านแทน)
+    for a, b in rep: out = [(re.sub(r'\s{2,}', ' ', t.replace(a, b)).strip(), g) for t, g in out]
+    return out
+
+
+def _leader_notes(m):
     ov = (m.get('drawing') or {}).get('notes')
     if ov is not None: return [(n['text'], [tuple(p) for p in (n['at'] if isinstance(n['at'][0], (list, tuple)) else [n['at']])]) for n in ov]
     walls = {w['id']: w for w in m.get('walls', [])}; out = []

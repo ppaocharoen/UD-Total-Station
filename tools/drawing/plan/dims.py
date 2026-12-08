@@ -210,6 +210,8 @@ def chain(c, segs, base, horiz, inward=-1, center=False, ext=0.0, dots=True):
         if b - a < tw and center:                         # ช่วงแคบ: ขีดต่อเส้นมิตินอกเส้นช่วย 1.5–3 มม. (ต้นฉบับ ท12 · หัวขีดอยู่นอก)
             for p_, q_ in ((a - 1.5 * k, a - 3 * k), (b + 1.5 * k, b + 3 * k)):
                 msp.add_line(((p_, base) if horiz else (base, p_)), ((q_, base) if horiz else (base, q_)), dxfattribs={'layer': 'A-ANNO-DIMS'})
+            ty_ = base - inward * 2.0 * k                 # ศูนย์ตัวเลขห่างเส้นมิติ 2 มม. (ต้นฉบับ 0.10 ที่ 1:50) — ไม่ชนแถวถัดไป (ภาพ 2 Earth 8 ธ.ค. 2569)
+            loc = ((a + b) / 2, ty_) if horiz else (ty_, (a + b) / 2)
         ov = {'dimsah': 1, 'dimblk1': dot if dot and any(abs(a - g) < 1e-4 for g in gset) else dflt,
               'dimblk2': dot if dot and any(abs(b - g) < 1e-4 for g in gset) else dflt}
         pb = base + inward * ext
@@ -264,7 +266,7 @@ def draw(c):
         edge = (y1 if side == 'top' else y0) if horiz else (x1 if side == 'right' else x0)
         for i, (segs, center) in enumerate(R):
             base = edge + out * (FIRST_MM[side] + i * ROW_MM) * k
-            n += chain(c, segs, base, horiz, -out, center, EXT_DIM_MM * k)
+            n += chain(c, segs, base, horiz, -out, center, EXT_DIM_MM * k, dots=not center)   # แถวความหนาผนัง: ขีดเฉียงแม้ตรงกริด (ต้นฉบับ)
     before = len(c.msp)
     for p1, p2, e in interior_dims(m, P, k):              # ภายในอาคาร: e = จุดวัด − เส้นมิติ (เคาน์เตอร์ = ที่ขอบเคาน์เตอร์/ผิวผนัง)
         if abs(p1[1] - p2[1]) < 1e-6: n += chain(c, [tuple(sorted((p1[0], p2[0])))], p1[1], True, +1, True, e, dots=False)

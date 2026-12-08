@@ -36,8 +36,83 @@ def floor_edges(m, split=False):
             hits = sum(1 for sgn in (1, -1) if others.buffer(-1e-6).intersects(Point(mid.x + nv.x * 0.08 * sgn, mid.y + nv.y * 0.08 * sgn))
                        or others.distance(Point(mid.x + nv.x * 0.16 * sgn, mid.y + nv.y * 0.16 * sgn)) < 1e-6)
             (inner if hits >= 2 else outer).append(sg)
+    inner = [g for sg in inner for g in (lambda r: r if isinstance(r, list) else [r])(_threshold_face(m, sg))]
+    inner = [g for g in inner if g.length > 0.03]        # เศษสั้นที่เหลือจากการย้ายไปผิวผนัง/เสา
     U = lambda L: linemerge_(L)
     return U(inner), U(outer)
+
+
+def _rank(room):
+    """ลำดับเจ้าของธรณี: ทางเดินรอบอาคาร 0 < ทางเข้า 1 < ห้อง 2"""
+    room = room or ''
+    return 0 if 'ทางเดิน' in room else 1 if 'ทางเข้า' in room else 2
+
+
+def _threshold_face(m, sg):
+    """ขอบต่างระดับที่ช่องเปิดอยู่บนแนวกลางผนัง → ย้ายไปผิวผนังฝั่งพื้นลำดับต่ำกว่า (ธรณีเป็นของห้อง)
+    ต้นฉบับ ท12 (ภาพ 1 Earth 8 ธ.ค. 2569): โซนปัสสาวะ↔ทางเดิน เส้นที่ผิวนอก 5.90 · ห้องน้ำ↔ทางเข้า ที่ผิว 1.40 · ทางเข้า↔ทางเดิน ที่ผิวนอก −0.10"""
+    a, b = Vec2(sg.coords[0]), Vec2(sg.coords[-1]); d = (b - a).normalize(); nv = Vec2(-d.y, d.x); mid = (a + b) / 2
+    fl = [(Polygon(f['polygon']), f.get('room')) for f in m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon')]
+    for w in m.get('walls', []):
+        p = w.get('path') or []
+        if len(p) < 2 or w.get('kind') == 'other': continue
+        for q0, q1 in zip(p, p[1:]):
+            wl = LineString([q0, q1]); wd = (Vec2(q1) - Vec2(q0)).normalize()
+            if abs(wd.dot(d)) < 0.999 or wl.distance(Point(*mid)) > 1e-3: continue
+            ht = w['t'] / 2
+            side = {}
+            for sgn in (1, -1):
+                pt = Point(*(mid + nv * (ht + 0.03) * sgn))
+                side[sgn] = next((_rank(r) for pg, r in fl if pg.contains(pt)), None)
+            if None in side.values() or side[1] == side[-1]: return sg
+            sgn = 1 if side[1] < side[-1] else -1
+            off = nv * ht * sgn
+            solid = _solid(m)                          # เฉพาะช่วงที่ไม่มีผนังทึบ (ช่องเปิด/ช่องว่างระหว่างผนัง) — ใต้ผนังทึบคงไว้ให้หน้ากากตัด
+            keep = sg.intersection(solid.buffer(1e-4)); gap = sg.difference(solid.buffer(1e-4))
+            parts = [g for g in getattr(keep, 'geoms', [keep]) if not g.is_empty and g.geom_type == 'LineString']
+            for g in getattr(gap, 'geoms', [gap]):
+                if g.is_empty or g.geom_type != 'LineString': continue
+                sr = next((r_ for r_ in _sills(m) if r_.buffer(1e-3).contains(g.interpolate(0.5, normalized=True))), None)
+                if sr is not None:                     # ช่องมีขอบล่าง (บล็อกช่องลม/บล็อกแก้ว): กรอบผนังใต้ช่อง (ต้นฉบับ ท12)
+                    parts.append(LineString(list(sr.exterior.coords))); continue
+                q = list(g.coords); parts.append(LineString([tuple(Vec2(q[0]) + off), tuple(Vec2(q[-1]) + off)]))
+            return parts
+    # ไม่มีผนัง: ขอบอยู่ในแนวเสา (ทางเข้าด้านข้าง) → ผิวเสาฝั่งพื้นลำดับต่ำกว่า (ต้นฉบับ: ขอบทางเข้า x −0.10 / 10.90)
+    ext = LineString([tuple(a - d * 0.15), tuple(b + d * 0.15)])
+    cols = [bx for _, bx in Plan(m).columns() if bx.intersects(ext)]
+    if cols:
+        side = {}
+        for sgn in (1, -1):
+            pt = Point(*(mid + nv * 0.15 * sgn))
+            side[sgn] = next((_rank(r) for pg, r in fl if pg.contains(pt)), None)
+        if None not in side.values() and side[1] != side[-1]:
+            sgn = 1 if side[1] < side[-1] else -1
+            far = max(((Vec2(q) - a).dot(nv) * sgn for bx in cols for q in bx.exterior.coords), default=0)
+            if 0 < far < 0.2:
+                off = nv * far * sgn
+                return LineString([tuple(a + off), tuple(b + off)])
+    return sg
+
+
+_SILLS = {}
+def _sills(m):
+    """กรอบผนังใต้ช่องที่มีขอบล่างสูงกว่าพื้น (sill > 0.1) ที่ระนาบตัดผ่านช่อง"""
+    k = id(m)
+    if k not in _SILLS:
+        _SILLS[k] = [Polygon([tuple(d['c0'] + d['n'] * d['w']['t'] / 2), tuple(d['c1'] + d['n'] * d['w']['t'] / 2), tuple(d['c1'] - d['n'] * d['w']['t'] / 2), tuple(d['c0'] - d['n'] * d['w']['t'] / 2)])
+                     for d in Plan(m).walls()[3] if d['cutting'] and (d['t'].get('sill') or 0) > 0.1]
+    return _SILLS[k]
+
+
+_SOLID = {}
+def _solid(m):
+    k = id(m)
+    if k not in _SOLID:
+        P = Plan(m); cut, low, holes = P.walls()[:3]
+        g = unary_union([pg for _, pg in cut] + [pg for _, pg in low])
+        if holes is not None: g = g.difference(holes)
+        _SOLID[k] = unary_union([g] + [b for _, b in P.columns()])                 # ผนังทึบ (หักช่องเปิดแล้ว) + ผนังเตี้ย + เสา/เสาเอ็น
+    return _SOLID[k]
 
 
 def linemerge_(L):

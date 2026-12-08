@@ -178,6 +178,15 @@ check('ข้อ 5: F3 ทางลาดอยู่ใต้ SLOPE กลา�
 _pn = [e for e in msp.query('TEXT[layer=="FLAME3"]') if 'ห้องสุขา' in e.dxf.text]
 check('ข้อ 6: ชื่อโครงการตัวหนา (lineweight 0.50) · ป้ายชี้ width 0.9', _pn and _pn[0].dxf.lineweight == 50 and all(abs(e.dxf.width - 0.9) < 1e-9 for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.color == 2))
 
+# ภาพ Earth 8 ธ.ค. 2569 (รอบ 2)
+_fe = [e for e in msp.query('LWPOLYLINE[layer=="A-FLOR"]') if e.dxf.color == 1]
+_fy = [round(q[1], 3) for e in _fe for q in e.get_points() if 0.4 < q[0] < 1.6]
+check('ภาพ 1: ขอบต่างระดับที่ช่องเปิดอยู่ผิวผนังฝั่งทางเดิน/ทางเข้า (5.90 · 1.40) ไม่ใช่แนวกลางผนัง', 5.9 in _fy and 1.4 in _fy and 5.85 not in _fy and 1.45 not in _fy, sorted(set(_fy)))
+_d10 = [e for e in msp.query('DIMENSION') if abs(e.get_measurement() - 0.1) < 1e-6 and abs(e.dxf.defpoint.y - 7.44) < 0.02]
+_tt = [list(doc.blocks.get(e.dxf.geometry).query('MTEXT'))[0].dxf.insert.y - e.dxf.defpoint.y for e in _d10]
+check('ภาพ 2: ตัวเลข 0.10 ห่างเส้นมิติ 2 มม. (ไม่ชนแถวถัดไป)', _tt and all(abs(v - 2.0 * _k) < 1e-3 for v in _tt), _tt[:3])
+check('ภาพ 5: ป้ายชี้บัวตัด "ขาลงถึงพื้น" (drawing.note_replace)', not any('ขาลงถึงพื้น' in e.dxf.text for e in msp.query('TEXT')) and any('โค้งเหนือประตู' in e.dxf.text for e in msp.query('TEXT')))
+
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)
     r = subprocess.run([sys.executable, os.path.join(D, 'plotpdf.py'), p, os.path.join(td, 'p.pdf')], capture_output=True, text=True)
@@ -187,16 +196,19 @@ with tempfile.TemporaryDirectory() as td:
     import re as _re
     sys.path.insert(0, D); import plotpdf as _pp
     _m = _re.search(r'texts (\d+) (\w+)', r.stdout); _nt = int(_m.group(1)) if _m else 0
-    if _m and _m.group(2) == 'shaped':
+    if _m and _m.group(2) == 'shaped' and _pp.font_reg().face('cordia'):   # ไม่มีฟอนต์ไทยเลย (ไม่ตั้ง UD_FONT_DIR) → ข้ามส่วนข้อความ
         # ข้อความวาดเป็นเส้นโครงร่าง (HarfBuzz · 8 ธ.ค. 2569 ผู้ตรวจแยก ข้อ 2/6) — วรรณยุกต์บนสระบนใช้ glyph ยกสูง (พื้น)
         _S = _pp.shaper(_pp.font_reg().face('cordia')); _g = [g for g, *_ in _S.run('พื้น')[0]]
         check('PDF ข้อความวาดเป็นเส้น ≥ 100 ชิ้น + วรรณยุกต์ซ้อนสระบนจัดตำแหน่ง', _nt >= 100 and 'uni0E49' not in _g, f'{_nt} {_g}')
         _F = _pp.shx_font('cordia.shx')
+        if _F is not None:   # ส/ศ ใน cordia.shx: ส่วนโค้งตอนยกปากกาต้องถูกวาด (ไม่งั้น ส กลายเป็น ล · ภาพ 5)
+            _len = lambda ch: sum(len(list(sp.flattening(1))) for sp in _F.render_text(ch).sub_paths())
+            check('ภาพ 5: ส วาดหัวครบ (ไม่เหมือน ล)', _len('ส') > _len('ล'))
         if _F is not None:   # มี cordia.shx (_claude_kb/fonts/CAD Fonts) → ตารางความกว้าง text_w ต้องตรงกับไฟล์จริง
             _t = 'ระแนงเหล็กกล่องขนาด 25x25x1.0 มม. @0.05 ม.'
             check('text_w ตรงความกว้าง cordia.shx จริง', abs(drawdxf.text_w(_t, 1) - _F.render_text(_t).end.x / _F.above) < 0.05)
         check('ความกว้างตัวไทยบีบเท่า cordia.shx (0.89) และตาราง width factor 0.9', abs(_pp.SHX_X['th'] - 0.89) < 1e-9 and any(abs(e.dxf.get('width', 1) - 0.9) < 1e-9 for e in doc.modelspace().query('TEXT[layer=="A-ANNO-TABL"]')))
-    else:
+    elif _m and _m.group(2) == 'htmlbox' and _pp.font_reg().face('cordia'):
         check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])
 # --- ก้อนสุขภัณฑ์ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
 _fxb = collections.Counter(i.dxf.name for i in msp.query('INSERT[layer=="A-FIXT"]'))
