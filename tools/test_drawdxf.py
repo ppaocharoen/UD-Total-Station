@@ -64,8 +64,19 @@ wnum = lambda i: next((a.dxf.text for a in i.attribs if a.dxf.tag == 'N'), '')
 txt5 = [i for i in WTP if wnum(i) == '5']
 check('บล็อกแก้ว 2 ช่องผนังกริด 4 แยกด้วยผนัง W-F1 ด้านใน = ป้าย 5 สองอัน (ต้นฉบับ ท12)', len(txt5) == 2, len(txt5))
 # ก้อนป้าย (6 ธ.ค. 2569): ป้ายคู่หน้า–หลัง · สันปลายผนังกั้นห้องส้วม · ห้องยาว 2 ป้าย · ป้ายโซนย่อย · ทางลาด F ในกรอบ
-_n1 = [i for i in WTP if wnum(i) == '1' and i.dxf.insert.y > 5.9]
+_n1 = [i for i in WTP if wnum(i) == '1' and i.dxf.insert.y > 5.899]     # ยอดแตะผิวนอก y 5.90 พอดี (8 ธ.ค. 2569)
 check('ผนังนอกแนว C ป้าย 1 ตรงห้องส้วม/โซนปัสสาวะ 10 ป้าย', len(_n1) == 10, len(_n1))
+
+# ป้ายผนังตามต้นฉบับ (Earth 8 ธ.ค. 2569): ยอดแตะผิวผนัง · ผนังหลังห้องส้วมอยู่กลางห้อง (ทับโถได้) · สองด้านแนวเดียวกัน
+from shapely.geometry import Point as _Pt, LineString as _LS
+from shapely.ops import unary_union as _UU
+_wl = _UU([_LS(w['path']).buffer(w['t'] / 2, cap_style=2) for w in m['walls'] if len(w.get('path') or []) > 1]).boundary
+_gap = [round(_wl.distance(_Pt(i.dxf.insert.x, i.dxf.insert.y)), 4) for i in WTP]
+check('ยอดป้ายผนังแตะผิวผนัง (≤ 2 มม. จริง) ≥ 90%', sum(g <= 0.002 for g in _gap) >= 0.9 * len(_gap), sorted(_gap)[-10:])
+_back = sorted(round(i.dxf.insert.x, 2) for i in WTP if wnum(i) == '2' and abs(i.dxf.insert.y - 5.80) < 0.002)
+check('ผนังหลังห้องส้วมชาย ป้าย 2 กลางห้อง 2.60/3.70 (ต้นฉบับ)', 2.6 in _back and 3.7 in _back, _back)
+_out = sorted(round(i.dxf.insert.x, 2) for i in WTP if wnum(i) == '1' and abs(i.dxf.insert.y - 5.90) < 0.002)
+check('ป้ายนอกผนังแนว C ตรงกับป้ายในห้องส้วม (สองด้านแนวเดียวกัน)', all(x in _out for x in _back if 2.0 < x < 6.4), (_out, _back))
 _end = [i for i in WTP if wnum(i) == '2' and abs(i.dxf.insert.y - 4.1) < 0.08 and any(abs(i.dxf.insert.x - x_) < 0.03 for x_ in (3.15, 4.25, 6.45, 7.55, 8.65, 9.75))]
 check('สันปลายผนังกั้นห้องส้วม 6 ป้าย (y 4.10)', len(_end) == 6, len(_end))
 _rt = [a.dxf.text for i in msp.query('INSERT[name=="UD-RM-TAG"]') for a in i.attribs if a.dxf.tag == 'NAME']
