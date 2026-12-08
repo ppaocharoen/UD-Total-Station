@@ -3,6 +3,7 @@ import collections, os, sys, json, tempfile, subprocess
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'tools', 'drawing')
 sys.path.insert(0, D)
 import ezdxf, drawdxf
+from ezdxf.math import Vec2 as Vec2_
 fails = 0
 def check(name, ok, info=''):
     global fails
@@ -154,14 +155,46 @@ if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.dxf')):
     _fd = ezdxf.readfile(os.path.join(_kb, 'ud_fixtures_t12.dxf'))
     check('สุขภัณฑ์ทุกบล็อกเส้น BYBLOCK (อ่างไม่หนากว่าตัวอื่น)', all(e.dxf.get('color', 256) == 0 and e.dxf.get('lineweight', -1) in (-2,) for b in ('UD-FX-WC', 'UD-FX-UR', 'UD-FX-LAV-CT', 'UD-FX-LAV-WH') for e in _fd.blocks.get(b) if e.dxftype() != 'WIPEOUT'))
 
+# ผู้ตรวจแยก A.2.01 (8 ธ.ค. 2569)
+_k = info['scale'] / 1000
+_tab = min(min(x for x, *_ in e.get_points()) for e in msp.query('LWPOLYLINE[layer=="A-ANNO-TABL"]'))
+_tail = max(e.dxf.insert.x for e in msp.query('INSERT[name=="UD-SEC-END"]'))
+check('ข้อ 1: ปลายแนวตัดขวาห่างตารางวัสดุ ≥ 3 มม.', _tab - _tail >= 3 * _k - 1e-6, (_tab, _tail))
+_tx = [e for e in msp.query('INSERT[name=="UD-RM-TAG"]') if any(a.dxf.text == 'ทางเข้า' for a in e.attribs)]
+from ezdxf import bbox as _bbx
+_tb = [_b(*_bbx.extents([e]).extmin.vec2, *_bbx.extents([e]).extmax.vec2) for e in _tx]
+_sl = [e for e in msp.query('LINE[layer=="A-ANNO-SECT"]') if e.dxf.get('linetype', 'BYLAYER') != 'Continuous']
+from shapely.geometry import LineString as _LS
+check('ข้อ 4: เส้นแนวตัดไม่ผ่านป้ายห้อง "ทางเข้า"', _tb and not any(_LS([e.dxf.start.vec2, e.dxf.end.vec2]).intersects(t) for e in _sl for t in _tb), len(_tb))
+_vx = [e for e in msp.query('LWPOLYLINE[layer=="A-FLOR"]') if e.dxf.get('linetype', '') == 'HIDDEN2' and len(e) == 4]
+_ok7 = bool(_vx)
+for e in _vx:
+    p_ = [Vec2_(q[:2]) for q in e.get_points()]
+    _ok7 &= (p_[2] - p_[0]).magnitude < (p_[3] - p_[0]).magnitude   # จุด 1 กับ 3 อยู่ตำแหน่ง a เดียวกัน (ต่างกันแค่บน/ล่าง) — แบบเดิม ▷ จุด 1 กับ 4
+check('ข้อ 7: กากบาทช่องลม (a,บน)→(b,ล่าง)→(a,ล่าง)→(b,บน)', _ok7, len(_vx))
+_f3 = [e for e in msp.query('INSERT[name=="UD-RM-TAG-F"]') if any(a.dxf.text == 'F3' and a.dxf.tag == 'F' for a in e.attribs) and not any(a.dxf.tag == 'LEV' for a in e.attribs)]
+_sp = list(msp.query('INSERT[name=="UD-RM-SLOPE"]'))
+check('ข้อ 5: F3 ทางลาดอยู่ใต้ SLOPE กลางทางลาด', _f3 and _sp and abs(_f3[0].dxf.insert.x - _sp[0].dxf.insert.x) < 1e-6 and _f3[0].dxf.insert.y < _sp[0].dxf.insert.y, (len(_f3), len(_sp)))
+_pn = [e for e in msp.query('TEXT[layer=="FLAME3"]') if 'ห้องสุขา' in e.dxf.text]
+check('ข้อ 6: ชื่อโครงการตัวหนา (lineweight 0.50) · ป้ายชี้ width 0.9', _pn and _pn[0].dxf.lineweight == 50 and all(abs(e.dxf.width - 0.9) < 1e-9 for e in msp.query('TEXT[layer=="A-ANNO-TEXT"]') if e.dxf.color == 2))
+
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'p.dxf'); doc.saveas(p)
     r = subprocess.run([sys.executable, os.path.join(D, 'plotpdf.py'), p, os.path.join(td, 'p.pdf')], capture_output=True, text=True)
     check('plot PDF A3', r.returncode == 0 and os.path.getsize(os.path.join(td, 'p.pdf')) > 10000, r.stderr[-300:])
     import pymupdf
     pt = pymupdf.open(os.path.join(td, 'p.pdf'))[0].get_text()
-    # ข้อความไทยวาดด้วย HarfBuzz (วรรณยุกต์ซ้อนสระบนถูกต้อง เช่น พื้น น้ำ) → อยู่ใน PDF เป็นข้อความจริง ไม่ใช่เส้น
-    check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])   # คำที่มีวรรณยุกต์ซ้อน glyph ถูกรวม คัดลอกข้อความออกมาอาจเพี้ยน (ภาพถูกต้อง)
+    import re as _re
+    sys.path.insert(0, D); import plotpdf as _pp
+    _m = _re.search(r'texts (\d+) (\w+)', r.stdout); _nt = int(_m.group(1)) if _m else 0
+    if _m and _m.group(2) == 'shaped':
+        # ข้อความวาดเป็นเส้นโครงร่าง (HarfBuzz · 8 ธ.ค. 2569 ผู้ตรวจแยก ข้อ 2/6) — วรรณยุกต์บนสระบนใช้ glyph ยกสูง (พื้น)
+        _S = _pp.shaper(_pp.font_reg().face('cordia')); _g = [g for g, *_ in _S.run('พื้น')[0]]
+        check('PDF ข้อความวาดเป็นเส้น ≥ 100 ชิ้น + วรรณยุกต์ซ้อนสระบนจัดตำแหน่ง', _nt >= 100 and 'uni0E49' not in _g, f'{_nt} {_g}')
+        _w = _S.run('ผนังก่ออิฐ')[1]
+        check('ความกว้างตัวไทยบีบเท่า cordia.shx (0.89) และตาราง width factor 0.9', abs(_pp.SHX_X['th'] - 0.89) < 1e-9 and any(abs(e.dxf.get('width', 1) - 0.9) < 1e-9 for e in doc.modelspace().query('TEXT[layer=="A-ANNO-TABL"]')))
+    else:
+        check('PDF มีข้อความไทยจริง (วาดด้วย HarfBuzz)', 'ทางเดินรอบอาคาร' in pt and 'มาตราส่วน' in pt and 'แปลน' in pt, pt[:200])
 # --- ก้อนสุขภัณฑ์ (6 ธ.ค. 2569 · ตามต้นฉบับ ท12) ---
 _fxb = collections.Counter(i.dxf.name for i in msp.query('INSERT[layer=="A-FIXT"]'))
 if _kb and os.path.exists(os.path.join(_kb, 'ud_fixtures_t12.json')) and 'UD-FX-CS' in json.load(open(os.path.join(_kb, 'ud_fixtures_t12.json'), encoding='utf-8')):

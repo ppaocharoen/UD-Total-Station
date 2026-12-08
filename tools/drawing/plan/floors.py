@@ -72,10 +72,10 @@ def rm_slope(doc):
     """บล็อก UD-RM-SLOPE: คำ SLOPE สี 2 สูง 0.19 (0.095 ที่ 1:50) จุดวาง = กลางล่างข้อความ (ต้นฉบับ ท12 ชั้น text_s)"""
     if 'UD-RM-SLOPE' in doc.blocks: return
     b = doc.blocks.new('UD-RM-SLOPE')
-    b.add_text('SLOPE', height=0.19, dxfattribs={'style': 'Cordia', 'color': 2, 'layer': '0'}).set_placement((0, 0), align=ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER)
+    b.add_text('SLOPE', height=0.19, dxfattribs={'style': 'Cordia', 'color': 2, 'layer': '0', 'width': 0.9}).set_placement((0, 0), align=ezdxf.enums.TextEntityAlignment.BOTTOM_CENTER)
 
 
-def draw_ramps(msp, T, m, k, obst):
+def draw_ramps(msp, T, m, k, obst, tag_at=None):
     """ทางลาด (ลอกต้นฉบับ ท12 · ข้อ 18): พื้นที่ = ผืนทางลาด − คันขอบ · เส้นกลาง สี 1 + บั้ง = hatch _USER 2 ผืน (ครึ่งบน/ครึ่งล่าง)
     เส้นเอียง ±60° จากแนวลาด ระยะ 0.25 สี 8 (A-FLOR · ต้นฉบับ Floor_line) ยอดบั้งชี้ไปปลายสูง เริ่มที่ขอบปลายสูง
     · ลูกศร SLOPE ชี้ปลายต่ำ (Earth 6 ธ.ค. 2569) · ข้อความ 'ลาดขึ้น 1:12' คงของเรา · คืน obst"""
@@ -88,6 +88,16 @@ def draw_ramps(msp, T, m, k, obst):
         start = Vec2(x0_ if d.x > 0 else x1_, (y0_ + y1_) / 2) if d.x else Vec2((x0_ + x1_) / 2, y0_ if d.y > 0 else y1_)
         hi = start + d * along
         msp.add_lwpolyline([tuple(start), tuple(hi)], dxfattribs={'layer': 'A-FLOR', 'color': 1})
+        # ข้อ 5 ผู้ตรวจแยก (8 ธ.ค. 2569): SLOPE เหนือเส้นกลาง · F3 กลางใต้ SLOPE (ต้นฉบับ ห่างเส้นกลาง 4.4 มม.) · 'ลาดขึ้น 1:12' เหนือ SLOPE
+        #   บั้ง (hatch) เว้นช่องรอบข้อความทั้งสาม — ไม่วิ่งผ่านตัวหนังสือ
+        c = start + d * (along / 2)
+        up = n if d.x else -n                                # ทิศ "บน" ของข้อความ (ทางลาดแนวตั้ง: ข้อความหมุน 90°)
+        side = Vec2(1, 0) if d.x else Vec2(0, 1)              # ทิศตามบรรทัด
+        sp = c + up * 1.7 * k; fp = c - up * 4.4 * k; tp = c + up * 6.0 * k
+        def rect(ctr, hw, hh):
+            return Polygon([tuple(ctr - side * hw - up * hh), tuple(ctr + side * hw - up * hh), tuple(ctr + side * hw + up * hh), tuple(ctr - side * hw + up * hh)])
+        holes = unary_union([rect(sp + up * 1.1 * k, text_w('SLOPE', 1.9 * k) * 0.9 / 2 + 0.8 * k, 1.5 * k), rect(fp, 2.3 * k, 2.3 * k),
+                             rect(tp, text_w(txt, 2 * k) / 2 + 0.8 * k, 1.7 * k)])
         cl = LineString([tuple(start - d), tuple(hi + d)])
         for sgn in (1, -1):                                  # ครึ่งฝั่ง +n / −n
             half = [q for q in polys(pg.difference(cl.buffer(1e-6, single_sided=False))) if q.centroid.distance(Point(*(start + n * sgn))) < q.centroid.distance(Point(*(start - n * sgn)))]
@@ -98,9 +108,11 @@ def draw_ramps(msp, T, m, k, obst):
             th = math.radians(ang); off = (-math.sin(th), math.cos(th))
             h = msp.add_hatch(color=8, dxfattribs={'layer': 'A-FLOR'})
             h.set_pattern_fill('_USER', color=8, scale=0.25, definition=[[ang, (hi.x / 0.25, hi.y / 0.25), off, []]])
-            for q in half:
-                h.paths.add_polyline_path(list(q.exterior.coords), is_closed=True)
-        c = start + d * (along / 2); L = min(along * 0.6, 1.4)
+            for q0 in half:
+                for q in polys(q0.difference(holes)):
+                    h.paths.add_polyline_path(list(q.exterior.coords), is_closed=True)
+                    for r_ in q.interiors: h.paths.add_polyline_path(list(r_.coords), is_closed=True)
+        L = min(along * 0.6, 1.4)
         a0, a1 = c + d * (L / 2), c - d * (L / 2)           # หัวลูกศรที่ปลายต่ำ (ต้นฉบับ)
         # ลูกศร SLOPE (ต้นฉบับ ท12 บล็อก SYM RM): เส้นสี 15 + หัวบั้งโปร่ง (ลึก 1.74k กว้าง 3.84k หนา 0.54k) + คำ SLOPE เหนือเส้น — ก้อนลูกศรชี้ 6 ธ.ค. 2569
         msp.add_line(tuple(a0), tuple(a1), dxfattribs={'layer': 'A-FLOR', 'color': 15})
@@ -108,12 +120,11 @@ def draw_ramps(msp, T, m, k, obst):
         msp.add_lwpolyline([tuple(a1 + d * hd - n * hw_), tuple(a1 + d * th - n * 0), tuple(a1 + d * hd + n * hw_), tuple(a1 + d * (hd - th) + n * hw_),
                             tuple(a1 + d * 0), tuple(a1 + d * (hd - th) - n * hw_)], close=True, dxfattribs={'layer': 'A-FLOR', 'color': 15})
         rm_slope(msp.doc)
-        sp = c + n * 1.7 * k if d.x else c - n * 1.7 * k
         msp.add_blockref('UD-RM-SLOPE', tuple(sp), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': 10 * k, 'yscale': 10 * k, 'rotation': 0 if d.x else 90})
         rot = 0 if d.x else 90
-        tp = c - n * 3.0 * k if d.x else c + n * 3.0 * k          # ใต้เส้นกลาง (ต้นฉบับ)
         T(txt, tuple(tp), h=2 * k, rot=rot)
-        obst = obst.union(LineString([tuple(a0), tuple(a1)]).buffer(1.5 * k)).union(Point_(*tp).buffer(8 * k))
+        if tag_at is not None: tag_at.append(tuple(fp))
+        obst = obst.union(LineString([tuple(a0), tuple(a1)]).buffer(1.5 * k)).union(Point_(*tp).buffer(5 * k))
     return obst
 
 
@@ -234,5 +245,6 @@ def draw_grate(c):
 
 
 def draw_ramp_step(c):
-    c.obst = draw_ramps(c.msp, c.T, c.m, c.k, c.obst)
+    c.ramp_tag_at = []
+    c.obst = draw_ramps(c.msp, c.T, c.m, c.k, c.obst, tag_at=c.ramp_tag_at)
     c.info['ramps'] = len(ramp_info(c.m))

@@ -186,14 +186,14 @@ def interior_dims(m, P, k):
     return segs
 
 
-def chain(c, segs, base, horiz, inward=-1, center=False, ext=0.0):
+def chain(c, segs, base, horiz, inward=-1, center=False, ext=0.0, dots=True):
     """แถวมิติจากช่วง [(a, b)] (ช่วงไม่ต่อกันได้) · center=True ตัวเลขกึ่งกลางเสมอ (แถวความหนาผนัง ตามต้นฉบับ)
     · ext = จุดวัดห่างเส้นมิติไปทาง inward (ม.) → ความยาวเส้นช่วย
     · ช่วงแคบกว่าตัวเลขในแถวอื่น: ตัวเลขไว้ใต้เส้นมิติฝั่งอาคาร + ขีดเส้นใต้ · inward = ทิศเข้าหาอาคาร (บน −1 · ล่าง +1 · ซ้าย +1)"""
     msp, k = c.msp, c.k
     gset = [g['coord'] for g in (c.P.gx if horiz else c.P.gy)]
     tw = text_w('0.00', 2 * k) + 1.5 * k; prev_up = False
-    dot = 'UD-DIM-DOT' if 'UD-DIM-DOT' in msp.doc.blocks else None
+    dot = 'UD-DIM-DOT' if dots and 'UD-DIM-DOT' in msp.doc.blocks else None   # มิติภายในอาคาร: ขีดเฉียงเสมอ แม้ตรงแนวกริด (ต้นฉบับ ท12 · ข้อ 8 ผู้ตรวจแยก 8 ธ.ค. 2569)
     dflt = msp.doc.dimstyles.get(c.dimname).dxf.dimblk
     n = 0
     for a, b in sorted(set((round(a, 4), round(b, 4)) for a, b in segs)):
@@ -267,8 +267,8 @@ def draw(c):
             n += chain(c, segs, base, horiz, -out, center, EXT_DIM_MM * k)
     before = len(c.msp)
     for p1, p2, e in interior_dims(m, P, k):              # ภายในอาคาร: e = จุดวัด − เส้นมิติ (เคาน์เตอร์ = ที่ขอบเคาน์เตอร์/ผิวผนัง)
-        if abs(p1[1] - p2[1]) < 1e-6: n += chain(c, [tuple(sorted((p1[0], p2[0])))], p1[1], True, +1, True, e)
-        else: n += chain(c, [tuple(sorted((p1[1], p2[1])))], p1[0], False, +1, True, e)
+        if abs(p1[1] - p2[1]) < 1e-6: n += chain(c, [tuple(sorted((p1[0], p2[0])))], p1[1], True, +1, True, e, dots=False)
+        else: n += chain(c, [tuple(sorted((p1[1], p2[1])))], p1[0], False, +1, True, e, dots=False)
     c.info['dims'] = n
     # มิติภายในเป็นสิ่งกีดขวางของป้ายห้อง/ป้ายผนัง (ก้อนป้าย 6 ธ.ค. 2569: ป้ายทางเข้าทับเลข 1.20 · ป้ายผนังทับ 0.60)
     from ezdxf import bbox as _bb

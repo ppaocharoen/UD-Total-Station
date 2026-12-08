@@ -337,7 +337,9 @@ def ramp_tag(c, pg, code, lev, obst):
     bx0, by0, bx1, by1 = pg.bounds; st = 0.05
     pts = sorted((Point(bx0 + i * st, by0 + j * st) for i in range(int((bx1 - bx0) / st) + 1) for j in range(int((by1 - by0) / st) + 1)),
                  key=lambda q: q.distance(ctr))
-    q = next((q for q in pts if inner.contains(shape(q)) and not shape(q).intersects(ob)), None) or next((q for q in pts if inner.contains(shape(q))), ctr)
+    pref = [Point(*a) for a in getattr(c, 'ramp_tag_at', []) or [] if pg.contains(Point(*a))]   # ทางลาด: จุดที่ floors เว้นไว้ใต้ SLOPE (ข้อ 5)
+    q = pref[0] if pref and not lev else \
+        next((q for q in pts if inner.contains(shape(q)) and not shape(q).intersects(ob)), None) or next((q for q in pts if inner.contains(shape(q))), ctr)
     ins = msp.add_blockref('UD-RM-TAG-F', (q.x, q.y), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb})
     ins.add_auto_attribs({'F': code, 'LEV': lev or ''})
     if not lev: ins.delete_attrib('LEV', ignore=True)

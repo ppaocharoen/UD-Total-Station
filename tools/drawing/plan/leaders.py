@@ -46,6 +46,9 @@ def leader_notes(m):
     return out
 
 
+WF = 0.9
+
+
 def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None, xmin=None):
     """ป้ายชี้ (ต้นฉบับ ท12): เป้า → เส้นเฉียงชัน (dx = 0.27·dy) → เส้นนอนร่วม → ข้อความสี 2 สูง 2 มม. กึ่งกลางที่เส้นนอน
     ข้อความอยู่ปลายเส้นนอน (ซ้าย = ชิดขวา) · ตัดบรรทัดยาวก่อน · วางนอกที่กีดขวาง · คืนจำนวน"""
@@ -61,9 +64,10 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
         stages = [(st_, cl_, True, True, 3.5) for st_, cl_ in base]
         if pref is not None: stages += [(False, True, False, True, 2.5), (False, True, False, False, 2.5)]
         stages += [(st_, cl_, True, True, 1e9) for st_, cl_ in base] + ([(False, False, False, False, 1e9)] if pref is not None else [])
-        for strict, clean, outside, use_sec, maxlen in stages:
+        stages = [st_ + (False,) for st_ in stages] + [st_ + (True,) for st_ in stages]   # 3 บรรทัด (ตัด 32 มม.) เป็นทางสุดท้าย — ต้นฉบับเขียนบรรทัดยาวนอกอาคาร (ผู้ตรวจแยก 8 ธ.ค. 2569)
+        for strict, clean, outside, use_sec, maxlen, narrow in stages:
             ob_all = unary_union([obst] + ([pref] if (pref is not None and outside) else []) + ([secob] if (secob is not None and use_sec) else []))
-            WR = [(wm, wrap(txt, h, wm * k)) for wm in (80, 60, 45, 32)]
+            WR = [(wm, wrap(txt, h, wm * k)) for wm in ((80, 60, 45, 32) if narrow else (80, 60, 45))]
             for sg, gap, dy in cands:
                 ly = cy + dy
                 elb = [Vec2(t[0] + sg * min(0.27 * abs(ly - t[1]), 0.12), ly) for t in tgts]   # เฉียงชันแบบต้นฉบับ · ลงยาวไม่เฉียงเกิน 0.12
@@ -72,9 +76,9 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
                 if strict and any(sg_.difference(unary_union([Point_(*t).buffer(0.6) for t in tgts])).intersects(walls) for sg_ in segs): continue
                 if max(g.length for g in segs) > maxlen: continue
                 for wrap_mm, lines in WR:
-                    w = max(text_w(l, h) for l in lines) + 1 * k; hh = len(lines) * lead
+                    w = max(text_w(l, h) for l in lines) * WF + 1 * k; hh = len(lines) * lead
                     bx0 = xe + 0.5 * k if sg > 0 else xe - 0.5 * k - w
-                    box = sbox(bx0, ly - hh / 2, bx0 + w, ly + hh / 2).buffer(0.8 * k, join_style=2)
+                    box = sbox(bx0, ly + lead / 2 - hh, bx0 + w, ly + lead / 2).buffer(0.8 * k, join_style=2)   # เส้นนอนอยู่ที่บรรทัดแรก (ต้นฉบับ)
                     near = unary_union([Point_(*t).buffer(0.6) for t in tgts])
                     if box.within(region) and not box.intersects(ob_all) and not any(g.buffer(0.3 * k).intersects(placed_boxes) for g in segs) \
                             and not (clean and any(g.difference(near).intersects(obst) for g in segs)):
@@ -93,8 +97,8 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
             msp.add_solid([t, tuple(Vec2(t) - dv * 2.0 * k + ov_ * 0.5 * k), tuple(Vec2(t) - dv * 2.0 * k - ov_ * 0.5 * k)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
         x_t = box.bounds[0] if sg > 0 else box.bounds[2]
         for i, l in enumerate(lines):
-            yy = ly + (len(lines) - 1) * lead / 2 - i * lead
-            msp.add_text(l, height=h, dxfattribs={'layer': 'A-ANNO-TEXT', 'style': 'Cordia', 'color': 2}).set_placement(
+            yy = ly - i * lead
+            msp.add_text(l, height=h, dxfattribs={'layer': 'A-ANNO-TEXT', 'style': 'Cordia', 'color': 2, 'width': WF}).set_placement(
                 (x_t, yy), align=ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT if sg > 0 else ezdxf.enums.TextEntityAlignment.MIDDLE_RIGHT)
         obst = obst.union(box); placed_boxes = placed_boxes.union(box); n += 1
         if out_geo is not None: out_geo.append((box, [LineString([t, tuple(e), (xe, ly)]).buffer(0.6 * k) for t, e in zip(tgts, elb)]))
@@ -103,6 +107,7 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
 
 
 ROLES = ('leader',)
+WF = 0.9   # width factor ข้อความชี้ (ต้นฉบับ ท12 MTEXT \\W0.9 · ข้อ 3 ผู้ตรวจแยก 8 ธ.ค. 2569)
 
 
 def _left_margin(c):

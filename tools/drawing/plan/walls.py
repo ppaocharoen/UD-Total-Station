@@ -66,7 +66,7 @@ def _vent_units(c, a, u, n, L, t, layer='A-WALL'):
         for i0, i1 in ((0, CELL), (0.025, CELL - 0.025)):
             c.L([s + u * i0 + n * ht, s + u * i1 + n * ht, s + u * i1 - n * ht, s + u * i0 - n * ht], layer, close=True, color=C_BLOCK)
         i0, i1 = 0.025, CELL - 0.025                     # กากบาทในช่องลม สี 8 (ต้นฉบับ ข้อ 5)
-        c.L([s + u * i0 + n * ht, s + u * i1 - n * ht, s + u * i1 + n * ht, s + u * i0 - n * ht], 'A-FLOR', color=C_PLASTER,
+        c.L([s + u * i0 + n * ht, s + u * i1 - n * ht, s + u * i0 - n * ht, s + u * i1 + n * ht], 'A-FLOR', color=C_PLASTER,
             linetype='HIDDEN2', ltscale=6 * c.k)   # ต้นฉบับอยู่ชั้น Floor_line เส้น HIDDEN2 ltscale 0.3 ที่ 1:50
         k += 1
     return k

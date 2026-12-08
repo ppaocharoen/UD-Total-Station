@@ -1,6 +1,8 @@
 """Plot DXF → PDF A3 ทุกกรอบ UD-A3-FRAME (หนึ่งหน้าต่อกรอบ) · น้ำหนักเส้น + สีปากกา (เทา/screen) ตาม UDM A2R.ctb (หรือ --ctb)
 ฟอนต์ไทย (cordia.shx/upc*.ttf ไม่มีบนเซิร์ฟเวอร์) แทนด้วย Sarabun — หน้าตาตัวอักษรต่างจาก AutoCAD เล็กน้อย
-ข้อความ (TEXT) วาดด้วย PyMuPDF + HarfBuzz เพื่อจัดวรรณยุกต์/สระบนซ้อนถูกต้อง (พื้น น้ำ ทั้ง) — ezdxf วาดไทยไม่จัดตำแหน่งเครื่องหมาย (Earth 4 ธ.ค. 2569)
+ข้อความ (TEXT/ATTRIB + ตัวเลขมิติ) วาดเองด้วย HarfBuzz เพื่อจัดวรรณยุกต์/สระบนซ้อนถูกต้อง (พื้น น้ำ ทั้ง) — ezdxf วาดไทยไม่จัดตำแหน่งเครื่องหมาย (Earth 4 ธ.ค. 2569)
+  ตั้งแต่ 8 ธ.ค. 2569: วาดเป็นเส้นโครงร่าง (uharfbuzz + fontTools) เหมือน PDF ต้นฉบับที่ข้อความ shx เป็นเส้น — คุมความกว้างตาม width factor
+  และขนาด cordia.shx ได้ทุกบรรทัด + ความหนาตามปากกา ctb (ไม่มี uharfbuzz → insert_htmlbox แบบเดิม)
 ใช้: python3 plotpdf.py <in.dxf> <out.pdf> [--png prefix]"""
 import sys, os, argparse
 import ezdxf
@@ -28,6 +30,15 @@ FACES = {   # ชื่อ → [(ไฟล์, ลำดับใน .ttc)] ต�
 }
 STYLE_FACE = {'upcdl.ttf': ['dillenia'], 'upcdb.ttf': ['dillenia-b', 'cordia-b'], 'upcfb.ttf': ['freesia-b', 'cordia-b'], 'upcfl.ttf': ['dillenia']}
 WORK = '/tmp/ud_fonts'
+try:
+    import uharfbuzz as _hb   # วาดข้อความเป็นเส้นโครงร่าง (ข้อ 2/6 ผู้ตรวจแยก A.2.01 · 8 ธ.ค. 2569) — ไม่มี → ใช้ insert_htmlbox แบบเดิม
+    SHAPED = True
+except ImportError:
+    SHAPED = False
+# cordia.shx ไม่มีในเครื่อง (Earth ตรวจ AutoCAD 2022 แล้ว 8 ธ.ค. 2569) → แทนด้วย Cordia New แล้วปรับให้ขนาดเท่า shx ที่วัดจาก PDF ท12 ฉบับจริง:
+#   ตัวไทยกว้างกว่า shx ~12% → บีบ 0.89 · ตัวเลข/ละตินสูง 1.12 h (shx) กว้างกว่า Cordia ที่ความสูงเท่ากัน ~7% → ขยาย 1.07
+#   เส้น shx หนาเท่าปากกา ctb → เติมเส้นขอบตัวอักษร STROKE × ความหนาปากกาของสีข้อความ (ชื่อโครงการ/เลขแผ่นหนาตามต้นฉบับ)
+SHX_X = {'th': 0.89, 'lat': 1.07}; SHX_DIGIT_H = 1.12; STEM_EM = 0.04   # ความหนาก้านตัวอักษร Cordia ≈ 0.04 em → เติมขอบให้ก้านหนาเท่าปากกา (shx = เส้นเดียวหนาเท่าปากกา)
 
 
 class FontReg:
@@ -85,10 +96,17 @@ def font_reg():
 
 def collect_texts(doc):
     """ดึง TEXT/ATTRIB ทั้งหมด (รวมในบล็อก ยกเว้นมิติ) เป็นพิกัดโลก แล้วลบออกจากที่ ezdxf จะวาด
-    คืน [(ข้อความ, x, y เส้นฐาน, สูง, มุม°, halign 0/1/2, ชื่อสไตล์)]"""
+    คืน [(ข้อความ, x, y เส้นฐาน, สูง, มุม°, halign 0/1/2, ชื่อสไตล์, width factor, สี ACI)]"""
     import math
     out = []
-    def take(e):
+    lay = {l.dxf.name.lower(): l.dxf.color for l in doc.layers}
+    sty_w = {st.dxf.name.lower(): (st.dxf.width or 1.0) for st in doc.styles}
+    def color_of(e, parent=7):
+        c = e.dxf.get('color', 256)
+        if c == 256: c = lay.get(e.dxf.get('layer', '0').lower(), 7)
+        elif c == 0: c = parent
+        return abs(c)
+    def take(e, parent=7):
         t = e.dxf.text if e.dxftype() != 'ATTRIB' or not e.is_invisible else ''
         if not t or not t.strip(): return
         h = e.dxf.height; ang = e.dxf.get('rotation', 0) % 360
@@ -97,23 +115,43 @@ def collect_texts(doc):
         if ha in (3, 5): ha = 1                      # aligned/fit → กลาง
         off = {0: 0, 1: 0, 2: -h / 2, 3: -h}.get(va, 0) if ha != 4 else -h / 2   # middle(4) = กลางแนวตั้ง
         if ha == 4: ha = 1
-        r = math.radians(ang)
-        out.append((t, p.x - math.sin(r) * off, p.y + math.cos(r) * off, h, ang, ha, e.dxf.get('style', 'Standard').lower()))   # เลื่อนไปเส้นฐานตามทิศ 'ขึ้น' ของข้อความ
+        r = math.radians(ang); st = e.dxf.get('style', 'Standard').lower()
+        wf = (e.dxf.get('width', 1.0) or 1.0)       # width factor ของข้อความ (ต้นฉบับ ท12: ตาราง 0.9 · กรอบ 0.95)
+        lw = e.dxf.get('lineweight', -1)
+        out.append((t, p.x - math.sin(r) * off, p.y + math.cos(r) * off, h, ang, ha, st, wf, color_of(e, parent), lw / 100 if lw > 0 else None))   # เลื่อนไปเส้นฐานตามทิศ 'ขึ้น' ของข้อความ
+    def take_mtext(e, parent=7):
+        """ตัวเลขมิติ (MTEXT บรรทัดเดียวในบล็อก *D) — วาดด้วยตัววาดเดียวกับ TEXT ให้ขนาด/ความกว้างตรง cordia.shx"""
+        t = e.plain_text().strip()
+        if not t or '\n' in t: return False
+        h = e.dxf.char_height; ang = e.dxf.get('rotation', 0) % 360
+        if e.dxf.hasattr('text_direction'):
+            v = e.dxf.text_direction; ang = math.degrees(math.atan2(v.y, v.x)) % 360
+        ap = e.dxf.get('attachment_point', 1); col, row = (ap - 1) % 3, (ap - 1) // 3
+        off = {0: -h, 1: -h / 2, 2: 0}[row]; r = math.radians(ang); p = e.dxf.insert
+        out.append((t, p.x - math.sin(r) * off, p.y + math.cos(r) * off, h, ang, col, e.dxf.get('style', 'Standard').lower(), 1.0, color_of(e, parent), None))
+        return True
     msp = doc.modelspace()
     def walk(container, depth=0):
         for e in list(container):
             if e.dxftype() in ('TEXT', 'ATTRIB'): take(e); container.delete_entity(e) if e.dxftype() == 'TEXT' else None
             elif e.dxftype() == 'INSERT' and depth < 4:
-                for a in list(e.attribs): take(a)
+                pc = color_of(e)
+                for a in list(e.attribs): take(a, pc)
                 e.attribs.clear() if hasattr(e.attribs, 'clear') else None
                 for v in e.virtual_entities():
-                    if v.dxftype() == 'TEXT': take(v)
-                    elif v.dxftype() == 'INSERT': walk_virtual(v, depth + 1)
-    def walk_virtual(ins, depth):
+                    if v.dxftype() == 'TEXT': take(v, pc)
+                    elif v.dxftype() == 'INSERT': walk_virtual(v, depth + 1, pc)
+            elif e.dxftype() == 'DIMENSION' and SHAPED:
+                b = doc.blocks.get(e.dxf.get('geometry', ''))
+                if b is None: continue
+                pc = color_of(e)
+                for v in list(b):
+                    if v.dxftype() == 'MTEXT' and take_mtext(v, pc): b.delete_entity(v)
+    def walk_virtual(ins, depth, pc=7):
         if depth > 4: return
         for v in ins.virtual_entities():
-            if v.dxftype() == 'TEXT': take(v)
-            elif v.dxftype() == 'INSERT': walk_virtual(v, depth + 1)
+            if v.dxftype() == 'TEXT': take(v, pc)
+            elif v.dxftype() == 'INSERT': walk_virtual(v, depth + 1, color_of(v, pc))
     walk(msp)
     for b in doc.blocks:   # ลบ TEXT ในบล็อก (ไม่ใช่บล็อกมิติ *D) — วาดเองแล้ว
         if b.name.startswith('*D') or b.is_any_layout: continue
@@ -136,7 +174,7 @@ def draw_texts(page, texts, x0, y1, m2pt, style_font=None):
     if not reg.face('cordia'): return 0
     arch = pymupdf.Archive(WORK); n = 0
     W, H = page.rect.width, page.rect.height
-    for t, x, y, h, ang, ha, st in texts:
+    for t, x, y, h, ang, ha, st, *_ in texts:
         fn, kind = reg.for_style(style_font.get(st, 'cordia.shx'))
         off, th, dg = reg.calib(fn); emt, eml = TARGET[kind][0] / th, TARGET[kind][1] / dg
         px, py = (x - x0) * m2pt, (y1 - y) * m2pt          # จุดอ้าง (เส้นฐาน) บนหน้า
@@ -157,6 +195,92 @@ def draw_texts(page, texts, x0, y1, m2pt, style_font=None):
                % (fn, F, Lh, al, Fl))
         page.insert_htmlbox(r, '<div>' + runs_html(t) + '</div>', css=css, archive=arch, rotate=a * 90); n += 1
     return n
+
+class Shaper:
+    """ข้อความ → เส้นโครงร่าง (HarfBuzz จัดสระ/วรรณยุกต์ · fontTools ให้รูปตัวอักษร) ต่อไฟล์ฟอนต์"""
+    def __init__(self, path):
+        from fontTools.ttLib import TTFont
+        from fontTools.pens.boundsPen import BoundsPen
+        data = open(path, 'rb').read()
+        self.hbf = _hb.Font(_hb.Face(data)); self.tt = TTFont(path); self.gs = self.tt.getGlyphSet()
+        self.order = self.tt.getGlyphOrder(); self.upm = self.tt['head'].unitsPerEm; self.cache = {}
+        cm = self.tt.getBestCmap()
+        def hgt(ch):
+            p = BoundsPen(self.gs); self.gs[cm[ord(ch)]].draw(p); return (p.bounds[3] - max(p.bounds[1], 0)) / self.upm
+        self.h_th, self.h_dg = hgt('น'), hgt('0')
+
+    def outline(self, gname):
+        if gname not in self.cache:
+            from fontTools.pens.recordingPen import RecordingPen
+            p = RecordingPen(); self.gs[gname].draw(p); self.cache[gname] = p.value
+        return self.cache[gname]
+
+    def run(self, txt):
+        """[(ชื่อ glyph, x, y)] หน่วย em + ความกว้างรวม (em)"""
+        b = _hb.Buffer(); b.add_str(txt); b.guess_segment_properties(); _hb.shape(self.hbf, b, {})
+        x = 0.0; out = []
+        for gi, gp in zip(b.glyph_infos, b.glyph_positions):
+            out.append((self.order[gi.codepoint], (x + gp.x_offset) / self.upm, gp.y_offset / self.upm)); x += gp.x_advance
+        return out, x / self.upm
+
+
+_SHAPERS = {}
+def shaper(fn):
+    if fn not in _SHAPERS: _SHAPERS[fn] = Shaper(os.path.join(WORK, fn))
+    return _SHAPERS[fn]
+
+
+def draw_texts_shaped(page, texts, x0, y1, m2pt, style_font, pens):
+    """วาดข้อความเป็นเส้นโครงร่าง (มุมใดก็ได้) · ความกว้าง = width factor × ปรับให้เท่า cordia.shx · เติมขอบตามปากกา"""
+    import math, re, pymupdf
+    reg = font_reg()
+    if not reg.face('cordia'): return 0
+    W, H = page.rect.width, page.rect.height; n = 0; mm = 72 / 25.4
+    sh = page.new_shape()
+    for t, x, y, h, ang, ha, st, wf, col, olw in texts:
+        fn, kind = reg.for_style(style_font.get(st, 'cordia.shx')); S = shaper(fn)
+        px, py = (x - x0) * m2pt, (y1 - y) * m2pt
+        if px < -80 or py < -80 or px > W + 80 or py > H + 80: continue
+        hp = h * m2pt; tgt_th, tgt_dg = (TARGET[kind][0], SHX_DIGIT_H) if kind == 'shx' else TARGET[kind]
+        has_th = any('\u0e00' <= ch <= '\u0e7f' for ch in t)
+        glyphs = []; ux = 0.0; em_max = 0.0
+        for m_ in re.finditer(r'[\u0e00-\u0e7f]+|[^\u0e00-\u0e7f]+', t):
+            seg = m_.group(0); th = '\u0e00' <= seg[0] <= '\u0e7f'
+            em = hp * (tgt_th / S.h_th if th else tgt_dg / S.h_dg); em_max = max(em_max, em)
+            sx = em * wf * ((SHX_X['th'] if th else SHX_X['lat']) if kind == 'shx' else 1.0)
+            gl, adv = S.run(seg)
+            for g, gx, gy in gl: glyphs.append((g, ux + gx * sx, gy * em, sx, em))
+            ux += adv * sx
+        u0 = {0: 0, 1: -ux / 2, 2: -ux}.get(ha, 0)
+        r = math.radians(ang); c, s_ = math.cos(r), math.sin(r)
+        P = lambda u, v: pymupdf.Point(px + (u0 + u) * c - v * s_, py - ((u0 + u) * s_ + v * c))
+        drew = False
+        for g, gx, gy, sx, em in glyphs:
+            for op, args in S.outline(g):
+                Q = [P(gx + a[0] / S.upm * sx, gy + a[1] / S.upm * em) for a in args]
+                if op == 'moveTo': cur = start = Q[0]
+                elif op == 'lineTo': sh.draw_line(cur, Q[0]); cur = Q[0]; drew = True
+                elif op == 'curveTo':
+                    for i in range(0, len(Q) - 2, 3): sh.draw_bezier(cur, Q[i], Q[i + 1], Q[i + 2]); cur = Q[i + 2]
+                    drew = True
+                elif op == 'qCurveTo':
+                    pts = list(Q)
+                    if args[-1] is None: pts = pts[:-1]
+                    # จุดควบคุม quadratic (TrueType) ต่อเนื่อง → แยกเป็นช่วง แล้วแปลงเป็น cubic
+                    for i in range(len(pts) - 1):
+                        c1 = pts[i]; e = pts[i + 1] if i == len(pts) - 2 else pymupdf.Point((pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2)
+                        sh.draw_bezier(cur, cur + (c1 - cur) * (2 / 3), e + (c1 - e) * (2 / 3), e); cur = e
+                    drew = True
+                elif op in ('closePath', 'endPath'):
+                    if op == 'closePath' and abs(cur - start) > 1e-6: sh.draw_line(cur, start)
+                    cur = start
+        if not drew: continue
+        pen = olw or pens.get(col, (0.25, None))[0] or 0.25   # ข้อความที่ตั้งความหนาเอง (ชื่อโครงการตัวหนา) ใช้ค่านั้นแทนปากกา
+        pw = max(0.0, pen * mm - STEM_EM * em_max * (wf if kind == 'shx' else 1)) if kind == 'shx' else 0.0
+        sh.finish(color=(0, 0, 0), fill=(0, 0, 0), width=pw, even_odd=False, closePath=False, lineJoin=1, lineCap=1); n += 1
+    sh.commit()
+    return n
+
 
 def ctb_pens(path=CTB):
     """อ่าน .ctb → {สี ACI: (ความหนา มม., (r, g, b) หลังคิด screen)} — สีปากกา/เทา (เช่น สี 8 = เทา 128 screen 90) ตามที่ AutoCAD พิมพ์"""
@@ -230,7 +354,8 @@ def main():
         data = be.get_pdf_bytes(page, settings=sett, render_box=ezdxf.math.BoundingBox2d([(x0, y0), (x1, y1)]))
         out.insert_pdf(pymupdf.open('pdf', data))
         m2pt = 1000 / (s * 100) * 72 / 25.4
-        draw_texts(out[-1], texts, x0, y1, m2pt, style_font)
+        nt = draw_texts_shaped(out[-1], texts, x0, y1, m2pt, style_font, ctb_pens(a.ctb)) if SHAPED else draw_texts(out[-1], texts, x0, y1, m2pt, style_font)
+        print('texts', nt, 'shaped' if SHAPED else 'htmlbox')
         if a.png: out[-1].get_pixmap(dpi=150).save(f'{a.png}{i+1}.png')
     out.save(a.pdf); print('pages', len(frames), a.pdf)
 

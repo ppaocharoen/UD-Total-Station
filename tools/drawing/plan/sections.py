@@ -48,7 +48,7 @@ def draw_elev_key(msp, T, k, c, elevs):
 SEC_R, SEC_STUB = 0.532, 0.836   # หัวแนวตัด UD-SEC-HEAD (ต้นฉบับ ท12 sec_sym_h ที่ 1:100): รัศมีวงกลม · ปลายขีดข้าง
 
 
-def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None):
+def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None, avoid=None):
     """แนวตัด (ลอกจากต้นฉบับ ท12 · ก้อน 2c): หัว = บล็อก UD-SEC-HEAD/V วางข้างแนวเส้น (เยื้องไปทางทิศมอง 0.9×สเกล) + ขอเกี่ยวสั้นจากเส้นเข้าวงกลม
     เส้น PHANTOM สี 3 (0.35) ltscale = มาตราส่วน/100 · ช่วงกลางอาคารเว้นไว้ (ตามต้นฉบับ: เส้นเข้าไป ~28% จากฝั่งหัว และ ~22% จากฝั่งท้าย)
     ท้าย = บล็อก UD-SEC-END (ขีด + ธงครึ่งลูกศรแรเงา ชี้ทิศมอง หันเข้าหัว)
@@ -63,6 +63,19 @@ def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None):
         p1 = (hi - head.x) / u.x if abs(u.x) >= abs(u.y) else (hi - head.y) / u.y
         a_, b_ = min(p0, p1), max(p0, p1); span = b_ - a_
         if span > 3.0: segs = [(0.0, a_ + 0.28 * span), (b_ + 0.15, L)]   # ท่อนท้ายเริ่มนอกอาคาร (Earth 6 ธ.ค.: เส้นแนวตัด A โผล่ที่ประตูห้องคนพิการ)
+        if avoid is not None and not avoid.is_empty and len(segs) == 2:
+            # ข้อ 4 ผู้ตรวจแยก (8 ธ.ค. 2569): ปลายเส้นด้านในหยุดก่อนชนข้อความ/ป้ายแรก 1 มม. (ต้นฉบับ ท12 แนว E หยุดก่อน "ทางเข้า")
+            def hits(s0, s1):
+                g = LineString([tuple(head + u * s0), tuple(head + u * s1)]).intersection(avoid)
+                if g.is_empty: return []
+                pts = [Vec2(q) for gg in getattr(g, 'geoms', [g]) for q in gg.coords]
+                return sorted((p - head).dot(u) for p in pts)
+            (h0, h1), (t0, t1) = segs
+            hh = hits(a_, h1)
+            if hh: h1 = max(a_ + 0.05, hh[0] - 1 * k)
+            tt = hits(t0, t1 - 15 * k)
+            if tt: t0 = tt[-1] + 1 * k
+            segs = [(h0, h1), (t0, t1)]
     for s0, s1 in segs:
         msp.add_line(tuple(head + u * s0), tuple(head + u * s1), dxfattribs=A())
     hc = head + look * (0.9 * sb)                         # ศูนย์วงกลมหัว (ต้นฉบับ: ขอยาว 0.368 + รัศมี 0.532 ที่ 1:100)
@@ -79,13 +92,25 @@ def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None):
 
 
 
+def text_boxes(msp, k):
+    """กรอบข้อความ/ป้ายที่เส้นแนวตัดต้องหลบ: ป้ายห้อง ป้ายผนัง SLOPE (A-ANNO-SYMB) + ข้อความชี้/ประตู (A-ANNO-TEXT/DOOR) · ขยาย 0.5 มม."""
+    from ezdxf import bbox as _bb
+    g = []
+    for e in msp:
+        t = e.dxftype(); lay = e.dxf.layer
+        if (t == 'INSERT' and lay == 'A-ANNO-SYMB' and e.dxf.name != 'UD-ELEV-KEY') or (t == 'TEXT' and lay in ('A-ANNO-TEXT', 'A-ANNO-DOOR')):
+            b = _bb.extents([e])
+            if b.has_data: g.append(sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y).buffer(0.5 * k))
+    return unary_union(g) if g else None
+
+
 ROLES = ('section', 'elev_key')
 
 
 def draw(c):
     """แนวตัด (drawing.sections) — หัวนอกหัวกริด 4.5 มม. แล้วเยื้องข้างเส้นตามทิศมอง · ท้ายนอกแถวมิติ ล่าง 23.2 / ขวา 10 มม. จากขอบอาคาร (ต้นฉบับ ท12 · ก้อนแนวตัด 6 ธ.ค. 2569)"""
-    k = c.k
+    k = c.k; av = text_boxes(c.msp, k)
     for sec in c.secs:
-        if sec['axis'] == 'x': draw_section2(c.msp, c.T, k, sec, (sec['at'], c.y1 + c.ext + c.r + 4.5 * k), (sec['at'], c.y0 - 23.2 * k), wb=c.wall.bounds)
-        else: draw_section2(c.msp, c.T, k, sec, (c.x0 - c.ext - c.r - 4.5 * k, sec['at']), (c.x1 + 10 * k, sec['at']), wb=c.wall.bounds)
+        if sec['axis'] == 'x': draw_section2(c.msp, c.T, k, sec, (sec['at'], c.y1 + c.ext + c.r + 4.5 * k), (sec['at'], c.y0 - 23.2 * k), wb=c.wall.bounds, avoid=av)
+        else: draw_section2(c.msp, c.T, k, sec, (c.x0 - c.ext - c.r - 4.5 * k, sec['at']), (c.x1 + 10 * k, sec['at']), wb=c.wall.bounds, avoid=av)
     c.info['sections'] = len(c.secs)
