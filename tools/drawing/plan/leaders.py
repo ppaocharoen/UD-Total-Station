@@ -46,11 +46,11 @@ def leader_notes(m):
     return out
 
 
-def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None):
+def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None, xmin=None):
     """ป้ายชี้ (ต้นฉบับ ท12): เป้า → เส้นเฉียงชัน (dx = 0.27·dy) → เส้นนอนร่วม → ข้อความสี 2 สูง 2 มม. กึ่งกลางที่เส้นนอน
     ข้อความอยู่ปลายเส้นนอน (ซ้าย = ชิดขวา) · ตัดบรรทัดยาวก่อน · วางนอกที่กีดขวาง · คืนจำนวน"""
     n = 0; h = 2.0 * k; lead = 1.9 * h; placed_boxes = Polygon()   # ระยะบรรทัดเผื่อสระบน/ล่าง Cordia
-    region = sbox(ext_box[0] - 2 * k, ext_box[1] - 2 * k, xmax if xmax is not None else ext_box[2] + 30 * k, ext_box[3] + 2 * k)
+    region = sbox(xmin if xmin is not None else ext_box[0] - 2 * k, ext_box[1] - 2 * k, xmax if xmax is not None else ext_box[2] + 30 * k, ext_box[3] + 2 * k)
     for txt, tgts in leader_notes(m):
         best = None
         cx = sum(t[0] for t in tgts) / len(tgts); cy = sum(t[1] for t in tgts) / len(tgts)
@@ -105,13 +105,31 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
 ROLES = ('leader',)
 
 
+def _left_margin(c):
+    """ขอบซ้ายนอกอาคาร (แถวมิติ/หัวกริด/หัวแนวตัด): ข้อความป้ายชี้วางคร่อม "เส้น" มิติ/กริดได้ แต่ไม่ทับตัวเลขมิติ หัวกริด หัวแนวตัด
+    (ต้นฉบับ ท12: บัวปูนปั้นฝั่งซ้ายเขียนในขอบซ้าย เส้นนอนผ่านแถวมิติ — มุมหน้าซ้าย 8 ธ.ค. 2569)"""
+    from ezdxf import bbox as _bb
+    k = c.k; xm = c.x0 - 3 * k; g = []
+    for e in c.msp:
+        t = e.dxftype()
+        ents = [v for v in e.virtual_entities() if v.dxftype() in ('TEXT', 'MTEXT')] if t == 'DIMENSION' else [e] if t in ('TEXT', 'MTEXT', 'INSERT', 'CIRCLE') else []
+        for v in ents:
+            b = _bb.extents([v])
+            if b.has_data and b.extmin.x < xm: g.append(sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y).buffer(1.0 * k))
+    for sec in getattr(c, 'secs', []):            # หัวแนวตัดแนวนอน (วาดทีหลัง — ตำแหน่งตาม sections.draw)
+        if sec['axis'] != 'x':
+            hd = Vec2(c.x0 - c.ext - c.r - 4.5 * k, sec['at']); lk = Vec2(sec.get('look', [0, 1])).normalize()
+            g.append(LineString([tuple(hd - lk * 1 * k), tuple(hd + lk * 15 * k)]).buffer(7 * k))
+    return unary_union(g) if g else Polygon()
+
+
 def draw(c):
     """ป้ายชี้ของประกอบ — อยู่ในพื้นที่รูป ไม่ล้นเข้าคอลัมน์ตาราง (ต้องเรียกหลัง frame.layout + frame.legend)"""
     k = c.k; x0, y0, x1, y1 = c.x0, c.y0, c.x1, c.y1; xl, xr, yb, yt = c.lay['xl'], c.lay['xr'], c.lay['yb'], c.lay['yt']
     ybot, ty = c.lay['ybot'], c.lay['ty']
     lob = [c.obst, unary_union([sbox(xl - 3 * k, ybot - 3 * k, xl + 1e3, yt + 1), sbox(xl - 3 * k, yb - 1, xl + 1e3, c.lay['uy'] + 7 * k),          # คอลัมน์ตาราง + ชื่อรูป (ใต้ตารางวางได้)
                                  sbox(c.lay['tx'] - 14 * k, c.lay['uy'] + 11.5 * k, c.lay['tx'] + 14 * k, c.lay['uy'] + 44.5 * k)]),   # ทิศรูปด้าน (ข้างๆ วางได้ เหมือนต้นฉบับ ท12)
-           sbox(x0 - 1e3, y1 + 4 * k, x1 + 1e3, y1 + 25 * k), sbox(x0 - 25 * k, y0 - 1e3, x0 - 4 * k, y1 + 1e3),
+           sbox(x0 - 1e3, y1 + 4 * k, x1 + 1e3, y1 + 25 * k), _left_margin(c),
            sbox(x0 - 1e3, y0 - 12 * k, x1 + 1e3, y0 - 4 * k)]
     tw_ = [w for w in c.m.get('walls', []) if len(w.get('path') or []) > 1 and w['top'] >= c.P.cut and w['bottom'] < c.P.cut]
     pref = sbox(*unary_union([LineString(w['path']) for w in tw_]).bounds).buffer(0.05) if tw_ else None   # ข้อความชี้อยู่นอกตัวอาคารก่อน (ตามแบบ ท12)
@@ -124,6 +142,7 @@ def draw(c):
     lob += fl_r                                      # ข้อความไม่ทับลายทางลาด/ชานพัก
     geo = []
     c.info['leaders'] = draw_leaders(c.msp, c.T, c.m, k, unary_union(lob), (x0, y0, x1, y1), keep=c.obst, walls=c.wall, xmax=xr - 2 * k, pref=pref,
-                                     secob=unary_union(sob) if sob else None, out_geo=geo)
+                                     secob=unary_union(sob) if sob else None, out_geo=geo,
+                                     xmin=c.lay['ox'] + INNER[0] * c.lay['s'] + 3 * k)
     if geo: c.obst = c.obst.union(unary_union([b for b, _ in geo]))   # ป้ายห้อง/ป้ายผนังวางหลังป้ายชี้ — หลบข้อความ (ก้อนลูกศรชี้ 6 ธ.ค. 2569)
     c.lead_lines = unary_union([g for _, ls in geo for g in ls]) if geo else None   # เส้นชี้: ป้ายห้องหลบก่อน ที่แคบจริงคร่อมได้
