@@ -5,18 +5,46 @@ from ezdxf.math import Vec2
 from shapely.geometry import LineString, Polygon, Point, box as sbox
 from shapely.ops import unary_union
 from .core import *
+from ezdxf.tools import pattern as _pat
 
-def floor_edges(m):
+def floor_edges(m, split=False):
     """เส้นขอบพื้น (ก้อน 2c รอบ 3 · Earth 6 ธ.ค. 2569): ขอบผืนพื้นทุกผืนจาก finishes พื้น ยกเว้นขอบที่ติดผืนอื่นระดับเท่ากัน
-    (ขอบนอกทางเดิน · ขอบทางลาด/ชานพัก · ธรณีที่ระดับต่างกัน) — ส่วนที่อยู่ใต้ผนัง/เสา/เคาน์เตอร์ ตัดทีหลัง"""
+    (ขอบนอกทางเดิน · ขอบทางลาด/ชานพัก · ธรณีที่ระดับต่างกัน) — ส่วนที่อยู่ใต้ผนัง/เสา/เคาน์เตอร์ ตัดทีหลัง
+    · ผืนระดับเท่ากันที่ห่างกันแค่แนวผนังกั้น (≤ 0.15) ถือว่าต่อกัน แต่ขอบนอกของกลุ่ม (เช่น มุมทางเดินรอบอาคาร) ไม่ถูกกิน
+    · split=True → (ขอบต่างระดับ = ติดผืนอื่น → สี 1, ขอบนอกสุด = ไม่มีผืนใดอยู่ถัดไป → สี 8) ตามต้นฉบับ ท12 Floor_line"""
     fl = [(Polygon(f['polygon']), round(f.get('z', 0), 3), bool(f.get('ramp'))) for f in m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon')]
     out = []
     for i, (pg, z, rp) in enumerate(fl):
-        same = unary_union([q for j, (q, z2, rp2) in enumerate(fl) if j != i and not rp and not rp2 and abs(z2 - z) < 1e-3])
+        sl = [q for j, (q, z2, rp2) in enumerate(fl) if j != i and not rp and not rp2 and abs(z2 - z) < 1e-3]
         b = pg.exterior
-        if not same.is_empty: b = b.difference(same.buffer(0.16))   # ผืนระดับเท่ากันที่ห่างกันแค่แนวผนังกั้น (≤ 0.15) ถือว่าต่อกัน
+        if sl:
+            same = unary_union(sl)
+            grp = unary_union(sl + [pg]).buffer(0.08, join_style=2).buffer(-0.08, join_style=2)
+            b = b.difference(same.buffer(0.16).difference(grp.boundary.buffer(0.02)))
         if not b.is_empty: out.append(b)
-    return unary_union(out) if out else None
+    if not out: return (None, None) if split else None
+    allb = unary_union(out)
+    if not split: return allb
+    others = unary_union([q for q, _, _ in fl])
+    near = unary_union([q.buffer(0.16) for q, _, _ in fl])          # ขอบที่มีผืนอื่นอยู่ถัดไป (ภายใน 0.16)
+    inner, outer = [], []
+    for g in getattr(allb, 'geoms', [allb]):
+        for a, b_ in zip(list(g.coords)[:-1], list(g.coords)[1:]):
+            sg = LineString([a, b_])
+            if sg.length < 1e-6: continue
+            mid = sg.interpolate(0.5, normalized=True); d = Vec2(b_[0] - a[0], b_[1] - a[1]).normalize(); nv = Vec2(-d.y, d.x)
+            hits = sum(1 for sgn in (1, -1) if others.buffer(-1e-6).intersects(Point(mid.x + nv.x * 0.08 * sgn, mid.y + nv.y * 0.08 * sgn))
+                       or others.distance(Point(mid.x + nv.x * 0.16 * sgn, mid.y + nv.y * 0.16 * sgn)) < 1e-6)
+            (inner if hits >= 2 else outer).append(sg)
+    U = lambda L: linemerge_(L)
+    return U(inner), U(outer)
+
+
+def linemerge_(L):
+    from shapely.ops import linemerge
+    if not L: return None
+    g = linemerge(unary_union(L))
+    return g
 
 
 def ramp_info(m):
@@ -48,22 +76,30 @@ def rm_slope(doc):
 
 
 def draw_ramps(msp, T, m, k, obst):
-    """ทางลาด (ลอกต้นฉบับ ท12 · ข้อ 18): เส้นกลาง สี 1 + บั้งเต็มความกว้าง (ขอบ → เส้นกลาง) ห่าง 0.30 สี 8 (A-FLOR)
-    · บั้งและลูกศรชี้ไปทางปลายต่ำ ตามต้นฉบับ (Earth 6 ธ.ค. 2569) · ข้อความ 'ลาดขึ้น 1:12' คงของเรา · คืน obst"""
-    for pg, d, txt in ramp_info(m):
+    """ทางลาด (ลอกต้นฉบับ ท12 · ข้อ 18): พื้นที่ = ผืนทางลาด − คันขอบ · เส้นกลาง สี 1 + บั้ง = hatch _USER 2 ผืน (ครึ่งบน/ครึ่งล่าง)
+    เส้นเอียง ±60° จากแนวลาด ระยะ 0.25 สี 8 (A-FLOR · ต้นฉบับ Floor_line) ยอดบั้งชี้ไปปลายสูง เริ่มที่ขอบปลายสูง
+    · ลูกศร SLOPE ชี้ปลายต่ำ (Earth 6 ธ.ค. 2569) · ข้อความ 'ลาดขึ้น 1:12' คงของเรา · คืน obst"""
+    for pg0, d, txt in ramp_info(m):
+        cu = _curbs(m, [pg0])
+        pg = pg0.difference(unary_union(cu)) if cu else pg0
+        pg = max(polys(pg), key=lambda q: q.area) if not pg.is_empty else pg0
         x0_, y0_, x1_, y1_ = pg.bounds; n = Vec2(-d.y, d.x)
-        along = (x1_ - x0_) if d.x else (y1_ - y0_); across = (y1_ - y0_) if d.x else (x1_ - x0_)
+        along = (x1_ - x0_) if d.x else (y1_ - y0_)
         start = Vec2(x0_ if d.x > 0 else x1_, (y0_ + y1_) / 2) if d.x else Vec2((x0_ + x1_) / 2, y0_ if d.y > 0 else y1_)
-        hw = across / 2; depth = 0.6 * hw; step = 0.30
-        msp.add_line(tuple(start), tuple(start + d * along), dxfattribs={'layer': 'A-FLOR', 'color': 1})
-        clip = pg.buffer(1e-4)
-        hi = start + d * along; i = 0                       # เริ่มจากปลายสูง ยอดบั้งชี้ลง (−d)
-        while i * step < along - 1e-6:
-            b0 = hi - d * (i * step)
-            for sg in (1, -1):
-                ln = LineString([tuple(b0 + n * (hw * sg)), tuple(b0 - d * depth)]).intersection(clip)
-                if not ln.is_empty and ln.length > 0.01: msp.add_line(ln.coords[0], ln.coords[-1], dxfattribs={'layer': 'A-FLOR', 'color': 8})
-            i += 1
+        hi = start + d * along
+        msp.add_lwpolyline([tuple(start), tuple(hi)], dxfattribs={'layer': 'A-FLOR', 'color': 1})
+        cl = LineString([tuple(start - d), tuple(hi + d)])
+        for sgn in (1, -1):                                  # ครึ่งฝั่ง +n / −n
+            half = [q for q in polys(pg.difference(cl.buffer(1e-6, single_sided=False))) if q.centroid.distance(Point(*(start + n * sgn))) < q.centroid.distance(Point(*(start - n * sgn)))]
+            if not half: continue
+            dv = d * math.cos(math.radians(60)) - n * (math.sin(math.radians(60)) * sgn)   # ทิศเส้น: จากยอดบนเส้นกลางถอยหลังออกไปหาขอบ → กลับทิศ
+            dv = -dv
+            ang = math.degrees(math.atan2(dv.y, dv.x)) % 180
+            th = math.radians(ang); off = (-math.sin(th), math.cos(th))
+            h = msp.add_hatch(color=8, dxfattribs={'layer': 'A-FLOR'})
+            h.set_pattern_fill('_USER', color=8, scale=0.25, definition=[[ang, (hi.x / 0.25, hi.y / 0.25), off, []]])
+            for q in half:
+                h.paths.add_polyline_path(list(q.exterior.coords), is_closed=True)
         c = start + d * (along / 2); L = min(along * 0.6, 1.4)
         a0, a1 = c + d * (L / 2), c - d * (L / 2)           # หัวลูกศรที่ปลายต่ำ (ต้นฉบับ)
         # ลูกศร SLOPE (ต้นฉบับ ท12 บล็อก SYM RM): เส้นสี 15 + หัวบั้งโปร่ง (ลึก 1.74k กว้าง 3.84k หนา 0.54k) + คำ SLOPE เหนือเส้น — ก้อนลูกศรชี้ 6 ธ.ค. 2569
@@ -88,22 +124,32 @@ def _ramp_polys(m):
     return [Polygon(f['polygon']) for f in m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon') and 'ทางลาด' in (f.get('room') or '')]
 
 
+def _curbs(m, rp, cut_z=None):
+    """คันขอบข้างทางลาด/ชานพัก = ผนัง kind other ที่ติดผืนทางลาด (ต่ำกว่าระนาบตัด) → รูปทรงหน้าตัดแปลน"""
+    return [LineString(w['path']).buffer(w['t'] / 2, cap_style=2, join_style=2) for w in m.get('walls', [])
+            if w.get('kind') == 'other' and len(w.get('path') or []) > 1 and (cut_z is None or w['top'] < cut_z)
+            and any(LineString(w['path']).buffer(0.06).intersects(q) for q in rp)]
+
+
 def draw_edges(c):
-    """ขอบพื้น A-FLOR สี 8 บาง (ข้อ 17 · ต้นฉบับ Floor_line) · ตัดส่วนใต้ผนัง/เสา/ผนังเตี้ย/เคาน์เตอร์
-    ทางลาด/ชานพัก + คันขอบ (ผนัง kind other ต่ำกว่าระนาบตัดที่ติดทางลาด) = เส้นขอบ สี 1 (ข้อ 18 — ไม่ใช่ผนัง ไม่ติดป้ายผนัง)"""
+    """ขอบพื้น A-FLOR (ข้อ 17 · ต้นฉบับ Floor_line): ขอบต่างระดับ สี 1 · ขอบนอกสุด (รอบทางเดิน) สี 8 — ตัดส่วนใต้ผนัง/เสา/ผนังเตี้ย/เคาน์เตอร์
+    (เส้นที่ทับผิวผนังพอดีคงไว้ เช่น ขอบหน้าอาคารใต้ฐานแผงเหล็ก — ต้นฉบับลากต่อเนื่อง)
+    ทางลาด/ชานพัก: ขอบผืน (หักคันขอบ) + ขอบคันขอบแยกต่อผืน สี 1 (ข้อ 18 — ไม่ใช่ผนัง ไม่ติดป้ายผนัง)"""
     m = c.m; rp = _ramp_polys(m)
-    curbs = [LineString(w['path']).buffer(w['t'] / 2, cap_style=2, join_style=2) for w in m.get('walls', [])
-             if w.get('kind') == 'other' and len(w.get('path') or []) > 1 and w['top'] < c.P.cut and any(LineString(w['path']).buffer(0.06).intersects(q) for q in rp)]
-    special = unary_union(rp + curbs) if (rp or curbs) else Polygon()
-    fe = floor_edges(m)
-    if fe is not None:
-        mask = unary_union([c.wall, c.colu if c.colu is not None else Polygon(), c.lowu if not c.lowu.is_empty else Polygon(), counter_area(m)])
-        fe = fe.difference(mask.buffer(0.005))
-        if not special.is_empty: fe = fe.difference(unary_union([q.exterior for q in polys(unary_union(rp + curbs))] + [q.exterior for q in rp]).buffer(0.005))
-        for g in getattr(fe, 'geoms', [fe]):
-            if g.length > 0.03: c.msp.add_lwpolyline(list(g.coords), dxfattribs={'layer': 'A-FLOR'})
-    for q in rp + [g for g in polys(unary_union(curbs))] if curbs else rp:
-        c.msp.add_lwpolyline(list(q.exterior.coords), close=True, dxfattribs={'layer': 'A-FLOR', 'color': 1})
+    curbs = _curbs(m, rp, c.P.cut)
+    cu = unary_union(curbs) if curbs else Polygon()
+    inner, outer = floor_edges(m, split=True)
+    mask = unary_union([c.wall, c.colu if c.colu is not None else Polygon(), getattr(c, 'lowu_draw', c.lowu) if not c.lowu.is_empty else Polygon(), counter_area(m)])
+    mask = mask.buffer(-0.005, join_style=2)
+    spec = unary_union(rp).buffer(0.005, join_style=2) if rp else Polygon()
+    for g0, col in ((inner, 1), (outer, 8)):
+        if g0 is None: continue
+        g0 = g0.difference(mask).difference(spec)
+        for g in getattr(g0, 'geoms', [g0]):
+            if g.geom_type == 'LineString' and g.length > 0.03: c.msp.add_lwpolyline(list(g.coords), dxfattribs={'layer': 'A-FLOR', 'color': col})
+    for q in rp:
+        for part in polys(q.difference(cu)) + polys(q.intersection(cu)):
+            if part.area > 1e-4: c.msp.add_lwpolyline(list(part.exterior.coords), close=True, dxfattribs={'layer': 'A-FLOR', 'color': 1})
     c.curbs = curbs
 
 
@@ -122,24 +168,30 @@ def draw_patterns(c):
     · ทรายล้าง = AR-SAND สเกล 0.05 · หักผนัง/เสา/ผนังเตี้ย/เคาน์เตอร์/คันขอบ — ไม่หักสุขภัณฑ์ (ต้นฉบับปูต่อใต้ชักโครก/โถปัสสาวะ)
     · ผืนซ้อนกัน (โซนย่อยในห้อง) ใช้ลายของผืนที่มาก่อน · จุดตั้งตารางต่อผืน (_tile_origin)"""
     m = c.m
-    cut = unary_union([c.wall, c.colu if c.colu is not None else Polygon(), c.lowu if not c.lowu.is_empty else Polygon(), counter_area(m),
-                       unary_union(getattr(c, 'curbs', None) or [Polygon()]), unary_union([p for _, p in c.cut])])
+    door_fr = unary_union([p for w, p in c.cut if w.get('kind') == 'other' and 'ช่องประตู' in (w.get('note') or '')])   # วงกบหน้าห้องส้วม: ต้นฉบับปูลายผ่าน
+    wall_h = c.wall.difference(door_fr) if not door_fr.is_empty else c.wall
+    cut = unary_union([wall_h, c.colu if c.colu is not None else Polygon(), c.lowu if not c.lowu.is_empty else Polygon(), counter_area(m),
+                       unary_union(getattr(c, 'curbs', None) or [Polygon()]), unary_union([p for w, p in c.cut if not (w.get("kind") == "other" and "ช่องประตู" in (w.get("note") or ""))])])
     groups = {}
     for f in m.get('finishes', []):
         if f.get('kind') != 'floor' or not f.get('polygon'): continue
         sp = f.get('spec') or ''
-        key = ('tile', _tile_origin(c, f)) if 'กระเบื้อง' in sp else ('sand', None) if 'ทรายล้าง' in sp else None
+        key = ('tile', _tile_origin(c, f)) if 'กระเบื้อง' in sp else ('sand', f['id']) if 'ทรายล้าง' in sp else None   # ทรายล้างแยกผืน (ทางลาด/ชานพัก — ต้นฉบับ)
         if key: groups.setdefault(key, []).append(Polygon(f['polygon']))
     n = 0; done = Polygon()
     for (kind, org), pgs in groups.items():
-        reg = unary_union(pgs).difference(cut).difference(done); done = done.union(unary_union(pgs))
+        # ปิดร่องแคบ ≤ 0.16 ระหว่างผืนกลุ่มเดียวกัน (รางตื้นหน้าห้องส้วมที่โมเดลเว้นไว้ — ต้นฉบับปูลายผ่านราง) แล้วค่อยหักผนัง
+        gp = unary_union(pgs).buffer(0.08, join_style=2).buffer(-0.08, join_style=2) if kind == 'tile' else unary_union(pgs)
+        reg = gp.difference(cut).difference(done); done = done.union(gp)
         for pg in polys(reg):
             if pg.area < 0.005: continue
             h = c.msp.add_hatch(color=256, dxfattribs={'layer': 'A-FLOR-PATT'})
             if kind == 'tile':
-                h.set_pattern_fill('_USER', color=256, scale=1.0, definition=[[0.0, org, (0.0, 0.3), []], [90.0, org, (-0.3, 0.0), []]])
+                # สเกล 0.30 เก็บในตัว hatch (ต้นฉบับ _USER@0.3 — แก้ใน AutoCAD แล้วไม่เพี้ยน) · ezdxf คูณสเกลเข้าจุดฐานด้วย จึงหารไว้ก่อน
+                h.set_pattern_fill('_USER', color=256, scale=0.3, definition=[[0.0, (org[0] / 0.3, org[1] / 0.3), (0.0, 1.0), []], [90.0, (org[0] / 0.3, org[1] / 0.3), (-1.0, 0.0), []]])
             else:
-                h.set_pattern_fill('AR-SAND', color=256, scale=0.05)
+                # AR-SAND นิยามหน่วยนิ้ว (acad.pat) × 0.05 = จุดห่าง ~0.1 ม. ตามต้นฉบับ (ค่าตั้งต้น ezdxf เป็น ISO มม. → ห่าง 2.4 ม. = บั๊กเดิม)
+                h.set_pattern_fill('AR-SAND', color=256, scale=0.05, definition=_pat.IMPERIAL_PATTERN['AR-SAND'])
             h.paths.add_polyline_path(list(pg.exterior.coords), is_closed=True)
             for ring in pg.interiors: h.paths.add_polyline_path(list(ring.coords), is_closed=True)
             n += 1

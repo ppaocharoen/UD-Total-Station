@@ -36,6 +36,15 @@ def geometry(c):
     lowu = unary_union([p for _, p in c.low])
     if not lowu.is_empty: lowu = lowu.difference(c.wall).difference(counter_area(m))   # ผนังเตี้ยใต้แผ่นเคาน์เตอร์ถูกบัง (Earth 6 ธ.ค. 2569)
     c.lowu = lowu
+    # ผนังเตี้ยที่วาดเส้น (A-ELEV): ไม่รวม (ก) ฐานใต้ผนัง/แผงที่ตัด (ยอดฐาน = ตีนผนังบน แนวเดียวกัน — ต้นฉบับไม่เขียน เช่น ฐานใต้แผงเหล็กกล่อง/ช่องลม)
+    # (ข) คันขอบ kind other (floors วาดสี 1 เอง) (ค) เศษบางที่เหลือจากการหักเคาน์เตอร์ (เส้นซ้อนหน้าเคาน์เตอร์ — ข้อ floor_edge 8 ธ.ค. 2569)
+    def _base(w):
+        lw = LineString(w['path'])
+        return any(abs(cw['bottom'] - w['top']) < 0.011 and LineString(cw['path']).distance(lw) < 0.06
+                   and LineString(cw['path']).buffer(0.06).intersection(lw).length > 0.3 for cw, _ in c.cut)
+    ld = unary_union([p for w, p in c.low if w.get('kind') != 'other' and not _base(w)])
+    if not ld.is_empty: ld = ld.difference(c.wall).difference(counter_area(m))
+    c.lowu_draw = unary_union([q for q in polys(ld) if q.area > 1e-3 and q.buffer(-0.01).area > 0]) if not ld.is_empty else ld
 
 
 def _core(g, thick=()):
@@ -57,7 +66,8 @@ def _vent_units(c, a, u, n, L, t, layer='A-WALL'):
         for i0, i1 in ((0, CELL), (0.025, CELL - 0.025)):
             c.L([s + u * i0 + n * ht, s + u * i1 + n * ht, s + u * i1 - n * ht, s + u * i0 - n * ht], layer, close=True, color=C_BLOCK)
         i0, i1 = 0.025, CELL - 0.025                     # กากบาทในช่องลม สี 8 (ต้นฉบับ ข้อ 5)
-        c.L([s + u * i0 + n * ht, s + u * i1 - n * ht, s + u * i1 + n * ht, s + u * i0 - n * ht], 'A-FLOR', color=C_PLASTER)   # ต้นฉบับอยู่ชั้น Floor_line
+        c.L([s + u * i0 + n * ht, s + u * i1 - n * ht, s + u * i1 + n * ht, s + u * i0 - n * ht], 'A-FLOR', color=C_PLASTER,
+            linetype='HIDDEN2', ltscale=6 * c.k)   # ต้นฉบับอยู่ชั้น Floor_line เส้น HIDDEN2 ltscale 0.3 ที่ 1:50
         k += 1
     return k
 
@@ -111,7 +121,7 @@ def draw(c):
     # 4) บัวปูนปั้นขาซุ้มโค้ง
     _mouldings(c)
     # 5) ผนังต่ำกว่าระนาบตัด
-    for pg in polys(c.lowu): msp.add_lwpolyline(list(pg.exterior.coords), close=True, dxfattribs={'layer': 'A-ELEV'})
+    for pg in polys(c.lowu_draw): msp.add_lwpolyline(list(pg.exterior.coords), close=True, dxfattribs={'layer': 'A-ELEV'})
 
 
 def _mouldings(c):

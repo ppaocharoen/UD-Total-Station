@@ -175,6 +175,18 @@ _pts, _th = _dm.edge_dims(m, drawdxf.Plan(m), 'top')
 check('มิติบน: ความหนาผนังกั้น 0.10 แยกแถว 8 ตัว · แถวละเอียด 0.50/1.00/0.50/1.00×8 (ไม่เอาปลายผนังชนเสา)', len(_th) == 8 and [round(b - a, 2) for a, b in zip(_pts, _pts[1:]) if (a, b) not in _th] == [0.5, 1.0, 0.5] + [1.0] * 8, (_th, _pts))
 _pb = _dm.detail_dim_points(m, drawdxf.Plan(m), 'bottom')
 check('มิติล่าง: ปลายผนังเปิดโล่ง + ทางลาด/ชานพัก ใช้กริด 3 (0–1.60–3.00–5.40–6.50–9.x–10.80)', _pb[:5] == [0.0, 1.6, 3.0, 5.4, 6.5] and _pb[-1] == 10.8, _pb)
-check('มิติทั้งแผ่น 55 ตัว (= ต้นฉบับ A.2.01) · เส้นช่วย CENTER2', len(dimtxt) == 55 and doc.dimstyles.get('1-50AA').dxf.dimltex1 == 'CENTER2', len(dimtxt))
-check('แยกห้อง/เคาน์เตอร์: drawing.dims (split บน 2.00 ซ้าย 3.10 · add 8 · remove 2)', m['drawing']['dims']['split'] == {'top': [2.0], 'left': [3.1]} and len(m['drawing']['dims']['add']) == 8)
+check('มิติทั้งแผ่น 56 ตัว (= ต้นฉบับ A.2.01 55 + 0.30 มุมหน้าซ้ายที่ต้นฉบับวางชั้น Floor_line) · เส้นช่วย CENTER2', len(dimtxt) == 56 and doc.dimstyles.get('1-50AA').dxf.dimltex1 == 'CENTER2', len(dimtxt))
+check('แยกห้อง/เคาน์เตอร์: drawing.dims (split บน 2.00 ซ้าย 3.10 · add 9 · remove 2)', m['drawing']['dims']['split'] == {'top': [2.0], 'left': [3.1]} and len(m['drawing']['dims']['add']) == 9)
+from shapely.geometry import Polygon
+# --- ก้อนพื้น (Earth 8 ธ.ค. 2569): ขอบพื้น/ลายพื้น/ทางลาด ตามต้นฉบับ ท12 ---
+_fe = list(msp.query('LWPOLYLINE[layer=="A-FLOR"]'))
+check('ขอบพื้น: ขอบต่างระดับ สี 1 · ขอบนอกทางเดิน สี 8', any(e.dxf.color == 1 for e in _fe) and any(e.dxf.color == 8 and len(e) >= 4 for e in _fe))
+_sand = [h for h in msp.query('HATCH[layer=="A-FLOR-PATT"]') if h.dxf.pattern_name == 'AR-SAND']
+check('ทรายล้าง AR-SAND แยกผืนทางลาด/ชานพัก · นิยามหน่วยนิ้ว × 0.05 (จุดห่าง < 0.2 ม.)', len(_sand) == 2 and all(abs(h.pattern.lines[0].offset[1]) < 0.2 for h in _sand), [(h.pattern.lines[0].offset) for h in _sand])
+_tile = [h for h in msp.query('HATCH[layer=="A-FLOR-PATT"]') if h.dxf.pattern_name == '_USER']
+check('กระเบื้อง _USER เก็บสเกล 0.30 = ระยะลาย 0.30', _tile and all(abs(h.dxf.pattern_scale - 0.3) < 1e-6 and abs(abs(h.pattern.lines[0].offset[1]) - 0.3) < 1e-6 for h in _tile))
+_rh = [h for h in msp.query('HATCH[layer=="A-FLOR"]') if h.dxf.pattern_name == '_USER']
+check('บั้งทางลาด = hatch 2 ผืน ±60° ระยะ 0.25', len(_rh) == 2 and sorted(round(h.pattern.lines[0].angle) for h in _rh) == [60, 120], [h.pattern.lines[0].angle for h in _rh])
+check('ไม่มีเส้นผนังเตี้ยหน้าเคาน์เตอร์/ฐานใต้แผง (A-ELEV)', not any(Polygon([tuple(p[:2]) for p in e.get_points()]).area < 1e-3 for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]')))
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
