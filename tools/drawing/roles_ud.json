@@ -77,7 +77,8 @@
   "A-FLOR-PATT": "floor_hatch",
   "A-DRAN": "drain",
   "A-ACCS": "access",
-  "A-ANNO-DOOR": "door_tag"
+  "A-ANNO-DOOR": "door_tag",
+  "0.30": "frame"
  },
  "default_role": "misc",
  "type_rules": []

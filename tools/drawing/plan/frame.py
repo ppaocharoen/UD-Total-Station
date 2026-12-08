@@ -117,6 +117,6 @@ def finish(c, sheet_no, title):
     cs = f'1-{c.scale}'                            # cordia.shx ตัวบาง ตามต้นฉบับ ท12 (ก้อนตาราง 7 ธ.ค. 2569)
     for line, y in zip(sh.get('project') or [], PROJECT_CENTER[1]): FT(line, (PROJECT_CENTER[0], y), 0.1768, style=cs, align='MIDDLE_CENTER')
     for role, pts in SLOTS.items():
-        for name, at in zip(sh.get('signers', {}).get(role, []) or [], pts): FT(name, at, 0.175)
+        for name, at in zip(sh.get('signers', {}).get(role, []) or [], pts): FT(name, at, 0.1798)   # ชื่อผู้ลงนาม 0.1798 (= 0.0899 ที่ 1:50 ต้นฉบับ · ข้อ 35)
     FT(sheet_no, SHEETNO_AT, 0.2, style=cs, align='MIDDLE_CENTER').dxf.color = 3
     c.info['frame'] = (ox, oy, FRAME_W * s, FRAME_H * s)
