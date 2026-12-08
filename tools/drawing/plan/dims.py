@@ -28,7 +28,8 @@ EXT_DIM_MM = 7.8                                          # จุดวัด�
 ROW_MM = 4.0                                              # ระยะห่างแถว (มม. บนกระดาษ)
 FIRST_MM = {'top': 10.8, 'bottom': 13.4, 'left': 18.8, 'right': 10.8}   # แถวในสุดห่างขอบอาคาร (ต้นฉบับ ท12)
 SNAP = 0.15                                               # ปลายผนัง/ทางลาดที่ห่างกริดไม่เกินนี้ → ใช้กริด
-CNT_MM = 6.0                                              # มิติเคาน์เตอร์ห่างหน้าเคาน์เตอร์/ผิวผนัง
+CNT_MM = 6.0                                              # มิติความลึกเคาน์เตอร์ห่างผิวผนัง (ไม่มีปลายผนัง/วงกบใกล้ ๆ)
+CNT_L_MM = 7.25                                           # มิติความยาวเคาน์เตอร์ห่างหน้าเคาน์เตอร์ (ต้นฉบับ ท12 0.363 ม. ที่ 1:50 — พ้นป้ายผนังกลางผนัง · Earth 8 ธ.ค. 2569)
 
 
 def _walls(m, P):
@@ -131,6 +132,29 @@ def room_splits(m, P, side, depth=(0.30, 0.60)):
     return sorted({round(v, 4) for v in bnds if lo + SNAP < v < hi - SNAP and not any(abs(v - g) <= SNAP for g in gs)})
 
 
+def _jamb(m, walls, line_v, ax, face, s, reach=0.8):
+    """ปลายผนัง/วงกบช่องเปิดบนผนังแนว line_v (ตั้งฉากกับผนังสั้น) ที่ถัดจากผิว face ไปทาง s ไม่เกิน reach → พิกัด หรือ None
+    (ต้นฉบับ ท12: มิติความลึกเคาน์เตอร์ 0.60 วางที่ปลายผนังหน้าอาคาร/วงกบ — ป้ายผนังอยู่กลางผนังได้ · Earth 8 ธ.ค. 2569)"""
+    ots = m.get('opening_types') or {}
+    best = None
+    for w in walls:
+        a, b = w['path'][0], w['path'][-1]
+        if abs(a[1 - ax] - b[1 - ax]) > 1e-6 or abs(a[1 - ax] - line_v) > w['t'] / 2 + 0.06: continue
+        lo, hi = sorted((a[ax], b[ax]))
+        if not (lo - 0.01 <= face <= hi + 0.01): continue
+        pts = [lo, hi]
+        for o in m.get('openings', []):
+            if o.get('wall') != w['id']: continue
+            ow = (ots.get(o['type']) or {}).get('w')
+            if not ow: continue
+            c = (a[ax] + (b[ax] - a[ax]) / max(abs(b[ax] - a[ax]), 1e-9) * o['at'])
+            pts += [c - ow / 2, c + ow / 2]
+        for v in pts:
+            d = (v - face) * s
+            if 0.15 < d <= reach and (best is None or d < (best - face) * s): best = v
+    return best
+
+
 def counter_dims(m, P):
     """มิติเคาน์เตอร์อัตโนมัติ → [((x1, y1), (x2, y2))] · ความยาวที่หน้าเคาน์เตอร์ · ความลึกที่ปลายซึ่งชนผนังสั้นตั้งฉาก (วัดนอกผนัง)"""
     out = []
@@ -154,7 +178,8 @@ def counter_dims(m, P):
                     for w in walls:
                         a, b = w['path'][0], w['path'][-1]
                         if abs(a[0] - b[0]) < 1e-6 and abs(a[0] - xe) <= w['t'] / 2 + 0.06 and min(a[1], b[1]) <= y0 + 0.05 and max(a[1], b[1]) >= y1 - 0.05:
-                            out.append(('D', (a[0] + s * w['t'] / 2, y0), (a[0] + s * w['t'] / 2, y1), s)); break
+                            fx = a[0] + s * w['t'] / 2
+                            out.append(('D', (fx, y0), (fx, y1), s, _jamb(m, walls, y0 if front_hi else y1, 0, fx, s))); break
             else:
                 front_hi = wall_d(x0, 1) <= wall_d(x1, 1)
                 out.append(('L', (x1 if front_hi else x0, y0), (x1 if front_hi else x0, y1), +1 if front_hi else -1))
@@ -162,15 +187,18 @@ def counter_dims(m, P):
                     for w in walls:
                         a, b = w['path'][0], w['path'][-1]
                         if abs(a[1] - b[1]) < 1e-6 and abs(a[1] - ye) <= w['t'] / 2 + 0.06 and min(a[0], b[0]) <= x0 + 0.05 and max(a[0], b[0]) >= x1 - 0.05:
-                            out.append(('D', (x0, a[1] + s * w['t'] / 2), (x1, a[1] + s * w['t'] / 2), s)); break
+                            fy = a[1] + s * w['t'] / 2
+                            out.append(('D', (x0, fy), (x1, fy), s, _jamb(m, walls, x0 if front_hi else x1, 1, fy, s))); break
     return out
 
 
 def interior_dims(m, P, k):
     """มิติภายใน = อัตโนมัติ (เคาน์เตอร์) − drawing.dims.remove + drawing.dims.add → [((x1, y1), (x2, y2), ระยะจุดวัด)] เส้นมิติจริง"""
     segs = []
-    for kind, p1, p2, s in counter_dims(m, P):
-        off = CNT_MM * k * s                              # จุดวัด = ขอบเคาน์เตอร์/ผิวผนัง → เส้นช่วยยาว CNT_MM
+    for kind, p1, p2, s, *jb in counter_dims(m, P):
+        off = (CNT_L_MM if kind == 'L' else CNT_MM) * k * s   # จุดวัด = ขอบเคาน์เตอร์/ผิวผนัง → เส้นช่วยยาว
+        if jb and jb[0] is not None:                      # ความลึกที่ปลาย: เส้นมิติไปอยู่ปลายผนัง/วงกบถัดไป (ต้นฉบับ ท12)
+            off = jb[0] - (p1[0] if abs(p1[0] - p2[0]) < 1e-6 else p1[1])
         if abs(p1[1] - p2[1]) < 1e-6: segs.append(((p1[0], p1[1] + off), (p2[0], p2[1] + off), -off))   # แนวนอน
         else: segs.append(((p1[0] + off, p1[1]), (p2[0] + off, p2[1]), -off))                          # แนวตั้ง
     ov = (m.get('drawing') or {}).get('dims') or {}
@@ -285,4 +313,5 @@ def draw(c):
                 b = _bb.extents([v])
                 if b.has_data: g.append(_B(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y).buffer(0.5 * k))
     c.dim_geo = _U(g + gl) if g or gl else None      # drawdxf รวมเข้า c.obst ก่อนวางคำอธิบาย
-    c.dim_lines = _U(gl) if gl else None             # เส้นมิติ: ป้ายผนังที่ที่แคบยอมทับได้ (ตัวเลขห้ามทับ)
+    c.dim_lines = _U(gl) if gl else None             # เส้นมิติ/เส้นช่วย/ขีด: ป้ายผนังทับได้ (wipeout · ต้นฉบับ ท12)
+    c.dim_text = _U(g) if g else None                # ตัวเลขมิติภายใน: ห้ามทับ

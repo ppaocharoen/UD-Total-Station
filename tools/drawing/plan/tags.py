@@ -60,7 +60,7 @@ def tri_pts(cx, cy, s):
     return [(cx - s / 2, cy - hT / 2), (cx + s / 2, cy - hT / 2), (cx, cy + hT / 2)]
 
 
-def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, hard_base=None, cols=None, main_cols=None, dim_lines=None):
+def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, hard_base=None, cols=None, main_cols=None, dim_lines=None, dim_text=None):
     """ป้ายวัสดุผนัง (สามเหลี่ยมเลข ยอดชี้เข้าผนัง) — **เฉพาะผิวที่เห็นในแปลน** (Earth 6 ธ.ค. 2569)
     - ผิวผนัง finishes ด้าน L/R: วางได้เฉพาะช่วงที่เป็นผนังทึบที่วาดในแปลน (`drawn` = ผนังตัด ∪ ผนังเตี้ย)
       ไม่วางตรงช่องเปิด/ผนังเหนือช่องเปิด/ผนังเหนือระนาบตัด/ผนังเตี้ยใต้เคาน์เตอร์ · ยอดสามเหลี่ยมต้องชี้ถึงผิวนั้นจริง
@@ -194,7 +194,7 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
                 if cols is not None:
                     for q, e_, st_ in ((segs[0], 0, -1), (segs[-1], 1, 1)):
                         sol_, (tg_, fr_, _, _) = q[2][0], q[2][1]
-                        if not (sol_ and tg_ and fr_) or q[1] - q[0] <= 0.15: continue     # ต่อเฉพาะช่วงที่ติดป้ายอยู่แล้ว (ไม่สร้างป้ายใหม่)
+                        if not (sol_ and tg_ and fr_): continue
                         v = q[e_]
                         for _ in range(70):
                             nv = v + st_ * 0.005
@@ -215,8 +215,7 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
                     if x is None: continue
                     nrm = n0 * sg
                     todo.append(dict(tag=tag, room=x[4], wid=x[5], nrm=nrm, u=Vec2(-nrm.y, nrm.x), s0=None, s1=None, d=d,
-                                     a0=s0, a1=s1, face=sg * c0 + tw / 2, kind='face', line=(dx, dy, c0, g0), side=sg,
-                                     inside=not interior.is_empty and interior.contains(Point(*P_((s0 + s1) / 2, sg, 0.3)))))
+                                     a0=s0, a1=s1, face=sg * c0 + tw / 2, kind='face', line=(dx, dy, c0, g0), side=sg))
     # ช่วงบนแกน u ของแต่ละป้าย (u = nrm หมุน 90° · อาจกลับทิศกับ d)
     for t in todo:
         if t.get('kind') == 'face':
@@ -307,35 +306,44 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
 
     # ── วางป้าย (Earth 8 ธ.ค. 2569 · ตามต้นฉบับ ท12 · ใช้ทุกโครงการ) ──
     # (1) ยอดสามเหลี่ยมแตะผิวผนังพอดี  (2) ตำแหน่งตั้งต้น = กลางช่วงผิวที่มองเห็น (ระหว่างผนังชน/ช่องเปิด)
-    # (3) ป้ายสองด้านของผนังเดียวกันอยู่แนวเดียวกัน = กลางช่วงที่สองด้านซ้อนกัน (ไม่ซ้อน → แยกกัน)
+    # (3) สองด้านของผนังต่างด้านต่างอยู่กลางช่วงตัวเอง (ช่วงเท่ากัน = ตรงกัน) · ผิวช่วงสั้นเลขซ้ำในแนวเดียวกันใช้ป้ายช่วงยาว
     # (4) ทับสุขภัณฑ์/วงเปิดประตูได้ (ป้ายมี wipeout) — หลบเฉพาะข้อความ มิติ ป้ายอื่น ผนัง เสา โดยเลื่อนตามแนวผนัง
     n, miss, placed = 0, [], []
     for t in todo:
         t['sm'] = (t['s0'] + t['s1']) / 2
-    # จับคู่ช่วงผิวสองด้าน (แนวเดียวกัน) ตามความยาวช่วงซ้อน มาก → น้อย
+    # ป้ายสองด้านของผนัง: ต่างด้านต่างอยู่กลางช่วงผิวของตัวเอง (ต้นฉบับ ท12 · Earth 8 ธ.ค. 2569 รอบ 2) — ช่วงเท่ากันก็ตรงกันเอง
     faces = [t for t in todo if t.get('kind') == 'face']
-    ov = []
-    for i, x in enumerate(faces):
-        for y in faces[i + 1:]:
-            if x['line'] != y['line'] or x['side'] == y['side']: continue
-            o0, o1 = max(x['a0'], y['a0']), min(x['a1'], y['a1'])
-            if o1 - o0 > 0.15: ov.append((o1 - o0, o0, o1, x, y))
-    ov.sort(key=lambda q: -q[0])
-    for L_, o0, o1, x, y in ov:
-        if 'mate' in x or 'mate' in y: continue
-        x['mate'], y['mate'] = y, x
-        pa = (o0 + o1) / 2                          # พิกัดตามแนว d ร่วมกัน = กลางช่วงที่ซ้อนกัน
-        if os.environ.get('UD_TAG_ROOMSIDE', '1') == '1':
-            ins = [z for z in (x, y) if z.get('inside')]
-            if len(ins) == 1:                       # ผนังนอก: ยึดกลางช่วงผิวด้านห้อง ถ้าอีกด้านยังเห็นผิวตรงนั้น (ต้นฉบับ ท12 ผนังหลังห้องส้วม)
-                z = ins[0]; ot_ = y if z is x else x; cz = (z['a0'] + z['a1']) / 2
-                if ot_['a0'] + 0.1 <= cz <= ot_['a1'] - 0.1: pa = cz; o0, o1 = min(o0, z['a0']), max(o1, z['a1'])
-        x['pa'] = y['pa'] = pa
-        x['po'] = y['po'] = (o0, o1)
+    # ผิวช่วงสั้น (≤ 0.30) ที่ติดผิวเลขอื่น และแนว/ด้านเดียวกันมีช่วงเลขเดียวกันที่ยาวกว่า → ใช้ป้ายของช่วงยาว (ต้นฉบับ ท12 ผนังหน้าอาคาร)
     for t in faces:
-        if 'pa' in t:
-            t['sm'] = (t['d'] * t['pa']).dot(t['u'])
+        L_ = t['a1'] - t['a0']
+        same_ln = [o for o in faces if o is not t and o['line'] == t['line'] and o['side'] == t['side']]
+        if (L_ <= 0.30 and any(o['tag'] == t['tag'] and o['a1'] - o['a0'] > L_ + 1e-6 for o in same_ln)
+                and any(o['tag'] != t['tag'] and (abs(o['a0'] - t['a1']) <= 0.02 or abs(o['a1'] - t['a0']) <= 0.02) for o in same_ln)):   # ติดผิวเลขอื่น (ป้าย 4 ผนังหน้า)
+            t['skip'] = True; hidden.append(f"{t['wid']}:{t['tag']}(ใช้ป้ายช่วงยาว)")
+    # ผิวช่วงสั้น (≤ 0.30) ที่มุม: ผนังตั้งฉากข้างกันมีป้ายเลขเดียวกัน ห้องเดียวกัน ช่วงยาวกว่า ภายใน 0.5 ม. → ใช้ป้ายนั้น (ต้นฉบับ ท12 มุมทางเข้า)
+    ap = lambda t: t['u'] * t['sm'] + t['nrm'] * t['face']
+    for t in faces:
+        L_ = t['a1'] - t['a0']
+        if t.get('skip') or L_ > 0.30: continue
+        if any(o is not t and not o.get('skip') and o['tag'] == t['tag'] and o.get('room') == t.get('room') and abs(o['nrm'].dot(t['nrm'])) < 0.1
+               and o['a1'] - o['a0'] > L_ and (ap(o) - ap(t)).magnitude < 0.5 for o in faces):
+            t['skip'] = True; hidden.append(f"{t['wid']}:{t['tag']}(ใช้ป้ายมุม)")
+    todo = [t for t in todo if not t.get('skip')]
+    # ช่วงสองด้านแทบเท่ากัน (ปลายต่างกัน ≤ 0.12) → ป้ายตรงกัน: ผนังนอกตามกลางช่วงด้านห้อง · ในทั้งคู่ตามช่วงที่ยาวกว่า
+    # (ต้นฉบับ ท12: ผนังหลังห้องส้วม นอก 4.30–5.35 ตามใน 4.30–5.30 = 4.80 · W-DL 1.60–3.00/3.10 = 2.35 · ช่วงต่างกันมากต่างคนต่างกลาง)
+    fl = [t for t in todo if t.get('kind') == 'face']
+    for t in fl:
+        if 'pa' in t: continue
+        for o in fl:
+            if o is t or 'pa' in o or o['line'] != t['line'] or o['side'] == t['side']: continue
+            if abs(o['a0'] - t['a0']) <= 0.12 and abs(o['a1'] - t['a1']) <= 0.12:
+                ins = [z for z in (t, o) if not interior.is_empty and interior.contains(Point(*(z['u'] * ((z['s0'] + z['s1']) / 2) + z['nrm'] * (z['face'] + 0.3))))]
+                ref = ins[0] if len(ins) == 1 else max((t, o), key=lambda z: z['a1'] - z['a0'])
+                pa = (ref['a0'] + ref['a1']) / 2
+                for z in (t, o): z['pa'] = pa; z['sm'] = (z['d'] * pa).dot(z['u'])
+                break
 
+    dim_text = dim_text if dim_text is not None else Polygon()
     hard_all = obst.difference(soft).union(hard_base) if (soft is not None and hard_base is not None) else (obst.difference(soft) if soft is not None else obst)
     def tri_at(t, s, extra=0.0):
         P0 = t['u'] * s + t['nrm'] * t['face']
@@ -358,35 +366,20 @@ def wall_tags(msp, T, m, P, k, obst, info_hidden=None, drawn=None, soft=None, ha
         placed.append((t['tag'], t.get('room'), r_))
         wall_tag_block(msp, Vec2(tp[0]), t['nrm'], t['tag'], k)
         g = r_.buffer(0.3 * k); obst = obst.union(g); hard_all = hard_all.union(g); n += 1
-        t['done'] = True
 
     todo.sort(key=lambda t: (t['kind'] == 'above', -(t['s1'] - t['s0']) if t['kind'] == 'above' else min(t['s1'] - t['s0'], 1.0)))   # ช่วงสั้น (ที่วางน้อย) ก่อน
     for t in todo:
-        if t.get('done'): continue
         if t['kind'] == 'above':
             if not cands(t): hidden.append(f"{t['wid']}:{t['tag']}(ไม่เห็น)")
             continue        # ระแนงเหนือระนาบตัด: เส้นประอย่างเดียว ไม่ติดป้าย 7 (Earth 6 ธ.ค. 2569 รอบ 6)
         ct = cands(t)
         if not ct:
             hidden.append(f"{t['wid']}:{t['tag']}(ไม่เห็น)"); continue
-        mt = t.get('mate') if t.get('mate') is not None and not t['mate'].get('done') else None
         pos = None
-        if mt is not None:     # ป้ายคู่: เลื่อนพร้อมกันตามแนว d (ทั้งสองด้านต้องว่าง)
-            cm = cands(mt)
-            if cm:
-                da = lambda tt, s: (tt['u'] * s).dot(tt['d'])
-                mset = {round(da(mt, s), 2): s for s in cm}
-                o0, o1 = t['po']
-                both = [(s, mset[round(da(t, s), 2)]) for s in ct if round(da(t, s), 2) in mset and o0 - 1e-6 <= da(t, s) <= o1 + 1e-6]
-                for ob in (hard_all, ):
-                    for s, sm_ in both:
-                        tp, r_ = tri_at(t, s); tq, rq = tri_at(mt, sm_)
-                        if free(r_, ob) and free(rq, ob) and not r_.intersects(rq): pos = (tp, r_, tq, rq); break
-            if pos:
-                commit(t, pos[0], pos[1]); commit(mt, pos[2], pos[3]); continue
-        # ป้ายเดี่ยว (หรือคู่ที่หาตำแหน่งร่วมไม่ได้): เลื่อนตามแนวผนัง · ที่แคบจริง: ยอมทับเส้นมิติ → ถอยห่างผิว
+        # เลื่อนตามแนวผนัง · ที่แคบจริง: ยอมทับเส้นมิติ → ถอยห่างผิว
         lad = [(hard_all, 0.0)]
-        if dim_lines is not None: lad += [(hard_all.difference(dim_lines).union(hard_base if hard_base is not None else Polygon()), 0.0)]
+        if dim_lines is not None:     # เส้นมิติ/เส้นช่วย/ขีด: ป้ายทับได้ (wipeout · ต้นฉบับ ท12 ป้าย W-DL ทับขีดมิติ 2.70) — ตัวเลขมิติยังห้ามทับ
+            lad = [(hard_all.difference(dim_lines.buffer(0.005)).union(hard_base if hard_base is not None else Polygon()).union(dim_text) , 0.0)] + lad
         lad += [(hard_all, e_) for e_ in (1.5 * k, 3 * k)]
         for ob, ex in lad:
             for s in ct:
@@ -532,5 +525,5 @@ def wall_tag_step(c):
     hard_base = unary_union([c.wall] + lw + ([c.colu] if c.colu is not None else []))
     c.obst, ntag, miss = wall_tags(c.msp, c.T, c.m, c.P, c.k, c.obst, tag_hidden, drawn=unary_union([c.wall] + lw), soft=soft, hard_base=hard_base, cols=c.colu,
                                    main_cols=unary_union([b for x, b in c.cols if x['type'] in ('column', 'steel_column')]) if c.cols else None,
-                                   dim_lines=getattr(c, 'dim_lines', None))
+                                   dim_lines=getattr(c, 'dim_lines', None), dim_text=getattr(c, 'dim_text', None))
     c.info.update(wall_tags=ntag, tag_miss=miss, tag_hidden=tag_hidden)
