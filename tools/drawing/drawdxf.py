@@ -31,6 +31,7 @@ from plan.leaders import leader_notes, draw_leaders
 from plan import walls, doors, floors, fixtures, dims, tags, leaders
 from common import grid, sections, frame
 from roof import outline as r_outline, marks as r_marks, dims as r_dims
+from elev import outline as e_outline, levels as e_levels, grid as e_grid, frame as e_frame
 
 
 def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื้น'):
@@ -78,7 +79,46 @@ def draw_roof(doc, m, scale=None, sheet_no='A.2.02', title='แปลนหล�
     return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
 
 
+def elev_scale(m):
+    """มาตราส่วนเดียวทุกรูปด้าน: ใหญ่สุดที่รูปด้านกว้างสุดพอ A3 (ไม่เล็กกว่า 1:100)"""
+    from elev.view import View
+    from elev import solids
+    from common.core import INNER, SCALES
+    w = h = 0
+    for e in ((m.get('drawing') or {}).get('elevations') or default_elevations()):
+        V = View(e['look']); us = []; vs = []
+        for f in solids.build(V, m):
+            b = f.poly.bounds; us += [b[0], b[2]]; vs.append(b[3])
+        if us: w = max(w, max(us) - min(us)); h = max(h, max(vs))
+    for s in SCALES:
+        k = s / 1000
+        if w + (8.9 + 22 + 62 + 40) * k <= (INNER[2] - INNER[0]) * s / 100 and h + (63.2 + 30 + 10) * k <= (INNER[3] - INNER[1]) * s / 100: return s
+    return 100
+
+
+def draw_elev(doc, m, scale=None, sheet_no='A.3.01', title='รูปด้าน'):
+    """ก้อน 4: รูปด้าน (elev/ · ต้นฉบับ ท12 A.3.01–04) — ด้านละแผ่นตาม drawing.elevations (ค่าตั้งต้น default_elevations)"""
+    sym_lib(doc)
+    elevs = (m.get('drawing') or {}).get('elevations') or default_elevations()
+    e = next((x for x in elevs if x.get('sheet') == sheet_no), None)
+    if e is None: raise SystemExit(f'ไม่มีรูปด้านแผ่น {sheet_no} ใน drawing.elevations')
+    c = Ctx(doc, m, scale or elev_scale(m), extent=(0, 0, 1, 1))
+    bb = e_outline.compute(c, e['look']); e_outline.roof_u(c)
+    c.x0, c.y0, c.x1, c.y1 = bb
+    c.levels = e_levels.pick(m)
+    lw = max([text_w(lab, 1.7 * c.k) for _, _, lab in c.levels] + [0])
+    e_frame.layout(c, lw)
+    e_outline.draw(c)
+    e_levels.draw_lines(c, c.lay['xl'], c.lay['xr'])
+    e_grid.draw(c)
+    e_levels.draw(c, c.level_x)
+    e_frame.title(c, e['id'], sheet_no, title)
+    frame.frame_block(c, sheet_no)
+    return dict(scale=c.scale, look=e['look'], frame=c.info.pop('frame'), **c.info)
+
+
 PAGES = {'A.2.01': draw_plan, 'A.2.02': draw_roof}
+for _e in default_elevations(): PAGES[_e['sheet']] = (lambda sh: (lambda doc, m, scale=None: draw_elev(doc, m, scale, sheet_no=sh)))(_e['sheet'])
 
 
 def main():

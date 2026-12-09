@@ -21,7 +21,9 @@ LAYERS = {   # ชื่อ: (สี, ชนิดเส้น) — สีเล
     # เพิ่ม 6 ธ.ค. 2569 (แยกโมดูล · สีตามต้นฉบับ ท12 · Earth อนุมัติ): wipeout ใต้เสาเอ็น/ป้ายผนัง (Wall-H 250) · ลายกระเบื้อง/ทรายล้าง (hatch foor 252)
     # รางตื้นหน้าห้องส้วม (สี 1) · วงหมุนรถเข็น/แผงเหล็กกล่อง 45° (ชั้น 8 · ชิ้นแผง สี 15 ตาม P1) · ป้ายประตู (SYMB_DOO 7 วงกลมสี 9)
     'A-WALL-MASK': (250, 'Continuous'), 'A-FLOR-PATT': (252, 'Continuous'), 'A-DRAN': (1, 'Continuous'), 'A-ACCS': (8, 'Continuous'),
-    'A-ANNO-DOOR': (7, 'Continuous'), 'A-GLAZ': (8, 'Continuous'),   # A-GLAZ = บล็อกแก้ว (ชิ้นสี 15/8 ตามต้นฉบับ A_DW_line)
+    'A-ANNO-DOOR': (7, 'Continuous'), 'A-GLAZ': (8, 'Continuous'),
+    # รูปด้าน (ก้อน 4 · 9 ธ.ค. 2569 · สีตามต้นฉบับ ท12 A.3.xx): ผนัง/พื้น สี 2 (0.20) · หลังคา เชิงชาย ครอบ โครงเหล็ก สี 15 (0.18 เทาเข้ม) · พื้นดิน สี 5 (0.50)
+    'A-ELEV-WALL': (2, 'Continuous'), 'A-ELEV-ROOF': (15, 'Continuous'), 'A-ELEV-STEL': (15, 'Continuous'), 'A-ELEV-GRND': (5, 'Continuous'),   # A-GLAZ = บล็อกแก้ว (ชิ้นสี 15/8 ตามต้นฉบับ A_DW_line)
 }
 SCALES = (50, 75, 100)            # ไม่เล็กกว่า 1:100 · เลือกใหญ่สุดที่พอ
 FRAME_W, FRAME_H = 40.305, 27.578  # UD-A3-FRAME ที่สเกล 1 (= 1:100)

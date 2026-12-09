@@ -1,0 +1,49 @@
+"""ลบเส้นที่ถูกบัง (ก้อน 4a): เรียงผิวจากใกล้ไปไกล (painter กลับด้าน)
+ผิวที่ความลึกเท่ากัน (±1 มม.) และกลุ่มเดียวกัน (ผนัง+เสา = 'mass') รวมเป็นผืนเดียวก่อน → ไม่มีรอยต่อระหว่างผนังกับเสาที่ผิวเสมอกัน
+เส้นที่เขียน = ขอบผืน − พื้นที่ที่ผิวใกล้กว่าบังไว้แล้ว (บัฟเฟอร์ 0.1 มม. ตัดเส้นซ้อนทับขอบ)"""
+from shapely.geometry import LineString, MultiLineString
+from shapely.ops import unary_union, linemerge
+
+MERGE = {'wall': 'mass', 'column': 'mass'}
+TOL_D = 1e-3
+
+
+def visible(faces):
+    """→ [(layer, color, cls, geometry เส้น)]"""
+    fs = sorted(faces, key=lambda f: (round(f.d, 4), 0 if f.lines else 1))
+    groups = []
+    for f in fs:
+        g = groups[-1] if groups else None
+        key = (MERGE.get(f.cls, f.cls), f.layer, f.lines, id(f.outline) if f.outline is not None else None)
+        if g and abs(g['d'] - f.d) <= TOL_D and g['key'] == key: g['f'].append(f)
+        else: groups.append(dict(d=f.d, key=key, f=[f]))
+    covered = None; out = []
+    for g in groups:
+        poly = unary_union([f.poly for f in g['f']])
+        if poly.is_empty: continue
+        if g['key'][2]:
+            edge = poly.boundary
+            ol = g['f'][0].outline
+            if ol is not None: edge = edge.intersection(ol)
+            if covered is not None: edge = edge.difference(covered.buffer(1e-4))
+            if not edge.is_empty:
+                f0 = g['f'][0]
+                out.append((f0.layer, f0.color, f0.cls, edge))
+        covered = poly if covered is None else covered.union(poly)
+    return out, covered
+
+
+def segments(geom):
+    """เส้น shapely → รายการพิกัดเส้นต่อเนื่อง"""
+    if geom.is_empty: return []
+    if geom.geom_type == 'LineString': gs = [geom]
+    elif geom.geom_type == 'MultiLineString': gs = list(geom.geoms)
+    elif hasattr(geom, 'geoms'): gs = [g for g in geom.geoms if g.geom_type in ('LineString', 'MultiLineString')]
+    else: gs = []
+    flat = []
+    for g in gs:
+        flat += list(g.geoms) if g.geom_type == 'MultiLineString' else [g]
+    if not flat: return []
+    mg = linemerge(flat)
+    mg = list(mg.geoms) if mg.geom_type == 'MultiLineString' else [mg]
+    return [list(l.coords) for l in mg if l.length > 1e-4]

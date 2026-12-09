@@ -148,6 +148,12 @@ def font_reg():
     return _REG
 
 
+def CAD_CODES(t):
+    """รหัสพิเศษ AutoCAD ในข้อความ: %%P ± · %%C Ø · %%D ° (ป้ายระดับ ±0.00 รูปด้าน · ก้อน 4a)"""
+    import re
+    return re.sub(r'%%([pPcCdD%])', lambda m: {'p': '±', 'c': 'Ø', 'd': '°', '%': '%'}[m.group(1).lower()], t)
+
+
 def collect_texts(doc):
     """ดึง TEXT/ATTRIB ทั้งหมด (รวมในบล็อก ยกเว้นมิติ) เป็นพิกัดโลก แล้วลบออกจากที่ ezdxf จะวาด
     คืน [(ข้อความ, x, y เส้นฐาน, สูง, มุม°, halign 0/1/2, ชื่อสไตล์, width factor, สี ACI)]"""
@@ -163,6 +169,7 @@ def collect_texts(doc):
     def take(e, parent=7):
         t = e.dxf.text if e.dxftype() != 'ATTRIB' or not e.is_invisible else ''
         if not t or not t.strip(): return
+        t = CAD_CODES(t)
         h = e.dxf.height; ang = e.dxf.get('rotation', 0) % 360
         ha, va = e.dxf.get('halign', 0), e.dxf.get('valign', 0)
         p = e.dxf.align_point if (ha or va) and e.dxf.hasattr('align_point') else e.dxf.insert

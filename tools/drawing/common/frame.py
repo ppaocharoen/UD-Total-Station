@@ -120,6 +120,12 @@ def finish(c, sheet_no, title):
     msp.add_lwpolyline([(ul, uy), (ul + uw, uy)], dxfattribs={'layer': 'A-ANNO-TITL', 'color': 1})
     T('มาตราส่วน', (ul, uy - 3.3 * k), h=1.9 * k, layer='A-ANNO-TITL', align='MIDDLE_LEFT').dxf.color = 2
     T(f'1 : {c.scale}', (ul + uw - 1.5 * k, uy - 3.3 * k), h=1.9 * k, layer='A-ANNO-TITL', align='MIDDLE_RIGHT').dxf.color = 2
+    frame_block(c, sheet_no)
+
+
+def frame_block(c, sheet_no):
+    """กรอบ A3 (UD-A3-FRAME) + ชื่อโครงการ/ผู้ลงนาม/เลขแผ่น ที่ c.lay ox oy (ใช้ทุกแผ่น)"""
+    msp, T, m, L = c.msp, c.T, c.m, c.lay; s, ox, oy = L['s'], L['ox'], L['oy']
     msp.add_blockref('UD-A3-FRAME', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'FLAME3'})
     msp.add_blockref('UD-A3-PLOT', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'DEFPOINTS'})
     sh = (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}

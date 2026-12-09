@@ -128,7 +128,7 @@ check('ทางลาด: ลาดขึ้น 1:12 ชี้ +X', info['ramps
 check('ป้ายชี้ 3 (บัวซุ้มซ้าย/ขวา + แผงเหล็กกล่อง)', info['leaders'] == 3, info['leaders'])
 ek = list(msp.query('INSERT[name=="UD-ELEV-KEY"]'))
 eka = {a.dxf.tag: a.dxf.text for a in ek[0].attribs} if ek else {}
-check('สัญลักษณ์ทิศรูปด้าน 1–4 (บล็อกต้นฉบับ · หกเหลี่ยม = ฝั่งผู้มอง)', len(ek) == 1 and eka.get('NB') == '1' and eka.get('SB') == 'A.3.01' and eka.get('NR') == '2' and eka.get('NT') == '3' and eka.get('NL') == '4', eka)
+check('สัญลักษณ์ทิศรูปด้าน 1–4 (บล็อกต้นฉบับ · หกเหลี่ยม = ฝั่งผู้มอง)', len(ek) == 1 and eka.get('NB') == '1' and eka.get('SB') == 'A.3.01' and eka.get('NL') == '2' and eka.get('NT') == '3' and eka.get('NR') == '4', eka)   # Earth 9 ธ.ค. 2569: 2 = มองจากฝั่งกริด 1 ตามต้นฉบับ
 # --- ก้อน 2c (Earth 6 ธ.ค. 2569): ลอกสัญลักษณ์/เส้น/บล็อกจากต้นฉบับ ท12 ---
 sl = [e for e in msp.query('LINE[layer=="A-ANNO-SECT"]') if e.dxf.get('linetype', 'BYLAYER') != 'Continuous']   # ไม่นับขอเกี่ยวเข้าหัว
 check('เส้นแนวตัด สี 3 (0.35) PHANTOM ltscale 0.5 ตามต้นฉบับ', len(sl) == 12 and doc.layers.get('A-ANNO-SECT').color == 3 and all(abs(e.dxf.ltscale - 0.5) < 1e-9 for e in sl), len(sl))
@@ -267,5 +267,16 @@ for e in rmsp.query('TEXT'):
     b = _bb.extents([e]); _rr.append((e.dxf.text, _b(b.extmin.x + 0.005, b.extmin.y + 0.005, b.extmax.x - 0.005, b.extmax.y - 0.005)))
 _ov = [(a[0], c[0]) for i, a in enumerate(_rr) for c in _rr[i + 1:] if a[1].intersects(c[1])]
 check('หลังคา: ข้อความไม่ซ้อนกัน', not _ov, _ov)
+
+# --- ก้อน 4a A.3.01–04 รูปด้าน (9 ธ.ค. 2569 · ต้นฉบับ ท12) ---
+for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']), ('A.3.02', [1, 0], 44.0, ['C', 'B', 'A']),
+                                  ('A.3.03', [0, -1], 22.0, ['4', '3', '2', '1']), ('A.3.04', [-1, 0], 44.0, ['A', 'B', 'C'])):
+    edoc = ezdxf.readfile(drawdxf.TEMPLATE); einfo = drawdxf.draw_elev(edoc, m, sheet_no=_sh); emsp = edoc.modelspace()
+    _tags = [a.dxf.text for i_ in sorted(emsp.query('INSERT[name=="UD-GRID-TAG"]'), key=lambda i_: i_.dxf.insert.x) for a in i_.attribs]
+    check(f'{_sh}: 1:50 · ทิศมอง {_look} · คอลัมน์ระดับห่าง {_gap} มม. · กริด {_grids} · ระดับ 4 · มีเส้นรูปทรง',
+          (einfo['scale'], einfo['look'], einfo['level_gap_mm'], _tags, len(einfo['levels'])) == (50, _look, _gap, _grids, 4) and einfo['elev_lines'] > 30, (einfo, _tags))
+    _ov = [d for d in emsp.query('DIMENSION') if d.dxf.layer != 'A-ANNO-DIMS']
+    check(f'{_sh}: ป้ายระดับ ±0.00/+0.20/+3.30/+3.70 · มิติ 0.20 3.10 0.40 รวม 3.70', einfo['levels'] == ['%%P0.00', '+0.20', '+3.30', '+3.70']
+          and [round(v, 2) for v in sorted(d.get_measurement() for d in emsp.query('DIMENSION') if abs(d.dxf.angle - 90) < 1)] == [0.2, 0.4, 3.1, 3.7])
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
