@@ -24,6 +24,10 @@ LAYERS = {   # ชื่อ: (สี, ชนิดเส้น) — สีเล
     'A-ANNO-DOOR': (7, 'Continuous'), 'A-GLAZ': (8, 'Continuous'),
     # รูปด้าน (ก้อน 4 · 9 ธ.ค. 2569 · สีตามต้นฉบับ ท12 A.3.xx): ผนัง/พื้น สี 2 (0.20) · หลังคา เชิงชาย ครอบ โครงเหล็ก สี 15 (0.18 เทาเข้ม) · พื้นดิน สี 5 (0.50)
     'A-ELEV-WALL': (2, 'Continuous'), 'A-ELEV-ROOF': (15, 'Continuous'), 'A-ELEV-STEL': (15, 'Continuous'), 'A-ELEV-GRND': (5, 'Continuous'),   # A-GLAZ = บล็อกแก้ว (ชิ้นสี 15/8 ตามต้นฉบับ A_DW_line)
+    # รูปด้าน ก้อน 4b (10 ธ.ค. 2569 · Earth อนุมัติ): ลายผิว 252 · กากบาทช่องโล่ง HIDDEN3 สี 8 · สุขภัณฑ์ 146 · ประตู/กระจกเงา 15 · ป้าย 7
+    # (ชิ้นในแต่ละเลเยอร์ใส่สีรายชิ้นตามต้นฉบับได้ เช่น กรอบกระจกเงา 146/250)
+    'A-ELEV-PATT': (252, 'Continuous'), 'A-ELEV-OPEN': (8, 'HIDDEN3'), 'A-ELEV-FIXT': (146, 'Continuous'), 'A-ELEV-DOOR': (15, 'Continuous'),
+    'A-ELEV-SIGN': (7, 'Continuous'),
 }
 SCALES = (50, 75, 100)            # ไม่เล็กกว่า 1:100 · เลือกใหญ่สุดที่พอ
 FRAME_W, FRAME_H = 40.305, 27.578  # UD-A3-FRAME ที่สเกล 1 (= 1:100)
@@ -48,7 +52,8 @@ def setup(doc, scale):
         doc.linetypes.add('PHANTOM', pattern=[2.5, 1.25, -0.25, 0.25, -0.25, 0.25, -0.25], description='Phantom ______  __  __  ______')
     for n, (c, lt) in LAYERS.items():
         if lt not in doc.linetypes:
-            try: doc.linetypes.add(lt, pattern={'CENTER2': [0.75, 0.5, -0.125, 0.0625, -0.125], 'HIDDEN': [0.375, 0.25, -0.125], 'PHANTOM': [1.25, 0.625, -0.125, 0.125, -0.125, 0.125, -0.125]}.get(lt, [0.0]))
+            try: doc.linetypes.add(lt, pattern={'CENTER2': [0.75, 0.5, -0.125, 0.0625, -0.125], 'HIDDEN': [0.375, 0.25, -0.125], 'PHANTOM': [1.25, 0.625, -0.125, 0.125, -0.125, 0.125, -0.125],
+                                                      'HIDDEN3': [0.1875, 0.125, -0.0625]}.get(lt, [0.0]))
             except Exception: lt = 'Continuous'
         if n in doc.layers: doc.layers.get(n).dxf.color = c
         else: doc.layers.add(n, color=c, linetype=lt)

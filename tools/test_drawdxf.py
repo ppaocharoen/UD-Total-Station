@@ -278,5 +278,9 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     _ov = [d for d in emsp.query('DIMENSION') if d.dxf.layer != 'A-ANNO-DIMS']
     check(f'{_sh}: ป้ายระดับ ±0.00/+0.20/+3.30/+3.70 · มิติ 0.20 3.10 0.40 รวม 3.70', einfo['levels'] == ['%%P0.00', '+0.20', '+3.30', '+3.70']
           and [round(v, 2) for v in sorted(d.get_measurement() for d in emsp.query('DIMENSION') if abs(d.dxf.angle - 90) < 1)] == [0.2, 0.4, 3.1, 3.7])
+    # ก้อน 4b-1 ลายวัสดุ (10 ธ.ค. 2569): อิฐโชว์ลาย 4 · ทรายล้าง · กระจกเงา · บล็อกแก้ว · ลอนหลังคา
+    _h = collections.Counter(h.dxf.pattern_name for h in emsp.query('HATCH[layer=="A-ELEV-PATT"]'))
+    _want = {'A.3.01': {'BLOCWALL': 2, 'AR-RROOF': 2}, 'A.3.02': {'_USER': 2}, 'A.3.03': {'ANSI32': 1}, 'A.3.04': {'GOST_WOOD': 63}}[_sh]
+    check(f'{_sh}: ลายวัสดุ {_want}', all(_h.get(k) == v for k, v in _want.items()) and (_sh != 'A.3.01' or _h.get('AR-SAND', 0) >= 2), dict(_h))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

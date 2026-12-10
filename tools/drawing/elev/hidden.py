@@ -1,6 +1,7 @@
 """ลบเส้นที่ถูกบัง (ก้อน 4a): เรียงผิวจากใกล้ไปไกล (painter กลับด้าน)
 ผิวที่ความลึกเท่ากัน (±1 มม.) และกลุ่มเดียวกัน (ผนัง+เสา = 'mass') รวมเป็นผืนเดียวก่อน → ไม่มีรอยต่อระหว่างผนังกับเสาที่ผิวเสมอกัน
-เส้นที่เขียน = ขอบผืน − พื้นที่ที่ผิวใกล้กว่าบังไว้แล้ว (บัฟเฟอร์ 0.1 มม. ตัดเส้นซ้อนทับขอบ)"""
+เส้นที่เขียน = ขอบผืน − พื้นที่ที่ผิวใกล้กว่าบังไว้แล้ว (บัฟเฟอร์ 0.1 มม. ตัดเส้นซ้อนทับขอบ)
+f.vis = พื้นที่ส่วนที่มองเห็นของแต่ละผิว (ก้อน 4b ใช้ใส่ลายวัสดุ)"""
 from shapely.geometry import LineString, MultiLineString
 from shapely.ops import unary_union, linemerge
 
@@ -21,6 +22,8 @@ def visible(faces):
     for g in groups:
         poly = unary_union([f.poly for f in g['f']])
         if poly.is_empty: continue
+        for f in g['f']:                                   # ก้อน 4b: พื้นที่ที่มองเห็นจริงของผิว (ใส่ลายวัสดุ)
+            f.vis = f.poly if covered is None else f.poly.difference(covered)
         if g['key'][2]:
             edge = poly.boundary
             ol = g['f'][0].outline

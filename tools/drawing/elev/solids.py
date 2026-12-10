@@ -23,10 +23,12 @@ INFILL = ('door', 'vent', 'glass_block', 'window', 'block')
 
 
 class Face:
-    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline')
+    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis')
 
-    def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None):
+    def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side'):
         self.poly, self.d, self.cls, self.layer, self.color, self.lines, self.src = poly, d, cls, layer, color, lines, src
+        self.part = part              # 'side' ผิวข้าง/ผิวตั้ง · 'top' ผิวบน (พื้นเอียง หลังคา) · 'bottom' ผิวล่าง (ก้อน 4b เลือกลาย)
+        self.vis = None               # พื้นที่ที่มองเห็น (hidden.visible เติมให้)
         self.outline = outline        # ท่อนที่ตัดจากผิวใหญ่: เขียนเฉพาะขอบที่อยู่บนขอบผิวเดิม (ไม่มีรอยตัดท่อน)
 
 
@@ -62,7 +64,7 @@ def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, **kw):
             if h is not None and not h.is_empty: pg = pg.difference(h)
         pg = _valid(pg)
         if pg is not None: out.append(Face(pg, min(V.d(*p), V.d(*q)), cls, **kw))
-    for zz, sgn, want in ((zt, 1, top), (zb, -1, bottom)):
+    for zz, sgn, want, part in ((zt, 1, top, 'top'), (zb, -1, bottom, 'bottom')):
         if not want: continue
         # ระนาบผ่าน 3 จุด → เวกเตอร์ตั้งฉาก (Newell)
         nx = ny = nz = 0.0
@@ -71,7 +73,7 @@ def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, **kw):
             nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1])
         nx, ny, nz = nx * sgn, ny * sgn, nz * sgn
         if abs(nx) + abs(ny) < 1e-9 or not V.faces_viewer(nx, ny, nz): continue
-        sloped_face(V, P3, cls, out, **kw)
+        sloped_face(V, P3, cls, out, part=part, **kw)
 
 
 def sloped_face(V, P3, cls, out, **kw):
@@ -271,7 +273,33 @@ def strips(V, m, out):
                 box3(V, tuple(a), tuple(b), w, h, 'trim', out, layer='A-ELEV-ROOF', src=f['id'])
 
 
+PANEL_KINDS = (('กระจกเงา', 'mirror', 'A-ELEV-DOOR'),)      # ก้อน 4b-1 · ป้าย (4b-3) เพิ่มทีหลัง
+PANEL_T = 0.005
+
+
+def panel_rect(V, pc):
+    """แผ่นติดผนัง (place shape panel: xyz = กลางแผ่น · rot = ทิศที่หน้าแผ่นหัน ° · w × h) → (u0, z0, u1, z1, d) หรือ None ถ้าไม่หันหาผู้มอง"""
+    x, y, z = pc['xyz']; r = math.radians(pc.get('rot', 0))
+    nx, ny = math.cos(r), math.sin(r)
+    if not V.faces_viewer(nx, ny): return None
+    tx, ty = -ny, nx; w, h = pc.get('w', 0.5), pc.get('h', 0.5)
+    ua, ub = sorted((V.u(x - tx * w / 2, y - ty * w / 2), V.u(x + tx * w / 2, y + ty * w / 2)))
+    return ua, z - h / 2, ub, z + h / 2, V.d(x + nx * PANEL_T, y + ny * PANEL_T)
+
+
+def panels(V, m, out):
+    """แผ่นติดผนัง (กระจกเงา) — ผิวบาง ๆ หน้าผนัง ไม่เขียนเส้นเอง (elev/patterns วาดกรอบ+ลาย ตัดตามส่วนที่มองเห็น)"""
+    for f in m.get('finishes', []):
+        k = next((x for x in PANEL_KINDS if x[0] in (f.get('spec') or '')), None)
+        if not k: continue
+        for i, pc in enumerate(f.get('place') or []):
+            if pc.get('shape') != 'panel': continue
+            r = panel_rect(V, pc)
+            if r is None or r[2] - r[0] < 1e-6: continue
+            out.append(Face(sbox(r[0], r[1], r[2], r[3]), r[4], k[1], layer=k[2], lines=False, src=f'{f["id"]}#{i}'))
+
+
 def build(V, m):
     out = []
-    walls(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out)
+    walls(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
     return out
