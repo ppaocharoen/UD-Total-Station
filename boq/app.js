@@ -1430,7 +1430,7 @@ function buildTypes() {
   (m.supports || []).forEach(x => add('ฐานราก', x.mark || x.kind, x.id));
   (m.members || []).forEach(x => add(MT[x.type] || x.type, x.mark || x.section, x.id));
   (m.slabs || []).forEach(x => add('พื้น', x.mark || x.kind, x.id));
-  (m.walls || []).forEach(x => add('ผนัง', (WALL_TH[x.kind] || x.kind).replace('ผนัง', '') + ` ${x.t * 100}`, x.id));
+  (m.walls || []).forEach(x => add('ผนัง', wallTH(x).replace('ผนัง', '') + ` ${x.t * 100}`, x.id));
   (m.openings || []).forEach(x => add('ประตู-หน้าต่าง', x.type, x.id));
   let k = 0; const col = {};
   cats.forEach(c => c.t.forEach(t => { t.color = TPAL[k++ % TPAL.length]; t.ids.forEach(id => { col[id] = t.color; }); }));
@@ -1707,6 +1707,12 @@ function rbOneExit(quiet) {
 // ------------------------------------------------------------------ กล่องข้อมูลชิ้นส่วน
 const TYPE_TH = { column: 'เสา', beam: 'คาน', tie_beam: 'คานคอดิน', lintel: 'ทับหลัง', rafter: 'จันทัน', purlin: 'แป', truss: 'โครงถัก', brace: 'ค้ำยัน',
   spread: 'ฐานราก', pile_cap: 'ฐานรากบนเข็ม', cast: 'พื้นหล่อในที่', ground: 'พื้นวางบนดิน', precast: 'พื้นสำเร็จรูป' };
+// ผนังบล็อกช่องลม/บล็อกแก้วในโมเดลเป็น kind block + look.pattern (ก่อ/ราคาเดิม) — ชื่อที่แสดงตามลาย (Earth 10 ธ.ค. 2569: W-A1 ขึ้นว่าคอนกรีตบล็อก)
+const WALL_PATT_TH = { vent_block: 'ผนังบล็อกช่องลม', glass_block: 'ผนังบล็อกแก้ว' };
+const wallTH = e => WALL_PATT_TH[(e.look || {}).pattern] || WALL_TH[e.kind] || e.kind || 'ผนัง';
+// ชนิดช่องเปิดที่แสดง: ตามลาย (look.style) ก่อน แล้วตาม kind — เดิมขึ้น 'ช่องเปิด' ทุกชนิด (VB1 บล็อกช่องลม)
+const OPEN_STYLE_TH = { vent_block: 'ช่องบล็อกช่องลม', glass_block: 'ช่องบล็อกแก้ว' }, OPEN_KIND_TH = { door: 'ประตู', window: 'หน้าต่าง', vent: 'ช่องลม', opening: 'ช่องเปิด' };
+const openTH = t => OPEN_STYLE_TH[(t.look || {}).style] || OPEN_KIND_TH[t.kind] || 'ช่องเปิด';
 const WALL_TH = { brick_mon: 'ผนังก่ออิฐมอญครึ่งแผ่น', brick_mon_full: 'ผนังก่ออิฐมอญเต็มแผ่น', aac: 'ผนังก่ออิฐมวลเบา', block: 'ผนังก่อคอนกรีตบล็อก', block_07: 'ผนังก่อคอนกรีตบล็อก 7 ซม.', gypsum: 'ผนังเบา', glass: 'ผนังกระจก', rc: 'ผนัง คสล.' };
 const SYS_TH = { cw: 'ประปา', hw: 'น้ำร้อน', waste: 'น้ำทิ้ง', soil: 'โสโครก', vent: 'ระบายอากาศ', rain: 'น้ำฝน', drain: 'ระบายน้ำ' };
 const FIX_TH = { wc: 'โถส้วม', urinal: 'โถปัสสาวะชาย', lavatory: 'อ่างล้างหน้า', sink: 'ซิงค์', shower: 'ฝักบัว', floor_drain: 'ตะแกรงระบายน้ำพื้น', faucet: 'ก๊อกน้ำ', spray: 'สายฉีดชำระ', water_heater: 'เครื่องทำน้ำอุ่น', washer: 'จุดเครื่องซักผ้า' };
@@ -1757,10 +1763,10 @@ function elemSpec(id) {
     title = TYPE_TH[e.kind] || 'พื้น'; lines.push(`หนา ${e.t * 100} ซม. · ${e.material || ''} · ระดับ ${lvlOf(e.top)}`);
     if (e.use) lines.push('ใช้งาน: ' + e.use);
   } else if (set === 'walls') {
-    title = WALL_TH[e.kind] || 'ผนัง'; lines.push(`หนา ${e.t * 100} ซม. · สูง ${f2(e.top - e.bottom)} ม. (${lvlOf(e.bottom)} → ${lvlOf(e.top)})`);
+    title = wallTH(e); lines.push(`หนา ${e.t * 100} ซม. · สูง ${f2(e.top - e.bottom)} ม. (${lvlOf(e.bottom)} → ${lvlOf(e.top)})`);
     lines.push([e.plaster && 'ฉาบ', e.paint && 'ทาสี', e.exterior && 'ผนังภายนอก', e.finish_sides && `${e.finish_sides} ด้าน`].filter(Boolean).join(' · '));
   } else if (set === 'openings') {
-    const t = (m.opening_types || {})[e.type] || {}; title = 'ช่องเปิด'; mark = e.type;
+    const t = (m.opening_types || {})[e.type] || {}; title = openTH(t); mark = e.type;
     lines.push(`${t.desc || ''} ${t.w || ''}×${t.h || ''} ม.${t.sill ? ` ขอบล่าง +${t.sill}` : ''}`.trim());
   } else if (set === 'roofs') { title = 'หลังคา'; lines.push(`${e.cover || ''} · ลาด ${e.pitch || 0}°`); }
   else if (set === 'pipes') { title = 'ท่อ' + (SYS_TH[e.system] || e.system); lines.push(`⌀${e.dia}${e.material ? ' · ' + e.material : ''} · ยาว ${f2(plen(e.pts))} ม.`);
