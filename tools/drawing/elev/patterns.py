@@ -181,7 +181,7 @@ def floor_finishes(c):
         u0, v0, u1, v1 = vis.bounds
         if top:                                               # ผิวบนเอียงมองเฉียง: ก้างปลา ±10° แบ่งครึ่ง (ต้นฉบับ A.3.02)
             um = (u0 + u1) / 2
-            n += hatch(c, vis.intersection(sbox(u0 - 1, v0 - 1, um, v1 + 1)), 'SLOPE_L', (u0, v0))
+            n += hatch(c, vis.intersection(sbox(u0 - 1, v0 - 1, um, v1 + 1)), 'SLOPE_L', (um, v0))   # สองซีกเริ่มลายที่สันเดียวกัน → เส้นชนกันเป็นก้างปลา (รอบ 4)
             n += hatch(c, vis.intersection(sbox(um, v0 - 1, u1 + 1, v1 + 1)), 'SLOPE_R', (um, v0))
         else:
             n += hatch(c, vis, 'AR-SAND', (u0, v0))

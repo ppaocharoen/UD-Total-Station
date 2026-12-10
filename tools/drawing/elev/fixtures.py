@@ -207,7 +207,7 @@ def doors(c):
             reach = max(s_lo, s_hi); fr, rl = DOOR['frame'], DOOR['rail']
             tr0, tr1 = (u0 - min(reach, u1 - u0 - 0.1), u1 + DOOR['over']) if stack_left else (u0 - DOOR['over'], u1 + min(reach, u1 - u0 - 0.1))
             trk = sbox(tr0, H, tr1, H + DOOR['track'])
-            cv = _cover(c, f.d - w.get('t', 0.1) / 2 - 0.02)                          # รางแขวนเลยช่องไปหน้าผนัง: มองเห็นเว้นแต่ถูกของที่ใกล้กว่าบัง
+            cv = _cover(c, f.d - w.get('t', 0.1) / 2 - 0.02, skip=('door_track',))                          # รางแขวนเลยช่องไปหน้าผนัง: มองเห็นเว้นแต่ถูกของที่ใกล้กว่าบัง
             vis = unary_union([vis, trk if cv is None else trk.difference(cv)])
             n += _lines(c, [(tr0, H), (tr1, H), (tr1, H + DOOR['track']), (tr0, H + DOOR['track'])], vis, close=True)
             n += _lines(c, [(u0, z0), (u1, z0), (u1, H), (u0, H)], vis, close=True)

@@ -23,10 +23,14 @@ STEEL = ('truss_chord', 'truss_web', 'steel_beam', 'steel_column')
 INFILL = ('door', 'vent', 'glass_block', 'window', 'block')
 
 
+from shapely import set_precision
+
+
 class Face:
     __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail', 'hid', 'fin')
 
     def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side', screen=None, detail=None, fin=None):
+        poly = set_precision(poly, 1e-7) or poly                     # ปัดพิกัด (−4.1000000000000005 → −4.1) ให้ผิวที่ต่อกันรวมผืนสนิท ไม่เหลือรอยต่อ (เสา|ผนังหลัง รอบ 4)
         self.poly, self.d, self.cls, self.layer, self.color, self.lines, self.src = poly, d, cls, layer, color, lines, src
         self.fin = fin                # ป้ายผิวผนัง (mark) — ผนังระนาบเดียวกันที่ป้ายต่างกันไม่รวมผืน เห็นรอยต่อเต็มแนว (Earth 10 ธ.ค. 2569 รอบ 3)
         self.part = part              # 'side' ผิวข้าง/ผิวตั้ง · 'top' ผิวบน (พื้นเอียง หลังคา) · 'bottom' ผิวล่าง (ก้อน 4b เลือกลาย)
@@ -220,7 +224,7 @@ def walls(V, m, out):
                 prism(V, rect, 0.0, zbs, 'floor', out, top=False, src=w['id'] + ':base')
             if rise:                                         # ผนังลาด (คันทางลาด rise) — ท้อง/ยอดเพิ่มตามระยะตามแนว
                 r0, r1 = rise * L0 / Ltot, rise * (L0 + L) / Ltot
-                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=False, src=w['id'], fin=w.get('mark'))
+                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=True, src=w['id'], fin=w.get('mark'))   # ยอดคันลาดหันหาผู้มองด้านข้าง (รอบ 4)
             else:
                 prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
             for o, ty, s0, s1, z0, z1 in ops:              # แผ่นปิดช่อง (ประตู บล็อก) ที่แนวกลางผนัง
@@ -255,7 +259,7 @@ def hung_doors(V, m, out):
         if L < 1e-6: continue
         ux, uy = (bx - ax) / L, (by - ay) / L
         nx, ny = (uy, -ux) if lk['hang'] == 'R' else (-uy, ux)
-        if abs(nx * V.lx + ny * V.ly) > 0.3: continue
+        side = abs(nx * V.lx + ny * V.ly) <= 0.3                       # เห็นสัน (มองด้านข้าง)
         pw, ph = lk.get('panel') or [ty['w'], ty['h']]
         z0 = w['bottom'] + (ty.get('sill') or 0); H = z0 + ph
         s_lo, s_hi = o['at'] - ty['w'] / 2, L - (o['at'] + ty['w'] / 2)
@@ -266,6 +270,9 @@ def hung_doors(V, m, out):
             return [(ax + ux * s0 + nx * (f0 + o0), ay + uy * s0 + ny * (f0 + o0)), (ax + ux * s1 + nx * (f0 + o0), ay + uy * s1 + ny * (f0 + o0)),
                     (ax + ux * s1 + nx * (f0 + o1), ay + uy * s1 + ny * (f0 + o1)), (ax + ux * s0 + nx * (f0 + o1), ay + uy * s0 + ny * (f0 + o1))]
         g = HUNG['gap']
+        if not side:                                                     # มองตรงหน้า: รางเป็นชิ้นทึบบังขอบช่องผนังข้างหลัง (เส้นรางเขียนโดย fixtures.doors) — รอบ 4
+            prism(V, rect(t0, t1, 0.0, HUNG['track_d']), H, H + HUNG['track_h'], 'door_track', out, top=False, lines=False, layer='A-ELEV-DOOR', src=o['id'] + ':track')
+            continue
         prism(V, rect(o['at'] - pw / 2, o['at'] + pw / 2, g, g + HUNG['leaf']), z0, H, 'door_leaf', out, top=False, layer='A-ELEV-DOOR', src=o['id'])
         prism(V, rect(t0, t1, 0.0, HUNG['track_d']), H, H + HUNG['track_h'], 'door_leaf', out, top=False, layer='A-ELEV-DOOR', src=o['id'] + ':track')
 

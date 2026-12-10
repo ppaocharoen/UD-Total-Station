@@ -18,12 +18,12 @@ def visible(faces):
     ผิว screen='hole' (ช่องว่างของแผงมองทะลุ) ไม่บัง แต่เก็บเป็นเขต "มองผ่าน" — เส้นของผิวที่ไกลกว่าในเขตนี้เขียนเป็นเส้นบาง (BEHIND)
     และพื้นที่ลายวัสดุของผิวไกล (f.vis) หักเขตนี้ออก (ไม่ใส่ลายหลังแผง)"""
     # ความลึกเท่ากัน: พื้นมาก่อน (แถบขอบพื้น/คานบังโคนผนัง-เสาที่ผิวเสมอกัน ต้นฉบับ ท12 เส้นพื้นต่อเนื่อง — Earth 10 ธ.ค. 2569 ภาพ 5/10)
-    fs = sorted(faces, key=lambda f: (round(f.d, 3), 0 if f.lines else 1, 0 if f.cls in ('floor', 'floor_c', 'curb') else 1, getattr(f, 'fin', None) or ''))
+    fs = sorted(faces, key=lambda f: (round(f.d, 3), 0 if f.lines else 1, 0 if f.cls in ('floor', 'floor_c', 'curb') else 1))
     groups = []
     for f in fs:
         g = groups[-1] if groups else None
         key = (MERGE.get(f.cls, f.cls), f.layer, f.lines, id(f.outline) if f.outline is not None else None, f.screen, f.color,
-               id(f) if f.cls == 'counter' else None, getattr(f, 'fin', None))   # fin: ผนังป้ายผิวต่างกันไม่รวมผืน       # หน้าเคาน์เตอร์ (หน้าตรง/มุมเฉียง) ไม่รวมผืน — เห็นรอยต่อมุมแบบต้นฉบับ
+               id(f) if f.cls == 'counter' else None)      # หน้าเคาน์เตอร์ (หน้าตรง/มุมเฉียง) ไม่รวมผืน — เห็นรอยต่อมุมแบบต้นฉบับ
         if g and abs(g['d'] - f.d) <= TOL_D and g['key'] == key: g['f'].append(f)
         else: groups.append(dict(d=f.d, key=key, f=[f]))
     covered = None; seen = None; out = []
@@ -41,12 +41,15 @@ def visible(faces):
             edge = poly.boundary
             ol = g['f'][0].outline
             if ol is not None: edge = edge.intersection(ol)
+            sm = _seams(g['f'])                            # รอยต่อผนังป้ายผิวต่างกันในผืนเดียวกัน (อิฐโชว์ | ฉาบ) — Earth 10 ธ.ค. 2569 รอบ 4
+            if sm is not None: edge = edge.union(sm)
             if covered is not None: edge = edge.difference(covered.buffer(1e-4))
             if not edge.is_empty:
                 f0 = g['f'][0]
                 if seen is not None and not seen.is_empty:
-                    sb = seen.buffer(1e-4)
-                    inn, edge = edge.intersection(sb), edge.difference(sb)
+                    sb = seen.buffer(-1e-4)                # ในช่องเท่านั้น — เส้นบนขอบช่อง (วงกบช่องโล่ง) ยังเป็นเส้นปกติ (ต้นฉบับ ท12 A.3.03 · รอบ 4)
+                    inn = edge.intersection(sb) if not sb.is_empty else sb
+                    if not inn.is_empty: edge = edge.difference(sb)
                     if not inn.is_empty: out.append(BEHIND + (inn,))
                 if not edge.is_empty: out.append((f0.layer, f0.color, f0.cls, edge))
         hs = [f.hid for f in g['f'] if f.hid is not None]
@@ -58,6 +61,21 @@ def visible(faces):
         covered = cov2
     return out, covered
 
+
+
+def _seams(fs):
+    """ผิวในผืนเดียวกันที่ fin (ป้ายผิว) ต่างกันทั้งคู่ → เส้นรอยต่อ · เสา/ผิวที่ไม่มี fin ไม่นับ (รวมผืนกับผนังได้)"""
+    by = {}
+    for f in fs:
+        if getattr(f, 'fin', None): by.setdefault(f.fin, []).append(f.poly)
+    if len(by) < 2: return None
+    U = {k: unary_union(v).buffer(0) for k, v in by.items()}; ks = list(U); out = []
+    for i in range(len(ks)):
+        for j in range(i + 1, len(ks)):
+            g = U[ks[i]].boundary.intersection(U[ks[j]].buffer(1e-5))
+            g = g.intersection(U[ks[j]].boundary.buffer(1e-5))
+            if not g.is_empty and g.length > 1e-3: out.append(g)
+    return unary_union(out) if out else None
 
 def merge_straight(geoms, tol=1e-3):
     """รวมเส้นตรงที่อยู่แนวเดียวกันและต่อกัน/ซ้อนกัน (ห่าง ≤ tol) เป็นเส้นเดียว — ผิวที่ถูกตัดเป็นท่อนตามความลึก
