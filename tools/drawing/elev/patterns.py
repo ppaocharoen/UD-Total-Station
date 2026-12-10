@@ -257,8 +257,10 @@ def _seg_lines(c, pts, vis, layer, color, ltscale=None):
 
 def screens(c):
     """บล็อกช่องลม ระแนง แผงเหล็กเฉียง: ขอบแผง (เส้นผนัง) + ชิ้นตามต้นฉบับ ตัดตามส่วนที่มองเห็นของแผง"""
+    from .solids import front_depth, TIER_MID
     n = 0
     holes = {}
+    d0 = front_depth(c.faces)
     for f in c.faces:
         if f.screen == 'hole' and f.vis is not None: holes.setdefault(f.src, []).append(f)
     for f in c.faces:
@@ -267,6 +269,13 @@ def screens(c):
         vis = f.vis if hv is None or hv.is_empty else unary_union([f.vis, hv])
         if vis.is_empty: continue
         det = f.detail
+        far = (d0 is not None and f.d - d0 > TIER_MID       # แผงไกลที่ถูกผนังหน้าบังเกินครึ่ง (เห็นผ่านช่องโล่งเหนือผนัง เช่น ระแนงด้านหน้าใน A.3.03):
+               and f.vis.area < 0.5 * f.poly.area)           # เส้นเทาบางสี 8 ไม่แรเงา — Earth 10 ธ.ค. 2569 · แผงไกลที่เห็นเต็ม (ระแนง 7 ใน A.3.02) คงเดิม
+        if far:
+            n += _rect_lines(c, vis, det['rect'], 8, 'A-ELEV-PATT')
+            for it in det['parts']:
+                n += _rect_lines(c, vis, it[2] if it[0] == 'vent_cell' else it[1], 8, 'A-ELEV-PATT')
+            continue
         n += _rect_lines(c, vis, det['rect'], 256, 'A-ELEV-WALL')            # ขอบแผง
         for it in det['parts']:
             k, b = it[0], it[1]
