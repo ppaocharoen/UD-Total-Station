@@ -14,7 +14,7 @@ BOT_MM, TOP_MM = 63.2, 30.0
 COL_W_MM = 16.84 + 43.1 + 2.0          # คอลัมน์ระดับ: แถวมิติ → ปลายเส้นป้าย (ข้อความยาวคิดตอนวาด)
 
 
-def layout(c, label_w):
+def layout(c, label_w, top_mm=TOP_MM, left_min=None):
     """→ c.lay (ox oy s) + c.level_x (แนวมิติระดับ) · label_w = ความยาวข้อความระดับยาวสุด (ม.)"""
     k = c.k; s = c.scale / 100
     u0, _, u1, vtop = c.bbox; ge = 4.44 * k
@@ -22,7 +22,9 @@ def layout(c, label_w):
     right_of = lambda gap: u1 + gap * k + max(COL_W_MM * k, (16.84 + 13.34) * k + label_w)
     gap = next((g for g in GAP_MM if (right_of(g) - (u0 - ge)) <= w_in - 2 * 40 * k), GAP_MM[-1])
     left, right = u0 - ge, right_of(gap)
-    bot, top = -BOT_MM * k, vtop + TOP_MM * k
+    if left_min is not None:                                       # รูปตัด: ข้อความป้ายชี้ทางซ้ายต้องอยู่ในกรอบ (ไม่ดันคอลัมน์ระดับหลุดขวา)
+        left = max(min(left, left_min - 5 * k), right - (w_in - 4 * k))
+    bot, top = -BOT_MM * k, vtop + top_mm * k
     ox = (left + right) / 2 - (INNER[0] + INNER[2]) / 2 * s
     oy = (bot + top) / 2 - (INNER[1] + INNER[3]) / 2 * s
     c.lay = dict(s=s, ox=ox, oy=oy, xl=ox + INNER[0] * s, xr=ox + INNER[2] * s, fr=ox + FRAME_W * s, ft=oy + FRAME_H * s)
