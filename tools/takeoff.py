@@ -140,6 +140,7 @@ def rkey_dia(k):
 WALL_NAME = {"brick_mon": "ผนังก่ออิฐมอญครึ่งแผ่น", "brick_mon_full": "ผนังก่ออิฐมอญเต็มแผ่น", "aac": "ผนังก่ออิฐมวลเบา",
              "block": "ผนังก่อคอนกรีตบล็อก", "block_07": "ผนังก่อคอนกรีตบล็อก 7 ซม.", "gypsum": "ผนังเบายิปซัมบอร์ด",
              "precast_panel": "ผนังสำเร็จรูป", "rc": "ผนัง คสล.", "other": "ผนัง"}
+WALL_PATT_NAME = {"vent_block": "ผนังบล็อกช่องลม", "glass_block": "ผนังบล็อกแก้ว"}   # ผนัง kind block ที่มี look.pattern
 SHEET_DEFAULT = {"cover": 0.76, "max_len": 15.0}   # เมทัลชีทมาตรฐาน: หน้ากว้างปิดจริง 0.76 ม. · ยาวสูงสุดต่อแผ่น 15–20 ม. (Earth 11 พ.ย.)
 
 
@@ -892,7 +893,9 @@ class Takeoff:
                 continue
             if w["kind"] == "other":   # แผง/ระแนง/คัน (ไม่ใช่งานก่อ) — ปริมาณอยู่ในแถวงานผิวของชิ้นนั้นแล้ว (Earth 22 พ.ย. 2569)
                 continue
-            self.add("1.2.3", f"wall_{w['kind']}", WALL_NAME.get(w["kind"], "ผนัง") + f" หนา {w['t']*100:g} ซม.", "ตร.ม.",
+            patt = (w.get("look") or {}).get("pattern")   # ผนังบล็อกช่องลม/บล็อกแก้ว (kind block + ลาย) แยกแถวตามลาย — Earth 10 ธ.ค. 2569 (W-A1 ท12)
+            wk, wn = (f"wall_{patt}", WALL_PATT_NAME[patt]) if patt in WALL_PATT_NAME else (f"wall_{w['kind']}", WALL_NAME.get(w["kind"], "ผนัง"))
+            self.add("1.2.3", wk, wn + f" หนา {w['t']*100:g} ซม.", "ตร.ม.",
                      net, w["id"], task=w.get("task") or "wall", work=w.get("work"),
                      calc=f"ยาว {L:.2f}{f' − หักเสา {ded:.2f}' if ded else ''} × สูง {H:.2f} = {gross:.2f} ตร.ม." + (f" หักช่องเปิด {opens:.2f} → สุทธิ {net:.2f} ตร.ม." if opens else ""))
             sides = w.get("finish_sides", 2)

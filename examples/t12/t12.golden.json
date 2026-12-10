@@ -258,9 +258,9 @@
    "waste": 0.0,
    "qty": 136.03
   },
-  "wall_block": {
+  "wall_vent_block": {
    "group_code": "1.2.3",
-   "name": "ผนังก่อคอนกรีตบล็อก หนา 10 ซม.",
+   "name": "ผนังบล็อกช่องลม หนา 10 ซม.",
    "unit": "ตร.ม.",
    "qty_net": 4.2,
    "waste": 0.0,
@@ -1867,7 +1867,7 @@
    "W-U2": 0.98,
    "W-F1": 2.7825
   },
-  "wall_block": {
+  "wall_vent_block": {
    "W-A1": 4.2
   },
   "wall_brick_mon_septic": {
@@ -3217,8 +3217,5 @@
    "note": "10 ธ.ค. 2569 Earth รับรอง (v8.31: แก้โมเดลรูปด้าน — รวม branch + W-A1/LT-06 + ครอบ + ผล SAP t12_r5)"
   }
  ],
- "certified": {
-  "by": "Earth",
-  "note": "10 ธ.ค. 2569 Earth รับรอง (v8.31: แก้โมเดลรูปด้าน — รวม branch + W-A1/LT-06 + ครอบ + ผล SAP t12_r5)"
- }
+ "certified": null
 }

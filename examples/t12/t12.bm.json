@@ -13196,6 +13196,14 @@
    "sections": [
     "quantities"
    ]
+  },
+  {
+   "at": "2026-12-10T23:40:44+07:00",
+   "by": "tools/takeoff.py",
+   "sections": [
+    "quantities"
+   ],
+   "note": "W-A1 ผนังบล็อกช่องลม แยกแถว wall_vent_block (เดิม wall_block คอนกรีตบล็อก) — Earth 10 ธ.ค. 2569"
   }
  ],
  "finishes": [
@@ -38159,10 +38167,10 @@
     }
    },
    {
-    "key": "wall_block",
+    "key": "wall_vent_block",
     "group_code": "1.2.3",
     "group": "งานผนัง",
-    "name": "ผนังก่อคอนกรีตบล็อก หนา 10 ซม.",
+    "name": "ผนังบล็อกช่องลม หนา 10 ซม.",
     "unit": "ตร.ม.",
     "qty": 4.2,
     "qty_net": 4.2,
