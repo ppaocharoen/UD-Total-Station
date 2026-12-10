@@ -3211,7 +3211,14 @@
   {
    "by": "Earth",
    "note": "29 พ.ย. 2569 Earth รับรอง (v8.1: ลมภูมิประเทศ A + ผล SAP ใหม่)"
+  },
+  {
+   "by": "Earth",
+   "note": "10 ธ.ค. 2569 Earth รับรอง (v8.31: แก้โมเดลรูปด้าน — รวม branch + W-A1/LT-06 + ครอบ + ผล SAP t12_r5)"
   }
  ],
- "certified": null
+ "certified": {
+  "by": "Earth",
+  "note": "10 ธ.ค. 2569 Earth รับรอง (v8.31: แก้โมเดลรูปด้าน — รวม branch + W-A1/LT-06 + ครอบ + ผล SAP t12_r5)"
+ }
 }
