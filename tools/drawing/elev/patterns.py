@@ -87,20 +87,32 @@ def _vis(faces):
 
 
 # ---------- งานผิวผนัง (finishes wall) ----------
-def wall_finishes(c):
+def finish_regions(c):
+    """ผิวผนังรายด้านที่มองเห็นบนรูปด้านนี้ → [(finish, พื้นที่ที่เห็น (shapely), u ซ้าย, z ฐาน, ความลึก d)] — ใช้ทั้งลาย (ที่นี่) และป้ายวัสดุ (elev/tags)"""
     import math
     m, V = c.m, c.V
     W = {w['id']: w for w in m.get('walls', [])}
     byw = {}
     for f in c.faces:
         if f.cls == 'wall' and f.vis is not None: byw.setdefault(f.src, []).append(f)
-    n = 0
+    out = []
     for fin in m.get('finishes', []):
         if fin.get('kind') != 'wall': continue
-        key = legend_tag(m, fin.get('spec'), fin.get('tag'))
-        if key is None: continue
         w = W.get(fin.get('wall')); fs = byw.get(fin.get('wall'))
         if not w or not fs: continue
+        if fin.get('faces') or fin.get('side') not in ('L', 'R'):      # ผิวปลายผนัง (E) / ผิวบน (T): faces = [{p: [2 จุด], n, z}] — 10 ธ.ค. 2569
+            for fc in fin.get('faces') or []:
+                nn = fc.get('n') or [0, 0]
+                if len(nn) > 2 and abs(nn[2]) > 0.5: continue
+                if len(fc.get('p') or []) < 2 or not V.faces_viewer(nn[0], nn[1]): continue
+                (x0, y0), (x1, y1) = fc['p'][0][:2], fc['p'][1][:2]
+                dd = V.d((x0 + x1) / 2, (y0 + y1) / 2)
+                vis = _vis([f for f in fs if abs(f.d - dd) < 2e-3])
+                if vis is None or vis.is_empty: continue
+                ua, ub = sorted((V.u(x0, y0), V.u(x1, y1))); z0, z1 = fc.get('z') or [w.get('bottom', 0), w.get('top', 0)]
+                reg = vis.intersection(sbox(ua, z0, ub, z1))
+                if not reg.is_empty and reg.area > 1e-6: out.append((fin, reg, ua, z0, dd))
+            continue
         t = w.get('t', 0.1); zb = max(w.get('bottom', 0), 0); zt = w.get('top', zb)
         if fin.get('height'): zt = min(zt, zb + fin['height'])
         u_lo, u_hi = (fin.get('u') or [0, 1e9])[:2]
@@ -121,9 +133,16 @@ def wall_finishes(c):
             if vis is None or vis.is_empty: continue
             ua, ub = sorted((V.u(fx0, fy0), V.u(fx1, fy1)))
             rise = w.get('rise') or 0
-            area = sbox(ua, zb, ub, zt + rise)
-            reg = vis.intersection(area)
-            n += hatch(c, reg, 'BLOCWALL' if key == 'brick' else 'AR-SAND', (ua, zb))
+            reg = vis.intersection(sbox(ua, zb, ub, zt + rise))
+            if not reg.is_empty: out.append((fin, reg, ua, zb, dside))
+    return out
+
+
+def wall_finishes(c):
+    n = 0
+    for fin, reg, ua, zb, _ in finish_regions(c):
+        key = legend_tag(c.m, fin.get('spec'), fin.get('tag'))
+        if key is not None: n += hatch(c, reg, 'BLOCWALL' if key == 'brick' else 'AR-SAND', (ua, zb))
     return n
 
 

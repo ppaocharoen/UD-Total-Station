@@ -114,6 +114,7 @@ def regions(c):
 
 def draw(c):
     rs = regions(c); n = 0; th = 2.0 * c.k
+    c.open_regs = rs                       # ป้ายวัสดุ (elev/tags) ไม่วางของที่เห็นผ่านช่องโล่ง
     for _, pg, _t in rs: n += _cross(c, pg)
     grp = {}
     for g, pg, txt in rs:

@@ -292,5 +292,10 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     check(f'{_sh}: ป้าย {3 if _sh == "A.3.01" else 0} · ประตู · สุขภัณฑ์ {_fxw}', _sg == (['UD-EL-SIGN-ACC', 'UD-EL-SIGN-F', 'UD-EL-SIGN-M'] if _sh == 'A.3.01' else [])
           and (_fx.get('door', 0) > 10) == (_sh == 'A.3.01') and _fx.get('fixture') == _fxw, (_sg, _fx))
     check(f'{_sh}: ลายวัสดุ {_want}', all(_h.get(k) == v for k, v in _want.items()) and (_sh != 'A.3.01' or _h.get('AR-SAND', 0) >= 2), dict(_h))
+    # ก้อน 4c-1 ป้ายวัสดุ (10 ธ.ค. 2569): กติกาอัตโนมัติ + drawing.elev_tags ปรับตรงต้นฉบับ (ด้าน 1–4 = 15/6/4/8 ป้าย)
+    _wt = collections.Counter(a.dxf.text for i_ in emsp.query('INSERT[name=="UD-WALL-TAG"]') for a in i_.attribs)
+    _wtw = {'A.3.01': {'1': 6, '3': 1, '4': 4, '6': 1, '7': 3}, 'A.3.02': {'1': 4, '3': 1, '7': 1}, 'A.3.03': {'1': 4}, 'A.3.04': {'1': 5, '5': 2, '7': 1}}[_sh]
+    _wta = {'A.3.01': 14, 'A.3.02': 7, 'A.3.03': 6, 'A.3.04': 9}[_sh]
+    check(f'{_sh}: ป้ายวัสดุ {dict(_wtw)} (อัตโนมัติ {_wta})', dict(_wt) == _wtw and (einfo.get('elev_tags') or {}).get('auto') == _wta, (dict(_wt), einfo.get('elev_tags')))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
