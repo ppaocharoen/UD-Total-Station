@@ -26,6 +26,7 @@ LAYERS = {   # ชื่อ: (สี, ชนิดเส้น) — สีเล
     'A-ELEV-WALL': (2, 'Continuous'), 'A-ELEV-ROOF': (15, 'Continuous'), 'A-ELEV-STEL': (15, 'Continuous'), 'A-ELEV-GRND': (5, 'Continuous'),   # A-GLAZ = บล็อกแก้ว (ชิ้นสี 15/8 ตามต้นฉบับ A_DW_line)
     # รูปด้าน ก้อน 4b (10 ธ.ค. 2569 · Earth อนุมัติ): ลายผิว 252 · กากบาทช่องโล่ง HIDDEN3 สี 8 · สุขภัณฑ์ 146 · ประตู/กระจกเงา 15 · ป้าย 7
     # (ชิ้นในแต่ละเลเยอร์ใส่สีรายชิ้นตามต้นฉบับได้ เช่น กรอบกระจกเงา 146/250)
+    'A-SECT-CUT': (1, 'Continuous'), 'A-SECT-HATC': (252, 'Continuous'), 'A-SECT-BGND': (8, 'HIDDEN'),   # รูปตัด ก้อน 5: หน้าตัด (ต้นฉบับ ท12 wall3/Floor_line สี 1) · แรเงาหน้าตัด · ของใต้ดินที่ไม่ถูกตัด (เส้นประ)
     'A-ELEV-PATT': (252, 'Continuous'), 'A-ELEV-OPEN': (8, 'HIDDEN3'), 'A-ELEV-FIXT': (146, 'Continuous'), 'A-ELEV-DOOR': (15, 'Continuous'),
     'A-ELEV-SIGN': (1, 'Continuous'),            # ป้ายสัญลักษณ์ห้องน้ำ สี 1 (0.13) ตามต้นฉบับ (เลเยอร์ DIM) — Earth 10 ธ.ค. 2569 ภาพ 7
 }

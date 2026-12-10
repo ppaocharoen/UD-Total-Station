@@ -607,8 +607,12 @@ def tiers(out):
         elif r > TIER_NEAR: f.color = 15
 
 
+EXTRA = []            # รูปตัด (ก้อน 5): ตัวสร้างผิวเพิ่ม f(V, m, out) — โครงสร้างใต้พื้น/หลังคาที่รูปด้านไม่เขียน (sect/struct)
+
+
 def build(V, m):
     out = []
+    for fn in EXTRA: fn(V, m, out)
     mouldings(V, m, out)
     walls(V, m, out); hung_doors(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
     eave_ceilings(V, m, out)

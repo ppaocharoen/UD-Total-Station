@@ -127,18 +127,24 @@ def draw_elev(doc, m, scale=None, sheet_no='A.3.01', title='รูปด้า�
 def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด'):
     """ก้อน 5: รูปตัด (sect/ · ต้นฉบับ ท12 A.4.01–06) — แผ่นละรูปตามแนวตัด drawing.sections"""
     from sect.view import clipping
+    from sect import struct as s_struct, cut as s_cut
+    from elev import solids as e_solids
     sym_lib(doc)
     secs = (m.get('drawing') or {}).get('sections') or []
     sec = next((x for x in secs if x.get('sheet') == sheet_no), None)
     if sec is None: raise SystemExit(f'ไม่มีแนวตัดแผ่น {sheet_no} ใน drawing.sections')
     with clipping(sec):
+        e_solids.EXTRA[:] = [s_struct.build]
         c = Ctx(doc, m, scale or elev_scale(m), extent=(0, 0, 1, 1))
-        bb = e_outline.compute(c, sec['look']); e_outline.roof_u(c)
+        try: bb = e_outline.compute(c, sec['look'])
+        finally: e_solids.EXTRA[:] = []
+        e_outline.roof_u(c); s_cut.split_ground(c)
         c.x0, c.y0, c.x1, c.y1 = bb
         c.levels = e_levels.pick(m)
         lw = max([text_w(lab, 1.7 * c.k) for _, _, lab in c.levels] + [0])
         e_frame.layout(c, lw)
         e_outline.draw(c)
+        s_cut.draw(c)
         e_levels.draw_lines(c, c.lay['xl'], c.lay['xr'])
         e_outline.ground(c)
         e_grid.draw(c)
