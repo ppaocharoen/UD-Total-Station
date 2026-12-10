@@ -63,6 +63,14 @@ def draw(c):
                 for ring in [pg.exterior] + list(pg.interiors):
                     c.msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs=at); n += 1
             if h: _hatch(c, pg, h)
+    for f in cuts:                                    # บล็อกแก้ว/ช่องลมที่ถูกตัด: รอยต่อก้อนทุก cell + ผิวก้อนร่นจากขอบ (ต้นฉบับ ท12 A.4.04 กริด 4 — 5c-3)
+        if f.cls != 'cut_infill' or not f.detail: continue
+        u0, z0, u1, z1 = f.poly.bounds; cell = f.detail.get('cell') or 0.2; ins = min(0.02, (u1 - u0) / 5)
+        at = {'layer': 'A-SECT-HATC', 'color': 8}
+        z = z0 + cell
+        while z < z1 - 1e-3:
+            c.msp.add_line((u0, z), (u1, z), dxfattribs=at); z += cell
+        for uu in (u0 + ins, u1 - ins): c.msp.add_line((uu, z0), (uu, z1), dxfattribs=at)
     c.info['cut_polys'] = n
 
 

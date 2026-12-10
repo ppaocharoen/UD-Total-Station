@@ -68,6 +68,8 @@ def through(c):
         ua, ub = sorted((V.u(a.x, a.y), V.u(b.x, b.y)))
         if ub - ua < 1e-3: continue
         d = min(V.d(a.x, a.y), V.d(b.x, b.y)) - w.get('t', 0.1) / 2
+        from . import solids
+        if solids.CLIP is not None and d + w.get('t', 0.1) < solids.CLIP[2] - 1e-6: continue     # รูปตัด: ช่องที่อยู่หน้าระนาบตัด (ถูกตัดทิ้ง) ไม่ใช่ช่องมองทะลุ
         out.append((sbox(ua, z0, ub, z1), d + w.get('t', 0.1)))
     for f in c.faces:
         if f.cls == 'screen' and f.detail: out.append((sbox(*f.detail['rect']), f.d))
@@ -127,7 +129,7 @@ def obstacles(c):
     return unary_union(gs) if gs else sbox(0, 0, 0, 0).buffer(0)
 
 
-def place(comp, obst, S, H, pad, last=False, gaps=None):
+def place(comp, obst, S, H, pad, last=False, gaps=None, ROW=ROW):
     """→ [(u กลาง, z ฐาน)] ตามกติกา 2–4
     รูในเขต: ช่องเปิด/ช่องโล่ง (gaps) = เว้นจริง แบ่งแถวเป็นท่อน · ของที่อยู่หน้าผิว (กระจกเงา ป้าย) = ของบัง"""
     from shapely.geometry import Polygon
@@ -188,10 +190,13 @@ def place(comp, obst, S, H, pad, last=False, gaps=None):
     return []
 
 
-def draw(c, sheet_no):
+def draw(c, sheet_no, row_of=None, extra_obst=None, emit=True):
+    """row_of(comp) → z ฐานแถว (รูปตัด: พื้นห้อง + 1.45 · ค่าเริ่ม ROW 1.50 จากพื้นดิน = รูปด้าน)
+    emit=False (รูปตัด): คืนรายการอัตโนมัติ [เลข, u กลาง, z ฐาน] ไม่เขียน ไม่ใช้ drawing.elev_tags — sect/tags รวมกับป้ายผนังตัดแล้วเขียนเอง"""
     from plan.tags import wall_tag_block
     k = c.k; S = 0.398 * 10 * k; H = S * 0.866; pad = PAD_MM * k
     obst = obstacles(c)
+    if extra_obst is not None and not extra_obst.is_empty: obst = unary_union([obst, extra_obst])
     todo = []
     R = regions(c)
     gaps = unary_union([pg for pg, _ in through(c)])
@@ -199,11 +204,12 @@ def draw(c, sheet_no):
         for code, comps in sorted(R.items()):
             if last and any(t[0] == code for t in todo): continue
             for comp in sorted(comps, key=lambda p: -p.area if last else p.bounds[0]):
-                got = place(comp, obst, S, H, pad, last, gaps)
+                got = place(comp, obst, S, H, pad, last, gaps, **({'ROW': row_of(comp)} if row_of else {}))
                 for cx, zb in got:
                     todo.append([code, cx, zb])
                     obst = unary_union([obst, sbox(cx - S / 2 - pad, zb - pad, cx + S / 2 + pad, zb + H + pad)])
                 if last and got: break
+    if not emit: return todo
     auto = len(todo)
     cfg = (((c.m.get('drawing') or {}).get('elev_tags') or {}).get(sheet_no)) or {}
     for code, u, z in cfg.get('remove') or []:

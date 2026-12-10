@@ -1,0 +1,222 @@
+"""ป้ายวัสดุผนัง + วงกลมเลขประตูบนรูปตัด (role wall_tag / door_tag · ก้อน 5c-3 · ต้นฉบับ ท12 A.4.01–06 · Earth 11 ธ.ค. 2569)
+
+บล็อก UD-WALL-TAG เดียวกับแปลน/รูปด้าน (ต้นฉบับ A$C73884B84 สเกล 0.5 ที่ 1:50) · ยอดชี้เข้าผิว · เลขตั้งตรง · A-ANNO-SYMB
+1. ผนังที่ถูกตัด: ติดทั้ง 2 หน้าตัด ยอดชี้เข้าผิวผนัง (แนวนอน) · เลขตามผิวด้านนั้น (finishes ด้าน L/R ที่ครอบจุดตัด)
+   - ฐานป้าย = พื้นห้องด้านนั้น + 1.00 (ต้นฉบับ A.4.02–04: 1.198 ที่พื้น +0.20)
+   - หน้าตัดที่ช่องเปิดแบ่งเป็นท่อน / ผิวหลายแถบตามความสูง → ท่อนละป้าย · ท่อนที่ไม่ครอบแถว +1.00 วางกลางท่อน
+   - ชนข้อความ/ป้ายอื่น → เลื่อนขึ้น/ลงในท่อน (ทับสุขภัณฑ์ได้ ป้ายมี wipeout)
+   - แผง/ช่องที่มีเลขในชื่อ "(n)" (บล็อกแก้ว 5 · บล็อกช่องลม 3 · ระแนง 7) ที่ถูกตัด = ด้านนอกอาคารด้านเดียว (เหมือนแปลน)
+   - ผนังฐานใต้แผง (elev.tags.stacked) และผนังเตี้ยที่ยอดต่ำกว่าแถว +1.00 (ใต้เคาน์เตอร์ คันทางลาด) ไม่ติด (เหมือนแปลน · ต้นฉบับ A.4.02)
+   - ระนาบผ่านช่องโล่ง (kind opening): ติดที่วงกบช่องข้างหลังเหมือนผนังตัด (ต้นฉบับ A.4.06 กริด C)
+2. ผนังข้างหลัง: กติการูปด้าน (elev/tags) ยอดชี้ขึ้น · แถว = พื้นห้องที่เขตนั้น + 1.45 (ต้นฉบับ A.4.03–04: 1.644 ที่พื้น +0.20)
+3. วงกลมเลขประตู: ประตูที่มองเห็น ≥ 60% กลางบาน (elev.notes.door_tags เดียวกับรูปด้าน)
+   + ประตูที่ระนาบตัดผ่าน: ข้างหน้าตัดด้านนอกอาคาร กลางความสูงช่อง (ต้นฉบับ A.4.01 ประตู 2 ผนัง B)
+แก้ต่อโครงการ: drawing.sect_tags = {แผ่น: {remove: [[เลข, u, z]], add: [[เลข, u, z, ทิศ]]}}
+  ทิศ 'up' (ค่าเริ่ม · u = กลางป้าย z = ฐาน) · 'L' / 'R' = ยอดชี้ไปทาง −u / +u (u = ยอดที่ผิวผนัง z = ฐานป้าย)
+  remove จับป้ายเลขเดียวกันที่จุดอ้างอิงห่าง ≤ 0.30 ม.
+"""
+from shapely.geometry import box as sbox, LineString, Point, Polygon
+from shapely.ops import unary_union
+
+CUT_ROW = 1.00
+BACK_ROW = 1.45
+NEAR = 0.30
+MIN_SEG = 0.20            # ท่อนหน้าตัดสั้นกว่าป้าย (0.199 ที่ 1:50) ไม่ติด
+
+
+def _floor_at(sp, u, side, default):
+    """z ผิวพื้นห้องที่ u (side ±1 = มองไปทาง +u/−u จากผิวผนัง)"""
+    q = u + side * 0.05
+    for u0, u1, *_, z in sp:
+        if u0 - 1e-6 <= q <= u1 + 1e-6: return z
+    return default
+
+
+def _interior(m):
+    return unary_union([sbox(*r) for f in m.get('finishes', []) if f.get('kind') == 'ceiling' and (f.get('room') or '') != 'ชายคา' for r in f.get('rects', [])])
+
+
+def cut_items(c, sp, main_z):
+    """→ [(เลข, u ผิว, ทิศยอด ±1, z0, z1 ท่อน, z เป้า)] ป้ายผนังที่ถูกตัด"""
+    import math
+    from elev.tags import stacked, _code_wall, PAT
+    from sect.rooms import _plane_line
+    m, V = c.m, c.V
+    ln = _plane_line(c); inside = _interior(m)
+    base = stacked(m, c.P.cut)
+    OT = m.get('opening_types') or {}
+    O = {o['id']: o for o in m.get('openings', []) if o.get('id')}
+    cut = {}
+    for f in c.faces:
+        if f.cut and f.cls == 'wall': cut.setdefault(f.src, []).append(f.poly)
+    coded = {}                                         # ช่องเปิดมีเลขที่ถูกตัด: id ผนัง → [(เลข, หน้าตัดช่อง)]
+    for f in c.faces:
+        if f.cut and f.cls == 'cut_infill' and f.src in O:
+            r = PAT.search((OT.get(O[f.src]['type']) or {}).get('desc') or '')
+            if r: coded.setdefault(O[f.src]['wall'], []).append((r.group(1), f.poly))
+    fins = {}
+    for fin in m.get('finishes', []):
+        if fin.get('kind') == 'wall' and fin.get('side') in ('L', 'R') and fin.get('tag'): fins.setdefault(fin['wall'], []).append(fin)
+    out = []
+    for w in m.get('walls', []):
+        p = w.get('path') or []
+        if len(p) < 2 or w['id'] in base: continue
+        G = unary_union(cut.get(w['id'], []) + [g for _, g in coded.get(w['id'], [])])
+        hit = LineString(p).intersection(ln)
+        if hit.is_empty: continue
+        P = hit if hit.geom_type == 'Point' else hit.centroid
+        # ระยะตามแนวผนัง + ทิศตั้งฉากด้าน L ของท่อนที่ตัด
+        s = 0.0; nL = None
+        for (ax, ay), (bx, by) in zip(p, p[1:]):
+            L = math.hypot(bx - ax, by - ay)
+            if L < 1e-9: continue
+            if LineString([(ax, ay), (bx, by)]).distance(P) < 1e-6:
+                s += math.hypot(P.x - ax, P.y - ay); nL = (-(by - ay) / L, (bx - ax) / L); break
+            s += L
+        if nL is None: continue
+        t = w.get('t', 0.1)
+        for o in m.get('openings', []):                # ระนาบผ่านช่องโล่ง (kind opening): ติดป้ายที่วงกบช่องข้างหลัง เหมือนผนังตัด (ต้นฉบับ A.4.06 กริด C)
+            ty = OT.get(o.get('type')) or {}
+            if o.get('wall') != w['id'] or ty.get('kind') != 'opening' or not ty.get('w'): continue
+            if not (o['at'] - ty['w'] / 2 < s < o['at'] + ty['w'] / 2): continue
+            z0 = w.get('bottom', 0) + (o.get('sill') if o.get('sill') is not None else (ty.get('sill') or 0)); z1 = z0 + ty.get('h', 0)
+            ua, ub = sorted((V.u(P.x + nL[0] * t / 2, P.y + nL[1] * t / 2), V.u(P.x - nL[0] * t / 2, P.y - nL[1] * t / 2)))
+            G = unary_union([G, sbox(ua, z0, ub, z1)])
+        if G.is_empty: continue
+        u0, _, u1, _ = G.bounds
+        code_w = _code_wall(w)
+        # ป้ายทั้ง 2 หน้าแถวเดียวกัน = พื้นด้านที่สูงกว่า + 1.00 (ต้นฉบับ: ผนังนอก ด้านทางเดิน +0.05 ก็อยู่ 1.198 เท่าด้านใน)
+        fz = max(_floor_at(sp, u0, -1, main_z), _floor_at(sp, u1, 1, main_z))
+        if w.get('top', 0) + (w.get('rise') or 0) < fz + CUT_ROW: continue      # ผนังเตี้ย (ใต้เคาน์เตอร์ คันทางลาด) ไม่ติด — เหมือนแปลน · ต้นฉบับ A.4.02
+        for side in ('L', 'R'):
+            sg = 1 if side == 'L' else -1
+            nx, ny = nL[0] * sg, nL[1] * sg
+            du = V.u(P.x + nx, P.y + ny) - V.u(P.x, P.y)
+            if abs(du) < 1e-6: continue
+            d = 1 if du > 0 else -1                     # ผิวด้านนี้อยู่ทาง +u (d=1) → ยอดชี้ −u
+            uf = u1 if d > 0 else u0
+            outside = not inside.contains(Point(P.x + nx * (t / 2 + 0.3), P.y + ny * (t / 2 + 0.3)))
+            col = G.intersection(LineString([(uf - d * 1e-3, -50), (uf - d * 1e-3, 50)]))
+            segs = sorted((min(g.coords[0][1], g.coords[-1][1]), max(g.coords[0][1], g.coords[-1][1]))
+                          for g in getattr(col, 'geoms', [col]) if g.geom_type == 'LineString')
+            if code_w:                                   # แผงมีเลข (ระแนง ช่องลม) = ด้านนอกด้านเดียว
+                if outside:
+                    for z0, z1 in segs: out.append((code_w, uf, -d, z0, z1, fz + CUT_ROW))
+                continue
+            bands = []
+            for fin in fins.get(w['id'], []):
+                if fin['side'] != side: continue
+                a, b = (fin.get('u') or [0, 1e9])[:2]
+                if not (a - 1e-6 <= s <= b + 1e-6): continue
+                zb = max(w.get('bottom', 0), 0); zt = w.get('top', zb)
+                if fin.get('height'): zt = min(zt, zb + fin['height'])
+                bands.append((str(fin['tag']), zb, zt))
+            holes = []
+            for code, g in coded.get(w['id'], []):
+                gz0, gz1 = g.bounds[1], g.bounds[3]; holes.append((gz0, gz1))
+                if outside: out.append((code, uf, -d, gz0, gz1, fz + CUT_ROW))
+            for z0, z1 in segs:
+                for code, zb, zt in bands:
+                    a, b = max(z0, zb), min(z1, zt)
+                    # ตัดช่วงช่องมีเลขออก (หน้าตัดช่องรวมใน G แล้ว)
+                    parts = [(a, b)]
+                    for h0, h1 in holes:
+                        parts = [q for x, y in parts for q in ((x, min(y, h0)), (max(x, h1), y)) if q[1] - q[0] > 1e-3]
+                    for a2, b2 in parts:
+                        a2 = max(a2, fz)                       # ใต้ผิวพื้นห้องไม่ติด (โคนผนังบนคาน ใต้ธรณีประตู)
+                        if b2 - a2 >= MIN_SEG: out.append((code, uf, -d, a2, b2, fz + CUT_ROW))
+    return out
+
+
+def cut_doors(c):
+    """ประตูที่ระนาบตัดผ่าน → วงกลมเลขแบบประตูข้างหน้าตัดด้านนอกอาคาร กลางความสูงช่อง (ต้นฉบับ ท12 A.4.01 ประตู 2 ที่ผนัง B)"""
+    import math
+    from plan.doors import door_no
+    from sect.rooms import _plane_line
+    m, V, k = c.m, c.V, c.k; r = 1.83 * k; ln = _plane_line(c); inside = _interior(m); n = 0
+    W = {w['id']: w for w in m.get('walls', [])}; OT = m.get('opening_types') or {}
+    for o in m.get('openings', []):
+        ty = OT.get(o.get('type')) or {}; w = W.get(o.get('wall'))
+        if ty.get('kind') != 'door' or not w or len(w.get('path') or []) != 2: continue
+        (ax, ay), (bx, by) = w['path'][0][:2], w['path'][1][:2]; L = math.hypot(bx - ax, by - ay)
+        if L < 1e-9: continue
+        hit = LineString([(ax, ay), (bx, by)]).intersection(ln)
+        if hit.is_empty or hit.geom_type != 'Point': continue
+        sc = math.hypot(hit.x - ax, hit.y - ay)
+        if not (o['at'] - ty['w'] / 2 < sc < o['at'] + ty['w'] / 2): continue
+        nx, ny = -(by - ay) / L, (bx - ax) / L; t = w.get('t', 0.1)
+        if inside.contains(Point(hit.x + nx * (t / 2 + 0.3), hit.y + ny * (t / 2 + 0.3))): nx, ny = -nx, -ny     # ด้านนอก
+        du = V.u(hit.x + nx, hit.y + ny) - V.u(hit.x, hit.y)
+        if abs(du) < 1e-6: continue
+        sg = 1 if du > 0 else -1
+        z0 = w.get('bottom', 0) + (o.get('sill') if o.get('sill') is not None else (ty.get('sill') or 0))
+        at = (V.u(hit.x, hit.y) + sg * (t / 2 + r + 0.05), z0 + ty.get('h', 0) / 2)
+        c.msp.add_circle(at, r, dxfattribs={'layer': 'A-ANNO-DOOR', 'color': 9})
+        c.T(door_no(o['type']), at, h=1.8 * k, layer='A-ANNO-DOOR'); n += 1
+    return n
+
+
+def _side_box(u, dirn, zb, S, H):
+    """กรอบป้ายที่ยอดอยู่ที่ผิว u ชี้ไปทาง dirn (±1) ฐานป้ายที่ z = zb"""
+    return sbox(min(u, u - dirn * H), zb, max(u, u - dirn * H), zb + S)
+
+
+def draw(c, sheet_no):
+    from plan.tags import wall_tag_block
+    from elev import tags as e_tags
+    from elev.notes import door_tags
+    from sect.rooms import spans
+    from ezdxf import bbox as zbb
+    k = c.k; S = 0.398 * 10 * k; H = S * 0.866; pad = 0.6 * k
+    sp = spans(c)
+    lens = {}
+    for u0, u1, *_, z in sp: lens[z] = lens.get(z, 0) + u1 - u0
+    main_z = max(lens, key=lens.get) if lens else 0.0
+    c.info['door_tags'] = door_tags(c, {}) + cut_doors(c)
+    # ของที่ห้ามทับ: ข้อความ ป้ายที่วางแล้ว (ป้ายห้อง ป้ายฝ้า) วงกลมประตู — ไม่รวมบล็อกสุขภัณฑ์ (ทับได้ ป้ายมี wipeout)
+    gs = []
+    for e in c.msp:
+        t = e.dxftype()
+        if t in ('TEXT', 'MTEXT') or (t == 'INSERT' and e.dxf.layer == 'A-ANNO-SYMB') or (t == 'CIRCLE' and e.dxf.layer == 'A-ANNO-DOOR'):
+            try:
+                b = zbb.extents([e], fast=True)
+                if b.has_data: gs.append(sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
+            except Exception: pass
+    obst = unary_union(gs) if gs else Point(0, 0).buffer(0)
+    todo = []
+    for code, uf, dirn, z0, z1, zt in cut_items(c, sp, main_z):
+        lo, hi = z0 + 0.01, z1 - S - 0.01
+        if hi < lo: zb = (z0 + z1) / 2 - S / 2
+        else:
+            zb = zt if lo <= zt <= hi else (z0 + z1) / 2 - S / 2
+            zb = min(max(zb, lo), hi)
+            ok = lambda z: not _side_box(uf, dirn, z, S, H).buffer(pad).intersects(obst)
+            if not ok(zb):
+                st = S / 4; cand = [zb + sg * i * st for i in range(1, 40) for sg in (1, -1)]
+                zb = next((z for z in cand if lo <= z <= hi and ok(z)), zb)
+        todo.append([code, uf, zb, 'L' if dirn < 0 else 'R'])
+        obst = obst.union(_side_box(uf, dirn, zb, S, H).buffer(pad))
+    # ผนังข้างหลัง (กติการูปด้าน) แถว = พื้นห้อง + 1.45
+    def row_of(comp):
+        u = (comp.bounds[0] + comp.bounds[2]) / 2
+        return _floor_at(sp, u, 0, main_z) + BACK_ROW
+    for code, cx, zb in e_tags.draw(c, sheet_no, row_of=row_of, extra_obst=obst, emit=False):
+        todo.append([code, cx, zb, 'up'])
+    auto = len(todo)
+    cfg = (((c.m.get('drawing') or {}).get('sect_tags') or {}).get(sheet_no)) or {}
+    for code, u, z in cfg.get('remove') or []:
+        hit = [t for t in todo if t[0] == str(code) and abs(t[1] - u) <= NEAR and abs(t[2] - z) <= NEAR]
+        if hit: todo.remove(min(hit, key=lambda t: abs(t[1] - u) + abs(t[2] - z)))
+    for a in cfg.get('add') or []:
+        todo.append([str(a[0]), a[1], a[2], a[3] if len(a) > 3 else 'up'])
+    c.tag_geo = []
+    for code, u, zb, dn in todo:
+        if dn == 'up':
+            wall_tag_block(c.msp, (u, zb + H), (0, -1), code, k)
+            c.tag_geo.append(sbox(u - S / 2, zb, u + S / 2, zb + H))
+        else:
+            sgn = -1 if dn == 'L' else 1               # ยอดชี้ −u → ตัวป้ายอยู่ทาง +u
+            wall_tag_block(c.msp, (u, zb + S / 2), (-sgn, 0), code, k)
+            c.tag_geo.append(_side_box(u, sgn, zb, S, H))
+    c.info['sect_tags'] = dict(auto=auto, n=len(todo), tags=[f'{t[0]}{t[3][0]}@{t[1]:.2f},{t[2]:.2f}' for t in todo])
+    return todo

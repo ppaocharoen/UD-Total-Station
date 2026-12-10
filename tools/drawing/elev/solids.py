@@ -214,6 +214,16 @@ def _arch(u0, u1, z0, z1):
     return unary_union([sbox(u0, z0, u1, z1), Point((u0 + u1) / 2, z1).buffer(r, 32)])
 
 
+def _cross_op(ax, ay, ux, uy, L, ops):
+    """ช่องเปิดที่ระนาบตัดผ่าน (รูปตัด) → (o, ty, s0, s1, z0, z1, s ที่ตัด) หรือ None"""
+    da, db = _dist((ax, ay)), _dist((ax + ux * L, ay + uy * L))
+    if (da > CUT_TOL) == (db > CUT_TOL) or abs(da - db) < 1e-12: return None
+    sc = L * da / (da - db)
+    for o, ty, s0, s1, z0, z1 in ops:
+        if s0 + 1e-6 < sc < s1 - 1e-6: return (o, ty, s0, s1, z0, z1, sc)
+    return None
+
+
 def walls(V, m, out):
     ot = m.get('opening_types') or {}
     byw = {}
@@ -264,7 +274,22 @@ def walls(V, m, out):
                 r0, r1 = rise * L0 / Ltot, rise * (L0 + L) / Ltot
                 prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=True, src=w['id'], fin=w.get('mark'))   # ยอดคันลาดหันหาผู้มองด้านข้าง (รอบ 4)
             else:
-                prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
+                xop = _cross_op(ax, ay, ux, uy, L, ops) if CLIP is not None else None
+                if xop is None:
+                    prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
+                else:                                        # รูปตัดผ่านช่องเปิด: แยกผนังรอบช่อง → หน้าตัดเว้นช่อง (ต้นฉบับ ท12 A.4.01 ประตู B · A.4.04 บล็อกแก้วกริด 4 — 5c-3)
+                    o, ty, s0, s1, z0, z1, sc = xop
+                    def rs(a, b):
+                        return [(ax + ux * a + nx * t / 2, ay + uy * a + ny * t / 2), (ax + ux * a - nx * t / 2, ay + uy * a - ny * t / 2),
+                                (ax + ux * b - nx * t / 2, ay + uy * b - ny * t / 2), (ax + ux * b + nx * t / 2, ay + uy * b + ny * t / 2)]
+                    for a, b, za, zc in ((0, s0, zbs, zt), (s1, L, zbs, zt), (s0, s1, zbs, z0), (s0, s1, z1, zt)):
+                        if b - a > 1e-6 and zc - za > 1e-6: prism(V, rs(a, b), za, zc, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
+                    if ty.get('kind') in INFILL and ty.get('kind') != 'door':   # บล็อกแก้ว/ช่องลมที่ถูกตัด = หน้าตัดเต็มหนาผนัง (เส้นรอยต่อก้อน: sect/cut)
+                        px, py = ax + ux * sc, ay + uy * sc
+                        ua, ub = sorted((V.u(px + nx * t / 2, py + ny * t / 2), V.u(px - nx * t / 2, py - ny * t / 2)))
+                        fc = Face(sbox(ua, z0, ub, z1), V.d(px, py), 'cut_infill', src=o['id'], detail=dict(kind=(ty.get('look') or {}).get('style') or ty['kind'], cell=(ty.get('look') or {}).get('cell') or 0.2))
+                        fc.cut = True; out.append(fc)
+                    ops = [q for q in ops if q[0] is not o]
             for o, ty, s0, s1, z0, z1 in ops:              # แผ่นปิดช่อง (ประตู บล็อก) ที่แนวกลางผนัง
                 u0, u1 = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
                 if u1 - u0 < 1e-6: continue
