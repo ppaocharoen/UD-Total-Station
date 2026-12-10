@@ -24,10 +24,11 @@ INFILL = ('door', 'vent', 'glass_block', 'window', 'block')
 
 
 class Face:
-    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail', 'hid')
+    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail', 'hid', 'fin')
 
-    def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side', screen=None, detail=None):
+    def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side', screen=None, detail=None, fin=None):
         self.poly, self.d, self.cls, self.layer, self.color, self.lines, self.src = poly, d, cls, layer, color, lines, src
+        self.fin = fin                # ป้ายผิวผนัง (mark) — ผนังระนาบเดียวกันที่ป้ายต่างกันไม่รวมผืน เห็นรอยต่อเต็มแนว (Earth 10 ธ.ค. 2569 รอบ 3)
         self.part = part              # 'side' ผิวข้าง/ผิวตั้ง · 'top' ผิวบน (พื้นเอียง หลังคา) · 'bottom' ผิวล่าง (ก้อน 4b เลือกลาย)
         self.vis = None               # พื้นที่ที่มองเห็น (hidden.visible เติมให้)
         self.screen = screen          # 'hole' = ช่องว่างของแผงมองทะลุ (ไม่บัง · ของข้างหลังเป็นเส้นบาง) — ก้อน 4b-2
@@ -117,7 +118,7 @@ def sloped_face(V, P3, cls, out, **kw):
             if pp is not None: out.append(Face(pp, t0, cls, outline=ol, **kw))
 
 
-def box3(V, a, b, bw, bh, cls, out, top_color=None, **kw):
+def box3(V, a, b, bw, bh, cls, out, top_color=None, roll=0.0, **kw):
     """กล่องตามแกน a→b (3 มิติ) กว้าง bw (แนวราบตั้งฉากแกน) สูง bh (ตั้งฉากในระนาบตั้ง) · ตัดท่อนตามความลึก
     top_color: สีของผิวด้านบน (ผิวบนครอบที่เห็นเอียงจากด้านชายคาต่ำ = สีผิวบนหลังคา)"""
     ax, ay, az = a; bx, by, bz = b
@@ -127,6 +128,9 @@ def box3(V, a, b, bw, bh, cls, out, top_color=None, **kw):
     wx, wy, wz = (ey, -ex, 0.0) if abs(ez) < 0.999 else (1.0, 0.0, 0.0)
     wn = math.sqrt(wx * wx + wy * wy) or 1; wx, wy = wx / wn, wy / wn
     nx, ny, nz = wy * ez - wz * ey, wz * ex - wx * ez, wx * ey - wy * ex   # n = w × e (ขึ้น)
+    if roll:                                         # หมุนหน้าตัดรอบแกน (place.roll องศา · ทิศเดียวกับ 3D boxBetween angleDeg) — แผ่นครอบวางตามลาด
+        cr, sr = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+        (wx, wy, wz), (nx, ny, nz) = (cr * wx - sr * nx, cr * wy - sr * ny, cr * wz - sr * nz), (sr * wx + cr * nx, sr * wy + cr * ny, sr * wz + cr * nz)
     dd = abs(V.d(ex, ey)) * L
     k = max(1, int(math.ceil(dd / SPLIT)))
     def corners(c0, c1):
@@ -180,7 +184,7 @@ def walls(V, m, out):
         if zt - zb < 0.005: continue
         mid = ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
         zs = floor_surface(m, *mid)
-        if zs is not None and zt + (w.get('rise') or 0) / 2 <= zs - 1e-3: continue      # ผนังใต้ผิวพื้น (ผนังโครงทางลาด RW) ไม่เห็น
+        if zs is not None and zt + (w.get('rise') or 0) / 2 <= zs - 1e-3 and not w.get('attached'): continue      # ผนังใต้ผิวพื้น (ผนังโครงทางลาด RW) ไม่เห็น
         rise = w.get('rise') or 0.0; Ltot = sum(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(p, p[1:])) or 1.0
         wcls = 'curb' if w.get('attached') else 'wall'
         sk = screens.wall_kind(m, w)
@@ -216,9 +220,9 @@ def walls(V, m, out):
                 prism(V, rect, 0.0, zbs, 'floor', out, top=False, src=w['id'] + ':base')
             if rise:                                         # ผนังลาด (คันทางลาด rise) — ท้อง/ยอดเพิ่มตามระยะตามแนว
                 r0, r1 = rise * L0 / Ltot, rise * (L0 + L) / Ltot
-                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=False, src=w['id'])
+                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=False, src=w['id'], fin=w.get('mark'))
             else:
-                prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'])
+                prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
             for o, ty, s0, s1, z0, z1 in ops:              # แผ่นปิดช่อง (ประตู บล็อก) ที่แนวกลางผนัง
                 u0, u1 = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
                 if u1 - u0 < 1e-6: continue
@@ -233,6 +237,37 @@ def walls(V, m, out):
                     screen_faces(sk, u0, z0, u1, z1, dm, fl, o['id'], out); continue
                 out.append(Face(sbox(u0, z0, u1, z1), dm, 'infill_' + ty['kind'], src=o['id']))
             L0 += L
+
+
+HUNG = dict(gap=0.01, leaf=0.04, track_d=0.06, track_h=0.10, over=0.05)   # บานเลื่อนรางแขวนมองด้านข้าง
+
+
+def hung_doors(V, m, out):
+    """บานเลื่อนรางแขวน (look.style slide_hung · look.hang = ด้าน L/R ของผนัง) มองด้านข้าง: บาน (ตำแหน่งปิด) + รางแขวน ยื่นจากผิวผนัง
+    เฉพาะผนังที่เห็นสัน (ผนังตั้งฉากรูปด้าน) — มองตรงหน้าเขียนโดย elev/fixtures.doors (Earth 10 ธ.ค. 2569 รอบ 3)"""
+    ot = m.get('opening_types') or {}; W = {w['id']: w for w in m.get('walls', [])}
+    for o in m.get('openings', []):
+        ty = ot.get(o['type']) or {}; lk = ty.get('look') or {}
+        if lk.get('style') != 'slide_hung' or lk.get('hang') not in ('L', 'R'): continue
+        w = W.get(o['wall']); p = (w or {}).get('path') or []
+        if len(p) != 2: continue
+        (ax, ay), (bx, by) = p[0][:2], p[1][:2]; L = math.hypot(bx - ax, by - ay)
+        if L < 1e-6: continue
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        nx, ny = (uy, -ux) if lk['hang'] == 'R' else (-uy, ux)
+        if abs(nx * V.lx + ny * V.ly) > 0.3: continue
+        pw, ph = lk.get('panel') or [ty['w'], ty['h']]
+        z0 = w['bottom'] + (ty.get('sill') or 0); H = z0 + ph
+        s_lo, s_hi = o['at'] - ty['w'] / 2, L - (o['at'] + ty['w'] / 2)
+        if s_lo >= s_hi: t0, t1 = max(0.0, o['at'] - ty['w'] / 2 - min(s_lo, ty['w'] - 0.1)), o['at'] + ty['w'] / 2 + HUNG['over']
+        else: t0, t1 = o['at'] - ty['w'] / 2 - HUNG['over'], min(L, o['at'] + ty['w'] / 2 + min(s_hi, ty['w'] - 0.1))
+        f0 = w['t'] / 2
+        def rect(s0, s1, o0, o1):
+            return [(ax + ux * s0 + nx * (f0 + o0), ay + uy * s0 + ny * (f0 + o0)), (ax + ux * s1 + nx * (f0 + o0), ay + uy * s1 + ny * (f0 + o0)),
+                    (ax + ux * s1 + nx * (f0 + o1), ay + uy * s1 + ny * (f0 + o1)), (ax + ux * s0 + nx * (f0 + o1), ay + uy * s0 + ny * (f0 + o1))]
+        g = HUNG['gap']
+        prism(V, rect(o['at'] - pw / 2, o['at'] + pw / 2, g, g + HUNG['leaf']), z0, H, 'door_leaf', out, top=False, layer='A-ELEV-DOOR', src=o['id'])
+        prism(V, rect(t0, t1, 0.0, HUNG['track_d']), H, H + HUNG['track_h'], 'door_leaf', out, top=False, layer='A-ELEV-DOOR', src=o['id'] + ':track')
 
 
 def screen_faces(sk, u0, z0, u1, z1, d, from_left, src, out):
@@ -268,6 +303,7 @@ def floor_top(m, x, y):
 def members(V, m, out):
     """เสา คสล. เริ่มที่ผิวพื้นสำเร็จตรงเสา (ส่วนล่างเป็นคาน/ตอม่อ อยู่ในแถบขอบพื้น — ต้นฉบับ ท12 เสาเริ่ม +0.25 · Earth 10 ธ.ค. 2569)"""
     N = {n['id']: n for n in m.get('nodes', [])}; S = {s['id']: s for s in m.get('sections', [])}
+    ends = [(N[y[k]], y) for y in m.get('members', []) if y.get('type') in STEEL for k in ('i', 'j') if y.get(k) in N]
     for x in m.get('members', []):
         ty = x.get('type')
         if ty not in ('column',) + STEEL: continue
@@ -290,10 +326,37 @@ def members(V, m, out):
                       z0, z1, 'column' if ty == 'column' else 'steel', out, top=False, src=x['id'],
                       **({} if ty == 'column' else dict(layer='A-ELEV-STEL')))
                 continue
+        ea, eb = _st_ext(ends, x, N, S)
+        L3 = math.dist(a, c)
+        if L3 > 1e-6:
+            e = [(c[k] - a[k]) / L3 for k in range(3)]
+            a = tuple(a[k] - e[k] * ea for k in range(3)); c = tuple(c[k] + e[k] * eb for k in range(3))
         box3(V, a, c, b, h, 'steel', out, layer='A-ELEV-STEL', src=x['id'])
 
 
-WALK_Z, C_WALK = 0.10, 4      # พื้นระดับดิน (ทางเดินรอบอาคาร ≤ +0.10) ขอบเส้นหนาสี 4 (ต้นฉบับ Floor_line · Earth 10 ธ.ค. 2569)
+def _st_ext(ends, x, N, S):
+    """ปลายเหล็กรูปพรรณที่ชนชิ้นอื่น (ปลายห่าง ≤ 2 ซม. ไม่ต่อแนวเดียวกัน): ยืดครึ่งขนาดชิ้นที่ชน — ปลายเสมอ ไม่เป็นขยัก
+    กติกาเดียวกับ 3D (lib/viewer3d.js stExt) · แสดงผลเท่านั้น SAP ยังลงศูนย์ (Earth 10 ธ.ค. 2569)"""
+    i, j = N[x['i']], N[x['j']]
+    L = math.dist((i['x'], i['y'], i['z']), (j['x'], j['y'], j['z'])) or 1.0
+    d = ((j['x'] - i['x']) / L, (j['y'] - i['y']) / L, (j['z'] - i['z']) / L)
+    if 0.1 < abs(d[2]) < 0.9: return 0.0, 0.0           # ค้ำเฉียง (web) ไม่ยืด — ไม่โผล่หน้าท่อนตั้ง/คอร์ด
+    def ext(n):
+        best = 0.0
+        for q, y in ends:
+            if y is x or math.dist((q['x'], q['y'], q['z']), (n['x'], n['y'], n['z'])) >= 0.02: continue
+            p, r = N[y['i']], N[y['j']]; Ly = math.dist((p['x'], p['y'], p['z']), (r['x'], r['y'], r['z'])) or 1.0
+            e = ((r['x'] - p['x']) / Ly, (r['y'] - p['y']) / Ly, (r['z'] - p['z']) / Ly)
+            if abs(sum(a * b for a, b in zip(d, e))) > 0.5: continue
+            dm = S.get(y['section'], {}); dims = dm.get('dims') or dm
+            yv, xv = abs(e[2]) > 0.9, abs(d[2]) > 0.9
+            best = max(best, ((dims.get('h') if xv else (max(dims.get('b', 0), dims.get('h', 0)) if yv else dims.get('b'))) or 0) / 2)
+        return best
+    return ext(i), ext(j)
+
+
+
+WALK_Z, C_WALK = 0.10, 2      # พื้นระดับดิน (ทางเดินรอบอาคาร ≤ +0.10) ขอบเส้นหนาสี 4 (ต้นฉบับ Floor_line · Earth 10 ธ.ค. 2569)
 
 
 def floor_surface(m, x, y):
@@ -363,7 +426,7 @@ def roof_z(r):
 #   ขอบแผ่นหลังคา (แถบความหนาแผ่น) + ครอบ = สี 4 (0.45) · ผิวบนแผ่นที่มองเห็น (ด้านชายคาต่ำ) = สี 2
 #   เชิงชายแนวนอนขนานระนาบรูป = สี 2 · เชิงชายลาดขนานระนาบรูป (ข้างจั่วในรูปด้านข้าง) = สี 3
 #   ชิ้นที่วิ่งเข้าหาผู้มอง (เห็นปลาย) และชิ้นด้านไกลที่โผล่ใต้ชายคา = สี 15
-C_EDGE, C_TOP, C_FA, C_FA_SLOPE, C_FAR = 4, 2, 2, 3, 15
+C_EDGE, C_TOP, C_FA, C_FA_SLOPE, C_FAR = 2, 2, 2, 2, 15     # หลังคาหน้าสุด = เส้นอาคารระนาบหน้า (สี 2) — Earth 10 ธ.ค. 2569 รอบ 3
 FAR = 0.5
 
 
@@ -397,7 +460,7 @@ def strips(V, m, out):
                 elif along or far: col = C_FAR
                 elif fa: col = C_FA_SLOPE if abs(b[2] - a[2]) > 0.02 else C_FA
                 else: col = None
-                box3(V, tuple(a), tuple(b), w, hh, 'trim', out, layer='A-ELEV-ROOF', color=col, src=f['id'], top_color=(C_TOP if cap and col == C_EDGE else None))
+                box3(V, tuple(a), tuple(b), w, hh, 'trim', out, layer='A-ELEV-ROOF', color=col, src=f['id'], top_color=(C_TOP if cap and col == C_EDGE else None), roll=pc.get('roll') or 0.0)
 
 
 PANEL_KINDS = (('กระจกเงา', 'mirror', 'A-ELEV-DOOR'),)      # ก้อน 4b-1 · ป้าย (4b-3) เพิ่มทีหลัง
@@ -492,6 +555,7 @@ def tiers(out):
     if d0 is None: return
     for f in out:
         if f.cls not in TIER_CLS or f.color is not None: continue
+        if f.cls in ('floor', 'floor_c', 'curb') and not f.src.endswith(':base'): continue   # พื้น ทางลาด คัน = เส้นอาคารหน้าสุด (ต้นฉบับ ท12 · Earth 10 ธ.ค. 2569 รอบ 3)
         r = f.d - d0
         if f.cls == 'steel': f.color = 8 if r > TIER_MID else None
         elif r > TIER_MID: f.color = 8
@@ -501,7 +565,7 @@ def tiers(out):
 def build(V, m):
     out = []
     mouldings(V, m, out)
-    walls(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
+    walls(V, m, out); hung_doors(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
     eave_ceilings(V, m, out)
     tiers(out)
     return out

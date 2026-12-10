@@ -137,7 +137,8 @@ def lav_side(c):
     """อ่างวางบนเคาน์เตอร์มองด้านข้าง (บล็อก S ไม่มีในคลัง) — โครงข้างอ่างตามต้นฉบับ A.3.02/04"""
     V = c.V; n = 0; pl = (c.m.get('mep') or {}).get('plumbing', {}); seen = set()
     ft = pl.get('fixture_types') or {}
-    for f in pl.get('fixtures') or []:
+    # ใกล้ก่อน: อ่างซ้อนแนวเดียวกันเก็บใบที่ใกล้ (ใบไกลถูกบัง) — A.3.04 อ่างหาย (Earth 10 ธ.ค. 2569 รอบ 3)
+    for f in sorted(pl.get('fixtures') or [], key=lambda f: V.d(*f['xyz'][:2]) if f.get('xyz') else 0):
         t = ft.get(f.get('type'), {})
         if t.get('kind') != 'lavatory' or t.get('mount') != 'counter' or 'rot' not in f: continue
         if (FX_BLOCKS.get(f['type']) or {}).get('S'): continue

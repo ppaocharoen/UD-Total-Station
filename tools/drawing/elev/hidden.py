@@ -18,12 +18,12 @@ def visible(faces):
     ผิว screen='hole' (ช่องว่างของแผงมองทะลุ) ไม่บัง แต่เก็บเป็นเขต "มองผ่าน" — เส้นของผิวที่ไกลกว่าในเขตนี้เขียนเป็นเส้นบาง (BEHIND)
     และพื้นที่ลายวัสดุของผิวไกล (f.vis) หักเขตนี้ออก (ไม่ใส่ลายหลังแผง)"""
     # ความลึกเท่ากัน: พื้นมาก่อน (แถบขอบพื้น/คานบังโคนผนัง-เสาที่ผิวเสมอกัน ต้นฉบับ ท12 เส้นพื้นต่อเนื่อง — Earth 10 ธ.ค. 2569 ภาพ 5/10)
-    fs = sorted(faces, key=lambda f: (round(f.d, 3), 0 if f.lines else 1, 0 if f.cls in ('floor', 'floor_c', 'curb') else 1))
+    fs = sorted(faces, key=lambda f: (round(f.d, 3), 0 if f.lines else 1, 0 if f.cls in ('floor', 'floor_c', 'curb') else 1, getattr(f, 'fin', None) or ''))
     groups = []
     for f in fs:
         g = groups[-1] if groups else None
         key = (MERGE.get(f.cls, f.cls), f.layer, f.lines, id(f.outline) if f.outline is not None else None, f.screen, f.color,
-               id(f) if f.cls == 'counter' else None)       # หน้าเคาน์เตอร์ (หน้าตรง/มุมเฉียง) ไม่รวมผืน — เห็นรอยต่อมุมแบบต้นฉบับ
+               id(f) if f.cls == 'counter' else None, getattr(f, 'fin', None))   # fin: ผนังป้ายผิวต่างกันไม่รวมผืน       # หน้าเคาน์เตอร์ (หน้าตรง/มุมเฉียง) ไม่รวมผืน — เห็นรอยต่อมุมแบบต้นฉบับ
         if g and abs(g['d'] - f.d) <= TOL_D and g['key'] == key: g['f'].append(f)
         else: groups.append(dict(d=f.d, key=key, f=[f]))
     covered = None; seen = None; out = []
