@@ -239,7 +239,7 @@ def walls(V, m, out):
             ux, uy = (bx - ax) / L, (by - ay) / L; nx, ny = -uy, ux
             zfs = [floor_top(m, (ax + bx) / 2 + nx * sg * (t / 2 + 0.02), (ay + by) / 2 + ny * sg * (t / 2 + 0.02)) for sg in (1, -1)]
             zfs = [z for z in zfs if z is not None]
-            zbs = max([zb] + [z for z in zfs if z < zt])    # โคนผนังใต้ผิวพื้นสำเร็จ (บนคาน) อยู่ในแถบขอบพื้น — รูปด้านเริ่มผนังที่ผิวพื้น (ต้นฉบับ ท12)
+            zbs = zb if CLIP is not None else max([zb] + [z for z in zfs if z < zt])    # รูปตัด: ผนังลงถึงหลังคาน (ไม่มีแถบขอบพื้น) · โคนผนังใต้ผิวพื้นสำเร็จ (บนคาน) อยู่ในแถบขอบพื้น — รูปด้านเริ่มผนังที่ผิวพื้น (ต้นฉบับ ท12)
             rect = [(ax + nx * t / 2, ay + ny * t / 2), (ax - nx * t / 2, ay - ny * t / 2), (bx - nx * t / 2, by - ny * t / 2), (bx + nx * t / 2, by + ny * t / 2)]
             ops = []
             for o in byw.get(w['id'], []):
@@ -361,7 +361,7 @@ def members(V, m, out):
             if abs(i['x'] - j['x']) < 1e-6 and abs(i['y'] - j['y']) < 1e-6:
                 z0, z1 = sorted((a[2], c[2]))
                 if ty == 'column':
-                    zf = floor_top(m, i['x'], i['y'])
+                    zf = floor_top(m, i['x'], i['y']) if CLIP is None else None    # รูปตัด: เสาเต็มความสูงตามโมเดล (ส่วนใต้พื้นเห็นในรูปตัด)
                     rc = [(i['x'] - b / 2, i['y'] - h / 2), (i['x'] + b / 2, i['y'] - h / 2), (i['x'] + b / 2, i['y'] + h / 2), (i['x'] - b / 2, i['y'] + h / 2)]
                     if zf is not None and z0 < zf:                           # ท่อนใต้ผิวพื้น = แถบขอบพื้น (หน้าคาน) — ไม่โผล่ใต้แถบพื้น
                         prism(V, rc, z0, min(z1, zf), 'floor', out, top=False, src=x['id'] + ':base')
@@ -614,7 +614,9 @@ def build(V, m):
     out = []
     for fn in EXTRA: fn(V, m, out)
     mouldings(V, m, out)
-    walls(V, m, out); hung_doors(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
+    walls(V, m, out); hung_doors(V, m, out); members(V, m, out)
+    if CLIP is None: floors(V, m, out)               # รูปตัด: พื้นจาก slabs จริง (sect/struct) แทนทรงตันผิวพื้น
+    counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
     eave_ceilings(V, m, out)
     if CLIP is not None:                             # ผิวแบนที่ไม่ผ่านการตัด (แผ่นปิดช่อง แผง กระจก บัว) หน้าระนาบตัด → ทิ้ง
         lx, ly, d0 = CLIP; out[:] = [f for f in out if f.d >= d0 - 1e-6]
