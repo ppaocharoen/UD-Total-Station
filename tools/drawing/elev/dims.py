@@ -1,0 +1,81 @@
+"""มิติย่อยบนรูปด้าน (role dims · ก้อน 4c-4 · ต้นฉบับ ท12 A.3.01–04 · Earth 10 ธ.ค. 2569 "อัตโนมัติ + ท12 แก้ให้ตรงต้นฉบับทุกเส้น")
+
+กติกาอัตโนมัติ (งานใหม่ที่ไม่มีแบบตัวอย่าง)
+- ของ = แผง/ช่องบนผิวที่ไม่เต็มผนัง: แผงมองทะลุ (บล็อกช่องลม ระแนง แผงเหล็ก) · ช่องบล็อก (บล็อกแก้ว ช่องบล็อกช่องลม) · ช่องโล่งที่มีคำ "โล่ง"
+  ประตู/หน้าต่างไม่ใส่มิติ (ต้นฉบับ)
+- แนวตั้ง: มิติต่อช่วง ระดับอ้างล่าง → ใต้ของ → บนของ → ระดับอ้างบน (ระดับอ้าง = levels ในโมเดลที่ใกล้ที่สุดใต้/เหนือของ)
+  ห่างขอบของ 8.8 มม. ทางด้านที่ใกล้ขอบอาคาร
+- แนวนอน: ขอบของทุกชิ้นบนรูปด้าน เรียงเป็นมิติต่อช่วงแถวเดียว ใต้พื้นดิน 7.6 มม. (ต้นฉบับ A.3.04)
+แก้ต่อโครงการ: drawing.elev_dims = {แผ่น: {remove: [มิติ], add: [มิติ]}} · มิติ = [u1, z1, u2, z2, แนวเส้นมิติ, "h"|"v", "dot"?]
+  (จุดวัด 2 จุด · แนวเส้นมิติ = z ของเส้นมิตินอน / u ของเส้นมิติตั้ง · "dot" = หัวจุดกลมที่ปลายบนเส้นกริด แบบมิติกริด)
+  remove จับมิติแนวเดียวกันที่จุดวัดห่าง ≤ 0.06 ม.
+"""
+from shapely.geometry import box as sbox
+
+ROLES = ('dims',)
+OFF_MM = 8.8
+HROW_MM = -7.6
+MIN = 0.02
+
+
+def features(c):
+    """→ [(u0, z0, u1, z1)] ของที่ใส่มิติ"""
+    fs = []
+    for f in c.faces:
+        if f.vis is None or f.vis.is_empty: continue
+        if f.cls == 'screen' and f.detail: b = f.detail['rect']
+        elif f.cls.startswith('infill_') and f.cls != 'infill_door': b = f.poly.bounds
+        else: continue
+        if f.vis.area < 0.2 * (b[2] - b[0]) * (b[3] - b[1]): continue
+        fs.append(tuple(b))
+    for _, pg, txt in getattr(c, 'open_regs', []):
+        if txt and pg.bounds[3] - pg.bounds[1] >= 0.30: fs.append(pg.bounds)
+    out = []
+    for b in sorted(fs):
+        if not any(abs(b[0] - o[0]) < MIN and abs(b[2] - o[2]) < MIN and abs(b[1] - o[1]) < MIN and abs(b[3] - o[3]) < MIN for o in out): out.append(b)
+    return out
+
+
+def auto(c):
+    k = c.k; zs = sorted({round(L.get('z', 0), 3) for L in c.m.get('levels') or []} | {0.0})
+    ux0, _, ux1, _ = c.bbox; mid = (ux0 + ux1) / 2
+    out = []
+    fs = features(c)
+    for u0, z0, u1, z1 in fs:
+        lo = max([z for z in zs if z <= z0 - MIN] or [0.0]); hi = min([z for z in zs if z >= z1 + MIN] or [z1])
+        pts = []
+        for z in (lo, z0, z1, hi):
+            if not pts or z - pts[-1] >= MIN: pts.append(z)
+        left = (u0 + u1) / 2 < mid
+        uu = u0 if left else u1; base = uu + (-1 if left else 1) * OFF_MM * k
+        for a, b in zip(pts, pts[1:]): out.append([uu, a, uu, b, base, 'v'])
+    if fs:
+        us = sorted({round(x, 3) for b in fs for x in (b[0], b[2])})
+        for a, b in zip(us, us[1:]):
+            if b - a >= MIN: out.append([a, 0.0, b, 0.0, HROW_MM * k, 'h'])
+    return out
+
+
+def _same(a, b, tol=0.06):
+    if a[5] != b[5]: return False
+    pa = sorted([(a[0], a[1]), (a[2], a[3])]); pb = sorted([(b[0], b[1]), (b[2], b[3])])
+    return all(abs(p[0] - q[0]) <= tol and abs(p[1] - q[1]) <= tol for p, q in zip(pa, pb))
+
+
+def draw(c, sheet_no):
+    from .grid import dim
+    ds = auto(c); na = len(ds)
+    cfg = (((c.m.get('drawing') or {}).get('elev_dims') or {}).get(sheet_no)) or {}
+    for r in cfg.get('remove') or []:
+        hit = next((d for d in ds if _same(d, r)), None)
+        if hit: ds.remove(hit)
+    ds += [list(r) for r in cfg.get('add') or []]
+    vals = []
+    for d in ds:
+        u1, z1, u2, z2, base, o = d[:6]; dot = len(d) > 6 and d[6] == 'dot'
+        if (o == 'h' and u1 > u2) or (o == 'v' and z1 > z2): u1, z1, u2, z2 = u2, z2, u1, z1   # ทิศซ้าย→ขวา/ล่าง→บน: ตัวเลขอยู่เหนือ/ซ้ายเส้นเสมอ
+        on_g = lambda u: dot and any(abs(u - g) < 0.01 for g, _ in getattr(c, 'grid_u', []))         # "dot": หัวจุดกลมเฉพาะปลายที่อยู่บนเส้นกริด (ต้นฉบับ 1-50CA)
+        dd = dim(c, (u1, z1), (u2, z2), base, vert=(o == 'v'), dot1=on_g(u1), dot2=on_g(u2))
+        vals.append(round(dd.dimension.get_measurement(), 2))
+    c.info['elev_dims'] = dict(auto=na, n=len(ds), vals=vals, auto_defs=[[round(v, 3) if isinstance(v, float) else v for v in d] for d in auto(c)])
+    return ds

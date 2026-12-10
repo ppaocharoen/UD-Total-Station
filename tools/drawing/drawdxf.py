@@ -31,7 +31,7 @@ from plan.leaders import leader_notes, draw_leaders
 from plan import walls, doors, floors, fixtures, dims, tags, leaders
 from common import grid, sections, frame
 from roof import outline as r_outline, marks as r_marks, dims as r_dims
-from elev import outline as e_outline, levels as e_levels, grid as e_grid, frame as e_frame, patterns as e_patt, openmark as e_open, fixtures as e_fx, tags as e_tags, notes as e_notes
+from elev import outline as e_outline, levels as e_levels, grid as e_grid, frame as e_frame, patterns as e_patt, openmark as e_open, fixtures as e_fx, tags as e_tags, notes as e_notes, dims as e_dims
 
 
 def draw_plan(doc, m, scale=None, sheet_no='A.2.01', title='แปลนพื้น'):
@@ -116,6 +116,7 @@ def draw_elev(doc, m, scale=None, sheet_no='A.3.01', title='รูปด้า�
     e_levels.draw_lines(c, c.lay['xl'], c.lay['xr'])
     e_grid.draw(c)
     e_levels.draw(c, c.level_x)
+    e_dims.draw(c, sheet_no)
     e_notes.draw(c, sheet_no)                     # หลังกริด/ระดับ: ข้อความชี้หลบของที่วางแล้ว
     e_frame.title(c, e['id'], sheet_no, title)
     frame.frame_block(c, sheet_no)

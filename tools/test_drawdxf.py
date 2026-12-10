@@ -276,8 +276,8 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     check(f'{_sh}: 1:50 · ทิศมอง {_look} · คอลัมน์ระดับห่าง {_gap} มม. · กริด {_grids} · ระดับ 4 · มีเส้นรูปทรง',
           (einfo['scale'], einfo['look'], einfo['level_gap_mm'], _tags, len(einfo['levels'])) == (50, _look, _gap, _grids, 4) and einfo['elev_lines'] > 30, (einfo, _tags))
     _ov = [d for d in emsp.query('DIMENSION') if d.dxf.layer != 'A-ANNO-DIMS']
-    check(f'{_sh}: ป้ายระดับ ±0.00/+0.20/+3.30/+3.70 · มิติ 0.20 3.10 0.40 รวม 3.70', einfo['levels'] == ['%%P0.00', '+0.20', '+3.30', '+3.70']
-          and [round(v, 2) for v in sorted(d.get_measurement() for d in emsp.query('DIMENSION') if abs(d.dxf.angle - 90) < 1)] == [0.2, 0.4, 3.1, 3.7])
+    check(f'{_sh}: ป้ายระดับ ±0.00/+0.20/+3.30/+3.70 · มิติ 0.20 3.10 0.40 รวม 3.70 (คอลัมน์ระดับ = มิติขวาสุด)', einfo['levels'] == ['%%P0.00', '+0.20', '+3.30', '+3.70']
+          and [round(v, 2) for v in sorted(d.get_measurement() for d in emsp.query('DIMENSION') if abs(d.dxf.angle - 90) < 1 and d.dxf.defpoint.x >= max(e_.dxf.defpoint.x for e_ in emsp.query('DIMENSION')) - 0.6)] == [0.2, 0.4, 3.1, 3.7])
     # ก้อน 4b-1 ลายวัสดุ (10 ธ.ค. 2569): อิฐโชว์ลาย 4 · ทรายล้าง · กระจกเงา · บล็อกแก้ว · ลอนหลังคา
     _h = collections.Counter(h.dxf.pattern_name for h in emsp.query('HATCH[layer=="A-ELEV-PATT"]'))
     _want = {'A.3.01': {'BLOCWALL': 2, 'AR-RROOF': 2}, 'A.3.02': {'_USER': 2}, 'A.3.03': {'ANSI32': 1}, 'A.3.04': {'GOST_WOOD': 63}}[_sh]
@@ -301,6 +301,11 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     _co = sorted(a.dxf.text for i_ in emsp.query('INSERT[name=="UD-CALLOUT"]') for a in i_.attribs if a.dxf.tag == 'NO')
     check(f'{_sh}: ป้ายชี้ {_nw} · callout {len(_co)} · ป้ายประตู {int(_sh == "A.3.01")}', einfo.get('elev_notes') == _nw and _co == sorted(x for x in _nw if '.' in x)
           and einfo.get('door_tags') == int(_sh == 'A.3.01'), (einfo.get('elev_notes'), _co, einfo.get('door_tags')))
+    # ก้อน 4c-4 มิติย่อย (10 ธ.ค. 2569): อัตโนมัติ + drawing.elev_dims ท12 ตรง DIMENSION ต้นฉบับทุกเส้น
+    _dw = {'A.3.01': [0.1, 0.1, 0.1, 0.1, 0.15, 0.7, 1.2, 1.4, 1.5, 1.5, 2.8, 2.95, 3.6], 'A.3.02': [0.25, 0.4, 0.5, 0.7, 0.8, 1.8, 2.35, 2.8],
+           'A.3.03': [0.3, 0.4, 0.5, 1.0, 2.6], 'A.3.04': [0.35, 0.4, 0.4, 0.4, 0.5, 0.6, 0.8, 0.8, 0.95, 1.8, 1.9, 2.35, 2.6]}[_sh]
+    _ed = einfo.get('elev_dims') or {}
+    check(f'{_sh}: มิติย่อย {len(_dw)} เส้นตามต้นฉบับ', sorted(_ed.get('vals') or []) == _dw and _ed.get('auto', 0) > 0, _ed.get('vals'))
     check(f'{_sh}: ป้ายวัสดุ {dict(_wtw)} (อัตโนมัติ {_wta})', dict(_wt) == _wtw and (einfo.get('elev_tags') or {}).get('auto') == _wta, (dict(_wt), einfo.get('elev_tags')))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
