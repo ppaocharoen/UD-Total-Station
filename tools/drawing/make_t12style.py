@@ -127,6 +127,12 @@ def main(src_path, kb=None):
     # หัวลูกศรมิติ (ต้นฉบับ: ARROW = ขีดเฉียง + กากบาทต่อเส้น · CIRCLE = วงกลมที่กริด) — ใช้เป็น dimblk ของสไตล์มิติ
     put(sym, 'UD-DIM-TICK', flat('ARROW')); meta['UD-DIM-TICK'] = dict(src='ARROW', note='หัวมิติทั่วไป (1-50AA)')
     put(sym, 'UD-DIM-DOT', flat('CIRCLE')); meta['UD-DIM-DOT'] = dict(src='CIRCLE', note='หัวมิติที่เส้นกริด (1-50CA)')
+    # ป้ายสัญลักษณ์ห้องน้ำบนรูปด้าน (ก้อน 4b-3 · 10 ธ.ค. 2569 · ต้นฉบับ ELE FRONT) · (0,0) = กลางแผ่นป้าย · ขนาดจริง (ม.) วางสเกล 1
+    for name, sb, M, note in (('UD-EL-SIGN-M', 'S Man', T(0, -0.25), 'ป้ายห้องน้ำชาย 0.50×0.50 (D.1)'),
+                              ('UD-EL-SIGN-F', 'S Women', T(0, -0.25), 'ป้ายห้องน้ำหญิง 0.50×0.50 (D.2)'),
+                              ('UD-EL-SIGN-ACC', 'A$C16532f6b', T(0.001, 0.1925), 'ป้ายห้องน้ำคนพิการ 0.30×0.30 (D.3)')):
+        put(sym, name, flat(sb, M))
+        meta[name] = dict(src=sb, note=note + ' · (0,0) = กลางป้าย · ขนาดจริง วางสเกล 1')
     sym.saveas(os.path.join(HERE, 'ud_symbols.dxf'))
     json.dump(meta, open(os.path.join(HERE, 'ud_symbols.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
@@ -165,6 +171,20 @@ def main(src_path, kb=None):
         put(fx, name, it)
         bb = bbox.extents([v for k, v, _ in it if k == 'E'])
         fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(-bb.extmin.y, 3), n=len(it),
+                        bb=[round(v, 3) for v in (bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y)])
+    # สุขภัณฑ์รูปด้าน (ก้อน 4b-3 · 10 ธ.ค. 2569 · ต้นฉบับ ELE FRONT/ELE L/ELE R) · ขนาดจริง วางสเกล 1
+    # F = มองด้านหน้า (สุขภัณฑ์หันหาผู้มอง) · S = มองด้านข้าง (ปากก๊อก/หน้าสุขภัณฑ์ชี้ −x · หันอีกทาง xscale −1)
+    # (0,0) = จุดของสุขภัณฑ์ในโมเดล (xyz): อ่าง/ก๊อก = กึ่งกลางบนหลังเคาน์เตอร์ · ก๊อกติดผนัง = จุดท่อ
+    for name, sb, M, note in (('UD-FXE-LAV-CT-F', 'A$C330149c9', T(0, -0.76), 'อ่างวางบนเคาน์เตอร์ C003817 ด้านหน้า + ท่อน้ำทิ้งใต้เคาน์เตอร์ (ต้นฉบับวางที่ +0.15 = หลังเคาน์เตอร์ −0.76)'),
+                              ('UD-FXE-K1-F', 'Sanitary_Taps-Mixers_COTTO_CT1276A_SA_HM_ - Single Basin Faucet-V13-Detail 5', T(10.905, -1.114), 'ก๊อกอ่าง CT1276A ด้านหน้า (แนวเดียวกับอ่าง)'),
+                              ('UD-FXE-K1-S', 'A$Ce6d4c2c0', T(0.02, 0.077), 'ก๊อกอ่าง CT1276A ด้านข้าง (ต้นฉบับ ELE R ปากก๊อกชี้ −x)'),
+                              ('UD-FXE-K2-F', 'TS103BXF', T(0, 0.099), 'ก๊อกล้างพื้น/ก๊อกติดผนัง ด้านหน้า (ต้นฉบับ ELE L K2-W)')):
+        it = flat(sb, M)
+        for k_, v, _ in it:
+            if k_ == 'E' and v.dxftype() != 'WIPEOUT': v.dxf.color = 0; v.dxf.lineweight = -2; v.dxf.linetype = 'BYBLOCK'
+        put(fx, name, it)
+        bb = bbox.extents([v for k, v, _ in it if k == 'E'])
+        fm[name] = dict(src=f'ท12 WIP ห้องน้ำ 1 ล้าน 10.10.68REV.dxf:{sb[:40]}', w=round(bb.size.x, 3), d=round(bb.size.y, 3), n=len(it), view='elev', note=note,
                         bb=[round(v, 3) for v in (bb.extmin.x, bb.extmin.y, bb.extmax.x, bb.extmax.y)])
     os.makedirs(kb, exist_ok=True); fx.saveas(os.path.join(kb, 'ud_fixtures_t12.dxf'))
     json.dump(fm, open(os.path.join(kb, 'ud_fixtures_t12.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

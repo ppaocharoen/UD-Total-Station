@@ -285,6 +285,12 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     _w2 = {'A.3.01': (112, 0, 2), 'A.3.02': (None, 2, 3), 'A.3.03': (None, 2, 5), 'A.3.04': (None, 2, 3)}[_sh]
     _eo = einfo.get('elev_open') or {}
     check(f'{_sh}: ระแนง {_w2[0]} ซี่ · คำโล่ง {_w2[1]} · ช่องโล่ง {_w2[2]}', (_w2[0] is None or _h.get('ANSI31') == _w2[0]) and _eo.get('text') == _w2[1] and _eo.get('regions') == _w2[2], (dict(_h), _eo))
+    # ก้อน 4b-3 ของที่มองเห็น (10 ธ.ค. 2569): ป้ายชาย/หญิง/คนพิการ · ประตู DR2 · สุขภัณฑ์รูปด้าน (เฉพาะเมื่อมีคลังบล็อก _claude_kb)
+    _fx = einfo.get('elev_fx') or {}
+    _sg = sorted(i.dxf.name for i in emsp.query('INSERT[layer=="A-ELEV-SIGN"]'))
+    _fxw = {'A.3.01': 8, 'A.3.02': 3, 'A.3.03': 0, 'A.3.04': 2}[_sh] if _fx.get('kb') else 0
+    check(f'{_sh}: ป้าย {3 if _sh == "A.3.01" else 0} · ประตู · สุขภัณฑ์ {_fxw}', _sg == (['UD-EL-SIGN-ACC', 'UD-EL-SIGN-F', 'UD-EL-SIGN-M'] if _sh == 'A.3.01' else [])
+          and (_fx.get('door', 0) > 10) == (_sh == 'A.3.01') and _fx.get('fixture') == _fxw, (_sg, _fx))
     check(f'{_sh}: ลายวัสดุ {_want}', all(_h.get(k) == v for k, v in _want.items()) and (_sh != 'A.3.01' or _h.get('AR-SAND', 0) >= 2), dict(_h))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
