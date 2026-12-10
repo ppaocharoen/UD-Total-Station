@@ -3215,7 +3215,14 @@
   {
    "by": "Earth",
    "note": "10 ธ.ค. 2569 Earth รับรอง (v8.31: แก้โมเดลรูปด้าน — รวม branch + W-A1/LT-06 + ครอบ + ผล SAP t12_r5)"
+  },
+  {
+   "by": "Earth",
+   "note": "10 ธ.ค. 2569 Earth รับรอง (v8.33: แถว BOQ ผนังบล็อกช่องลม wall_vent_block แทน wall_block)"
   }
  ],
- "certified": null
+ "certified": {
+  "by": "Earth",
+  "note": "10 ธ.ค. 2569 Earth รับรอง (v8.33: แถว BOQ ผนังบล็อกช่องลม wall_vent_block แทน wall_block)"
+ }
 }
