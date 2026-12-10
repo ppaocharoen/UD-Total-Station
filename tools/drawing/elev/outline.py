@@ -24,7 +24,9 @@ def compute(c, look):
 def draw(c):
     n = 0
     by = {}
-    for layer, color, cls, geom in c.vis: by.setdefault((LAYER_OF.get(layer, layer), color), []).append(geom)
+    for layer, color, cls, geom in c.vis:
+        if cls == 'rail': continue                 # ราวจับ: เขียนหลังสุขภัณฑ์ (elev/fixtures.rails — สุขภัณฑ์ที่อยู่หน้ากว่าบัง)
+        by.setdefault((LAYER_OF.get(layer, layer), color), []).append(geom)
     for (lay, color), gs in by.items():
         for seg in hidden.segments(hidden.merge_straight(gs)):
             e = c.msp.add_lwpolyline(seg, dxfattribs={'layer': lay})

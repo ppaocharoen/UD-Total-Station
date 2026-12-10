@@ -134,10 +134,10 @@ def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด')
     sec = next((x for x in secs if x.get('sheet') == sheet_no), None)
     if sec is None: raise SystemExit(f'ไม่มีแนวตัดแผ่น {sheet_no} ใน drawing.sections')
     with clipping(sec):
-        e_solids.EXTRA[:] = [s_struct.build]
+        e_solids.EXTRA[:] = [s_struct.build]; e_solids.POST[:] = [s_struct.post]
         c = Ctx(doc, m, scale or elev_scale(m), extent=(0, 0, 1, 1))
         try: bb = e_outline.compute(c, sec['look'])
-        finally: e_solids.EXTRA[:] = []
+        finally: e_solids.EXTRA[:] = []; e_solids.POST[:] = []
         e_outline.roof_u(c); s_cut.split_ground(c)
         c.x0, c.y0, c.x1, c.y1 = bb
         c.levels = e_levels.pick(m)

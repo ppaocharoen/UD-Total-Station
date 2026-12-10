@@ -226,7 +226,7 @@ def walls(V, m, out):
         if zt - zb < 0.005: continue
         mid = ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
         zs = floor_surface(m, *mid)
-        if zs is not None and zt + (w.get('rise') or 0) / 2 <= zs - 1e-3 and not w.get('attached'): continue      # ผนังใต้ผิวพื้น (ผนังโครงทางลาด RW) ไม่เห็น
+        if zs is not None and zt + (w.get('rise') or 0) / 2 <= zs - 1e-3 and not w.get('attached') and CLIP is None: continue      # ผนังใต้ผิวพื้น (ผนังโครงทางลาด RW) ไม่เห็นในรูปด้าน · รูปตัดเห็นหน้าตัด (กล่องทางลาด 5b-2)
         rise = w.get('rise') or 0.0; Ltot = sum(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(p, p[1:])) or 1.0
         wcls = 'curb' if w.get('attached') else 'wall'
         sk = screens.wall_kind(m, w)
@@ -562,6 +562,23 @@ def mouldings(V, m, out):
                 if pg is not None: out.append(Face(pg, V.d(*pm), 'moulding', src=f['id']))
 
 
+RAIL_DIA = 0.032      # ท่อราวจับมาตรฐาน (place.dia_mm · 3D viewer ใช้ 32 มม. เป็นค่าเริ่ม)
+RAIL_NEAR = 1.0       # ราวที่ห่างระนาบหน้าไม่เกินนี้ = สี 15 (ต้นฉบับ ท12 SEC A: ราวพับใกล้สี 15 · ราว L/ตรงที่ผนังไกลสี 146 ตามเลเยอร์)
+
+
+def rails(V, m, out):
+    """ราวจับ (finishes place shape rail · 5b-2): ท่อทรงตันตามแนว segs หน้าตัด dia_mm (ค่าเริ่ม 32 มม.) — ลบเส้นบัง/ตัดที่ระนาบ/สีตามระยะโดยเครื่องผิว
+    ใช้ได้ทุกมุมมอง (ราวพับ U ตั้ง ราว L ราว T ราวตรง ราวทางลาด) โดยไม่ต้องมีบล็อกรายชนิด (Earth 11 ธ.ค. 2569)"""
+    for f in m.get('finishes', []):
+        for pc in f.get('place') or []:
+            if pc.get('shape') != 'rail': continue
+            dia = (pc.get('dia_mm') or RAIL_DIA * 1000) / 1000
+            for seg in pc.get('segs') or []:
+                for a, b in zip(seg, seg[1:]):
+                    if len(a) < 3 or len(b) < 3: continue
+                    box3(V, tuple(a), tuple(b), dia, dia, 'rail', out, layer='A-ELEV-FIXT', src=f['id'])
+
+
 def eave_ceilings(V, m, out):
     """ฝ้าชายคา (finishes ceiling spec 'ชายคา') — ท้องชายคาบังของหลังชายคา (เชิงชายด้านไกล แป) แบบต้นฉบับ ท12 · ฝ้าในอาคารไม่ใส่ (ทรัสในแนวผนังต้องเห็น)"""
     for f in m.get('finishes', []):
@@ -599,6 +616,9 @@ def tiers(out):
     d0 = front_depth(out)
     if d0 is None: return
     for f in out:
+        if f.cls == 'rail' and f.color is None:
+            if f.d - d0 <= RAIL_NEAR: f.color = 15
+            continue
         if f.cls not in TIER_CLS or f.color is not None: continue
         if f.cls in ('floor', 'floor_c', 'curb') and not f.src.endswith(':base'): continue   # พื้น ทางลาด คัน = เส้นอาคารหน้าสุด (ต้นฉบับ ท12 · Earth 10 ธ.ค. 2569 รอบ 3)
         r = f.d - d0
@@ -607,6 +627,7 @@ def tiers(out):
         elif r > TIER_NEAR: f.color = 15
 
 
+POST = []             # รูปตัด: ปรับผิวหลังสร้างครบ f(V, m, out) (sect/struct.post — หน้าตัดกล่องทางลาดไม่เขียนเส้นรอยต่อภายใน)
 EXTRA = []            # รูปตัด (ก้อน 5): ตัวสร้างผิวเพิ่ม f(V, m, out) — โครงสร้างใต้พื้น/หลังคาที่รูปด้านไม่เขียน (sect/struct)
 
 
@@ -616,9 +637,10 @@ def build(V, m):
     mouldings(V, m, out)
     walls(V, m, out); hung_doors(V, m, out); members(V, m, out)
     if CLIP is None: floors(V, m, out)               # รูปตัด: พื้นจาก slabs จริง (sect/struct) แทนทรงตันผิวพื้น
-    counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
-    eave_ceilings(V, m, out)
+    counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out); rails(V, m, out)
+    if CLIP is None: eave_ceilings(V, m, out)        # รูปตัด: ฝ้าทั้งหมด (ในอาคาร + ชายคา) จาก sect/struct.ceilings
     if CLIP is not None:                             # ผิวแบนที่ไม่ผ่านการตัด (แผ่นปิดช่อง แผง กระจก บัว) หน้าระนาบตัด → ทิ้ง
         lx, ly, d0 = CLIP; out[:] = [f for f in out if f.d >= d0 - 1e-6]
+    for fn in POST: fn(V, m, out)
     tiers(out)
     return out

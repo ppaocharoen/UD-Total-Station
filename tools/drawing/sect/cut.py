@@ -1,7 +1,10 @@
 """หน้าตัด + ของใต้ดิน (ก้อน 5a) — ต้นฉบับ ท12 A.4.01–06
 - หน้าตัด (Face.cut): ขอบ A-SECT-CUT สี 1 · แรเงา: ผนังก่อ PLAST 0.2 สี 8 (WALL-HACTH) · คสล. (เสา ตอม่อ คาน ฐาน พื้น) AR-CONC 0.01 สี 252 (WA-Column_Hatch)
   ทราย AR-SAND สี 8 · คอนกรีตหยาบ AR-CONC สี 8
-- เส้นที่มองเห็นใต้ ±0.00 ที่ไม่ใช่หน้าตัด (ฐานราก คาน หลังระนาบ) = เส้นประ A-SECT-BGND (อยู่ในดิน)"""
+- เส้นที่มองเห็นใต้ ±0.00 ที่ไม่ใช่หน้าตัด (ฐานราก คาน หลังระนาบ) = เส้นประ A-SECT-BGND (อยู่ในดิน)
+- 5b-2: กล่องทางลาด (sect/struct.box_groups) รวมขอบหน้าตัดเป็นเส้นเดียว แรเงา คสล. · ทรายในกล่อง AR-SAND (ไม่มีขอบเอง — ขอบในของกล่อง)
+  ชั้นใต้แผ่น (คอนกรีตหยาบ ทราย): หักส่วนที่ทับหน้าตัด คสล. (คาน ตอม่อ) · ขอบบางสี 8 บน A-SECT-HATC (ต้นฉบับ SEC A ชั้น hatch)
+  ฝ้า: แถบทึบสี 250 ไม่มีขอบ (ต้นฉบับ SEC A CROSS 0.001 สี 250) · ราวจับ: ขอบอย่างเดียว"""
 from shapely.geometry import box as sbox
 from shapely.ops import unary_union
 from ezdxf.tools import pattern as _pat
@@ -11,7 +14,10 @@ from elev import hidden
 HATCH = {'wall': ('PLAST', 0.2, 8), 'curb': ('PLAST', 0.2, 8),
          'column': ('AR-CONC', 0.01, 252), 'pedestal': ('AR-CONC', 0.01, 252), 'sbeam': ('AR-CONC', 0.01, 252),
          'footing': ('AR-CONC', 0.01, 252), 'floor': ('AR-CONC', 0.01, 252), 'floor_c': ('AR-CONC', 0.01, 252),
-         'counter': ('AR-CONC', 0.01, 252), 'slab': ('AR-CONC', 0.01, 252), 'lean': ('AR-CONC', 0.02, 8), 'sand': ('AR-SAND', 0.02, 8)}
+         'counter': ('AR-CONC', 0.01, 252), 'slab': ('AR-CONC', 0.01, 252), 'lean': ('AR-CONC', 0.02, 8), 'sand': ('AR-SAND', 0.02, 8), 'sand_box': ('AR-SAND', 0.02, 8),
+         'box': ('AR-CONC', 0.01, 252), 'ceiling': ('SOLID', 0, 250)}
+LAYERS_UNDER = ('lean', 'sand', 'sand_box')      # ชั้นทราย/คอนกรีตหยาบ — หักหน้าตัด คสล. ออก
+NO_EDGE = ('sand_box', 'ceiling')
 BIG = 1e3
 
 
@@ -25,23 +31,38 @@ def split_ground(c):
     c.vis = out
 
 
+def _hatch(c, pg, h):
+    ht = c.msp.add_hatch(color=h[2], dxfattribs={'layer': 'A-SECT-HATC'})
+    if h[0] == 'SOLID': ht.set_solid_fill(color=h[2])
+    else: ht.set_pattern_fill(h[0], color=h[2], scale=h[1], definition=_pat.IMPERIAL_PATTERN[h[0]])
+    ht.paths.add_polyline_path(list(pg.exterior.coords), is_closed=True)
+    for r in pg.interiors: ht.paths.add_polyline_path(list(r.coords), is_closed=True)
+
+
 def draw(c):
+    from sect.struct import box_groups
+    grp = box_groups(c.m)
     cuts = [f for f in c.faces if f.cut]
     by = {}
-    for f in cuts: by.setdefault(f.cls, []).append(f.poly)
+    for f in cuts:
+        g = grp.get(f.src)
+        by.setdefault(f'box{g}' if g is not None and f.cls not in LAYERS_UNDER else f.cls, []).append(f.poly)
+    solid = unary_union([p for k, ps in by.items() if k not in LAYERS_UNDER and k not in ('ceiling', 'rail') for p in ps]).buffer(1e-5)
+    taken = solid
     n = 0
-    for cls, ps in by.items():
-        g = unary_union(ps)
+    for cls in sorted(by, key=lambda k: (k in LAYERS_UNDER, LAYERS_UNDER.index(k) if k in LAYERS_UNDER else 0)):
+        g = unary_union([p.buffer(1e-5) for p in by[cls]] if cls.startswith('box') else by[cls])
+        if cls in LAYERS_UNDER:
+            g = g.difference(taken); taken = taken.union(g)
+        h = HATCH.get('box' if cls.startswith('box') else cls)
         for pg in getattr(g, 'geoms', [g]):
             if pg.geom_type != 'Polygon' or pg.area < 1e-6: continue
-            for ring in [pg.exterior] + list(pg.interiors):
-                c.msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs={'layer': 'A-SECT-CUT'}); n += 1
-            h = HATCH.get(cls)
-            if h:
-                ht = c.msp.add_hatch(color=h[2], dxfattribs={'layer': 'A-SECT-HATC'})
-                ht.set_pattern_fill(h[0], color=h[2], scale=h[1], definition=_pat.IMPERIAL_PATTERN[h[0]])
-                ht.paths.add_polyline_path(list(pg.exterior.coords), is_closed=True)
-                for r in pg.interiors: ht.paths.add_polyline_path(list(r.coords), is_closed=True)
+            if cls.startswith('box'): pg = pg.simplify(1e-5)
+            if cls not in NO_EDGE:
+                at = {'layer': 'A-SECT-HATC', 'color': 8} if cls in LAYERS_UNDER else {'layer': 'A-SECT-CUT'}
+                for ring in [pg.exterior] + list(pg.interiors):
+                    c.msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs=at); n += 1
+            if h: _hatch(c, pg, h)
     c.info['cut_polys'] = n
 
 

@@ -137,7 +137,28 @@ def fixtures(c, lib, lav=True):
         dx = V.d(x, y)
         if lav: dx -= LAV_SIDE['depth'] / 2 + 0.05            # อ่าง: ความลึกที่กลางอ่าง (หน้าก๊อก)
         _ins(c, name, (u, z), 'A-ELEV-FIXT', xs, cover=_fxcover(c, dx - 0.02 if lav else dx)); n += 1
-        if lav: c.fx_hulls.append((dx, _hull(c, name, (u, z), xs)))
+        hl = _hull(c, name, (u, z), xs)
+        if lav: c.fx_hulls.append((dx, hl))
+        c.fx_all.append((dx, hl))
+    return n
+
+
+def rails(c):
+    """เส้นราวจับ (cls rail จากเครื่องผิว — ผนัง/ของที่เป็นทรงตันบังแล้ว) หักส่วนที่สุขภัณฑ์ที่อยู่หน้ากว่าบัง (บล็อกไม่ใช่ทรงตัน · 5b-2)"""
+    fs = [f for f in c.faces if f.cls == 'rail']
+    n = 0
+    for layer, color, cls, geom in c.vis:
+        if cls != 'rail': continue
+        for f in fs:
+            g = geom.intersection(f.poly.buffer(1e-4))
+            if g.is_empty: continue
+            hs = [h for dd, h in getattr(c, 'fx_all', []) if h is not None and dd < f.d - 1e-3]
+            if hs: g = g.difference(unary_union(hs))
+            geom = geom.difference(f.poly.buffer(1e-4))
+            for seg in hidden.segments(g):
+                e = c.msp.add_lwpolyline(seg, dxfattribs={'layer': 'A-ELEV-FIXT'})
+                if color is not None: e.dxf.color = color
+                n += 1
     return n
 
 
@@ -252,6 +273,7 @@ def draw(c):
     sym = sym_lib(c.doc)
     kb = os.environ.get('UD_KB_DRAWING')
     lib = load_lib(c.doc, 'ud_fixtures_t12', kb) if kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf')) else {}
-    c.fx_hulls = []
+    c.fx_hulls = []; c.fx_all = []
     nl = fixtures(c, lib, lav=True); ls = lav_side(c)
     c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=nl + fixtures(c, lib, lav=False), lav_side=ls, pipe=pipes(c), door=doors(c), kb=bool(lib))
+    c.info['elev_fx']['rail'] = rails(c)

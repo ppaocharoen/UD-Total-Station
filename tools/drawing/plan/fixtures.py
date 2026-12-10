@@ -105,7 +105,7 @@ def fold_bar(msp, pts):
     ยื่นจากผิวผนัง = ระยะราว + 0.054 (หัวบานพับ) · กล่องบานพับ 3 ช่อง (กว้าง 0.115 × 0.038 ห่างผนัง 0.051) · หน้าแปลนคู่ 0.062×0.012 ที่ ±0.038
     · ขีดขวางท่อห่างปลาย 0.094 · สี 146 — pts = แนวราว U จากโมเดล (ผนัง → ยื่น → ขวาง → ผนัง)"""
     P = [Vec2(p) for p in pts]
-    a, b = P[0], P[-1]; c = (a + b) / 2                       # กลางขาราวที่ผิวผนัง
+    a, b = P[0], P[-1]; c = (a + b) / 2                       # กลางขาราวที่ผิวผนัง (U ตั้ง: a = b)
     F = (P[1] - P[0]).normalize(); T = Vec2(-F.y, F.x); L = (P[1] - P[0]).magnitude
     A = {'layer': 'A-FIXT', 'color': FIXT_COLOR}
     W = lambda pts_, close=False: msp.add_lwpolyline([tuple(v) for v in pts_], close=close, dxfattribs=A)
@@ -203,7 +203,7 @@ def draw_fixtures(msp, m, wallgeo):
                 for q in seg:
                     if not pts or abs(pts[-1][0] - q[0]) + abs(pts[-1][1] - q[1]) > 1e-4: pts.append((q[0], q[1]))
                 if len(pts) < 2: continue
-                if 'พับ' in a.get('spec', '') and len(pts) == 4:
+                if 'พับ' in a.get('spec', '') and len(pts) >= 3:     # U นอน (4 จุดในแปลน) หรือ U ตั้ง (3 จุด ผนัง → ยื่น → ผนัง · Earth 11 ธ.ค. 2569)
                     es = fold_bar(msp, pts); foot += es; gb += 1; continue
                 es = grab_bar(msp, pts, wallgeo, used); foot += es; gb += bool(es)
     info['grab_bars'] = gb
