@@ -177,9 +177,11 @@ def draw(c, sheet_no):
     gs = []
     for e in c.msp:
         t = e.dxftype()
-        if t in ('TEXT', 'MTEXT') or (t == 'INSERT' and e.dxf.layer == 'A-ANNO-SYMB') or (t == 'CIRCLE' and e.dxf.layer == 'A-ANNO-DOOR'):
+        ents = [v for v in e.virtual_entities() if v.dxftype() in ('TEXT', 'MTEXT')] if t == 'DIMENSION' else \
+            [e] if t in ('TEXT', 'MTEXT') or (t == 'INSERT' and e.dxf.layer == 'A-ANNO-SYMB') or (t == 'CIRCLE' and e.dxf.layer == 'A-ANNO-DOOR') else []
+        for v in ents:
             try:
-                b = zbb.extents([e], fast=True)
+                b = zbb.extents([v], fast=True)
                 if b.has_data: gs.append(sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
             except Exception: pass
     obst = unary_union(gs) if gs else Point(0, 0).buffer(0)

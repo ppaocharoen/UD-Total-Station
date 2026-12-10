@@ -62,10 +62,12 @@ def _same(a, b, tol=0.06):
     return all(abs(p[0] - q[0]) <= tol and abs(p[1] - q[1]) <= tol for p, q in zip(pa, pb))
 
 
-def draw(c, sheet_no):
+def draw(c, sheet_no, auto_fn=None, key='elev_dims'):
+    """auto_fn(c) → มิติอัตโนมัติ (รูปตัด: sect/dims.auto) · key = ชื่อรายการแก้ต่อโครงการใน drawing (รูปตัด sect_dims)"""
     from .grid import dim
-    ds = auto(c); na = len(ds)
-    cfg = (((c.m.get('drawing') or {}).get('elev_dims') or {}).get(sheet_no)) or {}
+    auto_fn = auto_fn or auto
+    ds = auto_fn(c); na = len(ds)
+    cfg = (((c.m.get('drawing') or {}).get(key) or {}).get(sheet_no)) or {}
     for r in cfg.get('remove') or []:
         hit = next((d for d in ds if _same(d, r)), None)
         if hit: ds.remove(hit)
@@ -82,7 +84,7 @@ def draw(c, sheet_no):
     for dm, g in made:
         nm += _move_narrow(c, dm, g, [x[1] for x in made], lambda d_: _obstacles(c, {d_}))
     c.info['elev_dim_moved'] = nm
-    c.info['elev_dims'] = dict(auto=na, n=len(ds), vals=vals, auto_defs=[[round(v, 3) if isinstance(v, float) else v for v in d] for d in auto(c)])
+    c.info[key] = dict(auto=na, n=len(ds), vals=vals, auto_defs=[[round(v, 3) if isinstance(v, float) else v for v in d] for d in auto_fn(c)])
     return ds
 
 
