@@ -27,7 +27,7 @@ from shapely import set_precision
 
 
 class Face:
-    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail', 'hid', 'fin')
+    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail', 'hid', 'fin', 'cut')
 
     def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side', screen=None, detail=None, fin=None):
         poly = set_precision(poly, 1e-7) or poly                     # ปัดพิกัด (−4.1000000000000005 → −4.1) ให้ผิวที่ต่อกันรวมผืนสนิท ไม่เหลือรอยต่อ (เสา|ผนังหลัง รอบ 4)
@@ -38,7 +38,34 @@ class Face:
         self.screen = screen          # 'hole' = ช่องว่างของแผงมองทะลุ (ไม่บัง · ของข้างหลังเป็นเส้นบาง) — ก้อน 4b-2
         self.detail = detail          # แผงมองทะลุ: dict(kind, parts, rect) ให้ elev/patterns เขียนชิ้น
         self.outline = outline        # ท่อนที่ตัดจากผิวใหญ่: เขียนเฉพาะขอบที่อยู่บนขอบผิวเดิม (ไม่มีรอยตัดท่อน)
+        self.cut = False              # รูปตัด (ก้อน 5): ผิวที่อยู่บนระนาบตัด = หน้าตัด (sect/ เขียนเส้นหนา + แรเงา)
         self.hid = None               # เส้นที่เขียนเป็นเส้นประเมื่อถูกบัง (ผิวทางลาด/ชานพักหลังคัน — ต้นฉบับ ท12 · Earth 10 ธ.ค. 2569)
+
+
+# ---------- รูปตัด (ก้อน 5 · sect/) ----------
+# CLIP = (lx, ly, d0): เก็บเฉพาะส่วนที่ความลึก d = x·lx + y·ly ≥ d0 (เลยแนวตัดไปทางทิศมอง) — ทรงตันถูกตัดด้วยระนาบ
+# ผิวใหม่ที่เกิดบนระนาบ = หน้าตัด (Face.cut) · ผิวแบนที่ไม่ผ่าน prism/box3 กรองทิ้งท้าย build ถ้าอยู่หน้าระนาบ
+CLIP = None
+CUT_TOL = 1e-6
+
+
+def _dist(p):
+    lx, ly, d0 = CLIP
+    return p[0] * lx + p[1] * ly - d0
+
+
+def _clip_poly(pts, zb, zt):
+    """ตัดรูปหลายเหลี่ยมในแปลน (+ z ล่าง/บนรายจุด) ด้วยระนาบตัด (Sutherland–Hodgman ระนาบเดียว)"""
+    if CLIP is None: return pts, zb, zt
+    n = len(pts); P, B, T = [], [], []
+    for i in range(n):
+        j = (i + 1) % n; dp, dq = _dist(pts[i]), _dist(pts[j])
+        if dp >= -CUT_TOL: P.append(pts[i]); B.append(zb[i]); T.append(zt[i])
+        if (dp > CUT_TOL and dq < -CUT_TOL) or (dp < -CUT_TOL and dq > CUT_TOL):
+            t = dp / (dp - dq)
+            P.append((pts[i][0] + (pts[j][0] - pts[i][0]) * t, pts[i][1] + (pts[j][1] - pts[i][1]) * t))
+            B.append(zb[i] + (zb[j] - zb[i]) * t); T.append(zt[i] + (zt[j] - zt[i]) * t)
+    return P, B, T
 
 
 def _valid(pg):
@@ -60,6 +87,9 @@ def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, sides=Tr
     zt = zt if isinstance(zt, (list, tuple)) else [zt] * n
     if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(pts, pts[1:] + pts[:1])) < 0:
         pts, zb, zt = pts[::-1], zb[::-1], zt[::-1]
+    if CLIP is not None:
+        pts, zb, zt = _clip_poly(pts, zb, zt); n = len(pts)
+        if n < 3: return
     for i in range(n if sides else 0):
         p, q = pts[i], pts[(i + 1) % n]
         nx, ny = q[1] - p[1], -(q[0] - p[0])                       # ตั้งฉากออกนอก (CCW)
@@ -74,6 +104,7 @@ def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, sides=Tr
         pg = _valid(pg)
         if pg is not None:
             fc = Face(pg, min(V.d(*p), V.d(*q)), cls, **kw); out.append(fc)
+            if CLIP is not None and abs(_dist(p)) < 1e-5 and abs(_dist(q)) < 1e-5: fc.cut = True
             if hid: fc.hid = LineString([(up, zt[i]), (uq, zt[j])])
     for zz, sgn, want, part in ((zt, 1, top, 'top'), (zb, -1, bottom, 'bottom')):
         if not want: continue
@@ -125,6 +156,12 @@ def sloped_face(V, P3, cls, out, **kw):
 def box3(V, a, b, bw, bh, cls, out, top_color=None, roll=0.0, **kw):
     """กล่องตามแกน a→b (3 มิติ) กว้าง bw (แนวราบตั้งฉากแกน) สูง bh (ตั้งฉากในระนาบตั้ง) · ตัดท่อนตามความลึก
     top_color: สีของผิวด้านบน (ผิวบนครอบที่เห็นเอียงจากด้านชายคาต่ำ = สีผิวบนหลังคา)"""
+    if CLIP is not None:                             # รูปตัด: ตัดแกนชิ้นที่ระนาบ (ปลายบนระนาบ = หน้าตัด)
+        da, db = _dist(a), _dist(b)
+        if da < -CUT_TOL and db < -CUT_TOL: return
+        if da < -CUT_TOL or db < -CUT_TOL:
+            t = da / (da - db); x = tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+            a, b = (x, b) if da < 0 else (a, x)
     ax, ay, az = a; bx, by, bz = b
     ex, ey, ez = bx - ax, by - ay, bz - az; L = math.sqrt(ex * ex + ey * ey + ez * ez)
     if L < 1e-6: return
@@ -167,7 +204,8 @@ def box3(V, a, b, bw, bh, cls, out, top_color=None, roll=0.0, **kw):
             if pg is None: continue
             kk = kw
             if top_color is not None and fz > 0.7 * math.sqrt(fx * fx + fy * fy + fz * fz): kk = dict(kw, color=top_color)
-            out.append(Face(pg, min(V.d(p[0], p[1]) for p in P), cls, outline=OL.get(qi), **kk))
+            fc = Face(pg, min(V.d(p[0], p[1]) for p in P), cls, outline=OL.get(qi), **kk); out.append(fc)
+            if CLIP is not None and qi < 2 and abs(_dist((sum(p[0] for p in P) / 4, sum(p[1] for p in P) / 4))) < 1e-4: fc.cut = True
 
 
 def _arch(u0, u1, z0, z1):
@@ -574,5 +612,7 @@ def build(V, m):
     mouldings(V, m, out)
     walls(V, m, out); hung_doors(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
     eave_ceilings(V, m, out)
+    if CLIP is not None:                             # ผิวแบนที่ไม่ผ่านการตัด (แผ่นปิดช่อง แผง กระจก บัว) หน้าระนาบตัด → ทิ้ง
+        lx, ly, d0 = CLIP; out[:] = [f for f in out if f.d >= d0 - 1e-6]
     tiers(out)
     return out

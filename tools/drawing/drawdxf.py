@@ -124,8 +124,34 @@ def draw_elev(doc, m, scale=None, sheet_no='A.3.01', title='รูปด้า�
     return dict(scale=c.scale, look=e['look'], frame=c.info.pop('frame'), **c.info)
 
 
+def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด'):
+    """ก้อน 5: รูปตัด (sect/ · ต้นฉบับ ท12 A.4.01–06) — แผ่นละรูปตามแนวตัด drawing.sections"""
+    from sect.view import clipping
+    sym_lib(doc)
+    secs = (m.get('drawing') or {}).get('sections') or []
+    sec = next((x for x in secs if x.get('sheet') == sheet_no), None)
+    if sec is None: raise SystemExit(f'ไม่มีแนวตัดแผ่น {sheet_no} ใน drawing.sections')
+    with clipping(sec):
+        c = Ctx(doc, m, scale or elev_scale(m), extent=(0, 0, 1, 1))
+        bb = e_outline.compute(c, sec['look']); e_outline.roof_u(c)
+        c.x0, c.y0, c.x1, c.y1 = bb
+        c.levels = e_levels.pick(m)
+        lw = max([text_w(lab, 1.7 * c.k) for _, _, lab in c.levels] + [0])
+        e_frame.layout(c, lw)
+        e_outline.draw(c)
+        e_levels.draw_lines(c, c.lay['xl'], c.lay['xr'])
+        e_outline.ground(c)
+        e_grid.draw(c)
+        e_levels.draw(c, c.level_x)
+        e_frame.title(c, sec['id'], sheet_no, title)
+        frame.frame_block(c, sheet_no)
+    c.info['cut_faces'] = sum(1 for f in c.faces if f.cut)
+    return dict(scale=c.scale, look=sec['look'], frame=c.info.pop('frame'), **c.info)
+
+
 PAGES = {'A.2.01': draw_plan, 'A.2.02': draw_roof}
 for _e in default_elevations(): PAGES[_e['sheet']] = (lambda sh: (lambda doc, m, scale=None: draw_elev(doc, m, scale, sheet_no=sh)))(_e['sheet'])
+for _n in range(1, 7): PAGES[f'A.4.0{_n}'] = (lambda sh: (lambda doc, m, scale=None: draw_sect(doc, m, scale, sheet_no=sh)))(f'A.4.0{_n}')
 
 
 def main():
