@@ -21,10 +21,13 @@ def visible(faces):
     fs = sorted(faces, key=lambda f: (round(f.d, 3), 0 if f.lines else 1, 0 if f.cls in ('floor', 'floor_c', 'curb') else 1))
     groups = []
     for f in fs:
-        g = groups[-1] if groups else None
         key = (MERGE.get(f.cls, f.cls), f.layer, f.lines, id(f.outline) if f.outline is not None else None, f.screen, f.color,
                id(f) if f.cls == 'counter' else None)      # หน้าเคาน์เตอร์ (หน้าตรง/มุมเฉียง) ไม่รวมผืน — เห็นรอยต่อมุมแบบต้นฉบับ
-        if g and abs(g['d'] - f.d) <= TOL_D and g['key'] == key: g['f'].append(f)
+        g = None                                           # กลุ่มเดียวกันที่ความลึกเท่ากัน แม้มีผิวกลุ่มอื่นคั่นในลำดับ (แถบฐานสี 8 คั่นคัน|ชานพัก — รอบ 4)
+        for h in reversed(groups):
+            if abs(h['d'] - f.d) > TOL_D: break
+            if h['key'] == key: g = h; break
+        if g: g['f'].append(f)
         else: groups.append(dict(d=f.d, key=key, f=[f]))
     covered = None; seen = None; out = []
     for g in groups:
