@@ -167,7 +167,7 @@ check("loadgen: น้ำหนักผนังที่ลงคาน = ห�
 check("loadgen: อิฐครึ่งแผ่น 180 · เต็มแผ่น 360 · บล็อกช่องลม 135",
       g.wall_w(W12["W-G1"])[0] == 180 and g.wall_w(W12["W-1A"])[0] == 360 and g.wall_w(W12["W-A1"])[0] == 135)
 check("loadgen: แผงเหล็ก 75x38x1.6 @0.10 คิดน้ำหนักเหล็ก", abs(g.wall_w(W12["W-A2S"])[0] - round((2 * (75 + 38) - 4 * 1.6) * 1.6 * 7.85e-3 / 0.10, 3)) < 1e-9)
-check("loadgen: ผนังรวมลงคาน 24,521.7 กก.", abs(sum(per.values()) - 24521.7) < 0.5, round(sum(per.values()), 1))
+check("loadgen: ผนังรวมลงคาน 24,375.9 กก. (ช่องทางเข้า AR1 สี่เหลี่ยม สูง 2.15 — Earth 10 ธ.ค. 2569)", abs(sum(per.values()) - 24375.9) < 0.5, round(sum(per.values()), 1))
 
 # ---------- ลม (M4 ก้อน 3) มยผ.1311 ภาคผนวก ค · ท12: V50 25 ภูมิประเทศ B Iw 1 กรณี 3 (Earth 22 พ.ย. 2569) ----------
 from windgen import Wind, combos as wcombos  # noqa: E402

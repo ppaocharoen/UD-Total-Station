@@ -8,9 +8,13 @@
 - ประตู (opening_types look): บานเลื่อนรางแขวน (slide_hung) — บาน + วงกบใน 0.07 + ตัวแบ่งช่อง 0.07 + มือจับ 0.03×0.40 + รางแขวน 0.10
   (ยาวเลยบานด้านเก็บบาน = ด้านที่มีผนังยาวกว่า) + ขีดกระจกฝ้า สี 8 ในช่องกระจก · บานเปิด (swing): บาน + มือจับ
 การบัง: วางเมื่อพื้นที่ของชิ้นมองเห็น ≥ 60% (ผิวที่ใกล้กว่าบัง) · ประตูตัดเส้นตามส่วนที่มองเห็นของช่อง
+  ส่วนของบล็อกที่ถูกผิวใกล้กว่าบัง (ท้องอ่างหลังหน้าเคาน์เตอร์) ตัดทิ้ง — ระเบิดบล็อกเป็นเส้นแล้วตัด (Earth 10 ธ.ค. 2569 ภาพ 2)
+- อ่างวางบนเคาน์เตอร์มองด้านข้าง (ไม่มีบล็อก S): โครงข้างอ่าง สูง 0.09 ลึก 0.43 เว้นผนัง 0.05 มุมหน้าบนมน (ต้นฉบับ A.3.02/04)
+- ท่อที่มองเห็น (mep pipes exposed เช่น ท่อน้ำทิ้งใต้อ่าง): แถบกว้างเท่า ⌀ภายนอก สี 146 ตัดตามผิวที่ใกล้กว่า (ต้นฉบับ WC-OUT)
+- ประตูเลื่อน: ลูกศรครึ่งหัวชี้ทางเก็บบาน ยาว 0.37 สูง 0.587 จากใต้บาน หัวเฉียง 0.04 (ต้นฉบับ ท12 A.3.01 สี 1 · Earth 10 ธ.ค. 2569 ภาพ 4)
 """
 import math, os
-from shapely.geometry import LineString, box as sbox
+from shapely.geometry import LineString, Polygon, box as sbox
 from shapely.ops import unary_union
 from . import hidden
 
@@ -18,6 +22,7 @@ VIS_MIN = 0.6
 FX_BLOCKS = {'LAV2': {'F': 'UD-FXE-LAV-CT-F'}, 'K1': {'F': 'UD-FXE-K1-F', 'S': 'UD-FXE-K1-S'}, 'K2': {'F': 'UD-FXE-K2-F'}}
 SIGN = (('หญิง', 'UD-EL-SIGN-F'), ('พิการ', 'UD-EL-SIGN-ACC'), ('ชาย', 'UD-EL-SIGN-M'))
 DOOR = dict(frame=0.07, rail=0.07, handle=(0.03, 0.40, 0.812), track=0.10, over=0.05)
+SLIDE = dict(len=0.372, z=0.587, head=0.038)          # ลูกศรบานเลื่อน (ต้นฉบับ ท12 A.3.01)
 
 
 def _cover(c, d, skip=()):
@@ -31,8 +36,29 @@ def _frac(c, d, bb, skip=()):
     return 1 - b.intersection(cv).area / max(b.area, 1e-9)
 
 
-def _ins(c, name, at, layer, xs=1.0):
-    return c.msp.add_blockref(name, at, dxfattribs={'layer': layer, 'xscale': xs})
+def _ins(c, name, at, layer, xs=1.0, cover=None):
+    """วางบล็อก · cover = พื้นที่ที่ถูกผิวใกล้กว่าบัง → ถ้าทับบล็อก ระเบิดเป็นเส้นแล้วตัดส่วนที่ถูกบังทิ้ง"""
+    ref = c.msp.add_blockref(name, at, dxfattribs={'layer': layer, 'xscale': xs})
+    if cover is None or cover.is_empty: return ref
+    from ezdxf import bbox as ebb, path as epath
+    b = ebb.extents([ref])
+    if not b.has_data or not sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y).intersects(cover): return ref
+    cv = cover.buffer(1e-4)
+    for e in ref.virtual_entities():
+        t = e.dxftype()
+        if t in ('HATCH', 'WIPEOUT', 'SOLID'):
+            eb = ebb.extents([e])
+            if eb.has_data and not sbox(eb.extmin.x, eb.extmin.y, eb.extmax.x, eb.extmax.y).intersects(cv): c.msp.add_entity(e)
+            continue
+        if e.dxf.layer.upper() == 'DEFPOINTS': continue
+        try: pts = [(v.x, v.y) for v in epath.make_path(e).flattening(0.002)]
+        except Exception: continue
+        if len(pts) < 2: continue
+        col = e.dxf.get('color', 256); col = 256 if col in (0, 256) else col
+        for seg in hidden.segments(LineString(pts).difference(cv)):
+            c.msp.add_lwpolyline(seg, dxfattribs={'layer': layer, 'color': col})
+    ref.destroy() if hasattr(ref, 'destroy') else c.msp.delete_entity(ref)
+    return None
 
 
 def signs(c, sym):
@@ -75,7 +101,53 @@ def fixtures(c, lib):
         u = V.u(x, y)
         ub = sorted((u + bb[0] * xs, u + bb[2] * xs))
         if _frac(c, V.d(x, y), (ub[0], z + bb[1], ub[1], z + bb[3]), skip=('counter',)) < VIS_MIN: continue   # อ่างวางบนเคาน์เตอร์ (ฝังขอบล่าง)
-        _ins(c, name, (u, z), 'A-ELEV-FIXT', xs); n += 1
+        _ins(c, name, (u, z), 'A-ELEV-FIXT', xs, cover=_cover(c, V.d(x, y) - 0.02)); n += 1
+    return n
+
+
+LAV_SIDE = dict(gap=0.05, depth=0.43, h=0.09, r=0.005)
+
+
+def lav_side(c):
+    """อ่างวางบนเคาน์เตอร์มองด้านข้าง (บล็อก S ไม่มีในคลัง) — โครงข้างอ่างตามต้นฉบับ A.3.02/04"""
+    V = c.V; n = 0; pl = (c.m.get('mep') or {}).get('plumbing', {})
+    ft = pl.get('fixture_types') or {}
+    for f in pl.get('fixtures') or []:
+        t = ft.get(f.get('type'), {})
+        if t.get('kind') != 'lavatory' or t.get('mount') != 'counter' or 'rot' not in f: continue
+        if (FX_BLOCKS.get(f['type']) or {}).get('S'): continue
+        nx, ny = math.cos(math.radians(f['rot'])), math.sin(math.radians(f['rot']))
+        if abs(nx * V.lx + ny * V.ly) > 0.3: continue                 # เฉพาะมุมข้าง
+        x, y, z = f['xyz']; g, D, h, r = LAV_SIDE['gap'], LAV_SIDE['depth'], LAV_SIDE['h'], LAV_SIDE['r']
+        ua, ub = V.u(x + nx * g, y + ny * g), V.u(x + nx * (g + D), y + ny * (g + D))
+        sg = 1 if ub > ua else -1
+        pts = [(ua, z), (ub, z), (ub, z + h - r), (ub - sg * r, z + h), (ua, z + h)]
+        cv = _cover(c, V.d(x, y) - 0.02)
+        g_ = LineString(pts) if cv is None else LineString(pts).difference(cv.buffer(1e-4))
+        for seg in hidden.segments(g_): c.msp.add_lwpolyline(seg, dxfattribs={'layer': 'A-ELEV-FIXT'}); n += 1
+    return n
+
+
+OD = {'1/2"': 0.022, '3/4"': 0.026, '1"': 0.034, '1 1/4"': 0.042, '1 1/2"': 0.048, '2"': 0.060, '2 1/2"': 0.076, '3"': 0.089, '4"': 0.114}
+
+
+def pipes(c):
+    """ท่อที่โผล่ให้เห็น (pipes exposed) — แถบกว้าง ⌀ภายนอก ตัดตามผิวที่ใกล้กว่า (ต้นฉบับ ท่อน้ำทิ้งใต้อ่าง WC-OUT สี 146)"""
+    V = c.V; n = 0
+    for p in ((c.m.get('mep') or {}).get('plumbing', {}).get('pipes') or []):
+        if not p.get('exposed'): continue
+        r = OD.get(p.get('dia'), 0.05) / 2; pts = p.get('pts') or []
+        for a, b in zip(pts, pts[1:]):
+            ua, ub = V.u(a[0], a[1]), V.u(b[0], b[1]); d = min(V.d(a[0], a[1]), V.d(b[0], b[1]))
+            L = math.hypot(ub - ua, b[2] - a[2])
+            if L < 1e-6: continue
+            ex, ez = (ub - ua) / L, (b[2] - a[2]) / L; ox, oz = -ez * r, ex * r
+            band = Polygon([(ua + ox, a[2] + oz), (ub + ox, b[2] + oz), (ub - ox, b[2] - oz), (ua - ox, a[2] - oz)])
+            cv = _cover(c, d - r)
+            vis = band if cv is None else band.difference(cv)
+            if vis.is_empty or vis.area < 1e-6: continue
+            for seg in hidden.segments(band.boundary.intersection(vis.buffer(1e-5))):
+                c.msp.add_lwpolyline(seg, dxfattribs={'layer': 'A-ELEV-FIXT'}); n += 1
     return n
 
 
@@ -119,6 +191,9 @@ def doors(c):
                 cu = (iu0 + iu1) / 2; cz = iz0 + i * (ph + rl) + ph / 2
                 for (a, b) in (((-0.101, -0.117), (0.102, 0.116)), ((-0.065, -0.020), (0.002, 0.053)), ((-0.005, -0.076), (0.057, -0.007))):
                     n += _lines(c, [(cu + a[0], cz + a[1]), (cu + b[0], cz + b[1])], vis, color=8)
+            au = (iu0 + iu1) / 2; az = z0 + SLIDE['z']; L2 = SLIDE['len'] / 2; sg = -1 if stack_left else 1     # ลูกศรทางเลื่อนเปิด (ชี้ด้านเก็บบาน)
+            tip = (au + sg * L2, az)
+            n += _lines(c, [(au - sg * L2, az), tip, (tip[0] - sg * SLIDE['head'], az + SLIDE['head'])], vis, color=1)
             hw, hh, hz = DOOR['handle']                         # มือจับที่ขอบนำ (ฝั่งตรงข้ามที่เก็บบาน)
             hu0 = u1 - fr + (fr - hw) / 2 if stack_left else u0 + (fr - hw) / 2
             n += _lines(c, [(hu0, z0 + hz), (hu0 + hw, z0 + hz), (hu0 + hw, z0 + hz + hh), (hu0, z0 + hz + hh)], vis, close=True)
@@ -133,4 +208,4 @@ def draw(c):
     sym = sym_lib(c.doc)
     kb = os.environ.get('UD_KB_DRAWING')
     lib = load_lib(c.doc, 'ud_fixtures_t12', kb) if kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf')) else {}
-    c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=fixtures(c, lib), door=doors(c), kb=bool(lib))
+    c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=fixtures(c, lib), lav_side=lav_side(c), pipe=pipes(c), door=doors(c), kb=bool(lib))

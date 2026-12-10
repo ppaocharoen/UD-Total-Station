@@ -114,6 +114,7 @@ def draw_elev(doc, m, scale=None, sheet_no='A.3.01', title='รูปด้า�
     e_fx.draw(c)
     e_tags.draw(c, sheet_no)
     e_levels.draw_lines(c, c.lay['xl'], c.lay['xr'])
+    e_outline.ground(c)
     e_grid.draw(c)
     e_levels.draw(c, c.level_x)
     e_dims.draw(c, sheet_no)

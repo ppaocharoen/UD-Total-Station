@@ -23,15 +23,20 @@ def compute(c, look):
 
 def draw(c):
     n = 0
-    for layer, color, cls, geom in c.vis:
-        lay = LAYER_OF.get(layer, layer)
-        for seg in hidden.segments(geom):
+    by = {}
+    for layer, color, cls, geom in c.vis: by.setdefault((LAYER_OF.get(layer, layer), color), []).append(geom)
+    for (lay, color), gs in by.items():
+        for seg in hidden.segments(hidden.merge_straight(gs)):
             e = c.msp.add_lwpolyline(seg, dxfattribs={'layer': lay})
             if color is not None: e.dxf.color = color
             n += 1
+    c.info['elev_lines'] = n
+
+
+def ground(c):
+    """เส้นพื้นดิน — เขียนหลังเส้นระดับ (เส้นหนาทับเส้นประ ±0.00 ไม่เป็นลายขาด ๆ · Earth 10 ธ.ค. 2569 ภาพ 5)"""
     u0, _, u1, _ = c.bbox; ex = GROUND_EXT_MM * c.k
     c.msp.add_lwpolyline([(u0 - ex, 0.0), (u1 + ex, 0.0)], dxfattribs={'layer': 'A-ELEV-GRND'})
-    c.info['elev_lines'] = n
 
 
 def roof_u(c):

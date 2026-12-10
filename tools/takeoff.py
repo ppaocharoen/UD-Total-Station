@@ -1206,6 +1206,8 @@ class Takeoff:
         served = defaultdict(set)    # system -> สุขภัณฑ์ที่ท่อในโมเดลระบุว่าต่อแล้ว (pipe.serves)
         for p in pl.get("pipes", []):
             served[p["system"]].update(p.get("serves", []))
+            if p.get("with_fixture"):   # ท่อที่มากับสุขภัณฑ์ (ท่อน้ำทิ้งใต้อ่าง "พร้อมท่อน้ำทิ้ง…") ราคารวมในชุดสุขภัณฑ์ — ไม่เป็นแถว (Earth 10 ธ.ค. 2569)
+                continue
             Lp = sum(math.dist(p["pts"][i], p["pts"][i + 1]) for i in range(len(p["pts"]) - 1))
             k = (p["system"], p.get("material") or mat[p["system"]], p["dia"])
             runs[k] += Lp; src[k].append(p["id"]); plen[k][p["id"]] = Lp

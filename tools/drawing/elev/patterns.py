@@ -94,7 +94,7 @@ def finish_regions(c):
     W = {w['id']: w for w in m.get('walls', [])}
     byw = {}
     for f in c.faces:
-        if f.cls == 'wall' and f.vis is not None: byw.setdefault(f.src, []).append(f)
+        if f.cls in ('wall', 'curb') and f.vis is not None: byw.setdefault(f.src, []).append(f)
     out = []
     for fin in m.get('finishes', []):
         if fin.get('kind') != 'wall': continue
@@ -152,7 +152,7 @@ def floor_finishes(c):
     F = {f['id']: f for f in m.get('finishes', []) if f.get('kind') == 'floor'}
     by = {}
     for f in c.faces:
-        if f.cls != 'floor' or f.vis is None or f.vis.is_empty: continue
+        if f.cls not in ('floor', 'floor_c') or f.vis is None or f.vis.is_empty: continue
         fin = F.get(f.src)
         if not fin or legend_tag(m, fin.get('spec')) != 'sand': continue
         by.setdefault((f.src, f.part == 'top'), []).append(f)

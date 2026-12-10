@@ -11,20 +11,20 @@ Face = รูปหลายเหลี่ยมบนแผ่น (u, v) + ค
 - งานผิวแบบแถบ (finishes place shape strip เช่น เชิงชาย ครอบ): กล่องตามแนว segs กว้าง w สูง h (ศูนย์กลางที่ z ของ seg)
 """
 import math
-from shapely.geometry import Polygon, Point, box as sbox
+from shapely.geometry import Polygon, Point, LineString, box as sbox
 from . import screens
 from shapely.ops import unary_union
 from shapely import affinity
 
 SPLIT = 0.30          # ท่อนกล่องที่วิ่งเข้าหาผู้มอง
-ROOF_T = 0.01
+ROOF_T = 0.03          # ความหนาแผ่นหลังคาที่เห็นบนรูปด้าน = ความสูงลอนแผ่น (ต้นฉบับ ท12 แถบแผ่น 0.03 ใต้ครอบ · Earth 10 ธ.ค. 2569)
 COUNTER_T = 0.10
 STEEL = ('truss_chord', 'truss_web', 'steel_beam', 'steel_column')
 INFILL = ('door', 'vent', 'glass_block', 'window', 'block')
 
 
 class Face:
-    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail')
+    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail', 'hid')
 
     def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side', screen=None, detail=None):
         self.poly, self.d, self.cls, self.layer, self.color, self.lines, self.src = poly, d, cls, layer, color, lines, src
@@ -33,6 +33,7 @@ class Face:
         self.screen = screen          # 'hole' = ช่องว่างของแผงมองทะลุ (ไม่บัง · ของข้างหลังเป็นเส้นบาง) — ก้อน 4b-2
         self.detail = detail          # แผงมองทะลุ: dict(kind, parts, rect) ให้ elev/patterns เขียนชิ้น
         self.outline = outline        # ท่อนที่ตัดจากผิวใหญ่: เขียนเฉพาะขอบที่อยู่บนขอบผิวเดิม (ไม่มีรอยตัดท่อน)
+        self.hid = None               # เส้นที่เขียนเป็นเส้นประเมื่อถูกบัง (ผิวทางลาด/ชานพักหลังคัน — ต้นฉบับ ท12 · Earth 10 ธ.ค. 2569)
 
 
 def _valid(pg):
@@ -45,7 +46,7 @@ def _ccw(pts):
     return pts if a > 0 else pts[::-1]
 
 
-def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, **kw):
+def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, sides=True, hid=False, **kw):
     """ทรงตันฐานรูปหลายเหลี่ยม pts · zb/zt = ค่าเดียวหรือรายจุด · holes(i) → รูบนผิวข้างที่ i (พิกัด u, v) หรือ None"""
     pts = [tuple(p[:2]) for p in pts]
     if pts[0] == pts[-1]: pts = pts[:-1]
@@ -54,7 +55,7 @@ def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, **kw):
     zt = zt if isinstance(zt, (list, tuple)) else [zt] * n
     if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(pts, pts[1:] + pts[:1])) < 0:
         pts, zb, zt = pts[::-1], zb[::-1], zt[::-1]
-    for i in range(n):
+    for i in range(n if sides else 0):
         p, q = pts[i], pts[(i + 1) % n]
         nx, ny = q[1] - p[1], -(q[0] - p[0])                       # ตั้งฉากออกนอก (CCW)
         if not V.faces_viewer(nx, ny): continue
@@ -66,7 +67,9 @@ def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, **kw):
             h = holes(i)
             if h is not None and not h.is_empty: pg = pg.difference(h)
         pg = _valid(pg)
-        if pg is not None: out.append(Face(pg, min(V.d(*p), V.d(*q)), cls, **kw))
+        if pg is not None:
+            fc = Face(pg, min(V.d(*p), V.d(*q)), cls, **kw); out.append(fc)
+            if hid: fc.hid = LineString([(up, zt[i]), (uq, zt[j])])
     for zz, sgn, want, part in ((zt, 1, top, 'top'), (zb, -1, bottom, 'bottom')):
         if not want: continue
         # ระนาบผ่าน 3 จุด → เวกเตอร์ตั้งฉาก (Newell)
@@ -170,6 +173,11 @@ def walls(V, m, out):
         if w.get('top', 0) <= 0 or w.get('kind') in ('retaining_rc',) and w.get('top', 0) <= 0.05: continue
         t = w['t']; zb, zt = max(w['bottom'], 0.0), w['top']
         if zt - zb < 0.005: continue
+        mid = ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
+        zs = floor_surface(m, *mid)
+        if zs is not None and zt + (w.get('rise') or 0) / 2 <= zs - 1e-3: continue      # ผนังใต้ผิวพื้น (ผนังโครงทางลาด RW) ไม่เห็น
+        rise = w.get('rise') or 0.0; Ltot = sum(math.hypot(b_[0] - a_[0], b_[1] - a_[1]) for a_, b_ in zip(p, p[1:])) or 1.0
+        wcls = 'curb' if w.get('attached') else 'wall'
         sk = screens.wall_kind(m, w)
         if sk:                                          # แผงมองทะลุ (บล็อกช่องลม ระแนง แผงเหล็กเฉียง) — ก้อน 4b-2
             screen_wall(V, w, sk, zb, zt, out); continue
@@ -178,6 +186,9 @@ def walls(V, m, out):
             L = math.hypot(bx - ax, by - ay)
             if L < 1e-6: continue
             ux, uy = (bx - ax) / L, (by - ay) / L; nx, ny = -uy, ux
+            zfs = [floor_top(m, (ax + bx) / 2 + nx * sg * (t / 2 + 0.02), (ay + by) / 2 + ny * sg * (t / 2 + 0.02)) for sg in (1, -1)]
+            zfs = [z for z in zfs if z is not None]
+            zbs = max([zb] + [z for z in zfs if z < zt])    # โคนผนังใต้ผิวพื้นสำเร็จ (บนคาน) อยู่ในแถบขอบพื้น — รูปด้านเริ่มผนังที่ผิวพื้น (ต้นฉบับ ท12)
             rect = [(ax + nx * t / 2, ay + ny * t / 2), (ax - nx * t / 2, ay - ny * t / 2), (bx - nx * t / 2, by - ny * t / 2), (bx + nx * t / 2, by + ny * t / 2)]
             ops = []
             for o in byw.get(w['id'], []):
@@ -196,12 +207,19 @@ def walls(V, m, out):
                     if u1 - u0 < 1e-6: continue
                     hs.append(_arch(u0, u1, z0, z1) if ty.get('shape') == 'arch' else sbox(u0, z0, u1, z1))
                 return unary_union(hs) if hs else None
-            prism(V, rect, zb, zt, 'wall', out, top=False, holes=holes, src=w['id'])
+            if rise:                                         # ผนังลาด (คันทางลาด rise) — ท้อง/ยอดเพิ่มตามระยะตามแนว
+                r0, r1 = rise * L0 / Ltot, rise * (L0 + L) / Ltot
+                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=False, src=w['id'])
+            else:
+                prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'])
             for o, ty, s0, s1, z0, z1 in ops:              # แผ่นปิดช่อง (ประตู บล็อก) ที่แนวกลางผนัง
-                if ty.get('kind') not in INFILL: continue
                 u0, u1 = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
                 if u1 - u0 < 1e-6: continue
                 dm = V.d(ax + ux * (s0 + s1) / 2, ay + uy * (s0 + s1) / 2)
+                if ty.get('kind') == 'opening':            # ช่องโล่ง: ของที่มองผ่านช่องเขียนเส้นบางสี 8 ไม่ใส่ลาย (ต้นฉบับ ท12 A.3.03 · Earth 10 ธ.ค. 2569 ภาพ 9)
+                    hz = _arch(u0, u1, z0, z1) if ty.get('shape') == 'arch' else sbox(u0, z0, u1, z1)
+                    out.append(Face(hz, dm - t / 2 - 1e-3, 'open_hole', lines=False, src=o['id'], screen='hole')); continue
+                if ty.get('kind') not in INFILL: continue
                 sk = screens.opening_kind(ty)
                 if sk:
                     fl = V.u(ax + ux * s0, ay + uy * s0) <= V.u(ax + ux * s1, ay + uy * s1)
@@ -233,7 +251,15 @@ def screen_wall(V, w, sk, zb, zt, out):
             screen_faces(sk, min(ua, ub), zb, max(ua, ub), zt, min(V.d(*pa), V.d(*pb)), ua < ub, w['id'], out)
 
 
+def floor_top(m, x, y):
+    """ผิวพื้นสำเร็จสูงสุดที่จุด (x, y) (ไม่นับทางลาด) — None ถ้าไม่มีพื้น"""
+    zs = [f.get('z', 0.0) for f in m.get('finishes', []) if f.get('kind') == 'floor' and f.get('polygon') and not f.get('ramp')
+          and Polygon([tuple(p[:2]) for p in f['polygon']]).buffer(1e-6).contains(Point(x, y))]
+    return max(zs) if zs else None
+
+
 def members(V, m, out):
+    """เสา คสล. เริ่มที่ผิวพื้นสำเร็จตรงเสา (ส่วนล่างเป็นคาน/ตอม่อ อยู่ในแถบขอบพื้น — ต้นฉบับ ท12 เสาเริ่ม +0.25 · Earth 10 ธ.ค. 2569)"""
     N = {n['id']: n for n in m.get('nodes', [])}; S = {s['id']: s for s in m.get('sections', [])}
     for x in m.get('members', []):
         ty = x.get('type')
@@ -246,6 +272,10 @@ def members(V, m, out):
         if ty == 'column' or ty == 'steel_column':
             if abs(i['x'] - j['x']) < 1e-6 and abs(i['y'] - j['y']) < 1e-6:
                 z0, z1 = sorted((a[2], c[2]))
+                if ty == 'column':
+                    zf = floor_top(m, i['x'], i['y'])
+                    if zf is not None and z1 <= zf + 1e-6: continue          # ท่อนใต้พื้น (ช่วงคาน/ตอม่อ) ไม่เห็น
+                    if zf is not None and z0 < zf: z0 = zf
                 prism(V, [(i['x'] - b / 2, i['y'] - h / 2), (i['x'] + b / 2, i['y'] - h / 2), (i['x'] + b / 2, i['y'] + h / 2), (i['x'] - b / 2, i['y'] + h / 2)],
                       z0, z1, 'column' if ty == 'column' else 'steel', out, top=False, src=x['id'],
                       **({} if ty == 'column' else dict(layer='A-ELEV-STEL')))
@@ -253,7 +283,37 @@ def members(V, m, out):
         box3(V, a, c, b, h, 'steel', out, layer='A-ELEV-STEL', src=x['id'])
 
 
+WALK_Z, C_WALK = 0.10, 4      # พื้นระดับดิน (ทางเดินรอบอาคาร ≤ +0.10) ขอบเส้นหนาสี 4 (ต้นฉบับ Floor_line · Earth 10 ธ.ค. 2569)
+
+
+def floor_surface(m, x, y):
+    """ผิวพื้นสำเร็จสูงสุดที่จุด (x, y) รวมทางลาด (ผิวเอียง)"""
+    best = None
+    for f in m.get('finishes', []):
+        if f.get('kind') != 'floor' or not f.get('polygon'): continue
+        pg = Polygon([tuple(p[:2]) for p in f['polygon']])
+        if not pg.buffer(1e-6).contains(Point(x, y)): continue
+        z = f.get('z', 0.0); rp = f.get('ramp')
+        if rp:
+            x0, y0, x1, y1 = pg.bounds
+            t = {'+X': (x - x0) / (x1 - x0), '-X': (x1 - x) / (x1 - x0), '+Y': (y - y0) / (y1 - y0), '-Y': (y1 - y) / (y1 - y0)}.get(rp.get('dir', '+X'), 1)
+            z = rp['low'] + (rp['high'] - rp['low']) * max(0, min(1, t))
+        best = z if best is None else max(best, z)
+    return best
+
+
+def curb_points(m):
+    """จุดกลางคันที่หล่อติดพื้น (ผนัง attached) — พื้นที่มีคันเป็นเนื้อเดียวกับคัน ไม่มีรอยต่อบนรูปด้าน"""
+    out = []
+    for w in m.get('walls', []):
+        if not w.get('attached'): continue
+        p = w.get('path') or []
+        for a, b in zip(p, p[1:]): out.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    return out
+
+
 def floors(V, m, out):
+    curbs = curb_points(m)
     for f in m.get('finishes', []):
         if f.get('kind') != 'floor' or not f.get('polygon'): continue
         pts = [tuple(p[:2]) for p in f['polygon']]; z = f.get('z', 0.0)
@@ -265,7 +325,10 @@ def floors(V, m, out):
                 return rp['low'] + (rp['high'] - rp['low']) * max(0, min(1, t))
             zt = [zr(*p) for p in pts]
         if (max(zt) if isinstance(zt, list) else zt) <= 0.001: continue
-        prism(V, pts, 0.0, zt, 'floor', out, top=bool(rp), src=f['id'])
+        low = (max(zt) if isinstance(zt, list) else zt) <= WALK_Z and not rp
+        pg = Polygon(pts).buffer(0.06)
+        curbed = any(pg.contains(Point(*c)) for c in curbs)
+        prism(V, pts, 0.0, zt, 'floor_c' if curbed else 'floor', out, top=bool(rp), hid=curbed, src=f['id'], **(dict(color=C_WALK) if low else {}))
 
 
 def counters(V, m, out):
@@ -286,24 +349,74 @@ def roof_z(r):
     return f or (lambda x, y: e)
 
 
+# สีเส้นหลังคาตามชิ้น (ต้นฉบับ ท12 A.3.01–04 · Earth 10 ธ.ค. 2569 "ครอบ/เชิงชายควรเห็นแบบต้นฉบับ")
+#   ขอบแผ่นหลังคา (แถบความหนาแผ่น) + ครอบ = สี 4 (0.45) · ผิวบนแผ่นที่มองเห็น (ด้านชายคาต่ำ) = สี 2
+#   เชิงชายแนวนอนขนานระนาบรูป = สี 2 · เชิงชายลาดขนานระนาบรูป (ข้างจั่วในรูปด้านข้าง) = สี 3
+#   ชิ้นที่วิ่งเข้าหาผู้มอง (เห็นปลาย) และชิ้นด้านไกลที่โผล่ใต้ชายคา = สี 15
+C_EDGE, C_TOP, C_FA, C_FA_SLOPE, C_FAR = 4, 2, 2, 3, 15
+FAR = 0.5
+
+
 def roofs(V, m, out):
     for r in m.get('roofs', []):
         if not r.get('outline'): continue
         zf = roof_z(r); pts = [tuple(p[:2]) for p in r['outline']]
         zt = [zf(*p) for p in pts]; zb = [z - ROOF_T for z in zt]
-        prism(V, pts, zb, zt, 'roof', out, top=True, layer='A-ELEV-ROOF', src=r['id'])
-        prism(V, pts, zb, zt, 'roof_soffit', out, top=False, bottom=True, layer='A-ELEV-ROOF', lines=False, src=r['id'] + ':soffit')
+        prism(V, pts, zb, zt, 'roof', out, top=False, layer='A-ELEV-ROOF', color=C_EDGE, src=r['id'])
+        prism(V, pts, zb, zt, 'roof', out, top=True, sides=False, layer='A-ELEV-ROOF', color=C_TOP, src=r['id'])
+        prism(V, pts, zb, zt, 'roof_soffit', out, top=False, bottom=True, sides=False, layer='A-ELEV-ROOF', lines=False, src=r['id'] + ':soffit')
+
+
+def _under_roof(m, x, y):
+    """ท้องแผ่นหลังคาที่จุด (x, y) — ใช้กดยอดเชิงชายให้อยู่ใต้แผ่น"""
+    best = None
+    for r in m.get('roofs', []):
+        o = r.get('outline')
+        if not o: continue
+        pg = Polygon([tuple(p[:2]) for p in o]).buffer(0.05)
+        if pg.contains(Point(x, y)):
+            z = roof_z(r)(x, y) - ROOF_T
+            best = z if best is None else max(best, z)
+    return best
 
 
 def strips(V, m, out):
-    """งานผิวแบบแถบ (place shape strip): เชิงชาย ครอบ — กล่องตาม segs"""
+    """งานผิวแบบแถบ (place shape strip): เชิงชาย ครอบ — กล่องตาม segs
+    เชิงชาย: ยอดไม่เกินท้องแผ่นหลังคา (โมเดลวางกึ่งกลางแถบ — แผ่นวางบนเชิงชาย) · สีตามชิ้น (C_*)"""
+    roof_d = [V.d(*p[:2]) for r in m.get('roofs', []) for p in (r.get('outline') or [])]
+    dmin = min(roof_d) if roof_d else 0.0
     for f in m.get('finishes', []):
+        spec = f.get('spec') or ''
+        cap, fa = 'ครอบ' in spec, 'เชิงชาย' in spec
+        lift = 0.0                                    # ครอบ: ท้องครอบไม่ต่ำกว่าผิวแผ่น (ครอบวางบนแผ่น) — ยกทั้งชุด (รวมปีกพับข้าง)
+        if cap:
+            for pc in f.get('place') or []:
+                if pc.get('shape') != 'strip': continue
+                for a, b in pc.get('segs') or []:
+                    for q in (a, b):
+                        zu = _under_roof(m, *q[:2])
+                        if zu is not None and pc.get('h', 0.02) < 3 * pc.get('w', 0.02):
+                            lift = max(lift, zu + ROOF_T - (q[2] - pc.get('h', 0.02) / 2))
         for pc in f.get('place') or []:
             if pc.get('shape') != 'strip': continue
             w, h = pc.get('w', 0.02), pc.get('h', 0.02)
             for a, b in pc.get('segs') or []:
                 if len(a) < 3: continue
-                box3(V, tuple(a), tuple(b), w, h, 'trim', out, layer='A-ELEV-ROOF', src=f['id'])
+                a, b, hh = list(a), list(b), h
+                if lift > 0: a[2] += lift; b[2] += lift
+                if fa:
+                    za, zb_ = _under_roof(m, *a[:2]), _under_roof(m, *b[:2])
+                    if za is not None and zb_ is not None:
+                        cut = max(a[2] + h / 2 - za, b[2] + h / 2 - zb_, 0.0)
+                        if 0 < cut < h: hh = h - cut; a[2] -= cut / 2; b[2] -= cut / 2
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                along = L > 1e-6 and abs(V.d(b[0] - a[0], b[1] - a[1])) / L > 0.7          # วิ่งเข้าหาผู้มอง
+                far = not along and (V.d(*a[:2]) + V.d(*b[:2])) / 2 > dmin + FAR
+                if along or far: col = C_FAR
+                elif cap: col = C_EDGE
+                elif fa: col = C_FA_SLOPE if abs(b[2] - a[2]) > 0.02 else C_FA
+                else: col = None
+                box3(V, tuple(a), tuple(b), w, hh, 'trim', out, layer='A-ELEV-ROOF', color=col, src=f['id'])
 
 
 PANEL_KINDS = (('กระจกเงา', 'mirror', 'A-ELEV-DOOR'),)      # ก้อน 4b-1 · ป้าย (4b-3) เพิ่มทีหลัง

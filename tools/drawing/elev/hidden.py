@@ -5,22 +5,25 @@ f.vis = พื้นที่ส่วนที่มองเห็นของ
 from shapely.geometry import LineString, MultiLineString
 from shapely.ops import unary_union, linemerge
 
-MERGE = {'wall': 'mass', 'column': 'mass'}
+MERGE = {'wall': 'mass', 'column': 'mass', 'curb': 'curbed', 'floor_c': 'curbed'}   # คันทางลาดหล่อติดพื้น = เนื้อเดียว
 TOL_D = 1e-3
 
 
-BEHIND = ('A-ELEV-PATT', 8, 'behind')     # ของที่มองผ่านช่องว่างของแผงมองทะลุ: เส้นบางสี 8 (Earth 10 ธ.ค. 2569)
+BEHIND = ('A-ELEV-PATT', 8, 'behind')
+HIDN = ('A-HIDN', None, 'hidden')       # ผิวทางลาด/ชานพักหลังคัน: เส้นประ (ต้นฉบับ ท12 A.3.01)     # ของที่มองผ่านช่องว่างของแผงมองทะลุ: เส้นบางสี 8 (Earth 10 ธ.ค. 2569)
 
 
 def visible(faces):
     """→ [(layer, color, cls, geometry เส้น)]
     ผิว screen='hole' (ช่องว่างของแผงมองทะลุ) ไม่บัง แต่เก็บเป็นเขต "มองผ่าน" — เส้นของผิวที่ไกลกว่าในเขตนี้เขียนเป็นเส้นบาง (BEHIND)
     และพื้นที่ลายวัสดุของผิวไกล (f.vis) หักเขตนี้ออก (ไม่ใส่ลายหลังแผง)"""
-    fs = sorted(faces, key=lambda f: (round(f.d, 4), 0 if f.lines else 1))
+    # ความลึกเท่ากัน: พื้นมาก่อน (แถบขอบพื้น/คานบังโคนผนัง-เสาที่ผิวเสมอกัน ต้นฉบับ ท12 เส้นพื้นต่อเนื่อง — Earth 10 ธ.ค. 2569 ภาพ 5/10)
+    fs = sorted(faces, key=lambda f: (round(f.d, 3), 0 if f.lines else 1, 0 if f.cls in ('floor', 'floor_c', 'curb') else 1))
     groups = []
     for f in fs:
         g = groups[-1] if groups else None
-        key = (MERGE.get(f.cls, f.cls), f.layer, f.lines, id(f.outline) if f.outline is not None else None, f.screen)
+        key = (MERGE.get(f.cls, f.cls), f.layer, f.lines, id(f.outline) if f.outline is not None else None, f.screen, f.color,
+               id(f) if f.cls == 'counter' else None)       # หน้าเคาน์เตอร์ (หน้าตรง/มุมเฉียง) ไม่รวมผืน — เห็นรอยต่อมุมแบบต้นฉบับ
         if g and abs(g['d'] - f.d) <= TOL_D and g['key'] == key: g['f'].append(f)
         else: groups.append(dict(d=f.d, key=key, f=[f]))
     covered = None; seen = None; out = []
@@ -46,8 +49,44 @@ def visible(faces):
                     inn, edge = edge.intersection(sb), edge.difference(sb)
                     if not inn.is_empty: out.append(BEHIND + (inn,))
                 if not edge.is_empty: out.append((f0.layer, f0.color, f0.cls, edge))
-        covered = poly if covered is None else covered.union(poly)
+        hs = [f.hid for f in g['f'] if f.hid is not None]
+        cov2 = poly if covered is None else covered.union(poly)
+        if hs:                                             # ส่วนที่อยู่ในเนื้อที่บังแล้ว (ไม่อยู่บนเส้นขอบที่เขียน) → เส้นประ
+            own = poly if covered is None else poly.difference(covered)      # เฉพาะส่วนที่อยู่ในเนื้อผืนเดียวกัน (คันที่หล่อติด) และมองเห็น
+            hl = unary_union(hs).intersection(own.buffer(1e-5)).difference(own.boundary.buffer(2e-4))
+            if not hl.is_empty: out.append(HIDN + (hl,))
+        covered = cov2
     return out, covered
+
+
+def merge_straight(geoms, tol=1e-3):
+    """รวมเส้นตรงที่อยู่แนวเดียวกันและต่อกัน/ซ้อนกัน (ห่าง ≤ tol) เป็นเส้นเดียว — ผิวที่ถูกตัดเป็นท่อนตามความลึก
+    (ชายคา/ครอบที่วิ่งเข้าหาผู้มอง) ไม่ออกมาเป็นเส้นสั้นต่อกันเป็นขั้นบันได (Earth 10 ธ.ค. 2569 ภาพ 1/8) → MultiLineString"""
+    import math
+    segs = []
+    for g in geoms:
+        for pts in segments(g):
+            segs += [(pts[i], pts[i + 1]) for i in range(len(pts) - 1) if math.dist(pts[i], pts[i + 1]) > 1e-6]
+    bins = {}
+    for a, b in segs:
+        ang = math.atan2(b[1] - a[1], b[0] - a[0]) % math.pi
+        if ang > math.pi - 1e-4: ang = 0.0
+        ux, uy = math.cos(ang), math.sin(ang)
+        off = -a[0] * uy + a[1] * ux
+        t0, t1 = sorted((a[0] * ux + a[1] * uy, b[0] * ux + b[1] * uy))
+        key = (round(ang, 3), round(off / tol))
+        bins.setdefault(key, []).append((t0, t1, ang, off))
+    lines = []
+    for iv in bins.values():
+        iv.sort()
+        cur = list(iv[0])
+        for t0, t1, ang, off in iv[1:] + [(None,) * 4]:
+            if t0 is not None and t0 <= cur[1] + tol: cur[1] = max(cur[1], t1); continue
+            a0, b0, ang0, off0 = cur
+            ux, uy = math.cos(ang0), math.sin(ang0)
+            lines.append(LineString([(a0 * ux - off0 * uy, a0 * uy + off0 * ux), (b0 * ux - off0 * uy, b0 * uy + off0 * ux)]))
+            if t0 is not None: cur = [t0, t1, ang, off]
+    return MultiLineString(lines) if lines else MultiLineString()
 
 
 def segments(geom):
