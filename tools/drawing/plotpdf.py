@@ -416,7 +416,8 @@ def main():
     frames = [e for e in msp.query('INSERT[name=="UD-A3-FRAME"]')]
     import pymupdf
     out = pymupdf.open()
-    cfg = Configuration(color_policy=ColorPolicy.COLOR, background_policy=BackgroundPolicy.WHITE, lineweight_policy=LineweightPolicy.ABSOLUTE)
+    cfg = Configuration(color_policy=ColorPolicy.COLOR, background_policy=BackgroundPolicy.WHITE, lineweight_policy=LineweightPolicy.ABSOLUTE,
+                        min_dash_length=0.001)   # ค่าตั้งต้น ezdxf 0.1 หน่วยแบบ = 10 ซม. (แบบเราหน่วย ม.) ยืดเส้นประสั้นจนกากบาทช่องลมเหลือครึ่ง — 4d 10 ธ.ค. 2569
     for i, fr in enumerate(frames):
         s = fr.dxf.xscale; ox, oy = fr.dxf.insert.x, fr.dxf.insert.y
         x0, y0, x1, y1 = ox - 0.85 * s, oy - 1.05 * s, ox + 41.15 * s, oy + 28.65 * s   # พื้นที่พิมพ์ A3 (UD-A3-PLOT)

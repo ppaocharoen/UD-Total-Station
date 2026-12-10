@@ -2,7 +2,7 @@
 
 ใช้ได้ทั้งกับแบบต้นฉบับของหน่วยงาน และแบบที่เราเขียนเอง เพื่อให้ check_sheet.py เทียบกันได้
 
-    python3 learn_sheet.py <file.dxf> <roles.json> <out_inventory.json>
+    python3 learn_sheet.py <file.dxf> <roles.json> <out_inventory.json> [--sheet A.3.01]
 
 roles.json:
   {
@@ -302,7 +302,14 @@ def learn(fn, cfg):
 
 def main():
     fn, cfgfn, outfn = sys.argv[1:4]
-    inv = learn(fn, load(cfgfn))
+    cfg = load(cfgfn)
+    if '--sheet' in sys.argv:   # ค่าเฉพาะแผ่น: "sheets": {"A.3": {"zones": [...], "layer_roles": {...}}} (คีย์ = ขึ้นต้นเลขแผ่น)
+        sh = sys.argv[sys.argv.index('--sheet') + 1]
+        for pre, ov in (cfg.get('sheets') or {}).items():
+            if sh.startswith(pre):
+                for k, v in ov.items():
+                    cfg[k] = {**cfg.get(k, {}), **v} if isinstance(v, dict) else v
+    inv = learn(fn, cfg)
     json.dump(inv, open(outfn, 'w', encoding='utf-8'), ensure_ascii=False)
     for k, s in inv['summary'].items():
         print(f"{k:12s} n={s['n']:5d} L={list(s['layers'])[:4]} c={s['colors']} lt={list(s['lts'])} "

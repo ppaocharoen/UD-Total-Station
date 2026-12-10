@@ -193,6 +193,11 @@ def render(c, g, n):
         ins = msp.add_blockref('UD-CALLOUT', (bx, by), dxfattribs={'layer': 'A-ANNO-SYMB', 'xscale': sb, 'yscale': sb})
         add_attr(msp, ins, 'NO', n['co'][0], (bx + 0.651 * sb, by + 0.232 * sb), 0.23 * sb, color=4)
         add_attr(msp, ins, 'SH', n['co'][1], (bx + 0.656 * sb, by - 0.240 * sb), 0.19 * sb, color=2)
+    if g['text']:                                  # บังเส้นบางที่พาดใต้ตัวหนังสือ (กติกา: ตัวหนังสือห้ามทับเส้น) — 4d 10 ธ.ค. 2569
+        from common.core import text_w, wipeout
+        h = H_MM * k; p = 0.4 * h; xs = [x for _, x, _ in g['text']]; ys = [y for _, _, y in g['text']]
+        x1 = max(x + text_w(l, h * WF) for l, x, _ in g['text'])
+        wipeout(msp, [(min(xs) - p, min(ys) - 0.95 * h), (x1 + p, min(ys) - 0.95 * h), (x1 + p, max(ys) + 0.95 * h), (min(xs) - p, max(ys) + 0.95 * h)], 'A-ANNO-TEXT')
     for l, x, y in g['text']:
         msp.add_text(l, height=H_MM * k, dxfattribs={'layer': 'A-ANNO-TEXT', 'style': 'Cordia', 'color': 2, 'width': WF}).set_placement(
             (x, y), align=ezdxf.enums.TextEntityAlignment.MIDDLE_LEFT)

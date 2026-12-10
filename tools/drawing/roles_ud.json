@@ -19,7 +19,12 @@
   "UD-DIM-TICK": "dims",
   "UD-DIM-DOT": "dims",
   "UD-RM-TAG-F": "room_tag",
-  "UD-RM-SLOPE": "room_tag"
+  "UD-RM-SLOPE": "room_tag",
+  "UD-CALLOUT": "callout",
+  "UD-GRID-TAG": "grid_tag",
+  "UD-EL-SIGN-M": "sign",
+  "UD-EL-SIGN-F": "sign",
+  "UD-EL-SIGN-ACC": "sign"
  },
  "zones": [
   {
@@ -78,8 +83,26 @@
   "A-DRAN": "drain",
   "A-ACCS": "access",
   "A-ANNO-DOOR": "door_tag",
-  "0.30": "frame"
+  "0.30": "frame",
+  "A-ELEV-WALL": "elev",
+  "A-ELEV-ROOF": "roof",
+  "A-ELEV-STEL": "truss",
+  "A-ELEV-GRND": "ground",
+  "A-ELEV-PATT": "pattern",
+  "A-ELEV-OPEN": "pattern",
+  "A-ELEV-DOOR": "door_window",
+  "A-ELEV-FIXT": "fixture",
+  "A-ELEV-SIGN": "sign"
  },
  "default_role": "misc",
- "type_rules": []
+ "type_rules": [],
+ "sheets": {
+  "A.3": {
+   "zones": [],
+   "layer_roles": {
+    "A-HIDN": "fixture",
+    "A-ANNO-DOOR": "door_tag"
+   }
+  }
+ }
 }

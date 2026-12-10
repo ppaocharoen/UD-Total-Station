@@ -244,12 +244,14 @@ def roof_ribs(c):
 
 
 # ---------- แผงมองทะลุ (ก้อน 4b-2) ----------
-def _seg_lines(c, pts, vis, layer, color):
+def _seg_lines(c, pts, vis, layer, color, ltscale=None):
     from . import hidden
     from shapely.geometry import LineString
     n = 0
+    at = {'layer': layer, 'color': color}
+    if ltscale: at['ltscale'] = ltscale
     for seg in hidden.segments(LineString(pts).intersection(vis.buffer(1e-4))):
-        c.msp.add_lwpolyline(seg, dxfattribs={'layer': layer, 'color': color}); n += 1
+        c.msp.add_lwpolyline(seg, dxfattribs=at); n += 1
     return n
 
 
@@ -272,7 +274,8 @@ def screens(c):
                 ib = it[2]
                 n += _rect_lines(c, vis, b, 15, 'A-ELEV-PATT') + _rect_lines(c, vis, ib, 15, 'A-ELEV-PATT')
                 x0, y0, x1, y1 = ib
-                n += _seg_lines(c, [(x0, y0), (x1, y1)], vis, 'A-ELEV-OPEN', 256) + _seg_lines(c, [(x0, y1), (x1, y0)], vis, 'A-ELEV-OPEN', 256)
+                ls = 6 * c.k                                     # กากบาทช่องลม HIDDEN3 ltscale 0.3 ที่ 1:50 ตามต้นฉบับ (บล็อก A$Cbe45ca76) — 4d 10 ธ.ค. 2569
+                n += _seg_lines(c, [(x0, y0), (x1, y1)], vis, 'A-ELEV-OPEN', 256, ls) + _seg_lines(c, [(x0, y1), (x1, y0)], vis, 'A-ELEV-OPEN', 256, ls)
             elif k in ('rail', 'slat', 'box_face'):
                 n += _rect_lines(c, vis, b, 15, 'A-ELEV-PATT')
                 if k == 'slat': n += hatch(c, vis.intersection(sbox(*b)), 'SLAT', (b[0], b[1]))

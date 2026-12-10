@@ -57,6 +57,15 @@ WF = 0.9
 LEAD_DY = 5.25   # ระยะดิ่งขั้นต่ำจากเป้าถึงเส้นนอน (มม. บนกระดาษ)
 
 
+def _text_mask(msp, lines, x_t, ly, lead, h, sg):
+    """WIPEOUT ใต้ข้อความชี้ (กติกา: ตัวหนังสือห้ามทับเส้น) — วาดหลังกริด/มิติ ข้อความ plotpdf วาดทับทีหลังเสมอ"""
+    from common.core import text_w, wipeout
+    w = max(text_w(l, h * WF) for l in lines); p = 0.4 * h
+    x0, x1 = (x_t - p, x_t + w + p) if sg > 0 else (x_t - w - p, x_t + p)
+    y0, y1 = ly - (len(lines) - 1) * lead - 0.95 * h, ly + 0.95 * h
+    wipeout(msp, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 'A-ANNO-TEXT')
+
+
 def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None, xmin=None):
     """ป้ายชี้ (ต้นฉบับ ท12): เป้า → เส้นเฉียงชัน (dx = 0.27·dy) → เส้นนอนร่วม → ข้อความสี 2 สูง 2 มม. กึ่งกลางที่เส้นนอน
     ข้อความอยู่ปลายเส้นนอน (ซ้าย = ชิดขวา) · ตัดบรรทัดยาวก่อน · วางนอกที่กีดขวาง · คืนจำนวน"""
@@ -106,6 +115,7 @@ def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, 
             dv = (Vec2(t) - e).normalize(); ov_ = dv.orthogonal()
             msp.add_solid([t, tuple(Vec2(t) - dv * 2.0 * k + ov_ * 0.5 * k), tuple(Vec2(t) - dv * 2.0 * k - ov_ * 0.5 * k)], dxfattribs={'layer': 'A-ANNO-TEXT', 'color': 11})
         x_t = box.bounds[0] if sg > 0 else box.bounds[2]
+        _text_mask(msp, lines, x_t, ly, lead, h, sg)   # บังเส้นบาง (กริด/เส้นช่วยมิติ) ที่พาดใต้ตัวหนังสือ — 4d 10 ธ.ค. 2569
         for i, l in enumerate(lines):
             yy = ly - i * lead
             msp.add_text(l, height=h, dxfattribs={'layer': 'A-ANNO-TEXT', 'style': 'Cordia', 'color': 2, 'width': WF}).set_placement(
