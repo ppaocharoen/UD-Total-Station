@@ -281,6 +281,10 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     # ก้อน 4b-1 ลายวัสดุ (10 ธ.ค. 2569): อิฐโชว์ลาย 4 · ทรายล้าง · กระจกเงา · บล็อกแก้ว · ลอนหลังคา
     _h = collections.Counter(h.dxf.pattern_name for h in emsp.query('HATCH[layer=="A-ELEV-PATT"]'))
     _want = {'A.3.01': {'BLOCWALL': 2, 'AR-RROOF': 2}, 'A.3.02': {'_USER': 2}, 'A.3.03': {'ANSI32': 1}, 'A.3.04': {'GOST_WOOD': 63}}[_sh]
+    # ก้อน 4b-2 แผงมองทะลุ + ช่องโล่ง (10 ธ.ค. 2569): ซี่ระแนง ANSI31 · คำ "โล่ง" ต่อด้าน (ต้นฉบับ A.3.02–04 ด้านละ 2)
+    _w2 = {'A.3.01': (112, 0, 2), 'A.3.02': (None, 2, 3), 'A.3.03': (None, 2, 5), 'A.3.04': (None, 2, 3)}[_sh]
+    _eo = einfo.get('elev_open') or {}
+    check(f'{_sh}: ระแนง {_w2[0]} ซี่ · คำโล่ง {_w2[1]} · ช่องโล่ง {_w2[2]}', (_w2[0] is None or _h.get('ANSI31') == _w2[0]) and _eo.get('text') == _w2[1] and _eo.get('regions') == _w2[2], (dict(_h), _eo))
     check(f'{_sh}: ลายวัสดุ {_want}', all(_h.get(k) == v for k, v in _want.items()) and (_sh != 'A.3.01' or _h.get('AR-SAND', 0) >= 2), dict(_h))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

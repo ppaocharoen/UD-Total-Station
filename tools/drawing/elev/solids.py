@@ -12,6 +12,7 @@ Face = รูปหลายเหลี่ยมบนแผ่น (u, v) + ค
 """
 import math
 from shapely.geometry import Polygon, Point, box as sbox
+from . import screens
 from shapely.ops import unary_union
 from shapely import affinity
 
@@ -23,12 +24,14 @@ INFILL = ('door', 'vent', 'glass_block', 'window', 'block')
 
 
 class Face:
-    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis')
+    __slots__ = ('poly', 'd', 'cls', 'layer', 'color', 'lines', 'src', 'outline', 'part', 'vis', 'screen', 'detail')
 
-    def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side'):
+    def __init__(self, poly, d, cls, layer='A-ELEV', color=None, lines=True, src='', outline=None, part='side', screen=None, detail=None):
         self.poly, self.d, self.cls, self.layer, self.color, self.lines, self.src = poly, d, cls, layer, color, lines, src
         self.part = part              # 'side' ผิวข้าง/ผิวตั้ง · 'top' ผิวบน (พื้นเอียง หลังคา) · 'bottom' ผิวล่าง (ก้อน 4b เลือกลาย)
         self.vis = None               # พื้นที่ที่มองเห็น (hidden.visible เติมให้)
+        self.screen = screen          # 'hole' = ช่องว่างของแผงมองทะลุ (ไม่บัง · ของข้างหลังเป็นเส้นบาง) — ก้อน 4b-2
+        self.detail = detail          # แผงมองทะลุ: dict(kind, parts, rect) ให้ elev/patterns เขียนชิ้น
         self.outline = outline        # ท่อนที่ตัดจากผิวใหญ่: เขียนเฉพาะขอบที่อยู่บนขอบผิวเดิม (ไม่มีรอยตัดท่อน)
 
 
@@ -167,6 +170,9 @@ def walls(V, m, out):
         if w.get('top', 0) <= 0 or w.get('kind') in ('retaining_rc',) and w.get('top', 0) <= 0.05: continue
         t = w['t']; zb, zt = max(w['bottom'], 0.0), w['top']
         if zt - zb < 0.005: continue
+        sk = screens.wall_kind(m, w)
+        if sk:                                          # แผงมองทะลุ (บล็อกช่องลม ระแนง แผงเหล็กเฉียง) — ก้อน 4b-2
+            screen_wall(V, w, sk, zb, zt, out); continue
         L0 = 0.0
         for (ax, ay), (bx, by) in zip(p, p[1:]):
             L = math.hypot(bx - ax, by - ay)
@@ -196,8 +202,35 @@ def walls(V, m, out):
                 u0, u1 = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
                 if u1 - u0 < 1e-6: continue
                 dm = V.d(ax + ux * (s0 + s1) / 2, ay + uy * (s0 + s1) / 2)
+                sk = screens.opening_kind(ty)
+                if sk:
+                    fl = V.u(ax + ux * s0, ay + uy * s0) <= V.u(ax + ux * s1, ay + uy * s1)
+                    screen_faces(sk, u0, z0, u1, z1, dm, fl, o['id'], out); continue
                 out.append(Face(sbox(u0, z0, u1, z1), dm, 'infill_' + ty['kind'], src=o['id']))
             L0 += L
+
+
+def screen_faces(sk, u0, z0, u1, z1, d, from_left, src, out):
+    solid, hole, parts = screens.split(sk[0], sk[1], u0, z0, u1, z1, from_left)
+    det = dict(kind=sk[0], parts=parts, rect=(u0, z0, u1, z1))
+    if not solid.is_empty: out.append(Face(solid, d, 'screen', lines=False, src=src, detail=det))
+    if not hole.is_empty: out.append(Face(hole, d, 'screen_hole', lines=False, src=src, screen='hole'))
+
+
+def screen_wall(V, w, sk, zb, zt, out):
+    """ผนังแผงมองทะลุ: เขียนเฉพาะผิวด้านที่หันหาผู้มอง (ผิวปลายบางไม่เขียน)"""
+    t = w['t']; p = w['path']
+    for (ax, ay), (bx, by) in zip(p, p[1:]):
+        L = math.hypot(bx - ax, by - ay)
+        if L < 1e-6: continue
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        for sg in (1, -1):
+            nx, ny = -uy * sg, ux * sg
+            if not V.faces_viewer(nx, ny): continue
+            pa, pb = (ax + nx * t / 2, ay + ny * t / 2), (bx + nx * t / 2, by + ny * t / 2)
+            ua, ub = V.u(*pa), V.u(*pb)
+            if abs(ua - ub) < 1e-6: continue
+            screen_faces(sk, min(ua, ub), zb, max(ua, ub), zt, min(V.d(*pa), V.d(*pb)), ua < ub, w['id'], out)
 
 
 def members(V, m, out):

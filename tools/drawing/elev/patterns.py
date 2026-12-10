@@ -34,6 +34,7 @@ PAT = {
         (45.0, (0.1, 0.1), (0.08485, -0.08485), [0.2, -0.04]),
         (45.0, (0.1, 0.04343), (0.08485, -0.08485), [0.12, -0.03, 0.06, -0.03]),
         (45.0, (0.08586, -0.02728), (0.08485, -0.08485), [0.2, -0.04])]),
+    'SLAT': dict(name='ANSI31', scale=0.1, angle=0, color=252, lines=[(45.0, (0.0, 0.0), (-0.00884, 0.00884), [])]),   # ซี่ระแนง (ต้นฉบับ WA-Column_Hatch)
     'RIBS': dict(name='ANSI32', scale=0.02, angle=45, color=252, lines=[
         (90.0, (0.0, 0.0), (-0.1905, 0.0), []), (90.0, (0.0635, 0.0635), (-0.1905, 0.0), [])]),
 }
@@ -204,5 +205,42 @@ def roof_ribs(c):
     return n
 
 
+# ---------- แผงมองทะลุ (ก้อน 4b-2) ----------
+def _seg_lines(c, pts, vis, layer, color):
+    from . import hidden
+    from shapely.geometry import LineString
+    n = 0
+    for seg in hidden.segments(LineString(pts).intersection(vis.buffer(1e-4))):
+        c.msp.add_lwpolyline(seg, dxfattribs={'layer': layer, 'color': color}); n += 1
+    return n
+
+
+def screens(c):
+    """บล็อกช่องลม ระแนง แผงเหล็กเฉียง: ขอบแผง (เส้นผนัง) + ชิ้นตามต้นฉบับ ตัดตามส่วนที่มองเห็นของแผง"""
+    n = 0
+    holes = {}
+    for f in c.faces:
+        if f.screen == 'hole' and f.vis is not None: holes.setdefault(f.src, []).append(f)
+    for f in c.faces:
+        if f.cls != 'screen' or f.detail is None or f.vis is None: continue
+        hv = _vis(holes.get(f.src, []))
+        vis = f.vis if hv is None or hv.is_empty else unary_union([f.vis, hv])
+        if vis.is_empty: continue
+        det = f.detail
+        n += _rect_lines(c, vis, det['rect'], 256, 'A-ELEV-WALL')            # ขอบแผง
+        for it in det['parts']:
+            k, b = it[0], it[1]
+            if k == 'vent_cell':
+                ib = it[2]
+                n += _rect_lines(c, vis, b, 15, 'A-ELEV-PATT') + _rect_lines(c, vis, ib, 15, 'A-ELEV-PATT')
+                x0, y0, x1, y1 = ib
+                n += _seg_lines(c, [(x0, y0), (x1, y1)], vis, 'A-ELEV-OPEN', 256) + _seg_lines(c, [(x0, y1), (x1, y0)], vis, 'A-ELEV-OPEN', 256)
+            elif k in ('rail', 'slat', 'box_face'):
+                n += _rect_lines(c, vis, b, 15, 'A-ELEV-PATT')
+                if k == 'slat': n += hatch(c, vis.intersection(sbox(*b)), 'SLAT', (b[0], b[1]))
+    return n
+
+
 def draw(c):
-    c.info['elev_patt'] = dict(wall=wall_finishes(c), floor=floor_finishes(c), mirror=mirrors(c), glass=glass_blocks(c), roof=roof_ribs(c))
+    c.info['elev_patt'] = dict(wall=wall_finishes(c), floor=floor_finishes(c), mirror=mirrors(c), glass=glass_blocks(c), roof=roof_ribs(c),
+                               screen=screens(c))
