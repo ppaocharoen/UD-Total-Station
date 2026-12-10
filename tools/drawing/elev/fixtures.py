@@ -77,13 +77,35 @@ def signs(c, sym):
     return n
 
 
-def fixtures(c, lib):
+def _hull(c, name, at, xs):
+    """เส้นรอบนอกของบล็อก (convex hull) — ใช้บังของที่อยู่หลังบล็อก (ฐานก๊อกจมในอ่าง)"""
+    from ezdxf import path as epath
+    from shapely.geometry import MultiPoint
+    pts = []
+    for e in c.doc.blocks.get(name):
+        if e.dxftype() in ('HATCH', 'WIPEOUT', 'TEXT', 'MTEXT') or e.dxf.layer.upper() == 'DEFPOINTS': continue
+        try: pts += [(at[0] + v.x * xs, at[1] + v.y) for v in epath.make_path(e).flattening(0.002)]
+        except Exception: pass
+    return MultiPoint(pts).convex_hull if len(pts) > 2 else None
+
+
+def _fxcover(c, d):
+    """ผิวที่ใกล้กว่า + สุขภัณฑ์ที่วางแล้วซึ่งอยู่หน้ากว่า"""
+    cv = _cover(c, d)
+    hs = [h for dd, h in getattr(c, 'fx_hulls', []) if dd < d - 1e-3 and h is not None]
+    if hs: cv = unary_union(([cv] if cv is not None else []) + hs)
+    return cv
+
+
+def fixtures(c, lib, lav=True):
+    """lav=True: อ่างก่อน (เก็บเส้นรอบนอกไว้บัง) · lav=False: ก๊อกและอื่น ๆ ตัดส่วนที่อ่างบัง (Earth 10 ธ.ค. 2569 ฐานก๊อกจมในอ่าง)"""
     V = c.V; n = 0
+    if not hasattr(c, 'fx_hulls'): c.fx_hulls = []
     fx = (c.m.get('mep') or {}).get('plumbing', {}).get('fixtures') or []
     lavs = [f for f in fx if f.get('type', '').startswith('LAV') and 'rot' in f]
     for f in fx:
         tb = FX_BLOCKS.get(f.get('type'))
-        if not tb: continue
+        if not tb or f.get('type', '').startswith('LAV') != lav: continue
         x, y, z = f['xyz']
         rot = f.get('rot')
         if rot is None:                                        # ก๊อกอ่าง: ทิศของอ่างที่ใกล้สุด
@@ -101,16 +123,19 @@ def fixtures(c, lib):
         u = V.u(x, y)
         ub = sorted((u + bb[0] * xs, u + bb[2] * xs))
         if _frac(c, V.d(x, y), (ub[0], z + bb[1], ub[1], z + bb[3]), skip=('counter',)) < VIS_MIN: continue   # อ่างวางบนเคาน์เตอร์ (ฝังขอบล่าง)
-        _ins(c, name, (u, z), 'A-ELEV-FIXT', xs, cover=_cover(c, V.d(x, y) - 0.02)); n += 1
+        dx = V.d(x, y)
+        if lav: dx -= LAV_SIDE['depth'] / 2 + 0.05            # อ่าง: ความลึกที่กลางอ่าง (หน้าก๊อก)
+        _ins(c, name, (u, z), 'A-ELEV-FIXT', xs, cover=_fxcover(c, dx - 0.02 if lav else dx)); n += 1
+        if lav: c.fx_hulls.append((dx, _hull(c, name, (u, z), xs)))
     return n
 
 
-LAV_SIDE = dict(gap=0.05, depth=0.43, h=0.09, r=0.005)
+LAV_SIDE = dict(gap=0.0, depth=0.43, h=0.09, r=0.005)        # ชิดผนัง (Earth 10 ธ.ค. 2569)
 
 
 def lav_side(c):
     """อ่างวางบนเคาน์เตอร์มองด้านข้าง (บล็อก S ไม่มีในคลัง) — โครงข้างอ่างตามต้นฉบับ A.3.02/04"""
-    V = c.V; n = 0; pl = (c.m.get('mep') or {}).get('plumbing', {})
+    V = c.V; n = 0; pl = (c.m.get('mep') or {}).get('plumbing', {}); seen = set()
     ft = pl.get('fixture_types') or {}
     for f in pl.get('fixtures') or []:
         t = ft.get(f.get('type'), {})
@@ -122,8 +147,13 @@ def lav_side(c):
         ua, ub = V.u(x + nx * g, y + ny * g), V.u(x + nx * (g + D), y + ny * (g + D))
         sg = 1 if ub > ua else -1
         pts = [(ua, z), (ub, z), (ub, z + h - r), (ub - sg * r, z + h), (ua, z + h)]
+        key = tuple((round(a, 3), round(b, 3)) for a, b in pts)
+        if key in seen: continue                                       # อ่างที่ซ้อนแนวเดียวกันมองด้านข้าง
+        seen.add(key)
         cv = _cover(c, V.d(x, y) - 0.02)
         g_ = LineString(pts) if cv is None else LineString(pts).difference(cv.buffer(1e-4))
+        if not hasattr(c, 'fx_hulls'): c.fx_hulls = []
+        c.fx_hulls.append((V.d(x, y) - 0.03, Polygon(pts)))          # บังฐานก๊อกด้านข้าง
         for seg in hidden.segments(g_): c.msp.add_lwpolyline(seg, dxfattribs={'layer': 'A-ELEV-FIXT'}); n += 1
     return n
 
@@ -208,4 +238,6 @@ def draw(c):
     sym = sym_lib(c.doc)
     kb = os.environ.get('UD_KB_DRAWING')
     lib = load_lib(c.doc, 'ud_fixtures_t12', kb) if kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf')) else {}
-    c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=fixtures(c, lib), lav_side=lav_side(c), pipe=pipes(c), door=doors(c), kb=bool(lib))
+    c.fx_hulls = []
+    nl = fixtures(c, lib, lav=True); ls = lav_side(c)
+    c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=nl + fixtures(c, lib, lav=False), lav_side=ls, pipe=pipes(c), door=doors(c), kb=bool(lib))

@@ -10,7 +10,7 @@
   (จุดวัด 2 จุด · แนวเส้นมิติ = z ของเส้นมิตินอน / u ของเส้นมิติตั้ง · "dot" = หัวจุดกลมที่ปลายบนเส้นกริด แบบมิติกริด)
   remove จับมิติแนวเดียวกันที่จุดวัดห่าง ≤ 0.06 ม.
 """
-from shapely.geometry import box as sbox
+from shapely.geometry import box as sbox, LineString
 
 ROLES = ('dims',)
 OFF_MM = 8.8
@@ -78,19 +78,63 @@ def draw(c, sheet_no):
         dd = dim(c, (u1, z1), (u2, z2), base, vert=(o == 'v'), dot1=on_g(u1), dot2=on_g(u2))
         vals.append(round(dd.dimension.get_measurement(), 2))
         made.append((dd.dimension, (u1, z1, u2, z2, base, o)))
-    c.info['elev_dim_moved'] = sum(_move_narrow(c, dm, g, [x[1] for x in made]) for dm, g in made)
+    nm = 0
+    for dm, g in made:
+        nm += _move_narrow(c, dm, g, [x[1] for x in made], lambda d_: _obstacles(c, {d_}))
+    c.info['elev_dim_moved'] = nm
     c.info['elev_dims'] = dict(auto=na, n=len(ds), vals=vals, auto_defs=[[round(v, 3) if isinstance(v, float) else v for v in d] for d in auto(c)])
     return ds
 
 
-# ตัวเลขมิติช่วงแคบ (ต้นฉบับ ท12 A.3.01 มิติ 0.15/0.10 · DIMTMOVE 1 · Earth 10 ธ.ค. 2569 ภาพ 3 "ชี้แบบต้นฉบับอ่านง่ายกว่า")
-#   ช่วงสั้นกว่า 0.7 × ความยาวตัวเลข → ย้ายตัวเลขออกข้างเส้นมิติ เยื้องเข้าหาช่วงข้างเคียงที่ยาวกว่า + เส้นชี้:
-#   จากกลางช่วงบนเส้นมิติ เฉียงออก 3.5 มม. / เลื่อนตามแนว 1.04 มม. → เส้นขีดใต้ยาวเท่าตัวเลข · ตัวเลขห่างเส้นขีด 2 มม. (ศูนย์กลาง)
-NARROW_K, LEAD_OUT_MM, LEAD_ALONG_MM, TEXT_OFF_MM = 0.7, 3.5, 1.04, 2.0
+# ตัวเลขมิติช่วงแคบ (ต้นฉบับ ท12 A.3.01 · Earth 10 ธ.ค. 2569 ภาพ 3 + รอบ 2 "เส้นระยะที่ชี้ออกมา บางอันยังไปทับอย่างอื่น")
+#   ช่วงสั้นกว่า 0.7 × ความยาวตัวเลข → ลองวาง 3 แบบตามลำดับ เลือกแบบแรกที่ไม่ทับเส้นรูป มิติอื่น ข้อความ:
+#   (ก) นอกขีดปลายฝั่งว่าง บนเส้นมิติที่ต่อยาวออก (ต้นฉบับ 0.10 แถวบน)
+#   (ข) เส้นชี้เยื้องเข้าหาช่วงข้างเคียงที่ยาวกว่า: กลางช่วง → เฉียงออก 3.5 มม. / ตามแนว 1.04 มม. → ขีดใต้ยาวเท่าตัวเลข · ตัวเลขห่าง 2 มม.
+#   (ค) แบบ (ข) เยื้องอีกทาง · ทับทุกแบบ → เลือกแบบที่ทับน้อยสุด
+NARROW_K, LEAD_OUT_MM, LEAD_ALONG_MM, TEXT_OFF_MM, OUT_GAP_MM = 0.7, 3.5, 1.04, 2.0, 1.0
+IGNORE_LAYERS = ('A-GRID', 'A-ELEV-PATT', 'A-ANNO-LEVL', 'DEFPOINTS')
 
 
-def _move_narrow(c, dm, g, all_g):
+def _obstacles(c, skip):
+    """เส้นและกรอบข้อความบนแผ่น (ยกเว้นมิติตัวเอง เส้นกริด/ระดับ ลาย) → STRtree"""
+    from shapely.strtree import STRtree
+    from shapely.geometry import box as sbox2
+    from ezdxf import bbox as ebb, path as epath
+    gs = []
+    def add(e):
+        t = e.dxftype()
+        if e.dxf.layer in IGNORE_LAYERS or t in ('HATCH', 'WIPEOUT', 'SOLID', 'POINT'): return
+        if t in ('TEXT', 'MTEXT', 'INSERT'):
+            b = ebb.extents([e])
+            if b.has_data: gs.append(sbox2(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
+            return
+        try:
+            pts = [(v.x, v.y) for v in epath.make_path(e).flattening(0.005)]
+            if len(pts) > 1: gs.append(LineString(pts))
+        except Exception: pass
+    for e in c.msp:
+        if e in skip: continue
+        if e.dxftype() == 'DIMENSION':
+            blk = e.get_geometry_block()
+            if blk is not None:
+                for x in blk:
+                    if x.dxftype() in ('LINE', 'MTEXT', 'TEXT', 'LWPOLYLINE'): add(x)
+            continue
+        add(e)
+    return STRtree(gs), gs
+
+
+def _hits(tree, gs, geoms):
+    n = 0
+    for g in geoms:
+        for i in tree.query(g):
+            if gs[i].intersects(g): n += 1
+    return n
+
+
+def _move_narrow(c, dm, g, all_g, obst=None):
     from common.core import text_w
+    from shapely.geometry import box as sbox2
     u1, z1, u2, z2, base, o = g; v = o == 'v'
     span = abs(z2 - z1) if v else abs(u2 - u1)
     blk = dm.get_geometry_block()
@@ -98,26 +142,41 @@ def _move_narrow(c, dm, g, all_g):
     if mt is None: return 0
     txt = mt.plain_text(); h = mt.dxf.char_height; tw = text_w(txt, h)
     if span >= NARROW_K * tw: return 0
-    a, b = (z1, z2) if v else (u1, u2)
+    a, b = sorted(((z1, z2) if v else (u1, u2)))
     mid = (a + b) / 2
-    # ทางเยื้อง: เข้าหาช่วงข้างเคียง (แนวเดียวกัน ต่อปลายกัน) ที่ยาวที่สุด · ไม่มี = ขึ้น/ขวา
-    best, along = -1, 1
+    best, along = -1, 1                 # ทางเยื้อง: เข้าหาช่วงข้างเคียง (แนวเดียวกัน ต่อปลายกัน) ที่ยาวที่สุด
+    nb = {1: False, -1: False}
     for q in all_g:
         if q is g or q[5] != o or abs(q[4] - base) > 1e-6: continue
         qa, qb = (q[1], q[3]) if v else (q[0], q[2]); qa, qb = min(qa, qb), max(qa, qb)
-        for end, sgn in ((max(a, b), 1), (min(a, b), -1)):
+        for end, sgn in ((b, 1), (a, -1)):
             if (abs(qa - end) < 1e-3 and sgn > 0) or (abs(qb - end) < 1e-3 and sgn < 0):
+                nb[sgn] = True
                 if qb - qa > best: best, along = qb - qa, sgn
     k = c.k; out = -1 if v else 1                       # ด้านตัวเลข: ซ้ายของเส้นมิติตั้ง / เหนือเส้นมิตินอน
-    p0 = (base, mid) if v else (mid, base)
-    if v:
-        p1 = (base + out * LEAD_OUT_MM * k, mid + along * LEAD_ALONG_MM * k); p2 = (p1[0], p1[1] + along * tw)
-        tc = (p1[0] + out * TEXT_OFF_MM * k, p1[1] + along * tw / 2)
-    else:
-        p1 = (mid + along * LEAD_ALONG_MM * k, base + out * LEAD_OUT_MM * k); p2 = (p1[0] + along * tw, p1[1])
-        tc = (p1[0] + along * tw / 2, p1[1] + out * TEXT_OFF_MM * k)
+    P = (lambda t, n: (base + n, t)) if v else (lambda t, n: (t, base + n))     # (ตามแนว, ออกข้าง) → (u, z)
+    def tbox(tc_along, tc_out):
+        cu, cz = P(tc_along, tc_out)
+        return sbox2(cu - h / 2, cz - tw / 2, cu + h / 2, cz + tw / 2) if v else sbox2(cu - tw / 2, cz - h / 2, cu + tw / 2, cz + h / 2)
+    cands = []
+    for sg in (s_ for s_ in (1, -1) if not nb[s_]):     # (ก) นอกขีดปลายฝั่งที่ไม่มีมิติต่อ
+        e0 = b if sg > 0 else a; t0 = e0 + sg * OUT_GAP_MM * k
+        tc = (t0 + sg * tw / 2, out * (0.6 * h + 0.5 * k))
+        cands.append(('out', tc, [P(e0, 0), P(t0 + sg * tw, 0)], tbox(*tc)))
+    for sg in (along, -along):                            # (ข) (ค) เส้นชี้
+        p1 = (mid + sg * LEAD_ALONG_MM * k, out * LEAD_OUT_MM * k); p2 = (p1[0] + sg * tw, p1[1])
+        tc = (p1[0] + sg * tw / 2, p1[1] + out * TEXT_OFF_MM * k)
+        cands.append(('lead', tc, [P(mid, 0), P(*p1), P(*p2)], tbox(*tc)))
+    tree, gs = obst(dm)
+    scored = []
+    for i, (kind, tc, pl, tb) in enumerate(cands):
+        geo = [tb, LineString(pl[1:] if kind == 'lead' else pl).buffer(0.2 * k) if kind == 'lead' else tb]
+        scored.append((_hits(tree, gs, geo), i))
+    _, bi = min(scored)
+    kind, tc, pl, tb = cands[bi]
     col = c.doc.dimstyles.get(dm.dxf.dimstyle).dxf.get('dimclrd', 0) or 0
-    blk.add_line(p0, p1, dxfattribs={'layer': '0', 'color': col}); blk.add_line(p1, p2, dxfattribs={'layer': '0', 'color': col})
-    mt.dxf.insert = (tc[0], tc[1], 0); mt.dxf.attachment_point = 5
-    dm.dxf.text_midpoint = (tc[0], tc[1], 0)
+    for p, q in zip(pl, pl[1:]): blk.add_line(p, q, dxfattribs={'layer': '0', 'color': col})
+    cu, cz = P(*tc)
+    mt.dxf.insert = (cu, cz, 0); mt.dxf.attachment_point = 5
+    dm.dxf.text_midpoint = (cu, cz, 0)
     return 1

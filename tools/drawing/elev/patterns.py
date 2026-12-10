@@ -139,10 +139,29 @@ def finish_regions(c):
 
 
 def wall_finishes(c):
-    n = 0
-    for fin, reg, ua, zb, _ in finish_regions(c):
+    n = 0; regs = finish_regions(c)
+    for fin, reg, ua, zb, _ in regs:
         key = legend_tag(c.m, fin.get('spec'), fin.get('tag'))
         if key is not None: n += hatch(c, reg, 'BLOCWALL' if key == 'brick' else 'AR-SAND', (ua, zb))
+    c.info['elev_fin_edges'] = finish_edges(c, regs)
+    return n
+
+
+def finish_edges(c, regs):
+    """รอยต่อวัสดุผิวบนระนาบเดียวกัน (อิฐโชว์ 4 ต่อผนังฉาบ 1 ฯลฯ) = เส้นขอบ (ต้นฉบับ ท12 กรอบ Wall-A · Earth 10 ธ.ค. 2569 'เส้นขอบอาคารยังไม่มี')
+    สีตามระยะลึกเดียวกับผิวผนัง (solids.tiers)"""
+    from . import hidden
+    from .solids import front_depth
+    d0 = front_depth(c.faces) or 0.0
+    n = 0
+    for i, (f1, r1, _, _, d1) in enumerate(regs):
+        for f2, r2, _, _, d2 in regs[i + 1:]:
+            if abs(d1 - d2) > 2e-3 or (f1.get('tag'), f1.get('spec')) == (f2.get('tag'), f2.get('spec')): continue
+            g = r1.buffer(0).boundary.intersection(r2.buffer(2e-4))
+            if g.is_empty or g.length < 0.05: continue
+            r = d1 - d0; col = 8 if r > 2.0 else 15 if r > 0.15 + 0.005 else 256
+            for seg in hidden.segments(g):
+                c.msp.add_lwpolyline(seg, dxfattribs={'layer': 'A-ELEV-WALL', 'color': col}); n += 1
     return n
 
 
