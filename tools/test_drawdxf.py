@@ -296,6 +296,11 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     _wt = collections.Counter(a.dxf.text for i_ in emsp.query('INSERT[name=="UD-WALL-TAG"]') for a in i_.attribs)
     _wtw = {'A.3.01': {'1': 6, '3': 1, '4': 4, '6': 1, '7': 3}, 'A.3.02': {'1': 4, '3': 1, '7': 1}, 'A.3.03': {'1': 4}, 'A.3.04': {'1': 5, '5': 2, '7': 1}}[_sh]
     _wta = {'A.3.01': 14, 'A.3.02': 7, 'A.3.03': 6, 'A.3.04': 9}[_sh]
+    # ก้อน 4c-2/3 ป้ายชี้ + callout + ป้ายประตู (10 ธ.ค. 2569 · ต้นฉบับ ท12)
+    _nw = {'A.3.01': ['RF-CAP', 'RF-FA', 'RL-A2', 'D.1', 'D.2', 'D.3', 'T.1', 'R.1'], 'A.3.02': ['RF-CAP', 'RF-FA'], 'A.3.03': ['RF-CAP', 'RF-FA', 'roof:R1'], 'A.3.04': ['RF-CAP', 'RF-FA']}[_sh]
+    _co = sorted(a.dxf.text for i_ in emsp.query('INSERT[name=="UD-CALLOUT"]') for a in i_.attribs if a.dxf.tag == 'NO')
+    check(f'{_sh}: ป้ายชี้ {_nw} · callout {len(_co)} · ป้ายประตู {int(_sh == "A.3.01")}', einfo.get('elev_notes') == _nw and _co == sorted(x for x in _nw if '.' in x)
+          and einfo.get('door_tags') == int(_sh == 'A.3.01'), (einfo.get('elev_notes'), _co, einfo.get('door_tags')))
     check(f'{_sh}: ป้ายวัสดุ {dict(_wtw)} (อัตโนมัติ {_wta})', dict(_wt) == _wtw and (einfo.get('elev_tags') or {}).get('auto') == _wta, (dict(_wt), einfo.get('elev_tags')))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

@@ -125,6 +125,9 @@ def main(src_path, kb=None):
     put(sym, 'UD-WALL-TAG', flat('A$C73884B84', T(-0.199, -0.344)), attdefs=[('N', (0.004, -0.204), 0.18, 7, 'MIDDLE_CENTER')])
     meta['UD-WALL-TAG'] = dict(src='A$C73884B84', w=0.398, h=0.344, num=0.205, note='ยอดที่ (0,0) ตัวอยู่ทาง −Y · หมุน = มุม(ทิศออกจากผนัง) + 90°')
     # หัวลูกศรมิติ (ต้นฉบับ: ARROW = ขีดเฉียง + กากบาทต่อเส้น · CIRCLE = วงกลมที่กริด) — ใช้เป็น dimblk ของสไตล์มิติ
+    # ป้ายอ้างแบบขยาย (callout) บนรูปด้าน (ก้อน 4c-3 · ต้นฉบับ A$C6AF16F02): เส้นนอนผ่านกลางวงกลม · จุดฐาน = ปลายซ้ายเส้น
+    put(sym, 'UD-CALLOUT', flat('A$C6AF16F02', T(0, -0.5427)), attdefs=[('NO', (0.651, 0.232), 0.23, 4, 'MIDDLE_CENTER'), ('SH', (0.656, -0.240), 0.19, 2, 'MIDDLE_CENTER')])
+    meta['UD-CALLOUT'] = dict(src='A$C6AF16F02', w=1.286, r=0.543, cx=0.642, note='เส้นนอนยาว 1.286 ที่ y 0 · วงกลมศูนย์ (0.642, 0) · NO บน (รหัส D.1) SH ล่าง (แผ่น A.7.01) · สเกล = 10k')
     put(sym, 'UD-DIM-TICK', flat('ARROW')); meta['UD-DIM-TICK'] = dict(src='ARROW', note='หัวมิติทั่วไป (1-50AA)')
     put(sym, 'UD-DIM-DOT', flat('CIRCLE')); meta['UD-DIM-DOT'] = dict(src='CIRCLE', note='หัวมิติที่เส้นกริด (1-50CA)')
     # ป้ายสัญลักษณ์ห้องน้ำบนรูปด้าน (ก้อน 4b-3 · 10 ธ.ค. 2569 · ต้นฉบับ ELE FRONT) · (0,0) = กลางแผ่นป้าย · ขนาดจริง (ม.) วางสเกล 1
