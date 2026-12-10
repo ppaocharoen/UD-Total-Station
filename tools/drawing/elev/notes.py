@@ -159,7 +159,7 @@ def geom(c, n, to, row, side, end=None):
     nl = len(n['lines']); ty = [row + TXT_DY_MM * k - i * LEAD_MM * k for i in range(nl)]
     out = dict(polys=[], block=None, text=[], side=side, row=row, end=None)
     if n['kind'] == 'callout':
-        xe = diag[0][0]; bw = CO_W * 10 * k
+        xe = diag[0][0] if end is None else end; bw = CO_W * 10 * k        # end = ขอบบล็อกด้านเส้นชี้ (รูปตัด A.4.02: เส้นนอนยาวออกนอกอาคารก่อนถึงวงกลม)
         bx = xe if side > 0 else xe - bw
         x_t0 = xe + side * (bw + GAP_CO_MM * k)
         x_far = x_t0 + side * (tw + GAP_CO_MM * k)

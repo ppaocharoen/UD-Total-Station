@@ -127,7 +127,7 @@ def draw_elev(doc, m, scale=None, sheet_no='A.3.01', title='รูปด้า�
 def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด'):
     """ก้อน 5: รูปตัด (sect/ · ต้นฉบับ ท12 A.4.01–06) — แผ่นละรูปตามแนวตัด drawing.sections"""
     from sect.view import clipping
-    from sect import struct as s_struct, cut as s_cut, notes as s_notes, rooms as s_rooms, tags as s_tags, dims as s_dims
+    from sect import struct as s_struct, cut as s_cut, notes as s_notes, rooms as s_rooms, tags as s_tags, dims as s_dims, details as s_det
     from elev import solids as e_solids
     sym_lib(doc)
     secs = (m.get('drawing') or {}).get('sections') or []
@@ -142,7 +142,9 @@ def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด')
         c.x0, c.y0, c.x1, c.y1 = bb
         c.levels = e_levels.pick(m)
         lw = max([text_w(lab, 1.7 * c.k) for _, _, lab in c.levels] + [0])
-        e_frame.layout(c, lw, s_notes.TOP_RESERVE_MM, s_notes.left_extent(c, sheet_no))
+        det = s_det.plan(c, sheet_no)                 # 5c-5 แบบขยายชายคา / รางตื้น 1:10 (คอลัมน์ข้อความซ้าย)
+        lm = [x for x in (s_notes.left_extent(c, sheet_no), det['xcol']) if x is not None]
+        e_frame.layout(c, lw, s_notes.TOP_RESERVE_MM, min(lm) if lm else None)
         e_outline.draw(c)
         e_patt.draw(c)
         e_open.draw(c)
@@ -156,7 +158,8 @@ def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด')
         s_rooms.draw(c, sheet_no)                     # 5c-2 ป้ายห้อง (ชื่อ + รหัสพื้น + ระดับ) ที่ผิวพื้น
         s_notes.draw(c, sheet_no)                     # 5c-1 ป้ายชี้โครงหลังคา + ป้ายฝ้า (หลังกริด/ระดับ: หลบข้อความที่วางแล้ว)
         s_tags.draw(c, sheet_no)                      # 5c-3 ป้ายวัสดุผนัง (ผนังตัด 2 หน้า + ผนังหลัง) + วงกลมเลขประตู
-        e_frame.title(c, sec['id'], sheet_no, title)
+        s_det.draw(c, sheet_no, det)                  # 5c-5 แบบขยาย (คัดลอกเส้นรูปตัดที่วาดแล้ว → ต้องอยู่ท้าย)
+        e_frame.title(c, sec['id'], sheet_no, title, sym='sect')     # 5c-5 สามเหลี่ยม+วงกลม (รูปด้านคงหกเหลี่ยม)
         frame.frame_block(c, sheet_no)
     c.info['cut_faces'] = sum(1 for f in c.faces if f.cut)
     return dict(scale=c.scale, look=sec['look'], frame=c.info.pop('frame'), **c.info)

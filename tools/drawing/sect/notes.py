@@ -56,7 +56,7 @@ def _reg(c, ids, cls=None):
     return unary_union(gs) if gs else None
 
 
-def collect(c):
+def collect(c, sheet_no=None):
     """→ [dict(key, lines, kind, reg, order)] ของที่ชี้บนรูปตัดนี้"""
     from roof.marks import spec_text
     m = c.m; out = []
@@ -87,7 +87,62 @@ def collect(c):
                 if not sub: continue
                 out.append(dict(key=f"{f['id']}#{tag}", lines=[f['spec']], kind='leader', reg=unary_union(sub), order=7))
         else: out.append(dict(key=f['id'], lines=[f['spec']], kind='leader', reg=reg, order=6))
+    if sheet_no is not None:
+        out += callouts(c, sheet_no) + gutter_refs(c)
     return sorted(out, key=lambda n: n['order'])
+
+
+def callouts(c, sheet_no):
+    """ป้ายอ้างแบบขยาย (drawing.callouts) บนรูปตัด — ทุกแผ่นที่เห็นเป้า (ต้นฉบับ T.1 อยู่ทั้ง A.4.02 และ A.4.05)
+    เขียนในรูปตัดเฉพาะ callout ที่มี sect_sheet (เลขแผ่นแบบขยายที่อ้างจากรูปตัด · ต้นฉบับ ท12 รูปตัด → A.6.04 รูปด้าน → A.6.05)
+    หรือ sect (รายการแผ่นรูปตัด) — ต้นฉบับไม่อ้างป้ายห้องน้ำ D.1–D.3 / ทางลาด R.1 ในรูปตัด"""
+    from elev.notes import _target
+    out = []
+    for co in ((c.m.get('drawing') or {}).get('callouts') or []):
+        if not co.get('sect_sheet') and co.get('sect') is None: continue
+        if co.get('sect') is not None and sheet_no not in co['sect']: continue
+        reg = _target(c, co.get('target') or {})
+        if reg is None or reg.area < 1e-4: continue
+        out.append(dict(key=co['id'], lines=co.get('text', '').split('\n'), kind='callout',
+                        co=(co['id'], co.get('sect_sheet') or co.get('sheet', '')), reg=reg, order=8))
+    return out
+
+
+def gutter_refs(c):
+    """"ดูแบบขยายรางตื้น" (ต้นฉบับ A.4.01/A.4.02): รางพื้น (slabs use ขึ้นต้น "ราง") ที่ระนาบตัดผ่าน
+    เป้า = กลางความกว้างราง สูงจากก้นราง (หลังพื้นโครงสร้าง + ผิว) 3/4 ความลึก · ข้อความ "ดูแบบขยาย" + คำแรกของสเปกรางใน finishes"""
+    m = c.m; out = []
+    fin = next((f for f in m.get('finishes', []) if (f.get('spec') or '').startswith('ราง')), None)
+    word = (fin['spec'].split()[0] if fin else 'ราง')
+    mm = re.search(r'ลึก\s*([\d.]+)', fin['spec']) if fin else None
+    depth = float(mm.group(1)) if mm else 0.06
+    for sl in m.get('slabs', []):
+        if not (sl.get('use') or '').startswith('ราง'): continue
+        fs = [f for f in c.faces if f.src == sl['id'] and f.cut and f.vis is not None and not f.vis.is_empty]
+        if not fs: continue
+        reg = unary_union([f.vis for f in fs])
+        u = (reg.bounds[0] + reg.bounds[2]) / 2
+        z = sl.get('top', 0) + sl.get('finish_t', 0) + 0.75 * depth
+        out.append(dict(key='gutter:' + sl['id'], lines=['ดูแบบขยาย' + word], kind='ref', reg=reg, tip=(u, z), order=9))
+    return out
+
+
+REF_DROP_MM, REF_HLEN_MM = 16.82, 5.94      # ต้นฉบับ A.4.01: เส้นเฉียงลง 16.82 มม. → เส้นนอน 5.94 มม. → ข้อความห่าง 1.4 มม. กึ่งกลางที่เส้น
+
+
+def ref_geom(c, n, to, row, side, end=None):
+    """ป้ายชี้แบบข้อความต่อปลายเส้นนอน (ไม่มีเส้นใต้ข้อความ)"""
+    from common.core import text_w
+    from elev.notes import H_MM, WF, GAP_LEAD_MM
+    k = c.k; h = H_MM * k; (u, z) = to[0]
+    d = (u + side * SLOPE * abs(row - z), row)
+    xh = end if end is not None else d[0] + side * REF_HLEN_MM * k
+    tw = text_w(n['lines'][0], h * WF)
+    tx = xh + GAP_LEAD_MM * k if side > 0 else xh - GAP_LEAD_MM * k - tw
+    lo, hi = min(d[0], xh, tx), max(d[0], xh, tx + tw)
+    box = sbox(lo - 0.5 * k, row - h, hi + 0.5 * k, row + h)
+    return dict(polys=[[(u, z), d, (xh, row)]], block=None, text=[(n['lines'][0], tx, row)], side=side, row=row, end=xh,
+                box=box, lead=LineString([(u, z), d, (xh, row)]))
 
 
 def left_extent(c, sheet_no):
@@ -106,10 +161,10 @@ def draw(c, sheet_no):
     k = c.k; vtop = c.bbox[3]
     rows = [vtop + r * k for r in ROWS_MM]
     cfg = (((c.m.get('drawing') or {}).get('sect_notes') or {}).get(sheet_no)) or {}
-    frame = sbox(c.lay['xl'] + 3 * k, c.bbox[1], c.level_x - 4 * k, c.lay['ft'] - 3 * k)
+    frame = sbox(c.lay['xl'] + 3 * k, min(c.bbox[1], -40 * k), c.level_x - 4 * k, c.lay['ft'] - 3 * k)
     c.info['ceil_tags'] = ceil_tags(c, sheet_no)
     obst = _obstacles(c); placed = []; leads = []; info = []
-    items = collect(c)
+    items = collect(c, sheet_no)
     u0, _, u1, _ = c.bbox; split = u0 + 0.3 * (u1 - u0)
     for n in items:                                                # เป้าแรก = กลางเขต · ข้อความไปทางนอกของรูป (ซ้าย 30% → ซ้าย)
         cs = _cands(n['reg'])
@@ -125,9 +180,22 @@ def draw(c, sheet_no):
         ov = cfg.get(n['key'], 0)
         if ov is None: continue
         g = None
+        G = ref_geom if n['kind'] == 'ref' else geom
         if ov:
             row = rows[ov['row']] if isinstance(ov.get('row'), int) else ov['row']
-            g = geom(c, n, [tuple(p) for p in ov['to']], row, ov.get('side', 1), ov.get('end'))
+            g = G(c, n, [tuple(p) for p in ov['to']], row, ov.get('side', 1), ov.get('end'))
+        elif n['kind'] in ('ref', 'callout'):                     # 5c-5 ใต้พื้นดิน (ต้นฉบับ A.4.01 รางตื้น · A.4.05 T.1) แล้วเหนือหลังคา
+            ok = lambda gg: gg['box'].within(frame) and not gg['box'].intersects(obst) and not any(gg['box'].intersects(p) for p in placed) \
+                and not any(gg['lead'].intersects(l) for l in leads) and not any(gg['box'].intersects(l) for l in leads)
+            cs = [n['tip']] if n['kind'] == 'ref' else n['cands']
+            for (u, z) in cs:
+                drops = [z - (REF_DROP_MM + i * 7.28) * k for i in range(4)] if n['kind'] == 'ref' else [-r * k for r in (16.3, 9.94, 26.76)] + rows
+                for row in drops:
+                    for side in (1, -1):
+                        gg = G(c, n, [(u, z)], row, side)
+                        if ok(gg): g = gg; break
+                    if g: break
+                if g: break
         else:
             for side in (n['side'], -n['side']):
                 for (u, z) in n['cands']:

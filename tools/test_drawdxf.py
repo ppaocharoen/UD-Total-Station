@@ -1,4 +1,4 @@
-"""ทดสอบเขียนแบบ M6 ก้อน 1–2c (แปลนพื้น ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
+"""ทดสอบเขียนแบบ M6 ก้อน 1–5c (แปลนพื้น หลังคา รูปด้าน รูปตัด ท12): มาตราส่วน เลเยอร์ จำนวนชิ้น กรอบ/ชื่อผู้ลงนาม + plot PDF ได้"""
 import collections, os, sys, json, tempfile, subprocess
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, 'tools', 'drawing')
 sys.path.insert(0, D)
@@ -307,5 +307,19 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     _ed = einfo.get('elev_dims') or {}
     check(f'{_sh}: มิติย่อย {len(_dw)} เส้นตามต้นฉบับ', sorted(_ed.get('vals') or []) == _dw and _ed.get('auto', 0) > 0, _ed.get('vals'))
     check(f'{_sh}: ป้ายวัสดุ {dict(_wtw)} (อัตโนมัติ {_wta})', dict(_wt) == _wtw and (einfo.get('elev_tags') or {}).get('auto') == _wta, (dict(_wt), einfo.get('elev_tags')))
+
+# ก้อน 5c-5 รูปตัด (11 ธ.ค. 2569): สัญลักษณ์ชื่อรูปตัด สามเหลี่ยม+วงกลม · callout T.1/T.2 (A.6.04) · ดูแบบขยายรางตื้น · แบบขยายชายคา/รางตื้น 1:10
+_cow = {'A.4.01': [], 'A.4.02': ['T.1', 'T.2'], 'A.4.03': [], 'A.4.04': [], 'A.4.05': ['T.1'], 'A.4.06': []}
+_dtw = {'A.4.01': ['eave', 'gutter'], 'A.4.02': ['eave'], 'A.4.03': [], 'A.4.04': [], 'A.4.05': [], 'A.4.06': []}
+for _sh in sorted(_cow):
+    sdoc = ezdxf.readfile(drawdxf.TEMPLATE); sinfo = drawdxf.PAGES[_sh](sdoc, m); smsp = sdoc.modelspace()
+    _tc = list(smsp.query('CIRCLE[layer=="A-ANNO-TITL"]')); _th = list(smsp.query('HATCH[layer=="A-ANNO-TITL"]'))
+    _tt = sorted(t.dxf.text for t in smsp.query('TEXT[layer=="A-ANNO-TITL"]') if t.dxf.color in (2, 5) and t.dxf.text.startswith(('A', 'B', 'C', 'D', 'E', 'F')))
+    check(f'{_sh}: สัญลักษณ์รูปตัด วงกลม 1 + แรเงา 1 + {_tt}', len(_tc) == 1 and len(_th) == 1 and _sh in _tt, (len(_tc), len(_th), _tt))
+    _co = sorted((a.dxf.text for i_ in smsp.query('INSERT[name=="UD-CALLOUT"]') for a in i_.attribs if a.dxf.tag in ('NO', 'SH')))
+    check(f'{_sh}: callout {_cow[_sh]} อ้าง A.6.04', _co == sorted(_cow[_sh] + ['A.6.04'] * len(_cow[_sh])), _co)
+    _gr = [x for x in sinfo.get('sect_notes') or [] if x.startswith('gutter:')]
+    check(f'{_sh}: ดูแบบขยายรางตื้น', _gr == (['gutter:S-GUT-F'] if _sh in ('A.4.01', 'A.4.02') else []), sinfo.get('sect_notes'))
+    check(f'{_sh}: แบบขยาย {_dtw[_sh]}', sorted(sinfo.get('details') or {}) == _dtw[_sh], sinfo.get('details'))
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
