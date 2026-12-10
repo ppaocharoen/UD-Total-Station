@@ -332,7 +332,36 @@ def panels(V, m, out):
             out.append(Face(sbox(r[0], r[1], r[2], r[3]), r[4], k[1], layer=k[2], lines=False, src=f'{f["id"]}#{i}'))
 
 
+def mouldings(V, m, out):
+    """บัวซุ้มโค้ง (place shape arch_moulding · ก้อน 4b-3): แถบกว้าง w ห่างขอบช่อง gap ยื่นจากผิวผนัง d · ขาลงถึงท้องช่อง"""
+    ot = m.get('opening_types') or {}; W = {w['id']: w for w in m.get('walls', [])}
+    O = {o['id']: o for o in m.get('openings', [])}
+    for f in m.get('finishes', []):
+        for pc in f.get('place') or []:
+            if pc.get('shape') != 'arch_moulding': continue
+            w, o = W.get(pc.get('wall')), O.get(pc.get('opening'))
+            ty = ot.get(o['type']) if o else None
+            if not w or not ty: continue
+            t = w['t']; L0 = 0.0; p = w['path']
+            for (ax, ay), (bx, by) in zip(p, p[1:]):
+                L = math.hypot(bx - ax, by - ay); s0 = o['at'] - ty['w'] / 2 - L0; s1 = s0 + ty['w']; L0 += L
+                if s0 < -1e-6 or s1 > L + 1e-6: continue
+                ux, uy = (bx - ax) / L, (by - ay) / L
+                nx, ny = (-uy, ux) if pc.get('side', 'L') == 'L' else (uy, -ux)
+                if not V.faces_viewer(nx, ny): continue
+                g, bw, md = pc.get('gap', 0.1), pc.get('w', 0.1), pc.get('d', 0.05)
+                ua, ub = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
+                z0 = w['bottom'] + (ty.get('sill') or 0); z1 = z0 + ty['h']
+                a = _arch(ua, ub, z0, z1) if ty.get('shape') == 'arch' else sbox(ua, z0, ub, z1)
+                band = a.buffer(g + bw, 32).difference(a.buffer(g, 32)).intersection(sbox(ua - 1, z0, ub + 1, z1 + 2))
+                if not pc.get('legs', True): band = band.intersection(sbox(ua - 1, z1, ub + 1, z1 + 2))
+                pm = (ax + ux * (s0 + s1) / 2 + nx * (t / 2 + md), ay + uy * (s0 + s1) / 2 + ny * (t / 2 + md))
+                pg = _valid(band)
+                if pg is not None: out.append(Face(pg, V.d(*pm), 'moulding', src=f['id']))
+
+
 def build(V, m):
     out = []
+    mouldings(V, m, out)
     walls(V, m, out); members(V, m, out); floors(V, m, out); counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out)
     return out
