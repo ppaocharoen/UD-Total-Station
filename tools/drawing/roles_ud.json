@@ -103,6 +103,20 @@
     "A-HIDN": "fixture",
     "A-ANNO-DOOR": "door_tag"
    }
+  },
+  "A.4": {
+   "zones": [],
+   "layer_roles": {
+    "A-HIDN": "fixture",
+    "A-ANNO-DOOR": "door_tag",
+    "A-SECT-CUT": "cut",
+    "A-SECT-HATC": "cut",
+    "A-SECT-BGND": "cut"
+   },
+   "block_roles": {
+    "UD-RM-TAG-SEC": "room_tag",
+    "UD-CL-TAG": "ceil_tag"
+   }
   }
  }
 }
