@@ -2,7 +2,10 @@
 - คานคอดิน (tie_beam): node z = หลังคาน · ลึก h ลงล่าง · กว้าง b
 - ตอม่อ/เสาใต้ผิวพื้น (column ส่วน z < ผิวพื้น) · ฐานแผ่ (supports spread: b × d × h ท้อง bottom)
 - จันทัน (rafter) แป (purlin): กล่องตามแกน — รูปด้านไม่เขียนเพราะอยู่หลังเชิงชาย แต่รูปตัดเห็นหน้าตัด/ด้านข้างใต้แผ่นหลังคา
-- พื้นวางบนดิน: แผ่น + ผิวสำเร็จ finish_t · ใต้แผ่น: คอนกรีตหยาบ (lean) ชิดท้องแผ่น แล้วทราย (sand) ใต้ลงไป ตามค่าในโมเดลรายแผ่น
+- คานคอดิน (Earth 11 ธ.ค. 2569 ตามต้นฉบับ): หลังคานที่วาด = ผิวพื้นสำเร็จของห้องที่ต่ำกว่า (ห้อง = พื้นในกรอบเสาอาคาร
+  ทางเดินรอบอาคารไม่นับ) ลึก h เท่าเดิมเลื่อนทั้งคาน — คานไม่โผล่ในห้องที่เตี้ยกว่า · แก้เฉพาะตอนวาด ค่าในโมเดลคงเดิม
+- พื้นวางบนดิน: แผ่น + ผิวสำเร็จ finish_t = แถบเดียว (Earth 11 ธ.ค. 2569 — เดิมแยกแถบผิวดูเหมือนรองอีกชั้น) · รางพื้น (use ขึ้นต้น "ราง")
+  ท้องแผ่นเสมอแผ่นข้างเคียง ทรายเรียบ · ขอบพับลง edge_thicken (คางหมู d w_top w_bot ตามด้าน sides) · ใต้แผ่น: คอนกรีตหยาบ (lean) ชิดท้องแผ่น แล้วทราย (sand) ใต้ลงไป ตามค่าในโมเดลรายแผ่น
   (Earth 11 ธ.ค. 2569: "เขียนตามโมเดลทุกแผ่นที่มี" — ไม่ใช่ทุกพื้นจะมีทราย/คอนกรีตหยาบ แล้วแต่กรณี)
 - กล่องทางลาด (แผ่นบนที่มีแผ่นล่างรองอยู่ใต้ + ช่องว่างระหว่าง): sand ของแผ่นบน = ทรายอัดในกล่อง (ไม่ใช่ใต้แผ่น)
   → ทรงตันทรายในกล่อง cls 'sand_box' (บังของข้างหลัง ไม่เขียนเส้นเอง) · box_groups(): ชิ้นที่หล่อเป็นเนื้อเดียว (แผ่นบน แผ่นล่าง ผนัง RW คัน) ให้ sect/cut รวมขอบหน้าตัด
@@ -75,17 +78,54 @@ def box_groups(m):
     return grp
 
 
+def _gutter_bottom(m, sl):
+    """รางพื้น (use ขึ้นต้น "ราง"): ท้องแผ่นที่วาด = ท้องแผ่นข้างเคียงที่ชิดกัน (สูงสุด) — ทรายใต้รางเรียบเท่าข้างเคียง (Earth 11 ธ.ค. 2569)"""
+    if not str(sl.get('use') or '').startswith('ราง') or sl.get('ramp'): return None
+    P = Polygon([p[:2] for p in sl['polygon']]).buffer(0); best = None
+    for o in m.get('slabs', []):
+        if o is sl or o.get('ramp') or o.get('work') == 'septic' or not o.get('polygon'): continue
+        if str(o.get('use') or '').startswith('ราง'): continue
+        if Polygon([q[:2] for q in o['polygon']]).buffer(0).distance(P) > 0.01: continue
+        zb = o['top'] - o.get('t', 0.1)
+        if zb > sl['top'] - sl.get('t', 0.1) and (best is None or zb > best): best = zb
+    return best
+
+
+def _edge_strips(sl):
+    """ขอบพับลง edge_thicken {d, w_top, w_bot, sides}: แถบตามด้าน (กว้าง w_bot ลึก d เต็ม) + แถบลาด (w_bot → w_top ลึก d → 0)
+    คืน [(จุดในแปลน 4 จุด, ระดับล่างรายจุด)] ใต้ท้องแผ่น"""
+    et = sl.get('edge_thicken') or {}
+    if not et.get('sides') or not et.get('d'): return []
+    P = [tuple(p[:2]) for p in sl['polygon']]; PG = Polygon(P).buffer(0); n = len(P)
+    zb = sl['top'] - sl.get('t', 0.1); d, wt, wb = et['d'], et.get('w_top', 0.0), et.get('w_bot', 0.0); out = []
+    for i in et['sides']:
+        a, b = P[i % n], P[(i + 1) % n]
+        L = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
+        if L < 1e-6: continue
+        nx, ny = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        if not PG.contains(Polygon([(mx + nx * 0.01, my + ny * 0.01), (mx + nx * 0.01 + 1e-4, my + ny * 0.01), (mx + nx * 0.01, my + ny * 0.01 + 1e-4)]).centroid): nx, ny = -nx, -ny
+        off = lambda q, w: (q[0] + nx * w, q[1] + ny * w)
+        if wb > 1e-6: out.append(([a, b, off(b, wb), off(a, wb)], [zb - d] * 4))
+        if wt > wb + 1e-6: out.append(([off(a, wb), off(b, wb), off(b, wt), off(a, wt)], [zb - d, zb - d, zb, zb]))
+    return out
+
+
 def slabs(V, m, out):
-    """พื้นวางบนดิน: แผ่น คสล. (top − t … top) + ผิวพื้นสำเร็จ finish_t + คอนกรีตหยาบ/ทรายใต้แผ่น (ตามโมเดล) + ทรายในกล่องทางลาด (งานถังบำบัดไม่เขียน)"""
+    """พื้นวางบนดิน: แผ่น คสล. + ผิวพื้นสำเร็จ finish_t เป็นแถบเดียว + ขอบพับลง + คอนกรีตหยาบ/ทรายใต้แผ่น (ตามโมเดล) + ทรายในกล่องทางลาด (งานถังบำบัดไม่เขียน)"""
     tops = {}
     for T, B, ov in _boxes(m): tops.setdefault(T['id'], []).append((B, ov))
     for sl in m.get('slabs', []):
         if sl.get('work') == 'septic' or not sl.get('polygon'): continue
         pts = [tuple(p[:2]) for p in sl['polygon']]; zt = _ramp_z(sl, pts); t = sl.get('t', 0.1)
         L = lambda dz: [z + dz for z in zt] if isinstance(zt, list) else zt + dz
-        prism(V, pts, L(-t), zt, 'slab', out, top=bool(sl.get('ramp')), src=sl['id'])
         ft = sl.get('finish_t') or 0
-        if ft > 0: prism(V, pts, zt, L(ft), 'finish', out, top=bool(sl.get('ramp')), src=sl['id'] + ':finish')
+        gb = _gutter_bottom(m, sl)
+        if gb is not None: t = sl['top'] - gb
+        prism(V, pts, L(-t), L(ft), 'slab', out, top=bool(sl.get('ramp')), src=sl['id'])
+        for P4, zz in _edge_strips(sl):
+            k0 = len(out); prism(V, P4, zz, [sl['top'] - t] * 4, 'slab', out, top=False, src=sl['id'])
+            out[k0:] = [f for f in out[k0:] if f.cut]   # ขอบพับอยู่ในดิน — เก็บเฉพาะหน้าตัด
         if sl['id'] in tops:                          # ทรายอัดในกล่อง: หลังแผ่นล่าง → ท้องแผ่นบน (บังของข้างหลัง ไม่เขียนเส้น)
             for B, ov in tops[sl['id']]:
                 for pg in getattr(ov, 'geoms', [ov]):
@@ -101,6 +141,51 @@ def slabs(V, m, out):
             k0 = len(out); prism(V, pts, zn, zb, cls, out, top=False, src=sl['id'] + ':' + cls)
             out[k0:] = [f for f in out[k0:] if f.cut]
             zb = zn
+
+
+_FP = {}
+
+
+def footprint(m):
+    """กรอบอาคาร = เปลือกนูนของเสา (member column) — พื้นนอกกรอบ (ทางเดินรอบอาคาร ทางลาด) ไม่นับเป็นห้อง"""
+    k = id(m)
+    if k not in _FP:
+        from shapely.geometry import MultiPoint
+        N = {n['id']: n for n in m.get('nodes', [])}
+        P = [(N[x['i']]['x'], N[x['i']]['y']) for x in m.get('members', []) if x.get('type') == 'column' and x.get('i') in N]
+        _FP[k] = MultiPoint(P).convex_hull if len(P) >= 3 else None
+    return _FP[k]
+
+
+def floor_at(m, x, y):
+    """ผิวพื้นสำเร็จสูงสุดที่จุด (top + finish_t · ทางลาดคิดตามจุด) หรือ None · รางพื้นไม่นับเป็นพื้นห้อง"""
+    from shapely.geometry import Point
+    best = None; pt = Point(x, y)
+    for sl in m.get('slabs', []):
+        if sl.get('work') == 'septic' or not sl.get('polygon') or str(sl.get('use') or '').startswith('ราง'): continue
+        if not Polygon([p[:2] for p in sl['polygon']]).buffer(0).contains(pt): continue
+        z = _slab_z(sl, [(x, y)])[0] + (sl.get('finish_t') or 0)
+        if best is None or z > best: best = z
+    return best
+
+
+def beam_top(m, i, j, b, z0):
+    """หลังคานคอดินที่วาด = ผิวพื้นต่ำสุดของห้องสองข้าง (จุดในกรอบอาคาร) ตามแนวคาน 5 จุด — ไม่มีห้องข้างใด → ค่าโมเดล"""
+    fp = footprint(m)
+    if fp is None: return z0
+    dx, dy = j['x'] - i['x'], j['y'] - i['y']; L = (dx * dx + dy * dy) ** 0.5
+    if L < 1e-6: return z0
+    nx, ny = -dy / L, dx / L; off = b / 2 + 0.06; zs = []
+    from shapely.geometry import Point
+    inner = fp.buffer(-1e-3)
+    for k in range(5):
+        t = (k + 0.5) / 5; px, py = i['x'] + dx * t, i['y'] + dy * t
+        for sg in (1, -1):
+            qx, qy = px + nx * off * sg, py + ny * off * sg
+            if not inner.contains(Point(qx, qy)): continue
+            z = floor_at(m, qx, qy)
+            if z is not None: zs.append(z)
+    return min(zs) if zs else z0
 
 
 def ceilings(V, m, out):
@@ -135,7 +220,7 @@ def build(V, m, out):
         if not i or not j: continue
         s = S.get(x.get('section'), {}); b, h = s.get('b', 0.1), s.get('h', 0.1); ty = x.get('type')
         if ty == 'tie_beam':
-            zt = i['z']; a, c = (i['x'], i['y'], zt - h / 2), (j['x'], j['y'], zt - h / 2)
+            zt = beam_top(m, i, j, b, i['z']); a, c = (i['x'], i['y'], zt - h / 2), (j['x'], j['y'], zt - h / 2)
             box3(V, a, c, b, h, 'sbeam', out, src=x['id'])
         elif ty == 'column' and abs(i['x'] - j['x']) < 1e-6 and abs(i['y'] - j['y']) < 1e-6:
             z0, z1 = sorted((i['z'], j['z']))

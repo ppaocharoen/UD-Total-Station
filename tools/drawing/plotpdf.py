@@ -399,7 +399,12 @@ def apply_ctb(doc, ctb=CTB):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('dxf'); ap.add_argument('pdf'); ap.add_argument('--png'); ap.add_argument('--ctb', default=CTB); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('dxf'); ap.add_argument('pdf'); ap.add_argument('--png'); ap.add_argument('--ctb', default=CTB)
+    ap.add_argument('--allow-htmlbox', action='store_true', help='ยอมพล็อตข้อความแบบเดิมเมื่อไม่มี uharfbuzz (ฟอนต์ไม่ตรงชุดแบบ)'); a = ap.parse_args()
+    if not SHAPED and not a.allow_htmlbox:   # Earth 11 ธ.ค. 2569: PDF A.4 รอบ 5c-5 ฟอนต์ไม่ตรงชุดก่อนเพราะเครื่องไม่มี uharfbuzz แล้วตกไปใช้ htmlbox เงียบๆ
+        sys.exit('plotpdf: ไม่มี uharfbuzz → ฟอนต์จะไม่ตรงชุดแบบ · pip install uharfbuzz fonttools (หรือ --allow-htmlbox)')
+    if shx_font('cordia.shx') is None:
+        print('plotpdf: คำเตือน — ไม่พบ cordia.shx ใน UD_FONT_DIR → ใช้ Cordia New แทน', file=sys.stderr)
     doc = ezdxf.readfile(a.dxf)
     reg = font_reg(); style_font = {st.dxf.name.lower(): (st.dxf.font or '') for st in doc.styles}
     cf = reg.face('cordia')

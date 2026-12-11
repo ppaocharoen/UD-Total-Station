@@ -268,7 +268,7 @@ def walls(V, m, out):
                     if u1 - u0 < 1e-6: continue
                     hs.append(_arch(u0, u1, z0, z1) if ty.get('shape') == 'arch' else sbox(u0, z0, u1, z1))
                 return unary_union(hs) if hs else None
-            if zbs > 1e-3 and not w.get('attached'):        # ใต้ผนังถึงผิวพื้น = แถบขอบพื้น (หน้าคานเสมอผนัง — ต้นฉบับ ท12)
+            if zbs > 1e-3 and not w.get('attached') and CLIP is None:   # ใต้ผนังถึงผิวพื้น = แถบขอบพื้น (หน้าคานเสมอผนัง — ต้นฉบับ ท12) · รูปตัดมีคานจริงจาก sect/struct (Earth 11 ธ.ค. 2569)
                 prism(V, rect, 0.0, zbs, 'floor', out, top=False, src=w['id'] + ':base')
             if rise:                                         # ผนังลาด (คันทางลาด rise) — ท้อง/ยอดเพิ่มตามระยะตามแนว
                 r0, r1 = rise * L0 / Ltot, rise * (L0 + L) / Ltot

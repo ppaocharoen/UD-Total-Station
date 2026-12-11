@@ -47,6 +47,10 @@ def draw(c):
     for f in cuts:
         g = grp.get(f.src)
         by.setdefault(f'box{g}' if g is not None and f.cls not in LAYERS_UNDER else f.cls, []).append(f.poly)
+    if 'sbeam' in by:                                 # คานคอดินเต็มรูป แผ่นพื้น/ผนังชนข้างคาน หรือพาดเหนือหลังคาน (พื้นห้องที่สูงกว่า — ต้นฉบับ ท12 · Earth 11 ธ.ค. 2569)
+        B = unary_union(by['sbeam']).buffer(1e-6)
+        for k in ('slab', 'wall', 'curb'):
+            if k in by: by[k] = [g for g in (p.difference(B) for p in by[k]) if not g.is_empty]
     solid = unary_union([p for k, ps in by.items() if k not in LAYERS_UNDER and k not in ('ceiling', 'rail') for p in ps]).buffer(1e-5)
     taken = solid
     n = 0
