@@ -116,6 +116,7 @@ def draw(c):
         hs = [h for dd, h in getattr(c, 'fx_all', []) if h is not None and dd < ch['d'] - 1e-3] if not ch['cut'] else []
         mask = vis.difference(unary_union(hs)) if hs else vis
         col = color.get(ch['fin']['id'])
+        if hs and unary_union(geoms).buffer(r).intersects(unary_union(hs)): col = None     # มีสุขภัณฑ์อยู่หน้าราว → สีตามเลเยอร์เท่าสุขภัณฑ์ (ไม่ดูเหมือนราวอยู่หน้า · Earth 11 ธ.ค. 2569)
         from elev import hidden
         for g in geoms:
             v = g.intersection(mask)

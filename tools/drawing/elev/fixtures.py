@@ -271,12 +271,9 @@ def swing_marks(c, o, ty, look, leaf, zf, W):
     hw, hh = SWING['handle']; sg = 1 if hu > lu else -1; hx = lu + sg * 0.04
     hz = zf + SWING['handle_z']
     out.append(([(hx, hz - hh / 2), (hx + sg * hw, hz - hh / 2), (hx + sg * hw, hz + hh / 2), (hx, hz + hh / 2), (hx, hz - hh / 2)], None))
-    if z0 - zf > 0.02:                                                     # ช่องใต้บาน: กากบาทต่อเนื่อง
-        k = max(1, int(round((u1 - u0) / SWING['x_step'])))
-        st = (u1 - u0) / k
-        for i in range(k):
-            ua, ub = u0 + i * st, u0 + (i + 1) * st
-            out.append(([(ua, zf), (ub, z0)], None)); out.append(([(ua, z0), (ub, zf)], None))
+    if z0 - zf > 0.02:                                                     # ช่องใต้บาน: กากบาทเดียวเต็มช่อง + วงกบข้างลงถึงพื้น (ต้นฉบับ A.4.04 · Earth 11 ธ.ค. 2569 "กากบาทเดียว ลากวงกบลงมาให้สุด")
+        out.append(([(u0, zf), (u1, z0)], None)); out.append(([(u0, z0), (u1, zf)], None))
+        out.append(([(u0, zf), (u0, z0)], None)); out.append(([(u1, zf), (u1, z0)], None))
     return out
 
 

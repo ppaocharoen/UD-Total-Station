@@ -275,7 +275,7 @@ def build(V, m, out):
             if any(f.cut for f in tmp): out += tmp
             else:                                     # ข้างหลัง: ไม่เขียน · ทับหลังที่วางบนยอดแผง/ผนัง (เหนือประตูหน้าห้องส้วม) = ผิวต่อจากแผงเรียบเสมอ ไม่มีรอยต่อ (ต้นฉบับ A.4.04)
                 w = _capped(m, N, x, zt - h)
-                if w is not None: box3(V, a, c, max(w['t'], b), h, 'wall', out, src=w['id'])
+                if w is not None: box3(V, a, c, w['t'] if w.get('kind') == 'other' else max(w['t'], b), h, 'wall', out, src=w['id'])   # บนแผงบาง (other): หนาเท่าแผง ผิวระนาบเดียวไม่มีรอยต่อ
         elif ty == 'stiffener' and _free_post(m, i):  # เสาเอ็นที่ไม่อยู่ในผนังก่อ (ข้างวงกบหน้าห้องส้วม) = ผิวผนังที่มองเห็น (ต้นฉบับ A.4.04 หน้าห้องส้วมต่อเนื่อง)
             z0, z1 = sorted((i['z'], j['z']))
             prism(V, _sq(i['x'], i['y'], b, h), z0, z1, 'wall', out, top=False, src=x['id'])

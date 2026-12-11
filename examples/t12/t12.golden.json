@@ -1,6 +1,6 @@
 {
  "model": "t12.bm.json",
- "model_hash": "1cf8ed1c7667abf0",
+ "model_hash": "377d3f301a641718",
  "quantities": {
   "excav": {
    "group_code": "1.1.2",
@@ -278,9 +278,9 @@
    "group_code": "1.2.3",
    "name": "เสาเอ็น-ทับหลัง คสล.",
    "unit": "ม.",
-   "qty_net": 262.95,
+   "qty_net": 276.65,
    "waste": 0.0,
-   "qty": 262.95
+   "qty": 276.65
   },
   "plaster_ext_brick": {
    "group_code": "1.2.4",
@@ -1974,6 +1974,14 @@
    "LW-FO": 1.65,
    "LW-MOR": 0.4,
    "LW-FOR": 0.4,
+   "LW-B1": 2.3,
+   "LW-B6": 2.4,
+   "LW-B1R": 0.6,
+   "LW-B6R": 0.6,
+   "LW-DL": 1.5,
+   "LW-DR": 1.5,
+   "LW-DB": 2.1,
+   "LW-MF": 2.7,
    "LW-G1": 4.1,
    "LW-G4": 4.1,
    "LW-C1": 1.95,
@@ -2843,8 +2851,8 @@
  "validate": {
   "level": 3,
   "counts": {
-   "nodes": 439,
-   "members": 308,
+   "nodes": 455,
+   "members": 316,
    "supports": 12,
    "slabs": 20,
    "walls": 68,
