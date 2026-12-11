@@ -23,6 +23,15 @@ def eave_z(c):
     return max(zs) if zs else None
 
 
+def _floor_near(sp, u, side, default):
+    """พื้นห้องด้าน side ของผิวผนัง · ไม่มีพื้นห้องที่จุด (รางพื้นไม่มีป้ายห้อง) → ช่วงที่ใกล้สุดทางด้านนั้น"""
+    q = u + side * 0.05
+    for u0, u1, *_, z in sp:
+        if u0 - 1e-6 <= q <= u1 + 1e-6: return z
+    c = [(abs((u0 if side > 0 else u1) - q), z) for u0, u1, *_, z in sp if (u0 >= q if side > 0 else u1 <= q)]
+    return min(c)[1] if c else default
+
+
 def cut_walls(c, low=LOW, doors=False):
     """→ [dict(w, u0, u1, uc, top, floor, ext)] ผนังที่ถูกตัด (ไม่รวมผนังเตี้ยกว่าพื้น + low · ประตูบานเปิดที่ถูกตัดนับเป็นผนังของมัน)"""
     from sect.rooms import spans
@@ -41,7 +50,9 @@ def cut_walls(c, low=LOW, doors=False):
     out = []
     for wid, ps in cut.items():
         w = W[wid]; G = unary_union(ps); u0, z0, u1, z1 = G.bounds
-        fl = max(_floor_at(sp, u0, -1, main_z), _floor_at(sp, u1, 1, main_z))
+        lt = [f.poly for f in c.faces if f.cut and f.cls == 'lintel' and f.poly.bounds[0] < u1 - 1e-4 and f.poly.bounds[2] > u0 + 1e-4]
+        if lt: z1 = max(z1, max(q.bounds[3] for q in lt))       # ทับหลังบนผนังนับเป็นยอดผนัง (ต้นฉบับ A.4.01 หน้าห้องส้วม 2.40)
+        fl = max(_floor_near(sp, u0, -1, main_z), _floor_near(sp, u1, 1, main_z))
         top = z1
         if top < fl + low: continue
         out.append(dict(w=w, u0=u0, u1=u1, uc=(u0 + u1) / 2, top=top, floor=fl, ext=bool(w.get('exterior'))))

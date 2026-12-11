@@ -1,6 +1,6 @@
 {
  "model": "t12.bm.json",
- "model_hash": "338cec77bdbdeed0",
+ "model_hash": "89c9d1ae5a6ef490",
  "quantities": {
   "excav": {
    "group_code": "1.1.2",
@@ -278,9 +278,9 @@
    "group_code": "1.2.3",
    "name": "เสาเอ็น-ทับหลัง คสล.",
    "unit": "ม.",
-   "qty_net": 202.5,
+   "qty_net": 209.7,
    "waste": 0.0,
-   "qty": 202.5
+   "qty": 209.7
   },
   "plaster_ext_brick": {
    "group_code": "1.2.4",
@@ -1951,7 +1951,15 @@
    "LH-07": 2.1,
    "LH-08": 2.7,
    "SM-02": 2.65,
-   "LT-06": 1.4
+   "LT-06": 1.4,
+   "LT-F1": 0.9,
+   "LT-F2": 0.9,
+   "LT-F3": 0.9,
+   "LT-F4": 0.9,
+   "LT-F5": 0.9,
+   "LT-F6": 0.9,
+   "LT-F7": 0.9,
+   "LT-F8": 0.9
   },
   "plaster_ext_brick": {
    "W-G1": 9.22,
@@ -2801,8 +2809,8 @@
  "validate": {
   "level": 3,
   "counts": {
-   "nodes": 355,
-   "members": 266,
+   "nodes": 371,
+   "members": 274,
    "supports": 12,
    "slabs": 20,
    "walls": 68,
@@ -3221,8 +3229,5 @@
    "note": "10 ธ.ค. 2569 Earth รับรอง (v8.33: แถว BOQ ผนังบล็อกช่องลม wall_vent_block แทน wall_block)"
   }
  ],
- "certified": {
-  "by": "Earth",
-  "note": "10 ธ.ค. 2569 Earth รับรอง (v8.33: แถว BOQ ผนังบล็อกช่องลม wall_vent_block แทน wall_block)"
- }
+ "certified": null
 }
