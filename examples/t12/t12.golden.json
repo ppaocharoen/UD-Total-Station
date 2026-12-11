@@ -3247,7 +3247,14 @@
   {
    "by": "Earth",
    "note": "10 ธ.ค. 2569 Earth รับรอง (v8.33: แถว BOQ ผนังบล็อกช่องลม wall_vent_block แทน wall_block)"
+  },
+  {
+   "by": "Earth",
+   "note": "รับรอง 11 ธ.ค. 2569: SAP t12_r6 (อะเสชิดขอบนอก) — เสาเอ็น-ทับหลัง 246.35 ม. · คอนกรีต C 24.09 · validate L3 · รูปตัด 5d แก้เฉพาะ drawing"
   }
  ],
- "certified": null
+ "certified": {
+  "by": "Earth",
+  "note": "รับรอง 11 ธ.ค. 2569: SAP t12_r6 (อะเสชิดขอบนอก) — เสาเอ็น-ทับหลัง 246.35 ม. · คอนกรีต C 24.09 · validate L3 · รูปตัด 5d แก้เฉพาะ drawing"
+ }
 }
