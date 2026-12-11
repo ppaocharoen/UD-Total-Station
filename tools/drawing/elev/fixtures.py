@@ -337,4 +337,8 @@ def draw(c):
     c.fx_hulls = []; c.fx_all = []
     nl = fixtures(c, lib, lav=True); ls = lav_side(c)
     c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=nl + fixtures(c, lib, lav=False), lav_side=ls, pipe=pipes(c), door=doors(c), kb=bool(lib))
-    c.info['elev_fx']['rail'] = rails(c)
+    from . import solids as _sol
+    if _sol.CLIP is not None:                       # รูปตัด: ราวจับแบบต้นฉบับ (มุมโค้ง หน้าแปลน แผ่นยึดราวพับ · sect/rails — Earth 11 ธ.ค. 2569)
+        from sect import rails as s_rails
+        c.info['elev_fx']['rail'] = s_rails.draw(c)
+    else: c.info['elev_fx']['rail'] = rails(c)

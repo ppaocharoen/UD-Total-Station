@@ -386,6 +386,26 @@ def floor_top(m, x, y):
     return max(zs) if zs else None
 
 
+def _post_flush(x, n, b, N, m):
+    """รูปตัด: ดั้งที่ปลายอะเส → เลื่อนตามแนวอะเสให้ผิวนอกดั้งเสมอปลายอะเส (เฉพาะแบบ · โมเดล/SAP คงแกนเดิม — Earth 11 ธ.ค. 2569 รูปตัด E)"""
+    if 'ดั้ง' not in (x.get('note') or '') + (x.get('mark') or ''): return 0.0, 0.0
+    for y in m.get('members', []):
+        if y.get('type') != 'steel_beam': continue
+        p, q = N.get(y['i']), N.get(y['j'])
+        if not p or not q or abs(p['z'] - q['z']) > 0.05 or abs(p['z'] - n['z']) > 0.15: continue
+        L = math.hypot(q['x'] - p['x'], q['y'] - p['y'])
+        if L < 1e-6: continue
+        ux, uy = (q['x'] - p['x']) / L, (q['y'] - p['y']) / L
+        rx, ry = n['x'] - p['x'], n['y'] - p['y']
+        if abs(rx * uy - ry * ux) > 0.03: continue                     # ไม่อยู่บนแนวอะเส
+        t = rx * ux + ry * uy
+        for t_end, sg in ((0.0, 1), (L, -1)):
+            gap = (t - t_end) * sg - b / 2                             # ระยะผิวนอกดั้งถึงปลายอะเส
+            if -1e-6 < gap < b:
+                return -sg * gap * ux, -sg * gap * uy
+    return 0.0, 0.0
+
+
 def members(V, m, out):
     """เสา คสล. เริ่มที่ผิวพื้นสำเร็จตรงเสา (ส่วนล่างเป็นคาน/ตอม่อ อยู่ในแถบขอบพื้น — ต้นฉบับ ท12 เสาเริ่ม +0.25 · Earth 10 ธ.ค. 2569)"""
     N = {n['id']: n for n in m.get('nodes', [])}; S = {s['id']: s for s in m.get('sections', [])}
@@ -401,6 +421,9 @@ def members(V, m, out):
         if ty == 'column' or ty == 'steel_column':
             if abs(i['x'] - j['x']) < 1e-6 and abs(i['y'] - j['y']) < 1e-6:
                 z0, z1 = sorted((a[2], c[2]))
+                if ty == 'steel_column' and CLIP is not None:
+                    dx, dy = _post_flush(x, i, b, N, m)
+                    if dx or dy: i = dict(i, x=i['x'] + dx, y=i['y'] + dy)
                 if ty == 'column':
                     zf = floor_top(m, i['x'], i['y']) if CLIP is None else None    # รูปตัด: เสาเต็มความสูงตามโมเดล (ส่วนใต้พื้นเห็นในรูปตัด)
                     rc = [(i['x'] - b / 2, i['y'] - h / 2), (i['x'] + b / 2, i['y'] - h / 2), (i['x'] + b / 2, i['y'] + h / 2), (i['x'] - b / 2, i['y'] + h / 2)]

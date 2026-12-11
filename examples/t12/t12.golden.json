@@ -1,6 +1,6 @@
 {
  "model": "t12.bm.json",
- "model_hash": "8d2848e972b272f9",
+ "model_hash": "1cf8ed1c7667abf0",
  "quantities": {
   "excav": {
    "group_code": "1.1.2",
@@ -278,9 +278,9 @@
    "group_code": "1.2.3",
    "name": "เสาเอ็น-ทับหลัง คสล.",
    "unit": "ม.",
-   "qty_net": 246.35,
+   "qty_net": 262.95,
    "waste": 0.0,
-   "qty": 246.35
+   "qty": 262.95
   },
   "plaster_ext_brick": {
    "group_code": "1.2.4",
@@ -1960,6 +1960,20 @@
    "LT-F6": 0.9,
    "LT-F7": 0.9,
    "LT-F8": 0.9,
+   "LD-F1": 0.9,
+   "LD-F2": 0.9,
+   "LD-F3": 0.9,
+   "LD-F4": 0.9,
+   "LD-F5": 0.9,
+   "LD-F6": 0.9,
+   "LD-F7": 0.9,
+   "LD-F8": 0.9,
+   "LW-MI": 2.6,
+   "LW-FI": 2.7,
+   "LW-MO": 1.65,
+   "LW-FO": 1.65,
+   "LW-MOR": 0.4,
+   "LW-FOR": 0.4,
    "LW-G1": 4.1,
    "LW-G4": 4.1,
    "LW-C1": 1.95,
@@ -2829,8 +2843,8 @@
  "validate": {
   "level": 3,
   "counts": {
-   "nodes": 411,
-   "members": 294,
+   "nodes": 439,
+   "members": 308,
    "supports": 12,
    "slabs": 20,
    "walls": 68,
@@ -3253,8 +3267,5 @@
    "note": "รับรอง 11 ธ.ค. 2569: SAP t12_r6 (อะเสชิดขอบนอก) — เสาเอ็น-ทับหลัง 246.35 ม. · คอนกรีต C 24.09 · validate L3 · รูปตัด 5d แก้เฉพาะ drawing"
   }
  ],
- "certified": {
-  "by": "Earth",
-  "note": "รับรอง 11 ธ.ค. 2569: SAP t12_r6 (อะเสชิดขอบนอก) — เสาเอ็น-ทับหลัง 246.35 ม. · คอนกรีต C 24.09 · validate L3 · รูปตัด 5d แก้เฉพาะ drawing"
- }
+ "certified": null
 }
