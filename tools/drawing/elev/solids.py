@@ -21,6 +21,7 @@ ROOF_T = 0.03          # ความหนาแผ่นหลังคาท�
 COUNTER_T = 0.10
 STEEL = ('truss_chord', 'truss_web', 'steel_beam', 'steel_column')
 INFILL = ('door', 'vent', 'glass_block', 'window', 'block')
+DOOR_LEAF_T = 0.035     # บานประตูที่ถูกตัดในรูปตัด (หนา)
 
 
 from shapely import set_precision
@@ -289,6 +290,14 @@ def walls(V, m, out):
                         ua, ub = sorted((V.u(px + nx * t / 2, py + ny * t / 2), V.u(px - nx * t / 2, py - ny * t / 2)))
                         fc = Face(sbox(ua, z0, ub, z1), V.d(px, py), 'cut_infill', src=o['id'], detail=dict(kind=(ty.get('look') or {}).get('style') or ty['kind'], cell=(ty.get('look') or {}).get('cell') or 0.2))
                         fc.cut = True; out.append(fc)
+                    lk = ty.get('look') or {}
+                    if ty.get('kind') == 'door' and lk.get('style') != 'slide_hung':   # ประตูบานเปิดที่ถูกตัด: บานปิดกลางผนัง + วงกบบน (ต้นฉบับ ท12 A.4.01 หน้าห้องส้วม · Earth 11 ธ.ค. 2569)
+                        px, py = ax + ux * sc, ay + uy * sc; uc = V.u(px, py); fr = lk.get('frame') or 0.05
+                        lw = min(DOOR_LEAF_T, t) / 2; lh = (lk.get('leaf') or [0, z1 - z0 - fr])[1]
+                        zl0 = max(z0, z1 - fr - lh)
+                        for src_, zz0, zz1, hw in ((o['id'], zl0, z1 - fr, lw), (o['id'] + ':head', z1 - fr, z1, t / 2)):
+                            if zz1 - zz0 < 1e-4: continue
+                            fc = Face(sbox(uc - hw, zz0, uc + hw, zz1), V.d(px, py), 'door_leaf', src=src_, layer='A-ELEV-DOOR'); fc.cut = True; out.append(fc)
                     ops = [q for q in ops if q[0] is not o]
             for o, ty, s0, s1, z0, z1 in ops:              # แผ่นปิดช่อง (ประตู บล็อก) ที่แนวกลางผนัง
                 u0, u1 = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
@@ -620,7 +629,7 @@ def eave_ceilings(V, m, out):
 
 
 # น้ำหนักเส้นตามระยะลึก (ต้นฉบับ ท12: ระนาบหน้าสุดสี 2 · ถอยเข้าไปสี 15 · ไกล/มองทะลุสี 8 — Earth 10 ธ.ค. 2569)
-TIER_CLS = ('wall', 'column', 'curb', 'floor', 'floor_c', 'counter', 'moulding', 'steel')
+TIER_CLS = ('wall', 'column', 'curb', 'floor', 'floor_c', 'counter', 'moulding', 'steel', 'lintel')
 TIER_NEAR, TIER_MID = 0.15, 2.0
 
 

@@ -13,7 +13,7 @@ from elev import hidden
 # (ลาย, สเกล, สี) — สเกลตามต้นฉบับ (บล็อก SEC เขียนหน่วยเมตรเท่าจริง เหมือนแบบเรา → ใช้ค่าเดิม) · นิยามลาย IMPERIAL ของ ezdxf
 HATCH = {'wall': ('PLAST', 0.2, 8), 'curb': ('PLAST', 0.2, 8),
          'column': ('AR-CONC', 0.01, 252), 'pedestal': ('AR-CONC', 0.01, 252), 'sbeam': ('AR-CONC', 0.01, 252),
-         'footing': ('AR-CONC', 0.01, 252), 'floor': ('AR-CONC', 0.01, 252), 'floor_c': ('AR-CONC', 0.01, 252),
+         'footing': ('AR-CONC', 0.01, 252), 'lintel': ('AR-CONC', 0.01, 252), 'floor': ('AR-CONC', 0.01, 252), 'floor_c': ('AR-CONC', 0.01, 252),
          'counter': ('AR-CONC', 0.01, 252), 'slab': ('AR-CONC', 0.01, 252), 'lean': ('AR-CONC', 0.02, 8), 'sand': ('AR-SAND', 0.02, 8), 'sand_box': ('AR-SAND', 0.02, 8),
          'box': ('AR-CONC', 0.01, 252), 'ceiling': ('SOLID', 0, 250)}
 LAYERS_UNDER = ('lean', 'sand', 'sand_box')      # ชั้นทราย/คอนกรีตหยาบ — หักหน้าตัด คสล. ออก
@@ -47,9 +47,10 @@ def draw(c):
     for f in cuts:
         g = grp.get(f.src)
         by.setdefault(f'box{g}' if g is not None and f.cls not in LAYERS_UNDER else f.cls, []).append(f.poly)
-    if 'sbeam' in by:                                 # คานคอดินเต็มรูป แผ่นพื้น/ผนังชนข้างคาน หรือพาดเหนือหลังคาน (พื้นห้องที่สูงกว่า — ต้นฉบับ ท12 · Earth 11 ธ.ค. 2569)
-        B = unary_union(by['sbeam']).buffer(1e-6)
-        for k in ('slab', 'wall', 'curb'):
+    for bk, ks in (('sbeam', ('slab', 'wall', 'curb')), ('lintel', ('wall',))):   # คานคอดิน/ทับหลังเต็มรูป แผ่นพื้น/ผนังชนข้างคาน หรือพาดเหนือหลังคาน (ต้นฉบับ ท12 · Earth 11 ธ.ค. 2569)
+        if bk not in by: continue
+        B = unary_union(by[bk]).buffer(1e-6)
+        for k in ks:
             if k in by: by[k] = [g for g in (p.difference(B) for p in by[k]) if not g.is_empty]
     solid = unary_union([p for k, ps in by.items() if k not in LAYERS_UNDER and k not in ('ceiling', 'rail') for p in ps]).buffer(1e-5)
     taken = solid

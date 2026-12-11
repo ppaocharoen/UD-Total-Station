@@ -28,6 +28,17 @@ DOOR = dict(frame=0.07, rail=0.07, handle=(0.03, 0.40, 0.812), track=0.10, over=
 SLIDE = dict(len=0.372, z=0.587, head=0.038)          # ลูกศรบานเลื่อน (ต้นฉบับ ท12 A.3.01)
 
 
+def _tb(c, f):
+    """บล็อกตามชนิด · รูปตัด: อ่างวางบนเคาน์เตอร์มองด้านข้างใช้บล็อกอ่างด้านข้างเดียวกับอ่างแขวน (ต้นฉบับ SEC B A$C97952319 (0,0) = หลังเคาน์เตอร์ที่ผิวผนัง
+    · Earth 11 ธ.ค. 2569 "อ่างมาไม่ครบ") — รูปด้านคงโครงข้างอ่างเดิม (lav_side)"""
+    from . import solids
+    tb = FX_BLOCKS.get(f.get('type'))
+    if solids.CLIP is not None and str(f.get('type', '')).startswith('LAV') and not (tb or {}).get('S'):
+        t = ((c.m.get('mep') or {}).get('plumbing', {}).get('fixture_types') or {}).get(f.get('type'), {})
+        if t.get('kind') == 'lavatory': tb = dict(tb or {}, S='UD-FXE-LAV-WH-S', S_dz=LAV_CT_RIM if t.get('mount') == 'counter' else 0.0)
+    return tb
+
+
 def _before(c, x, y):
     """รูปตัด (ก้อน 5): จุดอยู่หน้าระนาบตัด (elev.solids.CLIP) → ไม่เขียน"""
     from . import solids
@@ -114,7 +125,7 @@ def fixtures(c, lib, lav=True):
     fx = (c.m.get('mep') or {}).get('plumbing', {}).get('fixtures') or []
     lavs = [f for f in fx if f.get('type', '').startswith('LAV') and 'rot' in f]
     for f in fx:
-        tb = FX_BLOCKS.get(f.get('type'))
+        tb = _tb(c, f)
         if not tb or f.get('type', '').startswith('LAV') != lav: continue
         x, y, z = f['xyz']
         if _before(c, x, y): continue                       # รูปตัด: อยู่หน้าระนาบตัด
@@ -130,6 +141,7 @@ def fixtures(c, lib, lav=True):
         else: continue
         name = tb.get(kind)
         if not name or name not in lib: continue
+        if kind == 'S': z = z + (tb.get('S_dz') or 0.0)
         bb = lib[name].get('bb') or [-0.2, -0.1, 0.2, 0.2]
         u = V.u(x, y)
         ub = sorted((u + bb[0] * xs, u + bb[2] * xs))
@@ -163,6 +175,7 @@ def rails(c):
 
 
 LAV_SIDE = dict(gap=0.0, depth=0.43, h=0.09, r=0.005)        # ชิดผนัง (Earth 10 ธ.ค. 2569)
+LAV_CT_RIM = 0.09     # อ่างวางบนเคาน์เตอร์: ขอบบนอ่างสูงกว่าหลังเคาน์เตอร์ (ต้นฉบับ SEC B บล็อก A$C97952319 วางที่หลังเคาน์เตอร์)
 
 
 def lav_side(c):
@@ -173,7 +186,7 @@ def lav_side(c):
     for f in sorted(pl.get('fixtures') or [], key=lambda f: V.d(*f['xyz'][:2]) if f.get('xyz') else 0):
         t = ft.get(f.get('type'), {})
         if t.get('kind') != 'lavatory' or t.get('mount') != 'counter' or 'rot' not in f: continue
-        if (FX_BLOCKS.get(f['type']) or {}).get('S'): continue
+        if (_tb(c, f) or {}).get('S'): continue
         nx, ny = math.cos(math.radians(f['rot'])), math.sin(math.radians(f['rot']))
         if abs(nx * V.lx + ny * V.ly) > 0.3: continue                 # เฉพาะมุมข้าง
         x, y, z = f['xyz']; g, D, h, r = LAV_SIDE['gap'], LAV_SIDE['depth'], LAV_SIDE['h'], LAV_SIDE['r']
