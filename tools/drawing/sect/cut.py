@@ -72,6 +72,9 @@ def draw(c):
         B = unary_union(by[bk]).buffer(1e-6)
         for k in ks:
             if k in by: by[k] = [g for g in (p.difference(B) for p in by[k]) if not g.is_empty]
+    if 'wall' in by and 'slab' in by:            # ผนังก่อบนพื้น: ฐานผนังในโมเดล = หลังพื้นโครงสร้าง (ต่ำกว่าผิวสำเร็จ) แต่แบบวาดแผ่น+ผิวสำเร็จแถบเดียว → ผนังเริ่มที่ผิวพื้น (ต้นฉบับ ท12 A.4.02 · Earth 12 ธ.ค. 2569 "ผนังจมพื้น")
+        S = unary_union(by['slab']).buffer(1e-6)
+        by['wall'] = [g for g in (p.difference(S) for p in by['wall']) if not g.is_empty and g.area > 1e-7]
     solid = unary_union([p for k, ps in by.items() if k not in LAYERS_UNDER and k not in ('ceiling', 'rail') for p in ps]).buffer(1e-5)
     taken = solid
     n = 0

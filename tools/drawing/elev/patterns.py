@@ -114,9 +114,12 @@ def finish_regions(c):
                 if not reg.is_empty and reg.area > 1e-6: out.append((fin, reg, ua, z0, dd))
             continue
         t = w.get('t', 0.1); zb = max(w.get('bottom', 0), 0); zt = w.get('top', zb)
-        if fin.get('height'): zt = min(zt, zb + fin['height'])
         u_lo, u_hi = (fin.get('u') or [0, 1e9])[:2]
         sgn = 1 if fin.get('side', 'L') == 'L' else -1
+        if fin.get('height'):                     # ความสูงผิววัดจากพื้นสำเร็จด้านนั้น (takeoff = ยาว × สูง · note "+0.25…+3.30") ไม่ใช่จากฐานผนัง — Earth 12 ธ.ค. 2569 "ลายผนังไม่สุด"
+            zf = _side_floor(m, w, fin, sgn, t)
+            if zf is not None and zf > zb: zb = zf
+            zt = min(zt, zb + fin['height'])
         L0 = 0.0; p = w['path']
         for (ax, ay), (bx, by) in zip(p, p[1:]):
             L = math.hypot(bx - ax, by - ay)
@@ -136,6 +139,25 @@ def finish_regions(c):
             reg = vis.intersection(sbox(ua, zb, ub, zt + rise))
             if not reg.is_empty: out.append((fin, reg, ua, zb, dside))
     return out
+
+
+def _side_floor(m, w, fin, sgn, t):
+    """ผิวพื้นสำเร็จด้านผิวของผนัง (กลางช่วง u ของผิว ห่างผิว 0.05) หรือ None"""
+    import math
+    from sect.struct import floor_at
+    p = w.get('path') or []
+    u_lo, u_hi = (fin.get('u') or [0, 1e9])[:2]
+    L0 = 0.0; um = None
+    tot = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(p, p[1:]))
+    um = (max(u_lo, 0) + min(u_hi, tot)) / 2
+    for (ax, ay), (bx, by) in zip([q[:2] for q in p], [q[:2] for q in p[1:]]):
+        L = math.hypot(bx - ax, by - ay)
+        if L < 1e-6: continue
+        if um <= L0 + L + 1e-9:
+            s = um - L0; ux, uy = (bx - ax) / L, (by - ay) / L; nx, ny = -uy * sgn, ux * sgn
+            return floor_at(m, ax + ux * s + nx * (t / 2 + 0.05), ay + uy * s + ny * (t / 2 + 0.05))
+        L0 += L
+    return None
 
 
 def wall_finishes(c):
