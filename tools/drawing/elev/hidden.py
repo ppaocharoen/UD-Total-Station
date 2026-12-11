@@ -42,6 +42,10 @@ def visible(faces):
             continue
         if g['key'][2]:
             edge = poly.boundary
+            cf = [f.poly for f in g['f'] if f.cut and f.cls not in ('rail', 'ceiling')]
+            if cf:                                         # รูปตัด: ขอบหน้าตัดเขียนโดย sect/ (หักคาน รวมกล่อง ครอบ/เชิงชาย) — ไม่เขียนซ้ำเป็นเส้นของที่เห็น
+                nc = [f.poly for f in g['f'] if not (f.cut and f.cls not in ('rail', 'ceiling'))]
+                edge = (unary_union(nc).boundary if nc else edge.intersection(edge.envelope.buffer(-1e9))).difference(unary_union(cf).buffer(1e-4))
             ol = g['f'][0].outline
             if ol is not None: edge = edge.intersection(ol)
             sm = _seams(g['f'])                            # รอยต่อผนังป้ายผิวต่างกันในผืนเดียวกัน (อิฐโชว์ | ฉาบ) — Earth 10 ธ.ค. 2569 รอบ 4

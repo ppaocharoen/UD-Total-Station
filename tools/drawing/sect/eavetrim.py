@@ -10,6 +10,7 @@ from ezdxf.tools import pattern as _pat
 DRIP = (0.027, 0.0225)
 FA_HATCH = ('ANSI31', 0.004, 252)
 FA_EDGE = 7                      # UDM_A2R.ctb 0.25 ดำ
+NEAR = 0.012                     # เขตตัดเศษเส้นข้างหลังรอบเชิงชาย/ครอบที่ถูกตัด (ม.)
 
 
 def _ids(m):
@@ -51,21 +52,31 @@ def draw(c, cuts):
         u0, _, u1, _ = top.bounds; out_left = (u0 + u1) / 2 < mid
         s = 1 if out_left else -1
         pts = list(top.exterior.coords)[:-1]
-        def ztop(u):                                                     # ผิวบนของแผ่นครอบที่ u (ขอบบนของรูปสี่เหลี่ยมด้านขนาน)
-            zs = [pz for pu, pz in pts if abs(pu - u) < 0.01]
-            return max(zs) if zs else max(pz for _, pz in pts)
+        def zat(u):                                                      # ผิวบนของแผ่นครอบที่ u (ขอบบน ประมาณเชิงเส้นระหว่างปลายสองข้าง)
+            za = max(pz for pu, pz in pts if abs(pu - u0) < 0.01); zb = max(pz for pu, pz in pts if abs(pu - u1) < 0.01)
+            return za + (zb - za) * (u - u0) / ((u1 - u0) or 1)
         uo, ui = (u0, u1) if out_left else (u1, u0)
-        P = [(ui + s * DRIP[0], ztop(ui) - DRIP[1]), (ui, ztop(ui)), (uo, ztop(uo))]
+        # เส้นเดี่ยวของครอบวางที่ผิวด้านเชิงชายของปีก (ต้นฉบับ ท12 A.4.01: ปีกห่างผิวนอกเชิงชาย 0.0125 · ขอบพับปลายแนบผิวเชิงชาย — Earth 12 ธ.ค. 2569 "ครอบต้องแนบเชิงชาย")
+        ul = (legs[0].bounds[2] if out_left else legs[0].bounds[0]) if legs else uo
+        P = [(ui + s * DRIP[0], zat(ui) - DRIP[1]), (ui, zat(ui)), (ul, zat(ul))]
         if legs:
-            L = legs[0].bounds; P.append((uo, L[1]))
+            L = legs[0].bounds; P.append((ul, L[1]))
             if len(legs) > 1:
-                R = legs[1].bounds; ur = R[0] if out_left else R[2]
+                R = legs[1].bounds; ur = R[2] if out_left else R[0]
                 P += [(ur, L[1]), (ur, R[1])]
         c.msp.add_lwpolyline(P, dxfattribs=dict(at, color=4))
     gone = 0                                                              # เส้นขอบกล่องชิ้นเดียวกันข้างหลัง (ซ้อนแนวหน้าตัด)
+    from shapely.geometry import LineString
     for e in list(c.msp.query('LWPOLYLINE[layer=="A-ELEV-ROOF"]')):
-        from shapely.geometry import LineString
         pts = [(p[0], p[1]) for p in e.get_points('xy')]
         if len(pts) >= 2 and region.contains(LineString(pts)): c.msp.delete_entity(e); gone += 1
-    c.info['eave_trim'] = dict(cuts=len(used), removed=gone)
+    # เศษเส้นของข้างหลังชิดเชิงชาย/ครอบที่ถูกตัด (ปลายครอบข้างจั่ว ปลายจันทันเหลื่อมผิวในเชิงชาย) → แบบขยายเห็นเป็นเส้นเกิน (Earth 12 ธ.ค. 2569)
+    zone = unary_union([f.poly.buffer(NEAR) for f in used] + [sbox(*f.poly.bounds).buffer(NEAR) for f in used if f.src in fa])
+    clipped = 0
+    for e in list(c.msp.query('LWPOLYLINE[layer=="A-ELEV-ROOF" | layer=="A-ELEV-STEL"]')):
+        pts = [(p[0], p[1]) for p in e.get_points('xy')]
+        if len(pts) < 2: continue
+        g = LineString(pts)                                              # เศษ = ยาวในเขตเกินครึ่ง (เส้นยาวที่มาชนเชิงชาย เช่น จันทัน คงไว้)
+        if g.intersects(zone) and g.intersection(zone).length > 0.5 * g.length: c.msp.delete_entity(e); clipped += 1
+    c.info['eave_trim'] = dict(cuts=len(used), removed=gone, clipped=clipped)
     return used

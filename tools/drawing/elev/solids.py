@@ -544,9 +544,27 @@ def roofs(V, m, out):
         if not r.get('outline'): continue
         zf = roof_z(r); pts = [tuple(p[:2]) for p in r['outline']]
         zt = [zf(*p) for p in pts]; zb = [z - ROOF_T for z in zt]
+        if CLIP is not None:                  # รูปตัด: แผ่นวางบนหลังแป — ระดับโมเดล (หลังแป) = ท้องแผ่น แถบลอนสูงขึ้น ROOF_T (ต้นฉบับ ท12 แบบขยายชายคา A.4.01/02 · Earth 12 ธ.ค. 2569)
+            pts = _eave_overhang(r, pts, m); zt = [zf(*p) for p in pts]
+            zb, zt = zt, [z + ROOF_T for z in zt]
         prism(V, pts, zb, zt, 'roof', out, top=False, layer='A-ELEV-ROOF', color=C_EDGE, src=r['id'])
         prism(V, pts, zb, zt, 'roof', out, top=True, sides=False, layer='A-ELEV-ROOF', color=C_TOP, src=r['id'])
         prism(V, pts, zb, zt, 'roof_soffit', out, top=False, bottom=True, sides=False, layer='A-ELEV-ROOF', lines=False, src=r['id'] + ':soffit')
+
+
+SHEET_OVER = 0.01      # รูปตัด: ชายคาต่ำ แผ่นยื่นพ้นผิวนอกเชิงชาย (ต้นฉบับ ท12 A.4.02 แบบขยายชายคาต่ำ)
+
+
+def _eave_overhang(r, pts, m):
+    """รูปตัด: ขอบต่ำของหลังคาเพิง (roofs[].low) เลื่อนออกเท่าความหนาเชิงชาย + SHEET_OVER — เฉพาะแบบ (โมเดลคงขอบเดิม)"""
+    low = r.get('low')
+    if r.get('form') != 'shed' or not low: return pts
+    fa = [pc.get('w', 0.02) for f in m.get('finishes', []) if 'เชิงชาย' in (f.get('spec') or '') for pc in f.get('place') or [] if pc.get('shape') == 'strip']
+    if not fa: return pts
+    ax = 0 if low[0] == 'x' else 1; vs = [p[ax] for p in pts]
+    edge, sg = (min(vs), -1) if low[1] == '1' else (max(vs), 1)
+    dv = sg * (max(fa) + SHEET_OVER)
+    return [tuple(v + (dv if (i == ax and abs(p[ax] - edge) < 1e-6) else 0) for i, v in enumerate(p)) for p in pts]
 
 
 def strips(V, m, out):
