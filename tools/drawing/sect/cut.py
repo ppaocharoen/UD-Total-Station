@@ -43,6 +43,13 @@ def draw(c):
     from sect.struct import box_groups
     grp = box_groups(c.m)
     cuts = [f for f in c.faces if f.cut]
+    from sect import steelsec                         # เหล็กรูปพรรณที่ถูกตัด: วาดรูปหน้าตัดจริง (C / 2C ปากชนปาก / กล่อง + กากบาท) — Earth 11 ธ.ค. 2569
+    S = {x['id']: x for x in c.m.get('sections', [])}; M = {x['id']: x for x in c.m.get('members', [])}
+    prof = [f for f in cuts if f.cls in ('steel', 'roofframe') and steelsec.kind(S.get((M.get(f.src) or {}).get('section'))) and f.poly.area > 1e-6]
+    for f in prof:
+        mem = M[f.src]; uc = (f.poly.bounds[0] + f.poly.bounds[2]) / 2
+        steelsec.draw(c, f, S[mem['section']], steelsec.open_u(c, mem, uc))
+    cuts = [f for f in cuts if f not in prof]
     by = {}
     for f in cuts:
         g = grp.get(f.src)

@@ -587,10 +587,12 @@ def mouldings(V, m, out):
                 if not V.faces_viewer(nx, ny): continue
                 g, bw, md = pc.get('gap', 0.1), pc.get('w', 0.1), pc.get('d', 0.05)
                 ua, ub = sorted((V.u(ax + ux * s0, ay + uy * s0), V.u(ax + ux * s1, ay + uy * s1)))
-                z0 = w['bottom'] + (ty.get('sill') or 0); z1 = z0 + ty['h']
-                a = _arch(ua, ub, z0, z1) if ty.get('shape') == 'arch' else sbox(ua, z0, ub, z1)
-                band = a.buffer(g + bw, 32).difference(a.buffer(g, 32)).intersection(sbox(ua - 1, z0, ub + 1, z1 + 2))
-                if not pc.get('legs', True): band = band.intersection(sbox(ua - 1, z1, ub + 1, z1 + 2))
+                # ตามโมเดล 3D (lib/viewer3d.js arch_moulding): วงแหวนครึ่งวงศูนย์กลางที่หัวช่อง (กลางช่อง · ท้องผนัง + sill + h)
+                # รัศมีใน w/2 + gap รัศมีนอก + w · ขาลงถึงท้องผนัง (legs) — ไม่ขึ้นกับรูปช่อง (Earth 11 ธ.ค. 2569: บัวโค้งในรูปตัด E ผิด)
+                zs = w['bottom'] + (ty.get('sill') or 0) + ty['h']; uc = (ua + ub) / 2; r0 = ty['w'] / 2 + g; r1 = r0 + bw
+                band = Point(uc, zs).buffer(r1, 64).difference(Point(uc, zs).buffer(r0, 64)).intersection(sbox(uc - r1 - 1, zs, uc + r1 + 1, zs + r1 + 1))
+                if pc.get('legs', True):
+                    band = unary_union([band, sbox(uc - r1, w['bottom'], uc - r0, zs), sbox(uc + r0, w['bottom'], uc + r1, zs)])
                 pm = (ax + ux * (s0 + s1) / 2 + nx * (t / 2 + md), ay + uy * (s0 + s1) / 2 + ny * (t / 2 + md))
                 pg = _valid(band)
                 if pg is not None: out.append(Face(pg, V.d(*pm), 'moulding', src=f['id']))
@@ -674,7 +676,7 @@ def build(V, m):
     counters(V, m, out); roofs(V, m, out); strips(V, m, out); panels(V, m, out); rails(V, m, out)
     if CLIP is None: eave_ceilings(V, m, out)        # รูปตัด: ฝ้าทั้งหมด (ในอาคาร + ชายคา) จาก sect/struct.ceilings
     if CLIP is not None:                             # ผิวแบนที่ไม่ผ่านการตัด (แผ่นปิดช่อง แผง กระจก บัว) หน้าระนาบตัด → ทิ้ง
-        lx, ly, d0 = CLIP; out[:] = [f for f in out if f.d >= d0 - 1e-6]
+        lx, ly, d0 = CLIP; out[:] = [f for f in out if f.d >= d0 - 1e-6 or f.cut]   # หน้าตัดชิ้นลาด (จันทัน) ตั้งฉากแกนชิ้น มุมเลยระนาบเล็กน้อย — เก็บ (รูปตัด E · Earth 11 ธ.ค. 2569)
     for fn in POST: fn(V, m, out)
     tiers(out)
     return out

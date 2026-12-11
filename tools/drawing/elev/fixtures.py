@@ -236,6 +236,50 @@ def _lines(c, pts, vis, color=256, close=False):
     return n
 
 
+def _lines_lt(c, pts, vis, linetype=None, close=False):
+    g = LineString(pts + ([pts[0]] if close else [])).intersection(vis.buffer(1e-4)); n = 0
+    at = {'layer': 'A-ELEV-DOOR'}
+    if linetype: at.update(linetype=linetype, ltscale=c.scale / 100 / 2)
+    for seg in hidden.segments(g):
+        c.msp.add_lwpolyline(seg, dxfattribs=at); n += 1
+    return n
+
+
+SWING = dict(handle=(0.025, 0.15), handle_z=1.0, x_step=0.25)   # มือจับ (กว้าง สูง) ที่ระดับ handle_z จากพื้น · ช่องใต้บานกากบาทช่วงละ ~0.25 (ต้นฉบับ A.4.04)
+
+
+def swing_marks(c, o, ty, look, leaf, zf, W):
+    """ประตูบานเปิดมองตรงหน้า (ต้นฉบับ ท12 A.4.04): เส้นทางเปิด 2 เส้นจากมุมฝั่งมือจับถึงกลางขอบฝั่งบานพับ
+    (เปิดออกจากผู้มอง = เส้นประ · เปิดเข้าหา = เส้นเต็ม) + มือจับฝั่งเปิด + กากบาทช่องใต้บาน · ต้องรู้ฝั่งบานพับ (drawing.openings hinge/side)"""
+    V = c.V; pl = ((c.m.get('drawing') or {}).get('openings') or {}).get(o['id']) or o.get('plan') or {}
+    hinge = pl.get('hinge', 'end' if look.get('handle_at') == 'start' else 'start' if look.get('handle_at') else None)
+    w = W.get(o['wall']); p = (w or {}).get('path') or []
+    if hinge is None or len(p) < 2: return []
+    L0 = 0.0
+    for a, b in zip(p, p[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L0 - 1e-6 <= o['at'] <= L0 + L + 1e-6: break
+        L0 += L
+    ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L; s = o['at'] - L0 + (ty['w'] / 2 if hinge == 'end' else -ty['w'] / 2)
+    uh = V.u(a[0] + ux * s, a[1] + uy * s)
+    nx, ny = -uy * pl.get('side', 1), ux * pl.get('side', 1)                 # ทิศบานเปิด (แปลน plan/doors: n × side)
+    away = nx * V.lx + ny * V.ly > 0
+    u0, z0, u1, z1 = leaf; hu, lu = (u1, u0) if abs(uh - u1) < abs(uh - u0) else (u0, u1)
+    lt = 'HIDDEN2' if away else None; out = []
+    zm = (z0 + z1) / 2
+    out.append(([(lu, z1), (hu, zm), (lu, z0)], lt))
+    hw, hh = SWING['handle']; sg = 1 if hu > lu else -1; hx = lu + sg * 0.04
+    hz = zf + SWING['handle_z']
+    out.append(([(hx, hz - hh / 2), (hx + sg * hw, hz - hh / 2), (hx + sg * hw, hz + hh / 2), (hx, hz + hh / 2), (hx, hz - hh / 2)], None))
+    if z0 - zf > 0.02:                                                     # ช่องใต้บาน: กากบาทต่อเนื่อง
+        k = max(1, int(round((u1 - u0) / SWING['x_step'])))
+        st = (u1 - u0) / k
+        for i in range(k):
+            ua, ub = u0 + i * st, u0 + (i + 1) * st
+            out.append(([(ua, zf), (ub, z0)], None)); out.append(([(ua, z0), (ub, zf)], None))
+    return out
+
+
 def doors(c):
     m, V = c.m, c.V; ot = m.get('opening_types') or {}; n = 0
     W = {w['id']: w for w in m.get('walls', [])}
@@ -277,7 +321,11 @@ def doors(c):
             n += _lines(c, [(hu0, z0 + hz), (hu0 + hw, z0 + hz), (hu0 + hw, z0 + hz + hh), (hu0, z0 + hz + hh)], vis, close=True)
         elif look.get('style') == 'swing':
             lw = (look.get('leaf') or [u1 - u0 - 0.1, ty['h'] - 0.1]); fr = look.get('frame', 0.05)
-            n += _lines(c, [(u0 + fr, z0), (u1 - fr, z0), (u1 - fr, z0 + lw[1]), (u0 + fr, z0 + lw[1])], vis, close=True)
+            zl0 = max(z0, z0 + ty['h'] - fr - lw[1]); zl1 = zl0 + lw[1]          # บานลอยเหนือพื้น (เว้นใต้บาน) ใต้วงกบบน
+            n += _lines(c, [(u0 + fr, zl0), (u1 - fr, zl0), (u1 - fr, zl1), (u0 + fr, zl1)], vis, close=True)
+            sw = swing_marks(c, o, ty, look, (u0 + fr, zl0, u1 - fr, zl1), z0, W)
+            if sw:                                                               # Earth 11 ธ.ค. 2569 รูปตัด D: เส้นทางเปิด มือจับ ช่องใต้บาน ตามต้นฉบับ A.4.04
+                for pts, ltp in sw: n += _lines_lt(c, pts, vis, ltp)
     return n
 
 
