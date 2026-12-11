@@ -68,6 +68,7 @@ def draw(c, sheet_no, auto_fn=None, key='elev_dims'):
     auto_fn = auto_fn or auto
     ds = auto_fn(c); na = len(ds)
     cfg = (((c.m.get('drawing') or {}).get(key) or {}).get(sheet_no)) or {}
+    if cfg.get('auto') is False: ds = []          # ปิดมิติอัตโนมัติทั้งแผ่น (ใช้รายการ add ตามต้นฉบับทั้งหมด)
     for r in cfg.get('remove') or []:
         hit = next((d for d in ds if _same(d, r)), None)
         if hit: ds.remove(hit)

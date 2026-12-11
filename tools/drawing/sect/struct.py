@@ -1,7 +1,8 @@
 """โครงสร้างที่รูปด้านไม่เขียนแต่รูปตัดต้องเห็น (ก้อน 5a–5b) — ต้นฉบับ ท12 A.4.01–06
 - คานคอดิน (tie_beam): node z = หลังคาน · ลึก h ลงล่าง · กว้าง b
 - ตอม่อ/เสาใต้ผิวพื้น (column ส่วน z < ผิวพื้น) · ฐานแผ่ (supports spread: b × d × h ท้อง bottom)
-- ทับหลัง/คานเอ็น (lintel): กล่องตามแกน หน้าตัดแรเงา คสล. (Earth 11 ธ.ค. 2569 — แทนกติกาเดิม "ไม่เขียน")
+- ทับหลัง/คานเอ็น (lintel): เขียนเฉพาะตัวที่ถูกตัด หน้าตัดแรเงา คสล. · ข้างหลังไม่เขียน — ตัวที่วางบนยอดแผง/ผนัง = ผิวต่อจากแผง (Earth 11 ธ.ค. 2569 รอบ 2 ตามต้นฉบับ)
+- ตอม่อ: ยอดยกถึงท้องคานคอดินที่วาด (คานเลื่อนขึ้นตามผิวพื้น)
 - จันทัน (rafter) แป (purlin): กล่องตามแกน — รูปด้านไม่เขียนเพราะอยู่หลังเชิงชาย แต่รูปตัดเห็นหน้าตัด/ด้านข้างใต้แผ่นหลังคา
 - คานคอดิน (Earth 11 ธ.ค. 2569 ตามต้นฉบับ): หลังคานที่วาด = ผิวพื้นสำเร็จของห้องที่ต่ำกว่า (ห้อง = พื้นในกรอบเสาอาคาร
   ทางเดินรอบอาคารไม่นับ) ลึก h เท่าเดิมเลื่อนทั้งคาน — คานไม่โผล่ในห้องที่เตี้ยกว่า · แก้เฉพาะตอนวาด ค่าในโมเดลคงเดิม
@@ -213,9 +214,47 @@ def post(V, m, out):
         if f.cut and f.src in grp: f.lines = False
 
 
+def _soffits(m, N, S):
+    """ท้องคานคอดินที่วาด (หลังคานเลื่อนตาม beam_top) ที่ปลายคานแต่ละจุด {(x, y): ท้องต่ำสุด} — ตอม่อยกยอดถึงท้องคาน (Earth 11 ธ.ค. 2569)"""
+    out = {}
+    for x in m.get('members', []):
+        if x.get('type') != 'tie_beam': continue
+        i, j = N.get(x.get('i')), N.get(x.get('j'))
+        if not i or not j: continue
+        s = S.get(x.get('section'), {}); b, h = s.get('b', 0.1), s.get('h', 0.1)
+        zb = beam_top(m, i, j, b, i['z']) - h
+        for n in (i, j):
+            k = (round(n['x'], 3), round(n['y'], 3)); out[k] = min(out.get(k, zb), zb)
+    return out
+
+
+def _capped(m, N, x, zb):
+    """ผนัง/แผงที่ทับหลังวางบนยอด (ยอดผนัง = ท้องทับหลัง ±2 ซม. · แนวทับกัน ≥ ครึ่งความยาวทับหลัง) หรือ None"""
+    i, j = N[x['i']], N[x['j']]
+    ln = LineString([(i['x'], i['y']), (j['x'], j['y'])])
+    if ln.length < 1e-6: return None
+    for w in m.get('walls', []):
+        p = w.get('path') or []
+        if len(p) < 2 or not w.get('t') or abs((w.get('top') or 0) - zb) > 0.02: continue
+        if LineString([tuple(q[:2]) for q in p]).buffer(0.03).intersection(ln).length >= 0.5 * ln.length: return w
+    return None
+
+
+def _free_post(m, n):
+    """เสาเอ็นที่จุด (x, y) ไม่อยู่ในเนื้อผนังก่อ (brick/block/rc)"""
+    from shapely.geometry import Point
+    pt = Point(n['x'], n['y'])
+    for w in m.get('walls', []):
+        p = w.get('path') or []
+        if len(p) < 2 or w.get('kind') == 'other' or not w.get('t'): continue
+        if LineString([tuple(q[:2]) for q in p]).buffer(w['t'] / 2 + 0.01).contains(pt): return False
+    return True
+
+
 def build(V, m, out):
     slabs(V, m, out); ceilings(V, m, out)
     N = {n['id']: n for n in m.get('nodes', [])}; S = {s['id']: s for s in m.get('sections', [])}
+    soff = _soffits(m, N, S)
     for x in m.get('members', []):
         i, j = N.get(x.get('i')), N.get(x.get('j'))
         if not i or not j: continue
@@ -226,11 +265,20 @@ def build(V, m, out):
         elif ty == 'column' and abs(i['x'] - j['x']) < 1e-6 and abs(i['y'] - j['y']) < 1e-6:
             z0, z1 = sorted((i['z'], j['z']))
             if z1 <= 0.2 + 1e-6:                              # ตอม่อ (ใต้คาน) — ในดิน: เส้นประเสมอ ไม่ทำหน้าตัด (ต้นฉบับ ท12)
+                zs = soff.get((round(i['x'], 3), round(i['y'], 3)))
+                if zs is not None and z1 < zs and z0 < zs: z1 = zs   # ยอดตอม่อชนท้องคานที่วาด (คานเลื่อนขึ้นตามผิวพื้น — Earth 11 ธ.ค. 2569)
                 k0 = len(out); prism(V, _sq(i['x'], i['y'], b, h), z0, z1, 'pedestal', out, top=False, src=x['id'])
                 for f in out[k0:]: f.cut = False
-        elif ty == 'lintel':                          # ทับหลัง/ธรณี/คานเอ็น (node z = หลัง) — Earth 11 ธ.ค. 2569 เขียนทั้งตัวที่ถูกตัดและข้างหลัง (กว้างหักผิว 2 มม. ให้ผิวผนังบังเมื่ออยู่ในผนัง)
+        elif ty == 'lintel':                          # ทับหลัง/คานเอ็น (node z = หลัง) — Earth 11 ธ.ค. 2569 (รอบ 2) ตามต้นฉบับ: เขียนเฉพาะตัวที่ถูกตัด (แรเงา คสล.)
             zt = i['z']; a, c = (i['x'], i['y'], zt - h / 2), (j['x'], j['y'], zt - h / 2)
-            box3(V, a, c, b - 0.004, h, 'lintel', out, src=x['id'])
+            tmp = []; box3(V, a, c, b - 0.004, h, 'lintel', tmp, src=x['id'])
+            if any(f.cut for f in tmp): out += tmp
+            else:                                     # ข้างหลัง: ไม่เขียน · ทับหลังที่วางบนยอดแผง/ผนัง (เหนือประตูหน้าห้องส้วม) = ผิวต่อจากแผงเรียบเสมอ ไม่มีรอยต่อ (ต้นฉบับ A.4.04)
+                w = _capped(m, N, x, zt - h)
+                if w is not None: box3(V, a, c, max(w['t'], b), h, 'wall', out, src=w['id'])
+        elif ty == 'stiffener' and _free_post(m, i):  # เสาเอ็นที่ไม่อยู่ในผนังก่อ (ข้างวงกบหน้าห้องส้วม) = ผิวผนังที่มองเห็น (ต้นฉบับ A.4.04 หน้าห้องส้วมต่อเนื่อง)
+            z0, z1 = sorted((i['z'], j['z']))
+            prism(V, _sq(i['x'], i['y'], b, h), z0, z1, 'wall', out, top=False, src=x['id'])
         elif ty in ('rafter', 'purlin'):
             box3(V, (i['x'], i['y'], i['z']), (j['x'], j['y'], j['z']), b, h, 'roofframe', out, layer='A-ELEV-STEL', src=x['id'])
     for f in m.get('supports', []):

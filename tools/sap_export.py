@@ -906,9 +906,12 @@ class Exporter:
                     lo_f, hi_f = faces["Y" if axis == "X" else "X"]
                     sgn = 1 if abs(at - min(faces[axis])) < 1e-6 else -1     # ทิศแรง = −(ค่า) × เวกเตอร์ออกนอกผนัง
                     # เสาที่ตำแหน่งเดียวกัน (เช่น เสา คสล. + เสาเหล็กต่อบน) = แนวเดียว รับแถบเดียวกัน
+                    # ดั้งที่วางบนอะเสเยื้องจากแนวเสาไม่เกินครึ่งหน้าเสา (อะเสชิดขอบนอก — Earth 11 ธ.ค. 2569) = แนวเดียวกับเสาข้างล่าง
                     stacks = defaultdict(list)
-                    for c in mine:
-                        stacks[round(self.nodes[c["i"]][kb], 4)].append(c)
+                    for c in sorted(mine, key=lambda c: (c["type"] != "column", self.nodes[c["i"]][kb])):
+                        v = self.nodes[c["i"]][kb]
+                        key = next((k_ for k_ in stacks if abs(k_ - v) <= 0.10 + 1e-6), round(v, 4))
+                        stacks[key].append(c)
                     pos = sorted(stacks)
                     for k, sp in enumerate(pos):
                         t0 = lo_f if k == 0 else (pos[k - 1] + sp) / 2

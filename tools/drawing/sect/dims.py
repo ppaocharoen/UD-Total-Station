@@ -59,6 +59,33 @@ def cut_walls(c, low=LOW, doors=False):
     return out, sp, main_z
 
 
+def _stacked(c, w):
+    """มีแผง/ผนังอื่นตั้งบนยอดผนังนี้ (ท้องแผง = ยอดผนัง · แนวทับกันเกินครึ่ง)"""
+    from shapely.geometry import LineString
+    p = w.get('path') or []
+    if len(p) < 2: return False
+    ln = LineString([tuple(q[:2]) for q in p])
+    for o in c.m.get('walls', []):
+        q = o.get('path') or []
+        if o is w or len(q) < 2 or abs((o.get('bottom') or 0) - w.get('top', 0)) > 0.02: continue
+        if LineString([tuple(r[:2]) for r in q]).buffer(0.05).intersection(ln).length > 0.5 * ln.length: return True
+    return False
+
+
+def _hits_panel(c, u, z0, z1):
+    from shapely.geometry import LineString
+    ln = LineString([(u, z0), (u, z1)])
+    return any(f.cls == 'screen' and not f.cut and f.poly.intersects(ln) for f in c.faces)
+
+
+def _hits_roof(c, u, z0, z1):
+    """เส้นมิติตั้งที่ u ช่วง z0–z1 ทับผิวหลังคา/ฝ้า/เชิงชาย/โครงเหล็ก (หลังคาลาดต่ำกว่าระดับอะเสด้านนอก)"""
+    from shapely.geometry import LineString
+    ln = LineString([(u, z0), (u, z1 - 0.012)])   # ฝ้าชายคาหนา 6 มม. ใต้ระดับอะเสไม่นับ
+    if z1 - z0 < 0.6: ln = LineString([(u, z0), (u, z1)])
+    return any(f.layer in ('A-ELEV-ROOF', 'A-ELEV-STEL') and (f.cut or f.part == 'bottom') and f.poly.intersects(ln) for f in c.faces)   # หน้าตัด/ท้องหลังคา-ฝ้าชายคา (ไม่นับเชิงชายไกลข้างหลัง)
+
+
 def _room(sp, u, side):
     q = u + side * 0.05
     for u0, u1, name, *_ in sp:
@@ -77,14 +104,26 @@ def auto(c):
             if ez is not None and x['top'] >= ez - 0.02: continue
             to_mid = 1 if x['uc'] < mid else -1
             side = -to_mid if x['ext'] else to_mid                         # ผนังนอก → ด้านนอก · ผนังใน → เข้ากลางอาคาร
+            uo = (x['u1'] if side > 0 else x['u0']) + side * VOFF_MM * k
+            if x['ext'] and (_hits_roof(c, uo, x['floor'], ez if ez is not None else x['top'])
+                             or (ez is not None and 0.05 < ez - x['top'] < 0.35 and _hits_roof(c, uo, x['top'], ez + 0.10))):   # ช่วงยอดผนัง→อะเสสั้น: ตัวเลขยื่นเลยอะเส ชนฝ้าชายคาลาด
+                side = to_mid                                              # ด้านนอกชนหลังคา/ฝ้าชายคา (ด้านต่ำของหลังคาลาด) → วางด้านใน (ต้นฉบับ A.4.01 2.90/0.20 · Earth 11 ธ.ค. 2569 "เส้นระยะทับโมเดล")
             face = x['u1'] if side > 0 else x['u0']
             room = _room(sp, x['u1'] if to_mid > 0 else x['u0'], to_mid)   # ห้องด้านใน (ผนังนอก) / ด้านที่วางมิติ (ผนังใน)
             key = (room, round(x['floor'], 3), round(x['top'], 3))
             if key in done: continue
             done.add(key)
+            zhi = ez if (x['ext'] or _stacked(c, x['w'])) and ez is not None else x['top']
             base = face + side * VOFF_MM * k
+            for n_ in range(1, 8):                                         # เส้นมิติทับแผง/ระแนงข้างหลัง → เลื่อนออกทีละ 5.5 มม. (Earth 11 ธ.ค. 2569 "เส้นระยะทับโมเดล")
+                b_ = face + side * VOFF_MM * k * n_
+                if not _hits_panel(c, b_, x['floor'], zhi): base = b_; break
             out.append([face, x['floor'], face, x['top'], base, 'v'])
-            if x['ext'] and ez is not None and ez - x['top'] > 0.05: out.append([face, x['top'], face, ez, base, 'v'])
+            if (x['ext'] or _stacked(c, x['w'])) and ez is not None and ez - x['top'] > 0.05: out.append([face, x['top'], face, ez, base, 'v'])   # + ผนังที่มีแผงตั้งบนยอด (ระแนง · ต้นฉบับ A.4.01 0.70)
+    else:                                     # ระนาบไม่ผ่านผนังใด (รูปตัด E มองผิวนอกผนังหน้า) → มิติของแผง/ช่องแบบรูปด้าน (ต้นฉบับ A.4.05 · Earth 11 ธ.ค. 2569 "เส้นระยะไม่ครบ")
+        from elev import dims as e_dims
+        out += e_dims.auto(c)
+    out += _ext_floor(c)
     # มิติย่อยแถวบนกริด (Earth 11 ธ.ค. 2569 ตามต้นฉบับ A.4.01/02/06): โซ่ระยะระหว่างผนังที่ถูกตัดทุกตัว (รวมผนังเตี้ยใต้เคาน์เตอร์ แผงหน้าห้องส้วม)
     #   ผนังบนกริดใช้ตำแหน่งกริด (หัวจุดกลม) · กริดที่ไม่มีผนังตัดไม่ใส่ · ใส่เมื่อมีผนังตัดนอกกริดอย่างน้อย 1 ตัว
     gs = [u for u, _ in getattr(c, 'grid_u', [])]
@@ -104,3 +143,18 @@ def auto(c):
 def draw(c, sheet_no):
     from elev import dims as e_dims
     return e_dims.draw(c, sheet_no, auto_fn=auto, key='sect_dims')
+
+
+EXT_FLOOR_MM = 14.0
+
+
+def _ext_floor(c):
+    """ระยะผิวพื้นริมสุดสองข้าง (ทางเดินรอบอาคาร ทางลาด) เหนือดิน ±0.00 ที่ขอบพื้น วางนอกขอบ 14 มม. (ต้นฉบับ A.4.01 0.25 · A.4.03/04 0.05)"""
+    from sect.rooms import spans
+    sp = sorted(spans(c), key=lambda s: s[0])
+    if not sp: return []
+    k = c.k; out = []
+    for s, sg in ((sp[0], -1), (sp[-1], 1)):
+        u = s[0] if sg < 0 else s[1]; z = s[-1]
+        if z > 0.01: out.append([u, 0.0, u, z, u + sg * EXT_FLOOR_MM * k, 'v'])
+    return out

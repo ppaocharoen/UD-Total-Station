@@ -52,6 +52,8 @@ def regions(c):
     ex0, ey0, ex1, ey1 = c.P.extent(); cx, cy = (ex0 + ex1) / 2, (ey0 + ey1) / 2     # กลางอาคาร (แยกผิวนอก/ใน)
     byw = {}
     for o in m.get('openings', []): byw.setdefault(o['wall'], []).append(o)
+    from . import solids
+    clip = solids.CLIP                                     # รูปตัด: ผนังทุกผนังที่อยู่เลยระนาบตัด ผิวด้านที่หันหาผู้มอง (ภายในก็ได้ — ต้นฉบับ A.4.03/04 · Earth 11 ธ.ค. 2569)
     for w in m.get('walls', []):
         p = w.get('path') or []
         if len(p) < 2 or not w.get('t'): continue
@@ -62,7 +64,10 @@ def regions(c):
             ux, uy = (bx - ax) / L, (by - ay) / L
             side = next(((-uy * s, ux * s) for s in (1, -1) if V.faces_viewer(-uy * s, ux * s)), None)
             mx, my = (ax + bx) / 2, (ay + by) / 2
-            if side is None or not w.get('exterior') or side[0] * (mx - cx) + side[1] * (my - cy) <= 0:
+            if clip is not None:
+                if side is None or min(V.d(ax + side[0] * t / 2, ay + side[1] * t / 2), V.d(bx + side[0] * t / 2, by + side[1] * t / 2)) < clip[2] - 1e-6:
+                    L0 += L; continue                               # ผนังที่ถูกตัด/อยู่หน้าระนาบ ไม่นับ
+            elif side is None or not w.get('exterior') or side[0] * (mx - cx) + side[1] * (my - cy) <= 0:
                 L0 += L; continue                                   # เฉพาะผนังภายนอก ผิวด้านนอกที่หันหาผู้มอง
             nx, ny = side
             pu = lambda s: V.u(ax + ux * s + nx * t / 2, ay + uy * s + ny * t / 2)
@@ -82,11 +87,22 @@ def regions(c):
                 for bl, zs in beams:
                     if bl.distance(seg) <= BEAM_GAP and bl.buffer(BEAM_GAP).intersection(seg).length > 0.5 * L and zs > w['top'] + 0.05:
                         top = zs if top is None else min(top, zs)
+                if top is not None and clip is not None and w['top'] - (w.get('bottom') or 0) < 1.5: top = None   # รูปตัด: ผนังเตี้ย (ใต้เคาน์เตอร์) ไม่ใช่ช่องเหนือผนัง
+                if top is not None and clip is not None:          # รูปตัด: อะเสวางบนยอดผนังพอดี / แผงอื่นตั้งบนยอดผนัง (ระแนง) → ไม่ใช่ช่องโล่ง (Earth 11 ธ.ค. 2569)
+                    if any(zs <= w['top'] + 0.05 and bl.buffer(BEAM_GAP).intersection(seg).length > 0.5 * L for bl, zs in beams): top = None
+                    elif any(o is not w and abs((o.get('bottom') or 0) - w['top']) < 0.02 and len(o.get('path') or []) >= 2
+                             and LineString([tuple(q[:2]) for q in o['path']]).buffer(0.03).intersection(seg).length > 0.5 * L for o in m.get('walls', [])): top = None
                 if top is not None:
                     ua, ub = sorted((pu(0), pu(L)))
                     near = _nearer(c, d) if near is None else near
                     for pg in _pieces(sbox(ua, w['top'], ub, top).difference(near)): out.append((w['id'] + ':top', pg, True))
             L0 += L
+    if clip is not None:                                    # รูปตัด: ช่องที่เห็นผ่านช่องโล่งที่ใกล้กว่า ไม่ซ้ำ (ซุ้มทางเข้า → ช่องผนังหลัง · รูปตัด E)
+        keep = []
+        for g, pg, t in sorted(out, key=lambda r: -r[1].area):     # ช่องที่เห็นผ่าน (ไกล) ถูกบังเหลือแค่ในกรอบช่องใกล้ → เล็กกว่าเสมอ
+            if any(q.buffer(1e-3).contains(pg) or q.intersection(pg).area > 0.8 * pg.area for _, q, _ in keep): continue
+            keep.append((g, pg, t))
+        out = keep
     # (ค) ใต้เคาน์เตอร์
     W = m.get('walls', []); under = {}
     for cf in c.faces:

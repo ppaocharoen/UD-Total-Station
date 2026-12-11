@@ -9,6 +9,7 @@ from ezdxf.tools import pattern as _pat
 
 DRIP = (0.027, 0.0225)
 FA_HATCH = ('ANSI31', 0.004, 252)
+FA_EDGE = 7                      # UDM_A2R.ctb 0.25 ดำ
 
 
 def _ids(m):
@@ -40,7 +41,7 @@ def draw(c, cuts):
         uo, ui = (u0, u1) if out_left else (u1, u0); s = 1 if out_left else -1
         t = abs(u1 - u0); h = z1 - z0
         P = [(uo, z1), (ui, z1), (ui, z0), (uo + s * t / 2, z0), (uo, z0 + 0.1 * h)]
-        c.msp.add_lwpolyline(P, close=True, dxfattribs=at)
+        c.msp.add_lwpolyline(P, close=True, dxfattribs=dict(at, color=FA_EDGE))   # ขอบเชิงชายเส้นหนา (ต้นฉบับ · แรเงาเทาไม่กลบขอบ — Earth 11 ธ.ค. 2569 "เส้นขอบเชิงชายหาย")
         ht = c.msp.add_hatch(color=FA_HATCH[2], dxfattribs={'layer': 'A-SECT-HATC'})
         ht.set_pattern_fill(FA_HATCH[0], color=FA_HATCH[2], scale=FA_HATCH[1], definition=_pat.IMPERIAL_PATTERN[FA_HATCH[0]])
         ht.paths.add_polyline_path(P, is_closed=True)

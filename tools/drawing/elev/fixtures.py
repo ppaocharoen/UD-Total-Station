@@ -22,7 +22,7 @@ VIS_MIN = 0.6
 FX_BLOCKS = {'LAV2': {'F': 'UD-FXE-LAV-CT-F'}, 'K1': {'F': 'UD-FXE-K1-F', 'S': 'UD-FXE-K1-S'}, 'K2': {'F': 'UD-FXE-K2-F'},
              # ก้อน 5b (รูปตัดเห็นสุขภัณฑ์ภายใน · ต้นฉบับ ท12 Sec C/SEC A/B/Sec 6)
              'WC': {'F': 'UD-FXE-WC-F', 'S': 'UD-FXE-WC-S'}, 'UR': {'F': 'UD-FXE-UR-F', 'S': 'UD-FXE-UR-S'}, 'CS': {'F': 'UD-FXE-CS-F'},
-             'LAV1': {'S': 'UD-FXE-LAV-WH-S'}}
+             'LAV1': {'S': 'UD-FXE-LAV-WH-S', 'F': 'UD-FXE-LAV-WH-F'}}
 SIGN = (('หญิง', 'UD-EL-SIGN-F'), ('พิการ', 'UD-EL-SIGN-ACC'), ('ชาย', 'UD-EL-SIGN-M'))
 DOOR = dict(frame=0.07, rail=0.07, handle=(0.03, 0.40, 0.812), track=0.10, over=0.05)
 SLIDE = dict(len=0.372, z=0.587, head=0.038)          # ลูกศรบานเลื่อน (ต้นฉบับ ท12 A.3.01)

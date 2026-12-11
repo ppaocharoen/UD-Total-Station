@@ -18,6 +18,17 @@ HATCH = {'wall': ('PLAST', 0.2, 8), 'curb': ('PLAST', 0.2, 8),
          'box': ('AR-CONC', 0.01, 252), 'ceiling': ('SOLID', 0, 250)}
 LAYERS_UNDER = ('lean', 'sand', 'sand_box')      # ชั้นทราย/คอนกรีตหยาบ — หักหน้าตัด คสล. ออก
 NO_EDGE = ('sand_box', 'ceiling')
+# น้ำหนักเส้นขอบหน้าตัด (วัดจาก PDF ต้นฉบับ ท12 A.4.03: คาน/พื้น/เสา คสล. ≈ 0.30 มม. · คานเอ็น ≈ 0.21 · ผนังก่อ ≈ 0.17 — Earth 11 ธ.ค. 2569)
+# สี → ปากกา UDM_A2R.ctb: 7 = 0.25 · 2 = 0.20 · 11 = 0.18
+EDGE_COLOR = {'wall': 11, 'curb': 11, 'cut_infill': 11, 'lintel': 2}
+RC_EDGE = 7
+
+
+def edge_color(cls):
+    if cls.startswith('box'): return RC_EDGE
+    if cls in EDGE_COLOR: return EDGE_COLOR[cls]
+    if cls in HATCH and HATCH[cls][0] == 'AR-CONC': return RC_EDGE
+    return None
 BIG = 1e3
 
 
@@ -74,6 +85,7 @@ def draw(c):
             if cls.startswith('box'): pg = pg.simplify(1e-5)
             if cls not in NO_EDGE:
                 at = {'layer': 'A-SECT-HATC', 'color': 8} if cls in LAYERS_UNDER else {'layer': 'A-SECT-CUT'}
+                if cls not in LAYERS_UNDER and edge_color(cls): at['color'] = edge_color(cls)
                 for ring in [pg.exterior] + list(pg.interiors):
                     c.msp.add_lwpolyline(list(ring.coords), close=True, dxfattribs=at); n += 1
             if h: _hatch(c, pg, h)

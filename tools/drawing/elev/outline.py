@@ -21,11 +21,18 @@ def compute(c, look):
     return c.bbox
 
 
+# รูปตัด: เส้นของที่มองเห็นข้างหลัง (ไม่ถูกตัด) บางกว่ารูปด้าน — วัดจาก PDF ต้นฉบับ ท12 A.4.03: ขอบผนัง/ช่อง ≈ 0.09 มม. ดำ · เสา ≈ 0.13 มม. เทา (Earth 11 ธ.ค. 2569)
+SECT_SEEN = {'column': 8}
+SECT_SEEN_DEFAULT = 253          # UDM_A2R.ctb สี 253 = 0.09 ดำ
+
+
 def draw(c):
     n = 0
     by = {}
+    sect = solids.CLIP is not None
     for layer, color, cls, geom in c.vis:
         if cls == 'rail': continue                 # ราวจับ: เขียนหลังสุขภัณฑ์ (elev/fixtures.rails — สุขภัณฑ์ที่อยู่หน้ากว่าบัง)
+        if sect and LAYER_OF.get(layer, layer) == 'A-ELEV-WALL': color = SECT_SEEN.get(cls, SECT_SEEN_DEFAULT)
         by.setdefault((LAYER_OF.get(layer, layer), color), []).append(geom)
     for (lay, color), gs in by.items():
         for seg in hidden.segments(hidden.merge_straight(gs)):
