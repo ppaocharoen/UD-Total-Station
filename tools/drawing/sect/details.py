@@ -112,7 +112,7 @@ def plan(c, sheet_no):
         sc = (u_out + 0.13, (z0 + z1) / 2 + 0.035)
         s = SRC_MM * k * ZOOM
         ic = (u_out - IN_RIGHT_MM * k - s / 2, z0 - IN_TOP_MM * k - s / 2)
-        out['eave'] = dict(sc=sc, ic=ic)
+        out['eave'] = dict(sc=sc, ic=ic, xin=u_out - 0.035)      # xin ≈ ผิวนอกปีกครอบ (เลยเชิงชาย)
     out['gutter'] = want_gutter(c, sheet_no)
     if out['eave'] or out['gutter']:
         left = fb[0] if fb else c.bbox[0]
@@ -226,6 +226,7 @@ def _note(c, pts, lines, xtxt):
 
 # ---------- 1) ชายคา ----------
 NOTE_W_MM = 40.0
+BEND_MM = 3.0        # จุดหักเส้นชี้ในแบบขยายชายคา: ซ้ายของชิ้นงานซ้ายสุด (ผิวนอกครอบ) ในกรอบขยาย
 
 
 def phrase_wrap(t, h, width):
@@ -280,9 +281,14 @@ def _eave_items(c, src):
     res = []
     for g, lines, order in out:                                 # เป้า = ค่อนไปทางข้อความ (35% จากซ้ายของเขต) กลางความหนาตรงนั้น
         u0, _, u1, _ = g.bounds; p = None
-        for fr in (0.35, 0.5, 0.2, 0.65):
+        for fr in ((0.6, 0.5, 0.75) if order == 2 else (0.35, 0.5, 0.2, 0.65)):
             col = g.intersection(LineString([(u0 + fr * (u1 - u0), -1e3), (u0 + fr * (u1 - u0), 1e3)]))
-            if not col.is_empty: p = col.centroid; break
+            if col.is_empty: continue
+            if order == 2:                                      # ครอบ: ชี้ที่ผิวบนแผ่นพับ (กล่องโมเดลเป็นช่องว่างในรูปทรงต้นฉบับ)
+                from shapely.geometry import Point
+                b = col.bounds; p = Point(b[0], b[3])
+            else: p = col.centroid
+            break
         p = p or g.representative_point()
         res.append((p.y, p.x, lines, order))
     return res
@@ -301,14 +307,33 @@ def draw_eave(c, info, ents):
     # ป้ายชี้
     items = _eave_items(c, src)
     T = lambda u, z: (ic[0] + ZOOM * (u - sc[0]), ic[1] + ZOOM * (z - sc[1]))
-    tg = sorted([(T(u, z), lines, o) for z, u, lines, o in items], key=lambda t: (-t[0][1], t[2]))
+    # จัดป้ายชี้ (Earth 11 ธ.ค. 2569 "จัดให้สวยงาม" ตามต้นฉบับ A.4.01): แถวห่างเท่ากัน รวมกลุ่มรอบระดับเป้า (กลางกลุ่ม = ค่ากลางระดับเป้า)
+    # เส้นใต้ข้อความยาวถึงจุดหักร่วม (ซ้ายของชิ้นงานในกรอบ BEND_MM) แล้วเส้นตรงถึงเป้า · สลับลำดับแถวจนเส้นชี้ไม่ตัดกัน
+    tg = sorted([(T(u, z), lines, o) for z, u, lines, o in items], key=lambda t: -t[0][1])
     xcol = ic[0] - hi - COL_MM * k
-    prev = None; rows = []
-    for (tu, tz), lines, o in tg:
-        row = tz if prev is None else min(tz, prev[0] - max(ROW_GAP_MM, prev[1] * LINE_MM + 4.8) * k)
-        rows.append(row); prev = (row, len(lines))
-        dz = abs(row - tz); dpt = (tu - 0.268 * dz, row)
-        pts = [(tu, tz), dpt, (xcol, row)] if dz > 1e-6 else [(tu, tz), (xcol, row)]
+    xb = min([t[0][0] for t in tg] + [ic[0]]) - BEND_MM * k
+    if info.get('xin') is not None: xb = min(xb, T(info['xin'], 0)[0] - BEND_MM * k)
+    gaps = [max(ROW_GAP_MM, len(t[1]) * LINE_MM + 4.8) * k for t in tg]
+
+    def rows_of(order):
+        g = [gaps[i] for i in order]; tot = sum(g[:-1]); zs = sorted(t[0][1] for t in tg); mid = zs[len(zs) // 2]
+        top = mid + tot / 2; out = []; z = top
+        for k_, i in enumerate(order): out.append(z); z -= g[k_]
+        return out
+
+    def cross(a, b):
+        from shapely.geometry import LineString as LS
+        return LS(a).crosses(LS(b))
+    order = list(range(len(tg)))
+    for _ in range(len(tg) ** 2):
+        R = rows_of(order); segs = [[(xb, R[k_]), tg[i][0]] for k_, i in enumerate(order)]
+        sw = next((k_ for k_ in range(len(order) - 1) if cross(segs[k_], segs[k_ + 1])), None)
+        if sw is None: break
+        order[sw], order[sw + 1] = order[sw + 1], order[sw]
+    R = rows_of(order)
+    for k_, i in enumerate(order):
+        (tu, tz), lines, o = tg[i]; row = R[k_]
+        pts = [(tu, tz), (xb, row), (xcol, row)] if abs(row - tz) > 1e-6 or abs(tu - xb) > 1e-6 else [(tu, tz), (xcol, row)]
         _note(c, pts, lines, xcol)
     return dict(lines=n, notes=len(tg))
 

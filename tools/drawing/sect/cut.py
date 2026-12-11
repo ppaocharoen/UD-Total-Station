@@ -50,6 +50,8 @@ def draw(c):
         mem = M[f.src]; uc = (f.poly.bounds[0] + f.poly.bounds[2]) / 2
         steelsec.draw(c, f, S[mem['section']], steelsec.open_u(c, mem, uc))
     cuts = [f for f in cuts if f not in prof]
+    from sect import eavetrim                         # ครอบ/เชิงชายที่ถูกตัด: รูปทรงตามต้นฉบับ (Earth 11 ธ.ค. 2569)
+    done = eavetrim.draw(c, cuts); cuts = [f for f in cuts if f not in done]
     by = {}
     for f in cuts:
         g = grp.get(f.src)
