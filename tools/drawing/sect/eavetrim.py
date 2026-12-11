@@ -29,6 +29,39 @@ def _clusters(polys):
     return out
 
 
+def _cap_dims(m, cap):
+    """ขนาดครอบจากโมเดล: (สูงกว่าผิวแผ่น, ปีกพับ, ขอบพับปลาย, ระยะผิวในปีก→ผิวในขอบพับ)"""
+    for f in m.get('finishes', []):
+        if f.get('id') not in cap: continue
+        ps = [pc for pc in f.get('place') or [] if pc.get('shape') == 'strip']
+        top = max(ps, key=lambda pc: pc.get('w', 0)); legs = sorted([pc for pc in ps if pc.get('w', 0) < 0.05], key=lambda pc: -pc.get('h', 0))   # ปีก/ขอบพับ = แถบบาง (แผ่นบนกว้าง 0.28 มีทั้งด้านหน้าและข้างจั่ว)
+        if len(legs) < 2: return None
+        def side(pc):                                                    # ระยะแกนชิ้นข้างจั่ว (พิกัดคงที่ของ seg ที่วิ่งตามลาด)
+            for a, b in pc.get('segs') or []:
+                if abs(a[0] - b[0]) < 1e-6: return a[0], pc.get('w', 0)
+                if abs(a[1] - b[1]) < 1e-6: return a[1], pc.get('w', 0)
+        (x1, w1), (x2, w2) = side(legs[0]), side(legs[1])
+        gap = abs((x1 + (w1 / 2 if x2 > x1 else -w1 / 2)) - (x2 + (w2 / 2 if x2 > x1 else -w2 / 2)))
+        return top.get('h', 0.042), legs[0].get('h', 0.10), legs[1].get('h', 0.03), gap
+    return None
+
+
+def _barge_end(c, cuts, cap, fa_geom, out_left):
+    """ชายคาต่ำ: ปลายครอบข้างจั่วที่อยู่หลังระนาบ เขียนรูปครอบเส้นเทา (ต้นฉบับ ท12 A.4.02 แบบขยายชายคาต่ำ · Earth 12 ธ.ค. 2569)
+    ขอบพับปลายอยู่ที่ปลายแผ่น · ปีกพับห่างออกไปเท่าระยะในโมเดล · ผิวบน = ผิวแผ่น (รูปตัด) + (ครอบสูงกว่าผิวแผ่น − ROOF_T)"""
+    from elev.solids import ROOF_T
+    d = _cap_dims(c.m, cap)
+    if not d or not any(f.src in cap and not f.cut for f in c.faces): return
+    hc, hl, hf, gap = d
+    sh = [f.poly for f in cuts if f.cls == 'roof' and f.poly.distance(fa_geom) < 0.05]
+    if not sh: return
+    pts = [p for g in sh for p in g.exterior.coords]
+    us = min(u for u, _ in pts) if out_left else max(u for u, _ in pts)
+    zt = max(z for u, z in pts if abs(u - us) < 0.005) + hc - ROOF_T
+    ul = us - gap if out_left else us + gap
+    c.msp.add_lwpolyline([(us, zt), (ul, zt), (ul, zt - hl), (us, zt - hl), (us, zt - hl - hf)], dxfattribs={'layer': 'A-ELEV-ROOF', 'color': 15})
+
+
 def draw(c, cuts):
     """cuts = หน้าตัดทั้งหมด → คืนหน้าตัดที่วาดแล้ว (ให้ sect/cut ข้าม)"""
     cap, fa = _ids(c.m)
@@ -46,6 +79,10 @@ def draw(c, cuts):
         ht = c.msp.add_hatch(color=FA_HATCH[2], dxfattribs={'layer': 'A-SECT-HATC'})
         ht.set_pattern_fill(FA_HATCH[0], color=FA_HATCH[2], scale=FA_HATCH[1], definition=_pat.IMPERIAL_PATTERN[FA_HATCH[0]])
         ht.paths.add_polyline_path(P, is_closed=True)
+    capg = unary_union([f.poly for f in used if f.src in cap]) if any(f.src in cap for f in used) else None
+    for g in _clusters([f.poly for f in used if f.src in fa]):          # ชายคาต่ำ (เชิงชายถูกตัด ไม่มีครอบถูกตัด)
+        if capg is not None and capg.distance(g['geom']) < 0.05: continue
+        _barge_end(c, cuts, cap, g['geom'], (g['geom'].bounds[0] + g['geom'].bounds[2]) / 2 < mid)
     for g in _clusters([f.poly for f in used if f.src in cap]):         # ครอบ
         ps = sorted(g['ps'], key=lambda p: -(p.bounds[2] - p.bounds[0]))
         top = ps[0]; legs = sorted(ps[1:], key=lambda p: -(p.bounds[3] - p.bounds[1]))
