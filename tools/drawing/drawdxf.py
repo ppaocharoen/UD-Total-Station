@@ -153,7 +153,7 @@ def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด')
         e_levels.draw_lines(c, c.lay['xl'], c.lay['xr'])
         s_cut.ground(c)
         e_grid.draw(c)
-        e_levels.draw(c, c.level_x)
+        e_levels.draw(c, c.level_x, outer=True)       # 5d มิติรวมเส้นที่ 2 (ต้นฉบับทุกแผ่น)
         s_dims.draw(c, sheet_no)                      # 5c-4 มิติความสูงภายใน + มิติย่อยแถวบนกริด
         s_rooms.draw(c, sheet_no)                     # 5c-2 ป้ายห้อง (ชื่อ + รหัสพื้น + ระดับ) ที่ผิวพื้น
         s_notes.draw(c, sheet_no)                     # 5c-1 ป้ายชี้โครงหลังคา + ป้ายฝ้า (หลังกริด/ระดับ: หลบข้อความที่วางแล้ว)

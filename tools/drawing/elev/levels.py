@@ -56,8 +56,12 @@ def draw_lines(c, x0, x1):
         c.msp.add_lwpolyline([(x0, z), (x1, z)], dxfattribs={'layer': 'A-GRID'})
 
 
-def draw(c, xline):
-    """xline = แนวเส้นมิติแถวต่อช่วง (ม.) · คืนขอบขวาของคอลัมน์"""
+OUTER_MM = (6.36, 15.24)     # รูปตัด: มิติรวมเส้นที่ 2 (ต้นฉบับ ท12 A.4.01–06 ทุกแผ่น: จุดวัด/แนวเส้นห่างแถวต่อช่วง 6.36 / 15.24 มม.)
+
+
+def draw(c, xline, outer=False):
+    """xline = แนวเส้นมิติแถวต่อช่วง (ม.) · คืนขอบขวาของคอลัมน์
+    outer = รูปตัด: มิติรวมล่างสุด→บนสุดอีกเส้นถัดออกไป (ต้นฉบับ ท12 A.4.01–06 · Earth 11 ธ.ค. 2569 "มิติความสูงรวม ±0.00 → +3.70 ทุกแผ่น")"""
     from .grid import dim
     k, msp, T = c.k, c.msp, c.T
     zs = [z for z, _, _ in c.levels]
@@ -65,6 +69,7 @@ def draw(c, xline):
         dim(c, (xline - CHAIN_EXT_MM * k, a), (xline - CHAIN_EXT_MM * k, b), xline, vert=True)
     if len(zs) > 1:
         dim(c, (xline, zs[0]), (xline, zs[-1]), xline + TOTAL_MM * k, vert=True)
+        if outer: dim(c, (xline + OUTER_MM[0] * k, zs[0]), (xline + OUTER_MM[0] * k, zs[-1]), xline + OUTER_MM[1] * k, vert=True)
     hx = xline + LEAD_MM[1] * k; right = hx + H_MM * k
     A = {'layer': 'A-ANNO-LEVL'}
     for z, val, lab in c.levels:

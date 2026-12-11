@@ -5,8 +5,9 @@
   ผนังนอก: เส้นมิติด้านนอกอาคาร · ผนังใน: ด้านที่หันเข้ากลางอาคาร · ห่างผิวผนัง 5.5 มม.
   ความสูงเดียวกันในห้องเดียวกัน (ห้องด้านที่วางมิติ · ผนังนอกนับห้องด้านใน) ใส่ครั้งเดียว — ทำจากขอบอาคารเข้าหากลาง
   (ต้นฉบับ A.4.03: ผนังกั้นห้องส้วม 2.40 ห้องชาย 1 ตัว ห้องหญิง 1 ตัว ที่ผนังริมสุด)
-- มิติย่อยแถวบนกริด (แนวนอน 40.4 มม. ใต้ ±0.00 · แถวกริด 46): โซ่ระหว่างผนังที่ถูกตัดทุกตัว (รวมผนังเตี้ย/แผงประตูที่ถูกตัด)
-  ผนังบนกริด = จุดกริด · กริดไม่มีผนังไม่ใส่ (Earth 11 ธ.ค. 2569 · ต้นฉบับ A.4.01 2.20 1.00 1.70) · ใส่เมื่อมีผนังตัดนอกกริดอย่างน้อย 1 ผนัง · ปลายบนกริดหัวจุดกลม (ต้นฉบับ A.4.03 2.10 1.05 1.05 1.15 …)
+- มิติย่อยแถวบนกริด (แนวนอน 40.4 มม. ใต้ ±0.00 · แถวกริด 46): ระยะสุทธิระหว่างผนังที่ถูกตัด (Earth 11 ธ.ค. 2569 รอบ 5d) — ดู chain_points
+  ผนังบนกริด = จุดกริด · กริดไม่มีผนังไม่ใส่ · ใส่เมื่อมีจุดนอกกริดอย่างน้อย 1 จุด · ปลายบนกริดหัวจุดกลม
+- มิติรวม ±0.00 → ระดับบนสุดเส้นที่ 2 ข้างคอลัมน์ระดับ: elev/levels.draw(outer=True)
 แก้ต่อโครงการ: drawing.sect_dims = {แผ่น: {remove: [มิติ], add: [มิติ]}} รูปแบบเดียวกับ drawing.elev_dims (elev/dims)
 """
 from shapely.ops import unary_union
@@ -124,19 +125,64 @@ def auto(c):
         from elev import dims as e_dims
         out += e_dims.auto(c)
     out += _ext_floor(c)
-    # มิติย่อยแถวบนกริด (Earth 11 ธ.ค. 2569 ตามต้นฉบับ A.4.01/02/06): โซ่ระยะระหว่างผนังที่ถูกตัดทุกตัว (รวมผนังเตี้ยใต้เคาน์เตอร์ แผงหน้าห้องส้วม)
-    #   ผนังบนกริดใช้ตำแหน่งกริด (หัวจุดกลม) · กริดที่ไม่มีผนังตัดไม่ใส่ · ใส่เมื่อมีผนังตัดนอกกริดอย่างน้อย 1 ตัว
-    gs = [u for u, _ in getattr(c, 'grid_u', [])]
-    wa = [x for x in cut_walls(c, low=0.05, doors=True)[0] if gs and gs[0] - ON_GRID < x['uc'] < gs[-1] + ON_GRID]
-    pts = {}
-    for x in wa:
-        g = next((g for g in gs if abs(x['uc'] - g) <= ON_GRID), None)
-        if g is not None: pts.setdefault(round(g, 4), (g, -BOT_MM * k))
-        else: pts.setdefault(round(x['uc'], 4), (x['uc'], x['floor']))
-    if any(abs(p[1] + BOT_MM * k) > 1e-9 for p in pts.values()):
-        P = sorted(pts.values())
-        for (a, za), (b, zb) in zip(P, P[1:]):
-            if b - a > 0.02: out.append([a, za, b, zb, -SUBROW_MM * k, 'h', 'dot'])
+    out += chain(c)
+    return out
+
+
+STALL = 'ห้องส้วม'
+
+
+def _span_of(sp, q, side):
+    """ห้องที่ u = q (ไม่มี → ห้องที่ใกล้สุดทาง side)"""
+    for u0, u1, name, *_ in sp:
+        if u0 - 1e-6 <= q <= u1 + 1e-6: return name
+    c = [(abs((u0 if side > 0 else u1) - q), name) for u0, u1, name, *_ in sp if (u0 >= q if side > 0 else u1 <= q)]
+    return min(c)[1] if c else None
+
+
+def chain_points(c):
+    """→ [(ซ้าย, ขวา, z ซ้าย, z ขวา)] จุดวัดของผนังที่ถูกตัดแต่ละตัว (เรียงตาม u) สำหรับมิติแถวบนกริด
+    กติกา (Earth 11 ธ.ค. 2569 เลือก "ระยะสุทธิ" ตามต้นฉบับ ท12 A.4.01–06):
+    - ผนังที่ผิว/ศูนย์กลางอยู่บนกริด (≤ 0.06) → จุดกริด (หัวจุดกลม)
+    - ผนังกั้นห้องส้วมเรียงกัน (สองข้างเป็นห้องส้วม) → ศูนย์กลาง (ต้นฉบับ A.4.03 1.05 1.15 1.10)
+    - แผงหน้าห้องส้วม (ผนัง kind other มีประตู) → ผิวด้านนอกห้องส้วม · ความกว้างนับทับหลัง/เสาเอ็นที่ถูกตัดเหนือแผง (ต้นฉบับ 4.10 = ผิวทับหลัง 0.10)
+    - ผนังเตี้ยใต้เคาน์เตอร์ (ยอดต่ำกว่าพื้น + 1.00) → ผิวด้านห่างจากผนังเต็มที่ใกล้สุด = ความลึกเคาน์เตอร์ (ต้นฉบับ A.4.02 0.60)
+    - ผนังอื่น → ผิวซ้าย/ขวาของตัวเอง (ช่วงระหว่างผนัง = ระยะสุทธิผิวถึงผิว ไม่ต่อข้ามความหนาผนัง · ต้นฉบับ A.4.04 2.00 3.20 5.40)"""
+    from elev.grid import BOT_MM
+    from sect.rooms import spans
+    k = c.k; gs = [u for u, _ in getattr(c, 'grid_u', [])]
+    if not gs: return []
+    sp = spans(c); gz = -BOT_MM * k
+    ws = [x for x in cut_walls(c, low=0.05, doors=True)[0] if gs[0] - ON_GRID < x['uc'] < gs[-1] + ON_GRID]
+    full = [x for x in ws if x['top'] >= x['floor'] + LOW]
+    pts = []
+    for x in sorted(ws, key=lambda x: x['uc']):
+        w = x['w']; u0, u1, fz = x['u0'], x['u1'], x['floor']
+        lt = [f.poly.bounds for f in c.faces if f.cut and f.cls == 'lintel' and f.poly.bounds[0] < u1 - 1e-4 and f.poly.bounds[2] > u0 + 1e-4]
+        if lt and w.get('kind') == 'other': u0, u1 = (round(v * 200) / 200 for v in (min([u0] + [b[0] for b in lt]), max([u1] + [b[2] for b in lt])))   # ปัด 5 มม. (หน้าตัดทับหลังมีเศษจากเส้นฉาบ)
+        uc = (u0 + u1) / 2
+        g = next((g for g in gs if min(abs(uc - g), abs(u0 - g), abs(u1 - g)) <= ON_GRID and abs(uc - g) <= ON_GRID + (u1 - u0) / 2), None)
+        if g is not None: pts.append((g, g, gz, gz)); continue
+        L, R = _span_of(sp, u0 - 0.05, -1) or '', _span_of(sp, u1 + 0.05, 1) or ''
+        if STALL in L and STALL in R: pts.append((uc, uc, fz, fz)); continue
+        if w.get('kind') == 'other' and (STALL in L) != (STALL in R):
+            u = u1 if STALL in L else u0; pts.append((u, u, fz, fz)); continue
+        if x['top'] < fz + LOW and full:
+            n = min(full, key=lambda y: abs(y['uc'] - uc)); u = u0 if n['uc'] > uc else u1
+            pts.append((u, u, fz, fz)); continue
+        pts.append((u0, u1, fz, fz))
+    return pts
+
+
+def chain(c):
+    """มิติย่อยแถวบนกริด (แนวนอน 40.4 มม. ใต้ ±0.00): ช่วงระหว่างจุดวัดของผนังที่ถูกตัดที่อยู่ติดกัน · ใส่เมื่อมีจุดที่ไม่ใช่กริดอย่างน้อย 1 จุด
+    ปลายบนกริดหัวจุดกลม (ต้นฉบับ A.4.03) · กริดที่ไม่มีผนังตัดไม่ใส่ (ต้นฉบับ A.4.01 · Earth 11 ธ.ค. 2569)"""
+    from elev.grid import BOT_MM
+    k = c.k; pts = chain_points(c); gz = -BOT_MM * k
+    if not any(abs(p[2] - gz) > 1e-9 for p in pts): return []
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        if b[0] - a[1] > 0.02: out.append([a[1], a[3], b[0], b[2], -SUBROW_MM * k, 'h', 'dot'])
     return out
 
 

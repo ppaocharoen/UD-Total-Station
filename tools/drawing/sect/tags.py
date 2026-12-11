@@ -21,6 +21,7 @@ from shapely.ops import unary_union
 CUT_ROW = 1.00
 BACK_ROW = 1.45
 NEAR = 0.30
+DEBUG = False
 MIN_SEG = 0.20            # ท่อนหน้าตัดสั้นกว่าป้าย (0.199 ที่ 1:50) ไม่ติด
 
 
@@ -37,7 +38,7 @@ def _interior(m):
 
 
 def cut_items(c, sp, main_z):
-    """→ [(เลข, u ผิว, ทิศยอด ±1, z0, z1 ท่อน, z เป้า)] ป้ายผนังที่ถูกตัด"""
+    """→ [(เลข, u ผิว, ทิศยอด ±1, z0, z1 ท่อน, z เป้า[, soft])] ป้ายผนังที่ถูกตัด · soft = วางไม่ได้โดยไม่ทับ → ไม่ติด"""
     import math
     from elev.tags import stacked, _code_wall, PAT
     from sect.rooms import _plane_line
@@ -48,7 +49,7 @@ def cut_items(c, sp, main_z):
     O = {o['id']: o for o in m.get('openings', []) if o.get('id')}
     cut = {}
     for f in c.faces:
-        if f.cut and f.cls == 'wall': cut.setdefault(f.src, []).append(f.poly)
+        if f.cut and (f.cls == 'wall' or (f.cls == 'cut_infill' and f.src not in O)): cut.setdefault(f.src, []).append(f.poly)   # + หน้าตัดแผง (ระแนง) ที่ระนาบผ่าน
     coded = {}                                         # ช่องเปิดมีเลขที่ถูกตัด: id ผนัง → [(เลข, หน้าตัดช่อง)]
     for f in c.faces:
         if f.cut and f.cls == 'cut_infill' and f.src in O:
@@ -84,7 +85,7 @@ def cut_items(c, sp, main_z):
             G = unary_union([G, sbox(ua, z0, ub, z1)])
         if G.is_empty: continue
         u0, _, u1, _ = G.bounds
-        code_w = _code_wall(w)
+        code_w = _code_wall(w) if w['id'] not in fins else None      # ผนังที่มีผิวรายด้าน (W-B1 "2|1+4") ใช้ผิว ไม่ใช่เลขแผง
         # ป้ายทั้ง 2 หน้าแถวเดียวกัน = พื้นด้านที่สูงกว่า + 1.00 (ต้นฉบับ: ผนังนอก ด้านทางเดิน +0.05 ก็อยู่ 1.198 เท่าด้านใน)
         fz = max(_floor_at(sp, u0, -1, main_z), _floor_at(sp, u1, 1, main_z))
         if w.get('top', 0) + (w.get('rise') or 0) < fz + CUT_ROW: continue      # ผนังเตี้ย (ใต้เคาน์เตอร์ คันทางลาด) ไม่ติด — เหมือนแปลน · ต้นฉบับ A.4.02
@@ -99,9 +100,8 @@ def cut_items(c, sp, main_z):
             col = G.intersection(LineString([(uf - d * 1e-3, -50), (uf - d * 1e-3, 50)]))
             segs = sorted((min(g.coords[0][1], g.coords[-1][1]), max(g.coords[0][1], g.coords[-1][1]))
                           for g in getattr(col, 'geoms', [col]) if g.geom_type == 'LineString')
-            if code_w:                                   # แผงมีเลข (ระแนง ช่องลม) = ด้านนอกด้านเดียว
-                if outside:
-                    for z0, z1 in segs: out.append((code_w, uf, -d, z0, z1, fz + CUT_ROW))
+            if code_w:                                   # แผงมีเลข (ระแนง ช่องลม): ติดทั้ง 2 ด้าน · ด้านในไม่มีที่ (ชนตัวเลขมิติ) → ตัดทิ้ง (ต้นฉบับ A.4.01 ระแนง 2 ด้าน · A.4.02 ด้านเดียว · Earth 11 ธ.ค. 2569 5d)
+                for z0, z1 in segs: out.append((code_w, uf, -d, z0, z1, fz + CUT_ROW, not outside))
                 continue
             bands = []
             for fin in fins.get(w['id'], []):
@@ -133,7 +133,7 @@ def cut_doors(c):
     import math
     from plan.doors import door_no
     from sect.rooms import _plane_line
-    m, V, k = c.m, c.V, c.k; r = 1.83 * k; ln = _plane_line(c); inside = _interior(m); n = 0
+    m, V, k = c.m, c.V, c.k; r = 1.83 * k; ln = _plane_line(c); inside = _interior(m); n = 0; obst = None
     W = {w['id']: w for w in m.get('walls', [])}; OT = m.get('opening_types') or {}
     for o in m.get('openings', []):
         ty = OT.get(o.get('type')) or {}; w = W.get(o.get('wall'))
@@ -150,10 +150,79 @@ def cut_doors(c):
         if abs(du) < 1e-6: continue
         sg = 1 if du > 0 else -1
         z0 = w.get('bottom', 0) + (o.get('sill') if o.get('sill') is not None else (ty.get('sill') or 0))
-        at = (V.u(hit.x, hit.y) + sg * (t / 2 + r + 0.05), z0 + ty.get('h', 0) / 2)
+        uh, zc = V.u(hit.x, hit.y), z0 + ty.get('h', 0) / 2
+        if obst is None: obst = _text_obst(c)
+        cand = [(uh + s_ * (t / 2 + r + 0.05), zc) for s_ in (sg, -sg)]      # ชนตัวเลขมิติ/ข้อความ → ย้ายไปอีกด้านของหน้าตัด (ต้นฉบับ A.4.02 เลข 1 อยู่ฝั่งห้องส้วม ไม่ทับ 2.40)
+        at = next((p for p in cand if not Point(p).buffer(r * 1.2).intersects(obst)), cand[0])
         c.msp.add_circle(at, r, dxfattribs={'layer': 'A-ANNO-DOOR', 'color': 9})
         c.T(door_no(o['type']), at, h=1.8 * k, layer='A-ANNO-DOOR'); n += 1
     return n
+
+
+def upper(c, row_of, obst, S, H, pad):
+    """ป้ายผนังข้างหลังเพิ่มในแถบที่เห็นเหนือของที่บังแถว (Earth 11 ธ.ค. 2569 5d "ยึดตามต้นฉบับ")
+    ก. เขตผิวที่ถูกแผงกั้นห้องส้วมข้างหน้าแบ่งที่แถวเป็น ≥ 2 ท่อน และมีแถบต่อเนื่องเหนือแผง → 1 ป้ายกลางแถบ เหนือแผงที่ใกล้กลางแถบสุด
+       (ต้นฉบับ A.4.03 เลข 2 ที่ 3.13 / 8.66 z 2.84 · A.4.01 4.44 z 2.90)
+    ข. ช่องเปิดมีเลข (บล็อกแก้ว 5) ในผนังข้างหลัง → ป้ายผิวผนังเหนือช่องแต่ละช่อง กลางแถบระหว่างหลังช่องกับยอดผิว (ต้นฉบับ A.4.02 เลข 2 ที่ −3.75 / −2.61 z 2.57)
+    แถบต้องสูง ≥ ป้าย + ระยะเผื่อ และไม่ทับของอื่น"""
+    from elev import tags as e_tags
+    from shapely.geometry import Polygon
+    R = e_tags.regions(c); out = []
+    rect = lambda cx, zb: sbox(cx - S / 2, zb, cx + S / 2, zb + H)
+    ok = lambda r, comp: comp.buffer(1e-4).contains(r) and not r.buffer(pad).intersects(obst)
+    coded = []
+    for f in c.faces:
+        if f.cls.startswith('infill_') and f.cls != 'infill_door' and f.vis is not None and not f.vis.is_empty:
+            O = {o['id']: o for o in c.m.get('openings', []) if o.get('id')}; OT = c.m.get('opening_types') or {}
+            o = O.get(f.src); r = e_tags.PAT.search(((OT.get(o['type']) or {}).get('desc') or '') if o else '')
+            if r: coded.append(f.poly.bounds)
+    for code, comps in sorted(R.items()):
+        for comp in comps:
+            u0, v0, u1, v1 = comp.bounds
+            row = row_of(comp)
+            # ข. เหนือช่องมีเลข
+            for a, zb_, b, zt_ in coded:
+                if not (u0 - 1e-6 <= a and b <= u1 + 1e-6) or not Polygon(comp.exterior).buffer(1e-4).contains(sbox(a, zb_, b, zt_)): continue
+                col = comp.intersection(LineString([((a + b) / 2, zt_ + 1e-4), ((a + b) / 2, v1 + 1)]))
+                g = next((g for g in getattr(col, 'geoms', [col]) if g.geom_type == 'LineString' and not g.is_empty and min(p[1] for p in g.coords) <= zt_ + 0.01), None)
+                if g is None: continue
+                top = max(p[1] for p in g.coords)
+                if top - zt_ < H + 2 * pad: continue
+                cx, z = (a + b) / 2, (zt_ + top) / 2 - H / 2
+                if ok(rect(cx, z), comp): out.append((code, cx, z)); obst = obst.union(rect(cx, z).buffer(pad))
+            # ก. แถวถูกแบ่งเป็นท่อน → แถบต่อเนื่องเหนือของบัง
+            band = comp.intersection(sbox(u0 - 1, row, u1 + 1, row + H))
+            pcs = sorted((p for p in e_tags._polys(band) if p.bounds[2] - p.bounds[0] >= S), key=lambda p: p.bounds[0])
+            if len(pcs) < 2: continue
+            a, b = pcs[0].bounds[0], pcs[-1].bounds[2]
+            zlo = None; z = v1 - 0.01
+            while z > row + H:
+                seg = comp.intersection(LineString([(a - 0.01, z), (b + 0.01, z)]))
+                if seg.geom_type == 'LineString' and seg.length >= b - a - 0.02: zlo = z; z -= 0.02
+                else: break
+            if zlo is None or v1 - zlo < H + 2 * pad: continue
+            if any(t[0] == code and a <= t[1] <= b and t[2] >= zlo - 1e-6 for t in out): continue
+            zb = (zlo + v1) / 2 - H / 2; mid = (a + b) / 2
+            splits = sorted(((p.bounds[2] + q.bounds[0]) / 2 for p, q in zip(pcs, pcs[1:])), key=lambda x: (abs(x - mid), x))
+            for cx in splits:
+                if ok(rect(cx, zb), comp): out.append((code, cx, zb)); obst = obst.union(rect(cx, zb).buffer(pad)); break
+    return out
+
+
+def _text_obst(c, symb=True):
+    """กรอบข้อความ (TEXT MTEXT ตัวเลขมิติ) + ป้าย A-ANNO-SYMB + วงกลมประตู ที่วาดแล้ว → shapely"""
+    from ezdxf import bbox as zbb
+    gs = []
+    for e in c.msp:
+        t = e.dxftype()
+        ents = [v for v in e.virtual_entities() if v.dxftype() in ('TEXT', 'MTEXT')] if t == 'DIMENSION' else \
+            [e] if t in ('TEXT', 'MTEXT') or (symb and t == 'INSERT' and e.dxf.layer == 'A-ANNO-SYMB') or (t == 'CIRCLE' and e.dxf.layer == 'A-ANNO-DOOR') else []
+        for v in ents:
+            try:
+                b = zbb.extents([v], fast=True)
+                if b.has_data: gs.append(sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
+            except Exception: pass
+    return unary_union(gs) if gs else Point(0, 0).buffer(0)
 
 
 def _side_box(u, dirn, zb, S, H):
@@ -166,7 +235,6 @@ def draw(c, sheet_no):
     from elev import tags as e_tags
     from elev.notes import door_tags
     from sect.rooms import spans
-    from ezdxf import bbox as zbb
     k = c.k; S = 0.398 * 10 * k; H = S * 0.866; pad = 0.6 * k
     sp = spans(c)
     lens = {}
@@ -174,35 +242,39 @@ def draw(c, sheet_no):
     main_z = max(lens, key=lens.get) if lens else 0.0
     c.info['door_tags'] = door_tags(c, {}) + cut_doors(c)
     # ของที่ห้ามทับ: ข้อความ ป้ายที่วางแล้ว (ป้ายห้อง ป้ายฝ้า) วงกลมประตู — ไม่รวมบล็อกสุขภัณฑ์ (ทับได้ ป้ายมี wipeout)
-    gs = []
-    for e in c.msp:
-        t = e.dxftype()
-        ents = [v for v in e.virtual_entities() if v.dxftype() in ('TEXT', 'MTEXT')] if t == 'DIMENSION' else \
-            [e] if t in ('TEXT', 'MTEXT') or (t == 'INSERT' and e.dxf.layer == 'A-ANNO-SYMB') or (t == 'CIRCLE' and e.dxf.layer == 'A-ANNO-DOOR') else []
-        for v in ents:
-            try:
-                b = zbb.extents([v], fast=True)
-                if b.has_data: gs.append(sbox(b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
-            except Exception: pass
-    obst = unary_union(gs) if gs else Point(0, 0).buffer(0)
-    todo = []
-    for code, uf, dirn, z0, z1, zt in cut_items(c, sp, main_z):
+    obst = _text_obst(c)
+    todo = []; placed = []
+    for code, uf, dirn, z0, z1, zt, *soft in cut_items(c, sp, main_z):
         lo, hi = z0 + 0.01, z1 - S - 0.01
+        ok = lambda z: not _side_box(uf, dirn, z, S, H).buffer(pad).intersects(obst)
         if hi < lo: zb = (z0 + z1) / 2 - S / 2
         else:
             zb = zt if lo <= zt <= hi else (z0 + z1) / 2 - S / 2
             zb = min(max(zb, lo), hi)
-            ok = lambda z: not _side_box(uf, dirn, z, S, H).buffer(pad).intersects(obst)
             if not ok(zb):
                 st = S / 4; cand = [zb + sg * i * st for i in range(1, 40) for sg in (1, -1)]
                 zb = next((z for z in cand if lo <= z <= hi and ok(z)), zb)
+        if soft and soft[0]:                       # ด้านในของแผงมีเลข: ชนของอื่น (ไม่นับป้ายคู่หลังชนหลังอีกด้านของแผง) → ไม่ติด
+            mate = [b for cd, uu, b in placed if cd == code and abs(uu - uf) < 0.06]
+            ob2 = obst.difference(unary_union([b.buffer(pad + 1e-6) for b in mate])) if mate else obst
+            if _side_box(uf, dirn, zb, S, H).buffer(pad).intersects(ob2):
+                if DEBUG: print('soft drop', code, uf, zb)
+                continue
+        placed.append((code, uf, _side_box(uf, dirn, zb, S, H)))
         todo.append([code, uf, zb, 'L' if dirn < 0 else 'R'])
         obst = obst.union(_side_box(uf, dirn, zb, S, H).buffer(pad))
     # ผนังข้างหลัง (กติการูปด้าน) แถว = พื้นห้อง + 1.45
     def row_of(comp):
         u = (comp.bounds[0] + comp.bounds[2]) / 2
         return _floor_at(sp, u, 0, main_z) + BACK_ROW
-    for code, cx, zb in e_tags.draw(c, sheet_no, row_of=row_of, extra_obst=obst, emit=False):
+    have = {t[0] for t in todo}
+    back = e_tags.draw(c, sheet_no, row_of=row_of, extra_obst=obst, emit=False)
+    have |= {t[0] for t in back if t[2] >= _floor_at(sp, t[1], 0, main_z) + 0.6}
+    for code, cx, zb in back:
+        if zb < _floor_at(sp, cx, 0, main_z) + 0.6 and code in have: continue     # ป้ายรอบเก็บตก (กลางผนังเตี้ย/ฐาน) ของเลขที่มีป้ายอื่นแล้ว → ไม่ติด (ต้นฉบับ ท12 A.4.02/05/06 · Earth 11 ธ.ค. 2569 5d)
+        todo.append([code, cx, zb, 'up'])
+        obst = obst.union(sbox(cx - S / 2 - pad, zb - pad, cx + S / 2 + pad, zb + H + pad))
+    for code, cx, zb in upper(c, row_of, obst, S, H, pad):
         todo.append([code, cx, zb, 'up'])
     auto = len(todo)
     cfg = (((c.m.get('drawing') or {}).get('sect_tags') or {}).get(sheet_no)) or {}

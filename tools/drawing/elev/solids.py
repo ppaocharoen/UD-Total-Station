@@ -363,6 +363,13 @@ def screen_wall(V, w, sk, zb, zt, out):
         L = math.hypot(bx - ax, by - ay)
         if L < 1e-6: continue
         ux, uy = (bx - ax) / L, (by - ay) / L
+        if CLIP is not None:                         # รูปตัด: แผงที่ระนาบตัดผ่าน → หน้าตัดความหนาแผง (ระแนง · ต้นฉบับ ท12 A.4.01/02 · Earth 11 ธ.ค. 2569 5d)
+            da, db = _dist((ax, ay)), _dist((bx, by))
+            if (da > CUT_TOL and db < -CUT_TOL) or (da < -CUT_TOL and db > CUT_TOL):
+                f_ = da / (da - db); px, py = ax + (bx - ax) * f_, ay + (by - ay) * f_
+                us = [V.u(px - uy * t / 2, py + ux * t / 2), V.u(px + uy * t / 2, py - ux * t / 2)]
+                if abs(us[1] - us[0]) > 1e-6:
+                    fc = Face(sbox(min(us), zb, max(us), zt), V.d(px, py), 'cut_infill', src=w['id']); fc.cut = True; out.append(fc)
         for sg in (1, -1):
             nx, ny = -uy * sg, ux * sg
             if not V.faces_viewer(nx, ny): continue
