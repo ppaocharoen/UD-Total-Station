@@ -20,7 +20,7 @@ LAYERS_UNDER = ('lean', 'sand', 'sand_box')      # ชั้นทราย/ค�
 NO_EDGE = ('sand_box', 'ceiling')
 # น้ำหนักเส้นขอบหน้าตัด (วัดจาก PDF ต้นฉบับ ท12 A.4.03: คาน/พื้น/เสา คสล. ≈ 0.30 มม. · คานเอ็น ≈ 0.21 · ผนังก่อ ≈ 0.17 — Earth 11 ธ.ค. 2569)
 # สี → ปากกา UDM_A2R.ctb: 7 = 0.25 · 2 = 0.20 · 11 = 0.18
-EDGE_COLOR = {'wall': 11, 'curb': 11, 'cut_infill': 11, 'lintel': 2}
+EDGE_COLOR = {'wall': 11, 'curb': 11, 'cut_infill': 11, 'lintel': 2, 'roof': 7}   # แผ่นหลังคาที่ถูกตัด = สี 7 (ต้นฉบับ ท12 ชั้น R-rooftile สี 7 ทุกแผ่น · 5d แก้6)
 RC_EDGE = 7
 
 

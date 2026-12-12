@@ -703,6 +703,9 @@ def tiers(out):
         if f.cls == 'rail' and f.color is None:
             if f.d - d0 <= RAIL_NEAR: f.color = 15
             continue
+        if f.cls == 'roofframe' and f.color is None and not f.cut:   # รูปตัด: จันทัน/แปข้างหลัง (ต้นฉบับ ท12 SEC A/B/F จันทันสี 7 · 5d แก้6 Earth 12 ธ.ค. 2569)
+            f.color = 7 if f.d - d0 <= TIER_MID else 8
+            continue
         if f.cls not in TIER_CLS or f.color is not None: continue
         if f.cls in ('floor', 'floor_c', 'curb') and not f.src.endswith(':base'): continue   # พื้น ทางลาด คัน = เส้นอาคารหน้าสุด (ต้นฉบับ ท12 · Earth 10 ธ.ค. 2569 รอบ 3)
         r = f.d - d0

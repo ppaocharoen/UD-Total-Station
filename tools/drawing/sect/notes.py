@@ -209,7 +209,73 @@ def draw(c, sheet_no):
                 if g: break
         if g is None: info.append(f"{n['key']}:ไม่มีที่"); continue
         render(c, g, n); placed.append(g['box']); leads.append(g['lead']); info.append(n['key'])
+    info += moulding_notes(c, sheet_no, cfg, placed, leads)
     c.info['sect_notes'] = info
+    return info
+
+
+# ---------- ป้ายชี้บัวซุ้มโค้ง (5d แก้6 · ต้นฉบับ A.4.05 · Earth 12 ธ.ค. 2569: รูปทรงตามโมเดล + เพิ่มป้ายชี้) ----------
+MD_DX_MM, MD_DY_MM, MD_TIP = 5.4, 16.4, 0.4      # ต้นฉบับ A.4.05: เป้าที่ขาด้านนอกอาคาร สูง 0.4 ของขา → เส้นเฉียงขึ้นออกนอก 5.4/16.4 มม. → เส้นนอนออกไปใต้ข้อความ (ข้อความพ้นตัวเลขมิติ)
+
+
+def _md_lines(spec):
+    """สเปกบัว → 2 บรรทัดแบบต้นฉบับ A.4.05 ("บัวปูนปั้น 5x10 ซม." / "โค้งเหนือประตู") — วลีต่อท้ายหลังช่องว่าง (ขาลงถึงพื้น) ไม่เขียน เพราะเห็นในรูป"""
+    i = spec.find('ซม.')
+    if not 0 < i < len(spec) - 3: return [spec]
+    return [spec[:i + 3].strip(), spec[i + 3:].split()[0]]
+
+
+def md_geom(c, n, tip, side, dy_mm=MD_DY_MM, ext_mm=0.0):
+    """เส้นชี้ขาบัว: หัวลูกศรที่ขาด้านนอก → เส้นเฉียงขึ้นออกนอกอาคาร → เส้นนอนใต้บรรทัดแรก (ข้อความบนเส้น บรรทัดสองใต้เส้น)"""
+    from common.core import text_w
+    from elev.notes import H_MM, WF, LEAD_MM, TXT_DY_MM
+    k = c.k; h = H_MM * k; u, z = tip
+    knee = (u + side * MD_DX_MM * k, z + dy_mm * k); row = knee[1]
+    tw = max(text_w(l, h * WF) for l in n['lines'])
+    x0 = knee[0] + side * ext_mm * k + (0 if side > 0 else -tw)    # ext = ระยะจุดหัก → ข้อความ (พ้นตัวเลขมิติ · เส้นนอนลากใต้ข้อความจนสุด)
+    far = (x0 + tw if side > 0 else x0, row)
+    ty = [row + TXT_DY_MM * k - i * LEAD_MM * k for i in range(len(n['lines']))]
+    lo, hi = min(u, x0, knee[0]), max(u, x0 + tw, knee[0])
+    return dict(polys=[[(u, z), knee, far]], block=None, text=[(l, x0, y) for l, y in zip(n['lines'], ty)], side=side, row=row, end=far[0],
+                box=sbox(lo - 0.5 * k, min(ty) - h, hi + 0.5 * k, row + TXT_DY_MM * k + h), lead=LineString([(u, z), knee, far]))
+
+
+def moulding_notes(c, sheet_no, cfg, placed, leads):
+    """บัวซุ้มโค้ง (finishes place arch_moulding) ที่มองเห็นตรงหน้า: ซุ้มละ 1 ป้าย ชี้ขาด้านนอกอาคาร ข้อความนอกอาคาร
+    แก้ต่อโครงการ drawing.sect_notes[แผ่น]['md:<id>#<n>'] = null (ไม่เขียน) · n = ลำดับซุ้มจากซ้าย"""
+    m = c.m; info = []
+    frame = sbox(c.lay['xl'] + 3 * c.k, min(c.bbox[1], -40 * c.k), c.level_x - 4 * c.k, c.lay['ft'] - 3 * c.k)
+    obst = _obstacles(c)
+    u_mid = (c.bbox[0] + c.bbox[2]) / 2
+    for f in m.get('finishes', []):
+        if not any(p.get('shape') == 'arch_moulding' for p in f.get('place') or []): continue
+        vs = [g.vis for g in c.faces if g.cls == 'moulding' and g.src == f['id'] and g.vis is not None and not g.vis.is_empty]
+        if not vs: continue
+        reg = unary_union(vs)
+        parts = sorted([p for p in getattr(reg, 'geoms', [reg]) if p.geom_type == 'Polygon' and p.area > 1e-4], key=lambda p: p.bounds[0])
+        arches = []                                               # รวมชิ้นที่ช่วง u ซ้อนกัน = ซุ้มเดียว
+        for p in parts:
+            if arches and p.bounds[0] < arches[-1].bounds[2] + 0.02: arches[-1] = unary_union([arches[-1], p])
+            else: arches.append(p)
+        for i, a in enumerate(arches):
+            u0, z0, u1, z1 = a.bounds
+            if u1 - u0 < 0.5 or z1 - z0 < 1.0: continue           # มองข้าง/ถูกบังเกือบหมด → ไม่ชี้
+            key = f"md:{f['id']}#{i}"
+            if cfg.get(key, 0) is None: continue
+            side = -1 if (u0 + u1) / 2 < u_mid else 1
+            zt = z0 + MD_TIP * (z1 - z0 - (u1 - u0) / 2)
+            ue = u0 if side < 0 else u1
+            col = a.intersection(LineString([(ue - side * 0.2, zt), (ue + side * 0.01, zt)]))
+            tip = ((col.bounds[0] if side < 0 else col.bounds[2]) if not col.is_empty else ue, zt)
+            n = dict(key=key, lines=_md_lines(f.get('spec') or ''))
+            g = None
+            for dy, ext in [(d, e) for e in (1.0, 3.0, 5.0, 7.0, 9.0) for d in (MD_DY_MM, MD_DY_MM + 4.2, MD_DY_MM - 4.2, MD_DY_MM + 8.4)]:
+                gg = md_geom(c, n, tip, side, dy, ext)
+                if gg['box'].within(frame) and not gg['box'].intersects(obst) and not any(gg['box'].intersects(p) for p in placed) \
+                        and not any(gg['lead'].intersects(l) for l in leads):
+                    g = gg; break
+            if g is None: info.append(f'{key}:ไม่มีที่'); continue
+            render(c, g, n); placed.append(g['box']); leads.append(g['lead']); info.append(key)
     return info
 
 

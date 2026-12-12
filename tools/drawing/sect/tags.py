@@ -151,7 +151,8 @@ def cut_doors(c):
         sg = 1 if du > 0 else -1
         z0 = w.get('bottom', 0) + (o.get('sill') if o.get('sill') is not None else (ty.get('sill') or 0))
         uh, zc = V.u(hit.x, hit.y), z0 + ty.get('h', 0) / 2
-        if obst is None: obst = _text_obst(c)
+        if obst is None:                                 # + บล็อกแก้ว/ช่องลมข้างหลัง (5d แก้6: เลข 1 A.4.02 ทับบล็อกแก้ว)
+            obst = unary_union([_text_obst(c)] + [f.vis for f in c.faces if f.cls.startswith('infill_') and f.cls != 'infill_door' and f.vis is not None and not f.vis.is_empty])
         cand = [(uh + s_ * (t / 2 + r + 0.05), zc) for s_ in (sg, -sg)]      # ชนตัวเลขมิติ/ข้อความ → ย้ายไปอีกด้านของหน้าตัด (ต้นฉบับ A.4.02 เลข 1 อยู่ฝั่งห้องส้วม ไม่ทับ 2.40)
         at = next((p for p in cand if not Point(p).buffer(r * 1.2).intersects(obst)), cand[0])
         c.msp.add_circle(at, r, dxfattribs={'layer': 'A-ANNO-DOOR', 'color': 9})

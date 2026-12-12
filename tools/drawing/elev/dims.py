@@ -95,6 +95,7 @@ def draw(c, sheet_no, auto_fn=None, key='elev_dims'):
 #   (ข) เส้นชี้เยื้องเข้าหาช่วงข้างเคียงที่ยาวกว่า: กลางช่วง → เฉียงออก 3.5 มม. / ตามแนว 1.04 มม. → ขีดใต้ยาวเท่าตัวเลข · ตัวเลขห่าง 2 มม.
 #   (ค) แบบ (ข) เยื้องอีกทาง · ทับทุกแบบ → เลือกแบบที่ทับน้อยสุด
 NARROW_K, LEAD_OUT_MM, LEAD_ALONG_MM, TEXT_OFF_MM, OUT_GAP_MM = 0.7, 3.5, 1.04, 2.0, 1.0
+LEAD_DOWN_MM = 5.6     # (ง)(จ) ต้นฉบับ A.4.05: เส้นขีดใต้ต่ำกว่าเส้นมิติ 5.6 มม. ตัวเลขอยู่ระหว่าง
 IGNORE_LAYERS = ('A-GRID', 'A-ELEV-PATT', 'A-ANNO-LEVL', 'DEFPOINTS')
 
 
@@ -162,6 +163,11 @@ def _move_narrow(c, dm, g, all_g, obst=None):
         cu, cz = P(tc_along, tc_out)
         return sbox2(cu - h / 2, cz - tw / 2, cu + h / 2, cz + tw / 2) if v else sbox2(cu - tw / 2, cz - h / 2, cu + tw / 2, cz + h / 2)
     cands = []
+    from . import solids as _sol
+    if v and _sol.CLIP is not None and span >= 1.2 * h:   # รูปตัด: มิติตั้งช่วงแคบ ตัวเลขนอนข้างเส้นมิติ กลางช่วง (ต้นฉบับ ท12 A.4.02 0.20 ใต้อะเส · 5d แก้6) · ตัวเลขต้องสูงไม่เกินช่วง (0.05 ทางเดินคงแบบเดิม)
+        for sd in (1, -1):
+            cu, cz = base + sd * (tw / 2 + 0.8 * k), mid
+            cands.append(('side', None, [], sbox2(cu - tw / 2, cz - h / 2, cu + tw / 2, cz + h / 2), (cu, cz)))
     for sg in (s_ for s_ in (1, -1) if not nb[s_]):     # (ก) นอกขีดปลายฝั่งที่ไม่มีมิติต่อ
         e0 = b if sg > 0 else a; t0 = e0 + sg * OUT_GAP_MM * k
         tc = (t0 + sg * tw / 2, out * (0.6 * h + 0.5 * k))
@@ -170,16 +176,21 @@ def _move_narrow(c, dm, g, all_g, obst=None):
         p1 = (mid + sg * LEAD_ALONG_MM * k, out * LEAD_OUT_MM * k); p2 = (p1[0] + sg * tw, p1[1])
         tc = (p1[0] + sg * tw / 2, p1[1] + out * TEXT_OFF_MM * k)
         cands.append(('lead', tc, [P(mid, 0), P(*p1), P(*p2)], tbox(*tc)))
+    for sg in ((along, -along) if _sol.CLIP is not None else ()):   # (ง) (จ) เฉพาะรูปตัด (รูปด้าน A.3 ผ่านแล้ว ไม่เปลี่ยน) เส้นชี้ลงอีกฝั่งของเส้นมิติ (ต้นฉบับ ท12 A.4.05 0.10 ใต้ 0.50 · 5d แก้6) — ใช้เมื่อฝั่งตัวเลขทับมากกว่า
+        p1 = (mid + sg * LEAD_ALONG_MM * k, -out * LEAD_DOWN_MM * k); p2 = (p1[0] + sg * tw, p1[1])
+        tc = (p1[0] + sg * tw / 2, p1[1] + out * TEXT_OFF_MM * k)
+        cands.append(('lead', tc, [P(mid, 0), P(*p1), P(*p2)], tbox(*tc)))
     tree, gs = obst(dm)
     scored = []
-    for i, (kind, tc, pl, tb) in enumerate(cands):
+    for i, (kind, tc, pl, tb, *_) in enumerate(cands):
         geo = [tb, LineString(pl[1:] if kind == 'lead' else pl).buffer(0.2 * k) if kind == 'lead' else tb]
         scored.append((_hits(tree, gs, geo), i))
     _, bi = min(scored)
-    kind, tc, pl, tb = cands[bi]
+    kind, tc, pl, tb, *xy = cands[bi]
     col = c.doc.dimstyles.get(dm.dxf.dimstyle).dxf.get('dimclrd', 0) or 0
     for p, q in zip(pl, pl[1:]): blk.add_line(p, q, dxfattribs={'layer': '0', 'color': col})
-    cu, cz = P(*tc)
+    cu, cz = xy[0] if kind == 'side' else P(*tc)
+    if kind == 'side': mt.dxf.rotation = 0
     mt.dxf.insert = (cu, cz, 0); mt.dxf.attachment_point = 5
     dm.dxf.text_midpoint = (cu, cz, 0)
     return 1
