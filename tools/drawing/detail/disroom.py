@@ -117,6 +117,15 @@ def draw(doc, m, scale=25, sheet_no='A.6.02', title=None):
     s = c.scale / 100
     c.lay = dict(s=s, ox=win[0] - PLAN_AT_MM[0] * c.k, oy=win[1] - PLAN_AT_MM[1] * c.k)
     frame.frame_block(c, sheet_no)
+    fxy = (c.lay['ox'], c.lay['oy'])
+    draw_title(c, TITLE_AT_MM['plan'], det.get('title') or 'แบบขยาย', None, sheet_no)
+    from detail import fixplan
+    its = room_items(m, inner)
+    fixplan.table(c, its, fxy[0] + TABLE_MM[0] * c.k, fxy[1] + TABLE_MM[1] * c.k, head=False)
+    for sec in det.get('sections') or auto_sections(m, det, inner):
+        cs = draw_section(doc, m, det, sec, ob, inner, fxy)
+        draw_title(c, TITLE_AT_MM[sec['id']], 'รูปตัด', sec['id'], sheet_no)
+        c.info[f'sect_{sec["id"]}'] = dict(win=[round(v, 3) for v in cs.win], **{k_: v for k_, v in cs.info.items() if k_ in ('clip', 'translate_fail')})
     return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
 
 
@@ -267,3 +276,103 @@ def plan_dims(c, inner, win, det):
         row(s, [(a, b)], mm)
     c.info['plan_dims'] = n
     return far
+
+
+TITLE_AT_MM = {'plan': (64.4, 125.4), 'X': (194.59, 51.0), 'Y': (312.55, 51.0)}   # จุดเริ่มเส้นใต้ชื่อรูป (มม. จากจุดตั้งกรอบ · ต้นฉบับ ท12 A.6.02)
+TABLE_MM = (155.1, 116.8)            # มุมขวาบนตาราง (ต้นฉบับ: ใต้ชื่อแปลน ไม่มีหัว "รายการประกอบแบบ")
+
+
+def draw_title(c, at_mm, text, num, sheet_no):
+    """ชื่อรูป: เส้นใต้ สี 1 · ชื่อ 3.1 มม. สี 4 · มาตราส่วน 1.9 มม. สี 2 · รูปตัด = สัญลักษณ์วงกลม+สามเหลี่ยม (elev.frame._sect_sym)"""
+    from elev.frame import _sect_sym
+    k, msp = c.k, c.msp; ux = c.lay['ox'] + at_mm[0] * k; uy = c.lay['oy'] + at_mm[1] * k
+    uw = max(36.46 * k, text_w(text, 3.1 * k) + 4 * k)
+    msp.add_line((ux, uy), (ux + uw, uy), dxfattribs={'layer': 'A-ANNO-TITL', 'color': 1})
+    c.T(text, (ux, uy + 2.5 * k), h=3.1 * k, layer='A-ANNO-TITL', align='LEFT').dxf.color = 4
+    c.T('มาตราส่วน', (ux, uy - 4.0 * k), h=1.9 * k, layer='A-ANNO-TITL', align='MIDDLE_LEFT').dxf.color = 2
+    c.T(f'1 : {c.scale}', (ux + 24.64 * k, uy - 4.0 * k), h=1.9 * k, layer='A-ANNO-TITL', align='MIDDLE_LEFT').dxf.color = 2
+    if num: _sect_sym(c, ux + uw, uy, num, sheet_no)
+
+
+def room_items(m, inner):
+    """รายการในตาราง: สุขภัณฑ์/ก๊อก/ตะแกรงในห้อง + กระจก/ราวจับที่ติดในห้อง (ลำดับตาม fixplan.items)"""
+    from detail.fixplan import items
+    B = sbox(*inner).buffer(0.08)
+    out = []
+    for it in items(m):
+        if it.get('fx'): ok = any(B.contains(Point(f['xyz'][0], f['xyz'][1])) for f in it['fx'])
+        else:
+            fins = [a for a in m.get('finishes', []) if (a.get('spec') or '').rstrip().endswith(f"({it['code']})")]
+            pts = [(p['xyz'][0], p['xyz'][1]) for a in fins for p in a.get('place', []) if p.get('xyz')]
+            pts += [(q[0], q[1]) for a in fins for p in a.get('place', []) for sg in p.get('segs', []) for q in sg]
+            ok = any(B.contains(Point(*p)) for p in pts)
+        if ok: out.append(it)
+    return out
+
+
+# ---------------- รูปตัด X / Y ----------------
+# ตำแหน่งบนแผ่น (ต้นฉบับ ท12 A.6.02): จุด (u, z) = (0, 0) ของรูปตัด ห่างจุดตั้งกรอบ (มม. กระดาษ)
+SECT_AT_MM = {'X': (4.36, 109.92), 'Y': (260.64, 109.92)}
+STUB = 0.20                          # พื้นยื่นพ้นผิวนอกผนังห้อง (ต้นฉบับ ~0.20)
+
+
+def _beam_soffit(m, ob):
+    import re as _re
+    N = {n['id']: n for n in m.get('nodes', [])}; S = {s['id']: s for s in m.get('sections', [])}
+    box = sbox(*ob).buffer(0.15); z = None
+    for b in m.get('members', []):
+        i, j = N.get(b.get('i')), N.get(b.get('j'))
+        if not i or not j or max(i['z'], j['z']) > 1.0 or abs(i['z'] - j['z']) > 1e-3: continue
+        if not LineString([(i['x'], i['y']), (j['x'], j['y'])]).intersects(box): continue
+        sid = b.get('section') or ''; r = _re.search(r'(\d+)x(\d+)', sid)
+        d = (S.get(sid) or {}).get('h') or (int(r.group(2)) / 100 if r else 0.4)
+        zz = i['z'] - d; z = zz if z is None else min(z, zz)
+    return z if z is not None else -0.25
+
+
+def _wall_top(m, ob):
+    box = sbox(*ob).buffer(0.05)
+    tops = [w.get('top', 0) for w in m.get('walls', []) if len(w.get('path') or []) > 1 and LineString(w['path']).intersects(box)]
+    return max(tops) if tops else 3.0
+
+
+def draw_section(doc, m, det, sec, ob, inner, frame_xy):
+    """รูปตัดห้องเดียว: ระนาบตัด (sect/) + กรอบหน้าต่าง u = ผิวนอกห้อง ± STUB · z = ท้องคานคอดิน → ยอดผนัง (ไม่มีอะเส/หลังคา/ฝ้า/ดิน)
+    แล้วย้ายไปตำแหน่งบนแผ่น · คืน Ctx (พิกัดแผ่น: ox oy)"""
+    from sect.view import clipping
+    from sect import struct as s_struct, cut as s_cut, doors as s_doors
+    from elev import solids as e_solids, outline as e_outline, patterns as e_patt, openmark as e_open, fixtures as e_fx
+    with clipping(sec):
+        e_solids.EXTRA[:] = [s_struct.build]; e_solids.POST[:] = [s_struct.post]
+        c = Ctx(doc, m, 25, extent=(0, 0, 1, 1))
+        try: e_outline.compute(c, sec['look'])
+        finally: e_solids.EXTRA[:] = []; e_solids.POST[:] = []
+        e_outline.roof_u(c); s_cut.split_ground(c)
+        V = c.V
+        us = [V.u(x, y) for x in (ob[0], ob[2]) for y in (ob[1], ob[3])]
+        uin = [V.u(x, y) for x in (inner[0], inner[2]) for y in (inner[1], inner[3])]
+        u0, u1 = min(us) - STUB, max(us) + STUB
+        z0, z1 = _beam_soffit(m, ob), _wall_top(m, ob)
+        c.win = (u0, z0, u1, z1); c.uo = (min(us), max(us)); c.ui = (min(uin), max(uin))
+        h0 = {e.dxf.handle for e in c.msp}
+        e_outline.draw(c)
+        e_patt.draw(c)
+        e_open.draw(c)
+        e_fx.draw(c)
+        c.info['sect_doors'] = s_doors.draw(c)
+        seen = {e.dxf.handle for e in c.msp} - h0
+        s_cut.draw(c)
+        cut = {e.dxf.handle for e in c.msp} - h0 - seen
+        for e in [e for e in c.msp if e.dxf.handle in seen | cut and e.dxf.layer == 'A-SECT-BGND']: c.msp.delete_entity(e)   # ของใต้ดินไม่ถูกตัด (เส้นประ) ไม่เขียน
+        seen = {e.dxf.handle for e in c.msp} & seen; cut = {e.dxf.handle for e in c.msp} & cut
+        c.info['clip'] = clipwin.clip(c.msp, seen, sbox(c.uo[0], z0, c.uo[1], z1 + 1e-4))     # ของที่มองเห็น: ภายในผิวนอกผนังห้อง
+        clipwin.clip(c.msp, cut, sbox(u0, z0, u1, z1 + 1e-4))                                  # หน้าตัด: พื้น/คาน ยื่นพ้นผนัง STUB (ต้นฉบับ)
+        new = {e.dxf.handle for e in c.msp} - h0
+    dx = frame_xy[0] + SECT_AT_MM[sec['id']][0] * c.k; dy = frame_xy[1] + SECT_AT_MM[sec['id']][1] * c.k
+    bad = 0
+    for e in c.msp:
+        if e.dxf.handle in new:
+            try: e.translate(dx, dy, 0)
+            except Exception: bad += 1
+    c.dx, c.dy = dx, dy; c.info['translate_fail'] = bad
+    return c

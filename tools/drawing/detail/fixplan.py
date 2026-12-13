@@ -411,12 +411,12 @@ def slopes(c):
 TB_W, TB_NUM, TB_CODE, TB_HEAD, TB_ROW = 120.9, 8.6, 15.0, 7.64, 5.55
 
 
-def table(c, its, x1, ytop):
+def table(c, its, x1, ytop, head=True):
     k, msp = c.k, c.msp; fp = ((c.m.get('drawing') or {}).get('fixplan') or {})
     ov = fp.get('table') or {}
     x0 = x1 - TB_W * k; xa = x0 + TB_NUM * k; xb = xa + TB_CODE * k
     T = lambda txt, at, h, col, align='BOTTOM_LEFT': setattr(c.T(txt, at, h=h, layer='A-ANNO-TABL', align=align).dxf, 'color', col)
-    T('รายการประกอบแบบ', ((x0 + x1) / 2, ytop + 5.0 * k), 4.0 * k, 4, 'BOTTOM_CENTER')
+    if head: T('รายการประกอบแบบ', ((x0 + x1) / 2, ytop + 5.0 * k), 4.0 * k, 4, 'BOTTOM_CENTER')   # A.6.02 ไม่มีหัวตาราง (ต้นฉบับ)
     yh = ytop - TB_HEAD * k
     T('สัญลักษณ์', ((x0 + xb) / 2, (ytop + yh) / 2), 2.6 * k, 4, 'MIDDLE_CENTER'); T('รายการ', ((xb + x1) / 2, (ytop + yh) / 2), 2.6 * k, 4, 'MIDDLE_CENTER')
     y = yh; tw = (x1 - xb) - 3.0 * k
