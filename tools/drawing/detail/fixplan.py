@@ -366,7 +366,7 @@ def slopes(c):
     fp = unary_union([ctr] + ([c.fx_geo] if c.fx_geo is not None else []) + list(getattr(c, 'lab_geo', [])))
     arrows = []; cl = cells(c)
     for f, q in cl:
-        if f['id'] in det or not re.search(r'ห้องน้ำ|ส้วม', f.get('room') or ''): continue
+        if (f['id'] in det and f['id'] not in getattr(c, 'slope_rooms', ())) or not re.search(r'ห้องน้ำ|ส้วม', f.get('room') or ''): continue
         free = q.buffer(-0.12).difference(fp.buffer(0.08))
         if free.is_empty: continue
         big = max(polys(free), key=lambda g: g.area)

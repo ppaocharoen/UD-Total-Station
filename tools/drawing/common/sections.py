@@ -50,7 +50,7 @@ def draw_elev_key(msp, T, k, c, elevs):
 SEC_R, SEC_STUB = 0.532, 0.836   # หัวแนวตัด UD-SEC-HEAD (ต้นฉบับ ท12 sec_sym_h ที่ 1:100): รัศมีวงกลม · ปลายขีดข้าง
 
 
-def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None, avoid=None):
+def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None, avoid=None, min_span=3.0):
     """แนวตัด (ลอกจากต้นฉบับ ท12 · ก้อน 2c): หัว = บล็อก UD-SEC-HEAD/V วางข้างแนวเส้น (เยื้องไปทางทิศมอง 0.9×สเกล) + ขอเกี่ยวสั้นจากเส้นเข้าวงกลม
     เส้น PHANTOM สี 3 (0.35) ltscale = มาตราส่วน/100 · ช่วงกลางอาคารเว้นไว้ (ตามต้นฉบับ: เส้นเข้าไป ~28% จากฝั่งหัว และ ~22% จากฝั่งท้าย)
     ท้าย = บล็อก UD-SEC-END (ขีด + ธงครึ่งลูกศรแรเงา ชี้ทิศมอง หันเข้าหัว)
@@ -64,7 +64,7 @@ def draw_section2(msp, T, k, sec, head, tail, r=None, wb=None, avoid=None):
         p0 = (Vec2(lo, lo) - head).dot(u) if False else ((lo - head.x) / u.x if abs(u.x) >= abs(u.y) else (lo - head.y) / u.y)
         p1 = (hi - head.x) / u.x if abs(u.x) >= abs(u.y) else (hi - head.y) / u.y
         a_, b_ = min(p0, p1), max(p0, p1); span = b_ - a_
-        if span > 3.0: segs = [(0.0, a_ + 0.28 * span), (b_ + 0.15, L)]   # ท่อนท้ายเริ่มนอกอาคาร (Earth 6 ธ.ค.: เส้นแนวตัด A โผล่ที่ประตูห้องคนพิการ)
+        if span > min_span: segs = [(0.0, a_ + 0.28 * span), (b_ + 0.15, L)]   # ท่อนท้ายเริ่มนอกอาคาร (Earth 6 ธ.ค.: เส้นแนวตัด A โผล่ที่ประตูห้องคนพิการ)
         if avoid is not None and not avoid.is_empty and len(segs) == 2:
             # ข้อ 4 ผู้ตรวจแยก (8 ธ.ค. 2569): ปลายเส้นด้านในหยุดก่อนชนข้อความ/ป้ายแรก 1 มม. (ต้นฉบับ ท12 แนว E หยุดก่อน "ทางเข้า")
             def hits(s0, s1):

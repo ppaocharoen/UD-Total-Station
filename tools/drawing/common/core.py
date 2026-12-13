@@ -60,7 +60,7 @@ def setup(doc, scale):
         else: doc.layers.add(n, color=c, linetype=lt)
     if 'HIDDEN3' not in doc.linetypes: doc.linetypes.add('HIDDEN3', pattern=[0.1875, 0.125, -0.0625], description='Hidden (.5x) __ __ __')   # วงเปิดประตู (ต้นฉบับ ท12)
     if 'HIDDEN2' not in doc.linetypes: doc.linetypes.add('HIDDEN2', pattern=[0.1875, 0.125, -0.0625], description='Hidden (.5x) _ _ _ _')   # กากบาทช่องลม (ต้นฉบับ ท12 Floor_line)
-    for s, h in ((50, 0.10), (75, 0.15), (100, 0.20)):   # สไตล์ตัวอักษรตามมาตราส่วน (cordia.shx · 2 มม.)
+    for s, h in ((25, 0.05), (50, 0.10), (75, 0.15), (100, 0.20)):   # สไตล์ตัวอักษรตามมาตราส่วน (cordia.shx · 2 มม.) · 1:25 แบบขยาย (ก้อน 6b)
         if f'1-{s}' not in doc.styles: doc.styles.add(f'1-{s}', font='cordia.shx')
     if 'HEAD' not in doc.styles: doc.styles.add('HEAD', font='upcdl.ttf')
     if 'TITLE' not in doc.styles: doc.styles.add('TITLE', font='upcfb.ttf')   # ตัวหนา: ชื่อโครงการ/ชื่อรูป (ตามต้นฉบับ ท12)
