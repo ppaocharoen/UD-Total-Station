@@ -123,9 +123,9 @@ def draw(doc, m, scale=25, sheet_no='A.6.02', title=None):
     its = room_items(m, inner)
     fixplan.table(c, its, fxy[0] + TABLE_MM[0] * c.k, fxy[1] + TABLE_MM[1] * c.k, head=False)
     for sec in det.get('sections') or auto_sections(m, det, inner):
-        cs = draw_section(doc, m, det, sec, ob, inner, fxy)
+        cs = draw_section(doc, m, det, sec, ob, inner, fxy, (c.plan_pts, c.plan_fx))
         draw_title(c, TITLE_AT_MM[sec['id']], 'รูปตัด', sec['id'], sheet_no)
-        c.info[f'sect_{sec["id"]}'] = dict(win=[round(v, 3) for v in cs.win], **{k_: v for k_, v in cs.info.items() if k_ in ('clip', 'translate_fail')})
+        c.info[f'sect_{sec["id"]}'] = dict(win=[round(v, 3) for v in cs.win], **{k_: v for k_, v in cs.info.items() if k_ in ('clip', 'translate_fail', 'sect_anno', 'labels', 'sect_tags')})
     return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
 
 
@@ -138,6 +138,7 @@ def annotate(c, det, win, inner):
     c.bx_in = W
     h0 = {e.dxf.handle for e in c.msp}
     c.obst = unary_union([c.wall, c.lowu if not c.lowu.is_empty else c.wall] + ([c.colu] if c.colu is not None else []) + c.swings + c.door_tags + ([c.fx_geo] if c.fx_geo is not None else []))
+    c.lab_h_mm, c.lab_detail = 2.8, True             # ต้นฉบับ A.6.02 รหัส 0.07 ม. (2.8 มม.)
     fixplan.labels(c)
     c.slope_rooms = {det['floor']}; fixplan.slopes(c)
     h1 = {e.dxf.handle for e in c.msp}
@@ -241,8 +242,11 @@ def plan_dims(c, inner, win, det):
     k = c.k; x0, y0, x1, y1 = inner; wx0, wy0, wx1, wy1 = win
     ov = det.get('dims') or {}
     pts = wall_points(c, inner); fxv = c.fx_pts
+    c.plan_pts = pts
     for s, vs in (ov.get('add') or {}).items(): pts[s] = (sorted(set(pts[s][0] + vs)), pts[s][1])
     for s, vs in (ov.get('remove') or {}).items(): pts[s] = ([v for v in pts[s][0] if all(abs(v - r) > 1e-3 for r in vs)], pts[s][1])
+    c.plan_pts = {k_: (list(a), list(b)) for k_, (a, b) in pts.items()}
+    c.plan_fx = {k_: sorted(v) for k_, v in fxv.items()}
     edge = dict(top=wy1, bottom=wy0, left=wx0, right=wx1); face = dict(top=y1, bottom=y0, left=x0, right=x1)
     lohi = dict(top=(x0, x1), bottom=(x0, x1), left=(y0, y1), right=(y0, y1))
     out_ = dict(top=1, right=1, bottom=-1, left=-1)
@@ -336,7 +340,7 @@ def _wall_top(m, ob):
     return max(tops) if tops else 3.0
 
 
-def draw_section(doc, m, det, sec, ob, inner, frame_xy):
+def draw_section(doc, m, det, sec, ob, inner, frame_xy, plan_pts=None):
     """รูปตัดห้องเดียว: ระนาบตัด (sect/) + กรอบหน้าต่าง u = ผิวนอกห้อง ± STUB · z = ท้องคานคอดิน → ยอดผนัง (ไม่มีอะเส/หลังคา/ฝ้า/ดิน)
     แล้วย้ายไปตำแหน่งบนแผ่น · คืน Ctx (พิกัดแผ่น: ox oy)"""
     from sect.view import clipping
@@ -353,7 +357,7 @@ def draw_section(doc, m, det, sec, ob, inner, frame_xy):
         uin = [V.u(x, y) for x in (inner[0], inner[2]) for y in (inner[1], inner[3])]
         u0, u1 = min(us) - STUB, max(us) + STUB
         z0, z1 = _beam_soffit(m, ob), _wall_top(m, ob)
-        c.win = (u0, z0, u1, z1); c.uo = (min(us), max(us)); c.ui = (min(uin), max(uin))
+        c.win = (u0, z0, u1, z1); c.uo = (min(us), max(us)); c.ui = (min(uin), max(uin)); c.plan_pts, c.plan_fx = plan_pts or ({}, {})
         h0 = {e.dxf.handle for e in c.msp}
         e_outline.draw(c)
         e_patt.draw(c)
@@ -367,6 +371,9 @@ def draw_section(doc, m, det, sec, ob, inner, frame_xy):
         seen = {e.dxf.handle for e in c.msp} & seen; cut = {e.dxf.handle for e in c.msp} & cut
         c.info['clip'] = clipwin.clip(c.msp, seen, sbox(c.uo[0], z0, c.uo[1], z1 + 1e-4))     # ของที่มองเห็น: ภายในผิวนอกผนังห้อง
         clipwin.clip(c.msp, cut, sbox(u0, z0, u1, z1 + 1e-4))                                  # หน้าตัด: พื้น/คาน ยื่นพ้นผนัง STUB (ต้นฉบับ)
+        top_line(c, z1)
+        c.info['pens'] = sect_pens(c, h0)
+        annotate_section(c, det, sec, inner, z1, h0)
         new = {e.dxf.handle for e in c.msp} - h0
     dx = frame_xy[0] + SECT_AT_MM[sec['id']][0] * c.k; dy = frame_xy[1] + SECT_AT_MM[sec['id']][1] * c.k
     bad = 0
@@ -376,3 +383,87 @@ def draw_section(doc, m, det, sec, ob, inner, frame_xy):
             except Exception: bad += 1
     c.dx, c.dy = dx, dy; c.info['translate_fail'] = bad
     return c
+
+
+TAG_LOW, TAG_TOP = 0.035, 0.54          # แถวป้ายผนังตัด: ฐานป้าย = พื้น + 0.035 · ยอดผนัง − 0.54 (ต้นฉบับ A.6.02 ป้ายที่ 0.335 / 2.811)
+BACK_ROW_D, BACK_TOP = 1.40, 0.55       # ป้ายผนังหลัง: พื้น + 1.40 (ต้นฉบับ 1.735) + แถวบน ยอดผนัง − 0.55 (ต้นฉบับ 2.83 / 2.90)
+
+
+def top_line(c, z1):
+    """เส้นยอดผนังหลัง: ระหว่างผิวในผนังตัดสองข้าง (ต้นฉบับมีเส้นนอนที่ยอดผนัง · ของเราตกขอบกรอบตัด)"""
+    c.msp.add_line((c.ui[0], z1), (c.ui[1], z1), dxfattribs={'layer': 'A-ELEV-OUTL', 'color': 2})   # ต้นฉบับ WALL สี 1/2
+
+
+def annotate_section(c, det, sec, inner, wall_top, h0):
+    """คำอธิบายรูปตัด X/Y (detail/sectanno): รหัสสุขภัณฑ์ ป้ายห้อง ป้ายผนัง วงกลมเลขประตู มิติ"""
+    from detail import sectanno as SA
+    from sect import rooms as s_rooms, tags as s_tags
+    from plan.tags import wall_tag_block
+    keep = {e.dxf.handle for e in c.msp} - h0
+    sheet = f"{det['sheet']}{sec['id']}"
+    u0, z0, u1, z1 = c.win
+    with SA.isolate(c.msp, keep):
+        sp = s_rooms.spans(c); mu = (c.ui[0] + c.ui[1]) / 2
+        floor_z = next((s[5] for s in sp if s[0] - 1e-3 <= mu <= s[1] + 1e-3), 0.0)
+        its = SA.visible_items(c, sec, inner)
+        hA = {e.dxf.handle for e in c.msp}
+        c.info['labels'] = SA.labels(c, its, floor_z)
+        hB = {e.dxf.handle for e in c.msp}
+        s_rooms.draw(c, sheet)
+        top = wall_top - TAG_TOP
+        # ท่อนผนังตัดครึ่งบนที่วางแถวบนไม่ได้ (ระหว่างประตูกับระแนง) → แถวบนทุกผนังเลื่อนมากลางท่อนนั้น (ต้นฉบับ Y ป้าย 2.368 ทั้งสองผนัง)
+        mz = (floor_z + wall_top) / 2; S = 0.398 * 10 * c.k
+        for code, uf, dn, za, zb_, zt, *soft in s_tags.cut_items(c, sp, floor_z, lambda fz, a, b: [fz + TAG_LOW, top]):
+            if not (u0 <= uf <= u1) or soft: continue
+            if za > mz and not (za + 0.01 <= top <= zb_ - S - 0.01): top = (za + zb_) / 2 - S / 2
+        rows = lambda fz, a, b: [fz + TAG_LOW, top]
+        hT = {e.dxf.handle for e in c.msp}
+        todo = s_tags.draw(c, sheet, rows=rows, back_row=BACK_ROW_D)
+        tag_ents = [e for e in c.msp.query('INSERT[name=="UD-WALL-TAG"]') if e.dxf.handle not in hT]
+        main_back = None
+        if len(tag_ents) == len(todo):
+            ups = [t for t in todo if t[3] == 'up' and c.ui[0] <= t[1] <= c.ui[1]]
+            from collections import Counter
+            main_back = Counter(t[0] for t in ups).most_common(1)[0][0] if ups else None
+            kill = []
+            for t, e in zip(todo, tag_ents):
+                if t[3] == 'up' and t[0] == main_back and c.ui[0] <= t[1] <= c.ui[1]: kill.append(e)         # ผนังหลังผิวหลัก: วางใหม่ 2 ป้าย (กลาง + บน)
+                elif t[3] != 'up' and c.uo[0] < t[1] + (0.05 if t[3] == 'L' else -0.05) < c.uo[1] \
+                        and any(q[3] == 'up' and q[0] == t[0] and abs(q[1] - t[1]) < 0.4 and abs(q[2] - t[2]) < 0.4 for q in todo):
+                    kill.append(e)                                                                        # ด้านในแผงมีเลขที่มีป้ายบนแผงแล้ว (ต้นฉบับ Y ระแนง 7)
+            for e in kill: c.msp.delete_entity(e)
+        # ป้าย/ข้อความนอกกรอบรูปตัด (ห้องข้างเคียงทั้งอาคาร) ทิ้ง
+        W = sbox(u0 - 1e-3, z0, u1 + 1e-3, z1 + 0.05)
+        drop = 0
+        for e in [e for e in c.msp if e.dxf.handle not in hB]:
+            t = e.dxftype()
+            if t in ('INSERT', 'TEXT', 'MTEXT', 'CIRCLE'):
+                p = e.dxf.center if t == 'CIRCLE' else e.dxf.insert
+                if not W.contains(Point(p.x, p.y)): c.msp.delete_entity(e); drop += 1
+        # ป้ายผนังหลัง: แถวกลาง (พื้น + 1.40) + แถวบน (ยอดผนัง − 0.55) ใกล้กลางห้องที่ว่าง (ต้นฉบับ X 4.99/5.38 · Y 1.97/2.26)
+        if main_back:
+            k = c.k; H = S * 0.866
+            for zb in (floor_z + BACK_ROW_D, wall_top - BACK_TOP):
+                obst = s_tags._text_obst(c)
+                cand = sorted((mu + s_ * 0.05 for s_ in range(-14, 15)), key=lambda x: abs(x - mu))
+                cx = next((x for x in cand if not sbox(x - S / 2, zb, x + S / 2, zb + H).buffer(0.6 * k).intersects(obst)), mu)
+                wall_tag_block(c.msp, (cx, zb + H), (0, -1), main_back, k)
+        c.info['sect_anno'] = dict(items=[f"{i['code']}@{i['u']:.2f}" for i in its], drop=drop,
+                                   dims=SA.dims(c, det, sec, its, inner, floor_z, wall_top, c.plan_pts, c.plan_fx))
+
+
+# ปากการูปตัดแบบขยาย 1:25 (pen_compare กับต้นฉบับ ท12 A.6.02 · 14 ธ.ค. 2569) — รูปตัด A.4 1:50 คงเดิม
+SECT_PENS = {('A-SECT-CUT', 7): 3,        # ขอบพื้น/คาน/ตอม่อที่ถูกตัด → Floor_line / COLM สี 3 (0.35)
+             ('A-SECT-CUT', 11): 2,       # หน้าตัดผนัง → WALL สี 2 (0.20)
+             ('A-ELEV-WALL', 253): 1,     # ขอบผนังที่มองเห็น → WALL สี 1
+             ('A-ELEV-PATT', 15): 1}      # ลายบล็อกในผนัง → wall3 สี 1
+
+
+def sect_pens(c, h0):
+    lay = {l.dxf.name: l.color for l in c.doc.layers}; n = 0
+    for e in c.msp:
+        if e.dxf.handle in h0: continue
+        L = e.dxf.layer; col = e.dxf.color if e.dxf.color not in (0, 256) else abs(lay.get(L, 7))
+        to = SECT_PENS.get((L, col))
+        if to is not None: e.dxf.color = to; n += 1
+    return n

@@ -37,7 +37,7 @@ def _interior(m):
     return unary_union([sbox(*r) for f in m.get('finishes', []) if f.get('kind') == 'ceiling' and (f.get('room') or '') != 'ชายคา' for r in f.get('rects', [])])
 
 
-def cut_items(c, sp, main_z):
+def cut_items(c, sp, main_z, rows=None):
     """→ [(เลข, u ผิว, ทิศยอด ±1, z0, z1 ท่อน, z เป้า[, soft])] ป้ายผนังที่ถูกตัด · soft = วางไม่ได้โดยไม่ทับ → ไม่ติด"""
     import math
     from elev.tags import stacked, _code_wall, PAT
@@ -59,6 +59,12 @@ def cut_items(c, sp, main_z):
     for fin in m.get('finishes', []):
         if fin.get('kind') == 'wall' and fin.get('side') in ('L', 'R') and fin.get('tag'): fins.setdefault(fin['wall'], []).append(fin)
     out = []
+
+    def emit(code, uf, dn, z0, z1, fz, *soft):
+        """rows (แบบขยาย A.6.02): หลายแถว → ป้ายต่อแถวที่ท่อนครอบ · ไม่ครอบเลย = 1 ป้ายกลางท่อน"""
+        if rows is None: out.append((code, uf, dn, z0, z1, fz + CUT_ROW) + tuple(soft)); return
+        zs = [zt for zt in rows(fz, z0, z1) if z0 + 0.01 <= zt <= z1 - 0.01]
+        for zt in zs or [(z0 + z1) / 2]: out.append((code, uf, dn, z0, z1, zt) + tuple(soft))
     for w in m.get('walls', []):
         p = w.get('path') or []
         if len(p) < 2 or w['id'] in base: continue
@@ -101,7 +107,7 @@ def cut_items(c, sp, main_z):
             segs = sorted((min(g.coords[0][1], g.coords[-1][1]), max(g.coords[0][1], g.coords[-1][1]))
                           for g in getattr(col, 'geoms', [col]) if g.geom_type == 'LineString')
             if code_w:                                   # แผงมีเลข (ระแนง ช่องลม): ติดทั้ง 2 ด้าน · ด้านในไม่มีที่ (ชนตัวเลขมิติ) → ตัดทิ้ง (ต้นฉบับ A.4.01 ระแนง 2 ด้าน · A.4.02 ด้านเดียว · Earth 11 ธ.ค. 2569 5d)
-                for z0, z1 in segs: out.append((code_w, uf, -d, z0, z1, fz + CUT_ROW, not outside))
+                for z0, z1 in segs: emit(code_w, uf, -d, z0, z1, fz, not outside)
                 continue
             bands = []
             for fin in fins.get(w['id'], []):
@@ -114,7 +120,7 @@ def cut_items(c, sp, main_z):
             holes = []
             for code, g in coded.get(w['id'], []):
                 gz0, gz1 = g.bounds[1], g.bounds[3]; holes.append((gz0, gz1))
-                if outside: out.append((code, uf, -d, gz0, gz1, fz + CUT_ROW))
+                if outside: emit(code, uf, -d, gz0, gz1, fz)
             for z0, z1 in segs:
                 for code, zb, zt in bands:
                     a, b = max(z0, zb), min(z1, zt)
@@ -124,7 +130,7 @@ def cut_items(c, sp, main_z):
                         parts = [q for x, y in parts for q in ((x, min(y, h0)), (max(x, h1), y)) if q[1] - q[0] > 1e-3]
                     for a2, b2 in parts:
                         a2 = max(a2, fz)                       # ใต้ผิวพื้นห้องไม่ติด (โคนผนังบนคาน ใต้ธรณีประตู)
-                        if b2 - a2 >= MIN_SEG: out.append((code, uf, -d, a2, b2, fz + CUT_ROW))
+                        if b2 - a2 >= MIN_SEG: emit(code, uf, -d, a2, b2, fz)
     return out
 
 
@@ -231,7 +237,8 @@ def _side_box(u, dirn, zb, S, H):
     return sbox(min(u, u - dirn * H), zb, max(u, u - dirn * H), zb + S)
 
 
-def draw(c, sheet_no):
+def draw(c, sheet_no, rows=None, back_row=None):
+    """rows(fz, z0, z1) → [z ฐานป้าย] แถวป้ายผนังตัด (ค่าเริ่ม พื้น + 1.00) · back_row = ระยะแถวผนังหลังจากพื้น (ค่าเริ่ม 1.45)"""
     from plan.tags import wall_tag_block
     from elev import tags as e_tags
     from elev.notes import door_tags
@@ -245,7 +252,7 @@ def draw(c, sheet_no):
     # ของที่ห้ามทับ: ข้อความ ป้ายที่วางแล้ว (ป้ายห้อง ป้ายฝ้า) วงกลมประตู — ไม่รวมบล็อกสุขภัณฑ์ (ทับได้ ป้ายมี wipeout)
     obst = _text_obst(c)
     todo = []; placed = []
-    for code, uf, dirn, z0, z1, zt, *soft in cut_items(c, sp, main_z):
+    for code, uf, dirn, z0, z1, zt, *soft in cut_items(c, sp, main_z, rows):
         lo, hi = z0 + 0.01, z1 - S - 0.01
         ok = lambda z: not _side_box(uf, dirn, z, S, H).buffer(pad).intersects(obst)
         if hi < lo: zb = (z0 + z1) / 2 - S / 2
@@ -267,7 +274,7 @@ def draw(c, sheet_no):
     # ผนังข้างหลัง (กติการูปด้าน) แถว = พื้นห้อง + 1.45
     def row_of(comp):
         u = (comp.bounds[0] + comp.bounds[2]) / 2
-        return _floor_at(sp, u, 0, main_z) + BACK_ROW
+        return _floor_at(sp, u, 0, main_z) + (BACK_ROW if back_row is None else back_row)
     have = {t[0] for t in todo}
     back = e_tags.draw(c, sheet_no, row_of=row_of, extra_obst=obst, emit=False)
     have |= {t[0] for t in back if t[2] >= _floor_at(sp, t[1], 0, main_z) + 0.6}

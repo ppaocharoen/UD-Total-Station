@@ -163,7 +163,8 @@ def bg_pens(c, before):
 
 # ---------------- รหัสสุขภัณฑ์ ----------------
 def labels(c):
-    k = c.k; h = 2.0 * k; pad = 0.4 * k
+    k = c.k; h = getattr(c, 'lab_h_mm', 2.0) * k; pad = 0.4 * k
+    detail = getattr(c, 'lab_detail', False)        # A.6.02 1:25: ราวตั้งฉากผนัง = ปลายอิสระก่อน · FD ขวาก่อน (ต้นฉบับ)
     obst = unary_union([c.wall] + ([c.lowu] if not c.lowu.is_empty else []))
     used = []; c.lab_geo = []
     ctr = [(a, Polygon(a['polygon']) if a.get('polygon') else unary_union([sbox(*r) for r in a.get('rects', [])])) for a in c.m.get('finishes', []) if a.get('kind') == 'counter']
@@ -212,6 +213,7 @@ def labels(c):
                 put(it['code'], [tuple(o + F * 0.14 + R * 0.13), tuple(o + F * 0.14 - R * 0.13)] + ring(o, 0.19, F), score=clear)
             elif kind == 'floor_drain':
                 cand = ring(o, 0.17)
+                if detail: put(it['code'], [tuple(o + Vec2(1, 0) * 0.17), tuple(o + Vec2(-1, 0) * 0.17)] + cand); continue
                 put(it['code'], [p for p in cand if abs(p[0] - o.x) > 0.05 and abs(p[1] - o.y) > 0.05] + cand, score=clear)
         if kind == 'mirror':
             for pc in it['fin'].get('place', []):
@@ -235,8 +237,11 @@ def labels(c):
                 cand = []
                 for nn in (N, -N):
                     if not c.wall.buffer(0.02).contains(Point(*(mid + nn * 0.08))): cand += [tuple(mid + nn * off(nn) + U * s) for s in (0, -0.1, 0.1, -0.2, 0.2)]
-                for E, sg in ((A, -1), (B, 1)): cand.append(tuple(E + U * sg * (0.06 + (h / 2 if abs(U.y) > abs(U.x) else tw / 2))))
-                put(it['code'], cand)
+                ends = [tuple(E + U * sg * (0.06 + (h / 2 if abs(U.y) > abs(U.x) else tw / 2))) for E, sg in ((A, -1), (B, 1))]
+                if detail:
+                    free = [e for e, E in zip(ends, (A, B)) if not c.wall.buffer(0.06).contains(Point(*E))]
+                    if len(free) == 1: cand = free + cand              # ราวตั้งฉากผนัง: ใต้ปลายอิสระ (ต้นฉบับ RAL.2 RAL.3)
+                put(it['code'], cand + ends)
     c.lab_used = used
     c.info['fix_labels'] = len(used)
     return its

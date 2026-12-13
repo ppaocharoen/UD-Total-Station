@@ -149,6 +149,7 @@ def fixtures(c, lib, lav=True):
         dx = V.d(x, y)
         if lav: dx -= LAV_SIDE['depth'] / 2 + 0.05            # อ่าง: ความลึกที่กลางอ่าง (หน้าก๊อก)
         _ins(c, name, (u, z), 'A-ELEV-FIXT', xs, cover=_fxcover(c, dx - 0.02 if lav else dx)); n += 1
+        c.fx_drawn.append(dict(id=f.get('id'), u=u, z=z, bb=(ub[0], z + bb[1], ub[1], z + bb[3]), side=kind == 'S'))   # แบบขยาย A.6.02: รหัสสุขภัณฑ์ในรูปตัด
         hl = _hull(c, name, (u, z), xs)
         if lav: c.fx_hulls.append((dx, hl))
         c.fx_all.append((dx, hl))
@@ -331,7 +332,7 @@ def draw(c):
     sym = sym_lib(c.doc)
     kb = os.environ.get('UD_KB_DRAWING')
     lib = load_lib(c.doc, 'ud_fixtures_t12', kb) if kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf')) else {}
-    c.fx_hulls = []; c.fx_all = []
+    c.fx_hulls = []; c.fx_all = []; c.fx_drawn = []
     nl = fixtures(c, lib, lav=True); ls = lav_side(c)
     c.info['elev_fx'] = dict(sign=signs(c, sym), fixture=nl + fixtures(c, lib, lav=False), lav_side=ls, pipe=pipes(c), door=doors(c), kb=bool(lib))
     from . import solids as _sol
