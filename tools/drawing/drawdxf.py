@@ -167,6 +167,8 @@ def draw_sect(doc, m, scale=None, sheet_no='A.4.01', title='รูปตัด')
 
 
 PAGES = {'A.2.01': draw_plan, 'A.2.02': draw_roof}
+from detail import fixplan as d_fixplan
+PAGES['A.6.03'] = lambda doc, m, scale=None: d_fixplan.draw(doc, m, scale)   # ก้อน 6a แบบขยาย: แปลนตำแหน่งสุขภัณฑ์
 for _e in default_elevations(): PAGES[_e['sheet']] = (lambda sh: (lambda doc, m, scale=None: draw_elev(doc, m, scale, sheet_no=sh)))(_e['sheet'])
 for _n in range(1, 7): PAGES[f'A.4.0{_n}'] = (lambda sh: (lambda doc, m, scale=None: draw_sect(doc, m, scale, sheet_no=sh)))(f'A.4.0{_n}')
 

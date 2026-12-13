@@ -87,7 +87,7 @@ def draw(c):
             for cc in (c0, c1): msp.add_line(cc + n * hw, cc - n * hw, dxfattribs={'layer': 'A-DOOR'})
             tag_at = None
         else: tag_at = None
-        if kind == 'door' and tag_at is not None:
+        if kind == 'door' and tag_at is not None and not getattr(c, 'no_door_tags', False):   # แบบขยาย (A.6.03) ไม่มีเลขประตู
             r = 1.83 * k
             msp.add_circle(tuple(tag_at), r, dxfattribs={'layer': 'A-ANNO-DOOR', 'color': 9})
             c.T(door_no(o['type']), tuple(tag_at), h=1.8 * k, layer='A-ANNO-DOOR')

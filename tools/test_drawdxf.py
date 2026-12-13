@@ -322,4 +322,14 @@ for _sh in sorted(_cow):
     check(f'{_sh}: ดูแบบขยายรางตื้น', _gr == (['gutter:S-GUT-F'] if _sh in ('A.4.01', 'A.4.02') else []), sinfo.get('sect_notes'))
     check(f'{_sh}: แบบขยาย {_dtw[_sh]}', sorted(sinfo.get('details') or {}) == _dtw[_sh], sinfo.get('details'))
 
+
+# ก้อน 6a แบบขยาย A.6.03 แปลนตำแหน่งสุขภัณฑ์ (13 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 19)
+fdoc = ezdxf.readfile(drawdxf.TEMPLATE); finfo = drawdxf.PAGES['A.6.03'](fdoc, m); fmsp = fdoc.modelspace()
+check('A.6.03: มาตราส่วน 1:50 พอดีกรอบ · ตาราง 15 แถว · ลูกศร SLOPE 11', (finfo['scale'], finfo['fits'], finfo['table_rows'], finfo['slopes']) == (50, True, 15, 11), (finfo['scale'], finfo['fits'], finfo['table_rows'], finfo['slopes']))
+_lab = collections.Counter(t.dxf.text for t in fmsp.query('TEXT[layer=="A-ANNO-TEXT"]') if t.dxf.color == 4)
+check('A.6.03: รหัสสุขภัณฑ์ครบ (K.2 นอกอาคารไม่ติด)', all(_lab[k_] == v_ for k_, v_ in {'WC.': 9, 'CS.': 9, 'UR.': 6, 'LAV.2': 10, 'LAV.1': 1, 'K.1': 11, 'K.2': 2, 'FD.': 9, 'M.1': 1, 'M.2': 2, 'M.3': 2, 'RAL.1': 1, 'RAL.2': 1, 'RAL.3': 1, 'RAL.4': 2}.items()), dict(_lab))
+_dv = collections.Counter(round(d.get_measurement(), 2) for d in fmsp.query('DIMENSION'))
+check('A.6.03: มิติห้องส้วม 8×(1.00 0.35 0.50) · โถปัสสาวะ 0.80×2 · ก๊อกผนัง 0.50×2 · กริด', _dv[1.0] == 8 and _dv[0.35] == 8 and _dv[0.8] >= 2 + 2 * 2 + 2 and _dv[10.8] == 1 and _dv[5.8] == 1 and _dv[2.7] == 2, dict(_dv))
+check('A.6.03: ไม่มีเลขประตู/ป้ายห้อง/ป้ายผนัง/แนวตัด', not list(fmsp.query('INSERT[name=="UD-RM-TAG"]')) and not list(fmsp.query('INSERT[name=="UD-WALL-TAG"]')) and not list(fmsp.query('INSERT[layer=="A-ANNO-SECT"]')) and finfo['door_tags'] == 0)
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

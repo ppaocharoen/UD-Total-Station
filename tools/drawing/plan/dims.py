@@ -214,12 +214,12 @@ def interior_dims(m, P, k):
     return segs
 
 
-def chain(c, segs, base, horiz, inward=-1, center=False, ext=0.0, dots=True):
+def chain(c, segs, base, horiz, inward=-1, center=False, ext=0.0, dots=True, dot_at=None):
     """แถวมิติจากช่วง [(a, b)] (ช่วงไม่ต่อกันได้) · center=True ตัวเลขกึ่งกลางเสมอ (แถวความหนาผนัง ตามต้นฉบับ)
     · ext = จุดวัดห่างเส้นมิติไปทาง inward (ม.) → ความยาวเส้นช่วย
     · ช่วงแคบกว่าตัวเลขในแถวอื่น: ตัวเลขไว้ใต้เส้นมิติฝั่งอาคาร + ขีดเส้นใต้ · inward = ทิศเข้าหาอาคาร (บน −1 · ล่าง +1 · ซ้าย +1)"""
     msp, k = c.msp, c.k
-    gset = [g['coord'] for g in (c.P.gx if horiz else c.P.gy)]
+    gset = [g['coord'] for g in (c.P.gx if horiz else c.P.gy)] if dot_at is None else list(dot_at)   # dot_at: จุดใส่จุดกลม (แบบขยาย: ศูนย์สุขภัณฑ์)
     tw = text_w('0.00', 2 * k) + 1.5 * k; prev_up = False
     dot = 'UD-DIM-DOT' if dots and 'UD-DIM-DOT' in msp.doc.blocks else None   # มิติภายในอาคาร: ขีดเฉียงเสมอ แม้ตรงแนวกริด (ต้นฉบับ ท12 · ข้อ 8 ผู้ตรวจแยก 8 ธ.ค. 2569)
     dflt = msp.doc.dimstyles.get(c.dimname).dxf.dimblk
