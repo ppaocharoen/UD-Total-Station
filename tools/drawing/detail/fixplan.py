@@ -240,7 +240,10 @@ def labels(c):
                 ends = [tuple(E + U * sg * (0.06 + (h / 2 if abs(U.y) > abs(U.x) else tw / 2))) for E, sg in ((A, -1), (B, 1))]
                 if detail:
                     free = [e for e, E in zip(ends, (A, B)) if not c.wall.buffer(0.06).contains(Point(*E))]
-                    if len(free) == 1: cand = free + cand              # ราวตั้งฉากผนัง: ใต้ปลายอิสระ (ต้นฉบับ RAL.2 RAL.3)
+                    perp = c.wall.distance(Point(*mid)) > 0.15         # ราวตั้งฉากผนัง (กลางราวห่างผนัง) — ราวเลียบผนังที่ปลายชนมุมไม่นับ
+                    if perp and len(free) == 1: cand = free + cand     # ใต้ปลายอิสระ (ต้นฉบับ RAL.2 RAL.3)
+                    room = getattr(c, 'room', None)                    # ฝั่งในห้องเท่านั้น (ผนังมีหน้าต่าง = รูในเส้นผนัง → ด้านนอกผ่านเช็คผนัง)
+                    if room is not None: cand = [q for q in cand if room.contains(Point(*q))] or cand
                 put(it['code'], cand + ends)
     c.lab_used = used
     c.info['fix_labels'] = len(used)
@@ -416,7 +419,8 @@ def slopes(c):
 TB_W, TB_NUM, TB_CODE, TB_HEAD, TB_ROW = 120.9, 8.6, 15.0, 7.64, 5.55
 
 
-def table(c, its, x1, ytop, head=True):
+def table(c, its, x1, ytop, head=True, blank=0):
+    """blank = แถวว่างต่อท้ายรายการ (A.6.02 ต้นฉบับ 1 แถว)"""
     k, msp = c.k, c.msp; fp = ((c.m.get('drawing') or {}).get('fixplan') or {})
     ov = fp.get('table') or {}
     x0 = x1 - TB_W * k; xa = x0 + TB_NUM * k; xb = xa + TB_CODE * k
@@ -431,8 +435,11 @@ def table(c, its, x1, ytop, head=True):
         T(f'{i}.', (x0 + 1.7 * k, yb + 1.7 * k + (len(lines) - 1) * 4.2 * k), 2.0 * k, 2)
         T(it['code'], ((xa + xb) / 2, yb + 1.7 * k + (len(lines) - 1) * 4.2 * k), 2.0 * k, 2, 'BOTTOM_CENTER')
         for j, ln in enumerate(lines): T(ln, (xb + 1.46 * k, yb + 1.7 * k + (len(lines) - 1 - j) * 4.2 * k), 2.0 * k, 2)
-        if i < len(its): msp.add_line((x0, yb), (x1, yb), dxfattribs={'layer': 'A-ANNO-TABL', 'color': 8})
+        if i < len(its) + blank: msp.add_line((x0, yb), (x1, yb), dxfattribs={'layer': 'A-ANNO-TABL', 'color': 8})
         y = yb
+    for i in range(blank):
+        y -= TB_ROW * k
+        if i < blank - 1: msp.add_line((x0, y), (x1, y), dxfattribs={'layer': 'A-ANNO-TABL', 'color': 8})
     yi = y
     msp.add_line((x0, yi), (x1, yi), dxfattribs={'layer': 'A-ANNO-TABL', 'color': 15})
     T(fp.get('note', NOTE), (x0 + 6.4 * k, yi - TB_ROW * k + 1.5 * k), 1.8 * k, 1)

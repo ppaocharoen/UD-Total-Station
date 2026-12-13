@@ -121,7 +121,7 @@ def draw(doc, m, scale=25, sheet_no='A.6.02', title=None):
     draw_title(c, TITLE_AT_MM['plan'], det.get('title') or 'แบบขยาย', None, sheet_no)
     from detail import fixplan
     its = room_items(m, inner)
-    fixplan.table(c, its, fxy[0] + TABLE_MM[0] * c.k, fxy[1] + TABLE_MM[1] * c.k, head=False)
+    fixplan.table(c, its, fxy[0] + TABLE_MM[0] * c.k, fxy[1] + TABLE_MM[1] * c.k, head=False, blank=1)
     for sec in det.get('sections') or auto_sections(m, det, inner):
         cs = draw_section(doc, m, det, sec, ob, inner, fxy, (c.plan_pts, c.plan_fx))
         draw_title(c, TITLE_AT_MM[sec['id']], 'รูปตัด', sec['id'], sheet_no)
@@ -283,7 +283,7 @@ def plan_dims(c, inner, win, det):
 
 
 TITLE_AT_MM = {'plan': (64.4, 125.4), 'X': (194.59, 51.0), 'Y': (312.55, 51.0)}   # จุดเริ่มเส้นใต้ชื่อรูป (มม. จากจุดตั้งกรอบ · ต้นฉบับ ท12 A.6.02)
-TABLE_MM = (155.1, 116.8)            # มุมขวาบนตาราง (ต้นฉบับ: ใต้ชื่อแปลน ไม่มีหัว "รายการประกอบแบบ")
+TABLE_MM = (151.18, 107.08)          # มุมขวาบนตาราง (ต้นฉบับ: ใต้ชื่อแปลน ไม่มีหัว "รายการประกอบแบบ" · pen_compare 14 ธ.ค. 2569)
 
 
 def draw_title(c, at_mm, text, num, sheet_no):
