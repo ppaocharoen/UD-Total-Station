@@ -18,6 +18,8 @@
   · ชี้ตั้งฉากรางพอดี → เอียง 22.5° ไปทางตะแกรงของรางที่อยู่ห่างกลางอาคารกว่า (ต้นฉบับ: ส้วมชายเอียงซ้าย หญิงเอียงขวา)
   · แก้ต่อโครงการ drawing.fixplan.slopes [[x, y, องศา]] = กลางลูกศร + ทิศลาดลง · ห้องที่มีจุดในรายการใช้ตามรายการแทนอัตโนมัติ
   · เป้า = ตะแกรงในห้อง (ไม่นับตะแกรงใต้เคาน์เตอร์) → ไม่มี = รางหรือตะแกรงใกล้สุด
+- ภาพพื้นหลัง (Earth 13 ธ.ค. 2569 · วัดเส้นต่อเส้นจาก DXF ต้นฉบับ): ขอบพื้นจากโมเดลเต็มแล้วตัดนอกกรอบผนัง (detail_edges — ธรณีที่ผิวผนังแบบ A.2.01)
+  · ปากกา bg_pens: ขอบผนังตัด 8 · ขอบพื้นนอก 8 · ที่เหลือของตัวอาคาร 146 (เสา เสาเอ็น ประตู ราง กระจก บล็อก ราวจับ เคาน์เตอร์ ธรณี) — ใช้ซ้ำกับแบบขยายอื่น
 - ตาราง "รายการประกอบแบบ" ขวาบน กว้าง 120.9 มม. (เลข 8.6 · สัญลักษณ์ 15.0) หัว 7.64 แถว 5.55 มม. · ข้อความสั้น = คำอธิบายก่อน "ยี่ห้อ"
   แก้ต่อโครงการ drawing.fixplan.table {รหัส: ข้อความ} · หมายเหตุท้ายตาราง drawing.fixplan.note
 """
@@ -116,6 +118,47 @@ def span(q, o, F, d=0.3):
 
 def detail_floors(m):
     return {d.get('floor') for d in ((m.get('drawing') or {}).get('details') or []) if d.get('floor')}
+
+
+# ---------------- ภาพพื้นหลัง: ขอบพื้น + ปากกา ----------------
+def detail_edges(c, m_full):
+    """ขอบพื้นแบบขยาย (Earth 13 ธ.ค. 2569 · ต้นฉบับ ท12 A.6.03): คำนวณจากโมเดลเต็ม (มีทางเดิน) ให้ธรณีย้ายไปผิวผนังตามกติกา A.2.01
+    (ช่องโล่งโซนปัสสาวะที่ผิวนอก 5.90 · ทางเข้าที่ผิวนอก −0.10 / 10.90 · แนว B ลากตลอด) แล้วทิ้งเส้นนอกกรอบผนังอาคาร (ขอบทางเดิน/ทางลาด)
+    · สี: ขอบนอก 8 · ธรณีต่างระดับ 146 (A.2.01 ใช้ 1)"""
+    P = Plan(m_full)
+    tall = [w for w in m_full.get('walls', []) if len(w.get('path') or []) > 1 and w.get('top', 0) >= P.cut and w['bottom'] < P.cut]
+    xs = [q[0] for w in tall for q in w['path']]; ys = [q[1] for w in tall for q in w['path']]
+    clip = sbox(min(xs) - 0.11, min(ys) - 0.11, max(xs) + 0.11, max(ys) + 0.11)
+    inner, outer = floors.floor_edges(m_full, split=True)
+    mask = unary_union([c.wall, c.colu if c.colu is not None else Polygon(), getattr(c, 'lowu_draw', c.lowu) if not c.lowu.is_empty else Polygon(), counter_area(c.m)])
+    mask = mask.buffer(-0.005, join_style=2)
+    n = 0
+    for g0, col in ((inner, BG_THIN), (outer, 8)):
+        if g0 is None: continue
+        g0 = g0.intersection(clip).difference(mask)
+        for g in getattr(g0, 'geoms', [g0]):
+            if g.geom_type == 'LineString' and g.length > 0.03:
+                c.msp.add_lwpolyline(list(g.coords), dxfattribs={'layer': 'A-FLOR', 'color': col}); n += 1
+    c.info['floor_edges'] = n
+
+
+BG_THIN = 146
+BG_KEEP = {'A-WALL': {2: 8, 8: 8}, 'A-FLOR': {8: 8}, 'A-GRID': None, 'A-WALL-HATC': None, 'A-WALL-MASK': None}
+BG_LAYERS = ('A-WALL', 'A-COLS', 'A-COLS-TIE', 'A-DOOR', 'A-GLAZ', 'A-ACCS', 'A-DRAN', 'A-ELEV', 'A-FIXT', 'A-FLOR')
+
+
+def bg_pens(c, before):
+    """ปากกาภาพพื้นหลังของแบบขยาย (Earth 13 ธ.ค. 2569 · วัดจาก DXF ต้นฉบับ ท12 A.6.03 เทียบเส้นต่อเส้น):
+    ขอบผนังตัด สี 8 (0.15) · ขอบพื้นนอก 8 · ที่เหลือของตัวอาคาร (เสา เสาเอ็น ประตู ราง กระจก บล็อก ราวจับ เคาน์เตอร์ ผนังเตี้ย ธรณี) สี 146 (0.09)
+    · ลายผนัง กริด wipeout และลาย (HATCH) คงเดิม · คำอธิบาย/มิติ/รหัส/ตาราง วาดทีหลัง ไม่โดน"""
+    lay = {l.dxf.name: l.dxf.color for l in c.doc.layers}
+    for e in c.msp:
+        if e.dxf.handle in before or e.dxftype() in ('HATCH', 'WIPEOUT'): continue
+        L = e.dxf.layer
+        if L not in BG_LAYERS: continue
+        col = e.dxf.color if e.dxf.color not in (0, 256) else abs(lay.get(L, 7))
+        keep = BG_KEEP.get(L) or {}
+        e.dxf.color = keep.get(col, BG_THIN)
 
 
 # ---------------- รหัสสุขภัณฑ์ ----------------
@@ -432,12 +475,14 @@ def draw(doc, m, scale=None, sheet_no='A.6.03', title='แปลนตำแห�
     walls.geometry(c)
     dims(c)                                        # ตั้ง c.ext (หัวกริดนอกแถวมิติ)
     grid.draw(c)
+    h0 = {e.dxf.handle for e in c.msp}
     walls.draw(c)
-    floors.draw_edges(c)
+    detail_edges(c, m)
     walls.draw_columns(c)
     doors.draw(c)
     fixtures.draw(c)
     floors.draw_trench(c); floors.draw_grate(c)
+    bg_pens(c, h0)
     its = labels(c)
     slopes(c)
     layout(c, TB_W)
