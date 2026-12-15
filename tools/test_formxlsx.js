@@ -37,6 +37,8 @@ const base = (mode, pr2, pr3) => ({ mode, project: { name: 'ทดสอบ', lo
     check(tag + ' FF E6', sf.getCell('E6').value === 0.15 && sf.getCell('E7').value === 0.1);
     check(tag + ' FF table', sf.getCell('G12').value === FF.TABLES.adv15_ret10[0][2] && sf.getCell('G35').value === FF.TABLES.adv15_ret10[23][2] && sf.getCell('E33').value === 400);
     check(tag + ' FF H49', /ROUNDDOWN\(/.test(fm(sf.getCell('H49'))) && /E12:E33/.test(fm(sf.getCell('H49'))));
+    { const k2 = String(sf.getCell('K2').value || ''); check(tag + ' FF K2 ดอกเบี้ย', k2.includes('ว 481') && k2.includes(`ร้อยละ ${FF.INTEREST}`) && !k2.includes('ร้อยละ 7'), k2);
+      let hit = 0; wb.worksheets.forEach(ws => ws.eachRow(row => row.eachCell(c => { if (/ดอกเบี้ยเงินกู้\s+6 %/.test(String(c.value || ''))) hit++; }))); check(tag + ' summary ดอกเบี้ย 6 %', hit >= 1, hit); }
     check(tag + ' FF G37', fm(sf.getCell('G37')) === `'ปร.1'!N${o.rows.pr1Sum}`);
     // ปร.1 (ก)
     const sa = wb.getWorksheet('ปร.1 (ก)');

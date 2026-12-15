@@ -920,7 +920,7 @@ function formData() {
   }).filter(s => s.groups.length);
   const repair = isRepair();
   return { mode: p.mode || 'estimate', vat: repair ? T.vat : undefined, roundTo: roundTo(), project: p, people: people(), sections,
-    factor: { F: T.ff.F, advance: +fc.advance || 0, retention: +fc.retention || 0, loanShare: (+fc.loanPct || 0) / 100, table: FactorF.TABLES[`adv${+fc.advance || 0}_ret${+fc.retention || 0}`] || [] },
+    factor: { F: T.ff.F, interest: FactorF.INTEREST, vat: FactorF.VAT, ref: FactorF.REF, advance: +fc.advance || 0, retention: +fc.retention || 0, loanShare: (+fc.loanPct || 0) / 100, table: FactorF.TABLES[`adv${+fc.advance || 0}_ret${+fc.retention || 0}`] || [] },
     pr2: repair ? [] : S.boq.pr2, pr3: repair ? [] : S.boq.pr3, sources: sourcesData(T.pr), expect: T.grand, pr4Text: BoqCalc.bahtText(T.pr4) };
 }
 /** แผ่น "ที่มาของราคา" (lib/pricesrc.js · ก้อน 7) — ราคาสืบทุกรายการในโครงการ + เลขภาพหลักฐานเดียวกับรายงานภาพ (PDF) */
