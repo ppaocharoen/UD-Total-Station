@@ -46,6 +46,18 @@ const cd = U => new U.DB({ materials: [{ code: '0505000000000002', name: 'ไม
   compList: [{ id: '9', group: '12', sub: '12.9', name: 'ทดสอบ', unit: 'ตร.ม.' }], compItems: [{ compId: '9', seq: '1', itemCode: '', itemName: 'ระแนง', qty: 2, unit: 'แผ่น', commodityCode: '0505000000000002', fixedPrice: null }] });
 const c1 = cd(V1).compPrice('9', {}), c2 = cd(V2).compPrice('9', {});
 chk(c1.price === 120 && c2.price === null && c2.lines[0].warnings.includes('unit_conversion_failed'), 'มวลรวม: บรรทัด แผ่น ← ราคา/เส้น v1 120 · v2 คิดไม่ครบ (unit_conversion_failed)');
+// ---- v2.2 ปริมาณต่อหน่วยพาณิชย์ (แผ่น → ตร.ม./ม. · Earth 15 ธ.ค. 2569)
+const ps = (f, n, t) => V2.units.perSuggest(f, n, t);
+chk(ps('แผ่น', 'พื้นคอนกรีตสำเร็จรูปอัดแรง  แบบพื้นตัน   ขนาดกว้าง  35 ซม.  ยาว 3 เมตร', 'ตร.ม.').per === 1.05, 'แผ่นพื้นกว้าง 35 ซม. ยาว 3 ม. = 1.05 ตร.ม./แผ่น');
+chk(ps('แผ่น', 'แผ่นพื้นไฟเบอร์ซีเมนต์ ขนาด 1200 x 2400 x 15 มม.', 'ตร.ม.').per === 2.88 && ps('แผ่น', 'แผ่นไม้อัด ขนาด 4 x 8 ฟุต หนา 4 มม.', 'ตร.ม.').per === 2.9729 && ps('แผ่น', 'ฉนวน ขนาด 66 ซม. x 4 ม. หนา 3 นิ้ว', 'ตร.ม.').per === 2.64, 'ขนาด A x B (มม./ฟุต/หน่วยปน)');
+const lp = ps('แผ่น', 'กระเบื้องลอนคู่ ขนาด 50 x 120 x 0.5 ซม', 'ตร.ม.'), bl = ps('ก้อน', 'คอนกรีตบล็อกก่อผนัง ชนิดธรรมดา ขนาด 19 x 39 x 7 ซม.', 'ตร.ม.');
+chk(lp.lapped && lp.per === 0 && bl.lapped && bl.per === 0, 'กระเบื้องลอน / บล็อก: ไม่เสนอค่า (ทับซ้อน/แนวปูน)');
+chk(ps('ตัน', 'ปูน', 'ตร.ม.') === null && ps('แผ่น', 'x', 'แผ่น') === null && ps('แผ่น', 'แผ่นพื้น ขนาด 3.50 เมตร', 'ตร.ม.').per === 0, 'ไม่เกี่ยว → null · ชื่อไม่บอกขนาด → per 0');
+const mkS = U => new U.DB({ materials: [{ code: '0307040101100000', name: 'พื้นคอนกรีตสำเร็จรูปอัดแรง แบบพื้นตัน ขนาดกว้าง 35 ซม. ยาว 3 เมตร', unit: 'แผ่น', price: 372.9, province: 'อุดรธานี' }] });
+const rS = [{ key: 's1', name: 'แผ่นพื้นสำเร็จ', unit: 'ตร.ม.', qty: 10, price_ref: { kind: 'mat', code: '0307040101100000' } },
+  { key: 's2', name: 'แผ่นพื้นสำเร็จ', unit: 'ตร.ม.', qty: 10, price_ref: { kind: 'mat', code: '0307040101100000', per: 1.0 } }];
+const PS = B.priceRows(mkS(V2), V2, rS, {});
+chk(PS[0].mat_unit === 355.14 && /ตามขนาดในชื่อ/.test(PS[0].mat_src) && PS[1].mat_unit === 372.9 && /ผู้ประมาณกำหนด/.test(PS[1].mat_src), `boqcalc แผ่น → ตร.ม.: ตามชื่อ 355.14 · ผู้ใช้กำหนด 1.0 → 372.90 (${PS[0].mat_src})`);
 // ---- v1 ไม่เปลี่ยน: ไฟล์ v1 ไม่มี V/POINT
 chk(!V1.units.V && !V1.units.POINT && V2.units.V === 2, 'pricing-v1 คงเดิม (ไม่มี units.V/POINT)');
 console.log(bad ? `ไม่ผ่าน ${bad} ข้อ` : 'ทั้งหมดผ่าน'); process.exit(bad ? 1 : 0);

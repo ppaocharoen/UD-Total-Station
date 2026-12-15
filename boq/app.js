@@ -657,6 +657,21 @@ function areaBox(r, b) {
   const w = S.db.wage(b.lab.code) || {};
   return `<span class="src no-print">ค่าแรง ${esc(w.unit)} × พื้นที่ต่อ ${esc(r.unit)} <input class="price sm ${ai.area ? '' : 'ov'}" data-area="1" value="${esc(ai.area || '')}" inputmode="decimal" placeholder="ตร.ม."> ตร.ม. ${ai.src === 'model' ? '(ขนาดจากโมเดล)' : ai.src === 'name' ? '(เดาจากขนาดในชื่อ — แก้ได้)' : ai.src === 'user' ? '' : '<b class="warnline" style="display:inline">กรอกพื้นที่เพื่อคิดค่าแรง</b>'}</span>`;
 }
+/** ค่าวัสดุพาณิชย์เป็นแผ่น/ก้อน/บาน แต่แถวเป็น ตร.ม./ม. → ช่อง "1 แผ่น = … ตร.ม." (ค่าเสนอจากขนาดในชื่อ แก้ได้ — Earth 15 ธ.ค. 2569) */
+function perInfo(r, b) {
+  const U = window.UDPrice;
+  if (!S.db || !U || !U.units.perSuggest || !r.ref || r.ref.kind !== 'mat' || !r.ref.code) return null;
+  const mi = S.db.resolveMat({ itemCode: '', commodityCode: r.ref.code }).matItem; if (!mi) return null;
+  const g = U.units.perSuggest(mi.unit, mi.name, r.unit); if (!g) return null;
+  const bm = b.mat && b.mat.kind === 'mat' ? b.mat : null;
+  return Object.assign(g, { user: bm && +bm.per > 0 ? +bm.per : 0 });
+}
+function perBox(r, b) {
+  const g = perInfo(r, b); if (!g) return '';
+  const what = g.dim === 'area' ? 'พื้นที่' : 'ความยาว';
+  const note = g.user ? `(ผู้ประมาณกำหนด${g.per && g.per !== g.user ? ' — ตามขนาดในชื่อ = ' + g.per : ''})` : g.per ? `(ตามขนาดในชื่อ: ${esc(g.how)} — แก้ได้)` : `<b class="warnline" style="display:inline">${g.lapped ? 'วัสดุมีระยะทับซ้อน/แนวปูน — กรอก' + what + 'ที่ปูได้จริง' : 'ชื่อสินค้าไม่บอกขนาด — กรอก' + what}</b>`;
+  return `<span class="src no-print">1 ${esc(g.from)} = <input class="price sm ${g.user ? 'ov' : ''}" data-per="1" value="${esc(g.user || g.per || '')}" inputmode="decimal" placeholder="${esc(g.to)}"> ${esc(g.to)} ${note}</span>`;
+}
 /** ตั้ง/ลบการผูกเองฝั่งหนึ่งของแถว (v = null → กลับไปใช้การผูกอัตโนมัติ) */
 function bindSide(key, side, v) {
   const B = S.boq.bind = S.boq.bind || {};
@@ -706,7 +721,7 @@ function _renderPR1() {
             ${r.warns.map(w => `<span class="warnline">${esc(w)}</span>`).join('')}${r.ref && r.ref.kind === 'comp' && S.db ? cmpPanel(r) : ''}${S.db ? sugHtml(r) : ''}${(r.mat_unit === null || /^ราคาสืบ/.test(r.mat_src || '')) && r.unit !== 'งาน' && !isInfo(r) && !custom && !r.lab_only && !(r.ref && r.ref.kind === 'comp') ? `<button class="btn small sv-go" data-svgo="${esc(r.key)}">${r.mat_unit === null ? 'สืบราคา' : 'ดูราคาสืบ'}</button>${r.mat_unit === null ? ` <button class="btn small" data-nomat="${esc(r.key)}">ไม่มีค่าวัสดุ</button>` : ''}` : ''}${b.mat && b.mat.kind === 'none' ? `<span class="src">ค่าแรงอย่างเดียว (กำหนดเอง) <button class="btn small" data-unnomat="${esc(r.key)}">ยกเลิก</button></span>` : ''}</td>
           <td class="r c-qty" data-l="จำนวน">${custom ? `<input class="price" data-cf="qty" value="${esc(r.qty)}">` : `<input class="price ${r.qty_ov ? 'ov' : ''}" data-qov="1" value="${esc(r.qty)}" inputmode="decimal">${r.qty_ov ? qtyOvMark(r) : ''}`}</td>
           <td class="c-unit">${custom ? `<input class="cell" data-cf="unit" value="${esc(r.unit)}" style="width:60px">` : esc(r.unit)}</td>
-          <td class="r c-mu" data-l="ค่าวัสดุ/หน่วย"><input class="price ${b.mat && b.mat.kind === 'manual' ? 'ov' : ''}" data-ov="mat" value="${r.mat_unit ?? ''}" inputmode="decimal"><span class="src">${esc(r.mat_src)}</span>${bindBtns(r, 'mat', b)}</td>
+          <td class="r c-mu" data-l="ค่าวัสดุ/หน่วย"><input class="price ${b.mat && b.mat.kind === 'manual' ? 'ov' : ''}" data-ov="mat" value="${r.mat_unit ?? ''}" inputmode="decimal"><span class="src">${esc(r.mat_src)}</span>${perBox(r, b)}${bindBtns(r, 'mat', b)}</td>
           <td class="r c-ma" data-l="ค่าวัสดุ">${fmt(r.mat_amt)}</td>
           <td class="r c-lu" data-l="ค่าแรง/หน่วย"><input class="price ${b.lab && b.lab.kind === 'manual' ? 'ov' : ''}" data-ov="lab" value="${r.lab_unit ?? ''}" inputmode="decimal"><span class="src">${esc(r.lab_src)}</span>${areaBox(r, b)}${bindBtns(r, 'lab', b)}</td>
           <td class="r c-la" data-l="ค่าแรง">${fmt(r.lab_amt)}</td>
@@ -758,6 +773,15 @@ function _renderPR1() {
       else bindSide(key, side, { kind: 'manual', price: r2(+v), note: cur && cur.kind === 'manual' ? cur.note || '' : '' });
       renderPR1(); renderSummary(); renderSurvey();
     });
+    const pi = tr.querySelector('[data-per]');
+    if (pi) pi.onchange = () => {
+      const r = S.priced.find(x => x.key === key); if (!r) return;
+      const b = (S.boq.bind || {})[key] || {}, g = perInfo(r, b), v = +pi.value.replace(/,/g, '').trim();
+      const keep = v > 0 && !(g && g.per && Math.abs(v - g.per) < 1e-9);
+      if (b.mat && b.mat.kind === 'mat') { if (keep) b.mat.per = v; else delete b.mat.per; autosave(); }
+      else if (keep) bindSide(key, 'mat', { kind: 'mat', code: r.ref.code, label: r.mat_src || ('พาณิชย์ ' + r.ref.code), per: v });
+      renderPR1(); renderSummary();
+    };
     const ai = tr.querySelector('[data-area]');
     if (ai) ai.onchange = () => { const l = ((S.boq.bind || {})[key] || {}).lab; if (!l) return; const v = ai.value.replace(/,/g, '').trim(); if (v === '' || !(+v > 0)) delete l.area; else l.area = r2(+v); autosave(); renderPR1(); renderSummary(); };
     const qi = tr.querySelector('[data-qov]');
