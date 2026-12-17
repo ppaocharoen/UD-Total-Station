@@ -1,6 +1,6 @@
 {
  "model": "t12.bm.json",
- "model_hash": "377d3f301a641718",
+ "model_hash": "ac42da232afc39f8",
  "quantities": {
   "excav": {
    "group_code": "1.1.2",
@@ -278,9 +278,9 @@
    "group_code": "1.2.3",
    "name": "เสาเอ็น-ทับหลัง คสล.",
    "unit": "ม.",
-   "qty_net": 276.65,
+   "qty_net": 280.05,
    "waste": 0.0,
-   "qty": 276.65
+   "qty": 280.05
   },
   "plaster_ext_brick": {
    "group_code": "1.2.4",
@@ -1974,6 +1974,8 @@
    "LW-FO": 1.65,
    "LW-MOR": 0.4,
    "LW-FOR": 0.4,
+   "LC-B3": 1.7,
+   "LC-B4": 1.7,
    "LW-B1": 2.3,
    "LW-B6": 2.4,
    "LW-B1R": 0.6,
@@ -2851,8 +2853,8 @@
  "validate": {
   "level": 3,
   "counts": {
-   "nodes": 455,
-   "members": 316,
+   "nodes": 459,
+   "members": 318,
    "supports": 12,
    "slabs": 20,
    "walls": 68,
@@ -2869,6 +2871,42 @@
   "next_level_blockers": []
  },
  "clash": [
+  {
+   "code": "A1",
+   "sev": "warn",
+   "title": "ท่อcw ⌀1\" ลอด คานเอ็น",
+   "ids": [
+    "CWB-LAV-MI2",
+    "LC-B3"
+   ]
+  },
+  {
+   "code": "A1",
+   "sev": "warn",
+   "title": "ท่อcw ⌀1\" ลอด คานเอ็น",
+   "ids": [
+    "CWB-LAV-MI3",
+    "LC-B3"
+   ]
+  },
+  {
+   "code": "A1",
+   "sev": "warn",
+   "title": "ท่อcw ⌀1\" ลอด คานเอ็น",
+   "ids": [
+    "CWB-LAV-FI1",
+    "LC-B4"
+   ]
+  },
+  {
+   "code": "A1",
+   "sev": "warn",
+   "title": "ท่อcw ⌀1\" ลอด คานเอ็น",
+   "ids": [
+    "CWB-LAV-FI2",
+    "LC-B4"
+   ]
+  },
   {
    "code": "A2",
    "sev": "warn",
@@ -3279,8 +3317,5 @@
    "note": "รับรอง 12 ธ.ค. 2569: 5d แก้2 — คานเอ็น/ทับหลัง 10×10 + LD-F ทับหลังหัวประตูห้องส้วม + คานเอ็นยอดผนังทุกผนัง (LW-K* ผนังเตี้ย · LW ใต้อะเส) — เสาเอ็น-ทับหลัง 276.65 ม. · ผล SAP t12_r6 ใช้ต่อ (s2k ตรง)"
   }
  ],
- "certified": {
-  "by": "Earth",
-  "note": "รับรอง 12 ธ.ค. 2569: 5d แก้2 — คานเอ็น/ทับหลัง 10×10 + LD-F ทับหลังหัวประตูห้องส้วม + คานเอ็นยอดผนังทุกผนัง (LW-K* ผนังเตี้ย · LW ใต้อะเส) — เสาเอ็น-ทับหลัง 276.65 ม. · ผล SAP t12_r6 ใช้ต่อ (s2k ตรง)"
- }
+ "certified": null
 }

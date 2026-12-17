@@ -5,6 +5,7 @@
 - 5b-2: กล่องทางลาด (sect/struct.box_groups) รวมขอบหน้าตัดเป็นเส้นเดียว แรเงา คสล. · ทรายในกล่อง AR-SAND (ไม่มีขอบเอง — ขอบในของกล่อง)
   ชั้นใต้แผ่น (คอนกรีตหยาบ ทราย): หักส่วนที่ทับหน้าตัด คสล. (คาน ตอม่อ) · ขอบบางสี 8 บน A-SECT-HATC (ต้นฉบับ SEC A ชั้น hatch)
   ฝ้า: แถบทึบสี 250 ไม่มีขอบ (ต้นฉบับ SEC A CROSS 0.001 สี 250) · ราวจับ: ขอบอย่างเดียว"""
+import math
 from shapely.geometry import box as sbox
 from shapely.ops import unary_union
 from ezdxf.tools import pattern as _pat
@@ -14,14 +15,41 @@ from elev import hidden
 HATCH = {'wall': ('PLAST', 0.2, 8), 'curb': ('PLAST', 0.2, 8),
          'column': ('AR-CONC', 0.01, 252), 'pedestal': ('AR-CONC', 0.01, 252), 'sbeam': ('AR-CONC', 0.01, 252),
          'footing': ('AR-CONC', 0.01, 252), 'lintel': ('AR-CONC', 0.01, 252), 'floor': ('AR-CONC', 0.01, 252), 'floor_c': ('AR-CONC', 0.01, 252),
-         'counter': ('AR-CONC', 0.01, 252), 'slab': ('AR-CONC', 0.01, 252), 'lean': ('AR-CONC', 0.02, 8), 'sand': ('AR-SAND', 0.02, 8), 'sand_box': ('AR-SAND', 0.02, 8),
+         'counter': ('AR-CONC', 0.01, 252), 'counter_tile': ('AR-SAND', 0.004, 252), 'slab': ('AR-CONC', 0.01, 252), 'lean': ('AR-CONC', 0.02, 8), 'sand': ('AR-SAND', 0.02, 8), 'sand_box': ('AR-SAND', 0.02, 8),
          'box': ('AR-CONC', 0.01, 252), 'ceiling': ('SOLID', 0, 250)}
 LAYERS_UNDER = ('lean', 'sand', 'sand_box')      # ชั้นทราย/คอนกรีตหยาบ — หักหน้าตัด คสล. ออก
 NO_EDGE = ('sand_box', 'ceiling')
 # น้ำหนักเส้นขอบหน้าตัด (วัดจาก PDF ต้นฉบับ ท12 A.4.03: คาน/พื้น/เสา คสล. ≈ 0.30 มม. · คานเอ็น ≈ 0.21 · ผนังก่อ ≈ 0.17 — Earth 11 ธ.ค. 2569)
 # สี → ปากกา UDM_A2R.ctb: 7 = 0.25 · 2 = 0.20 · 11 = 0.18
-EDGE_COLOR = {'wall': 11, 'curb': 11, 'cut_infill': 11, 'lintel': 2, 'roof': 7}   # แผ่นหลังคาที่ถูกตัด = สี 7 (ต้นฉบับ ท12 ชั้น R-rooftile สี 7 ทุกแผ่น · 5d แก้6)
+EDGE_COLOR = {'counter_tile': 7, 'wall': 11, 'curb': 11, 'cut_infill': 11, 'lintel': 2, 'roof': 7}   # แผ่นหลังคาที่ถูกตัด = สี 7 (ต้นฉบับ ท12 ชั้น R-rooftile สี 7 ทุกแผ่น · 5d แก้6)
 RC_EDGE = 7
+
+
+LAV_CT_HOLE = (0.37, 0.12, 0.53)   # ช่องอ่างวางบนเคาน์เตอร์ (กว้าง · ระยะจากผิวผนังหลัง เริ่ม–จบ) = ช่องในบล็อกแปลน UD-FX-LAV-CT + ร่น 0.05 (ต้นฉบับ ท12 A.6.04: 0.12 / 0.41 / 0.07)
+
+
+def lav_holes(c):
+    """ช่องอ่างในแผ่นเคาน์เตอร์ ตามอ่างชนิดวางบนเคาน์เตอร์ในโมเดล — เฉพาะอ่างที่ระนาบตัดผ่าน → แถบ u (สูงไม่จำกัด) หรือ None"""
+    from elev import solids
+    if solids.CLIP is None: return None
+    from shapely.geometry import Polygon, LineString
+    lx, ly, d0 = solids.CLIP; V = c.V
+    pl = (c.m.get('mep') or {}).get('plumbing') or {}; T = pl.get('fixture_types') or {}
+    w, a, b = LAV_CT_HOLE; out = []
+    for f in pl.get('fixtures', []):
+        t = T.get(f.get('type')) or {}
+        if t.get('kind') != 'lavatory' or t.get('mount') != 'counter' or 'rot' not in f: continue
+        x, y, _ = f['xyz']; r = math.radians(f['rot']); nx, ny = math.cos(r), math.sin(r); tx, ty = -ny, nx
+        P = lambda s_, d_: (x + tx * s_ + nx * d_, y + ty * s_ + ny * d_)
+        hole = Polygon([P(-w / 2, a), P(w / 2, a), P(w / 2, b), P(-w / 2, b)])
+        # เส้นระนาบตัด: x·lx + y·ly = d0
+        if abs(lx) > abs(ly): L = LineString([((d0 - ly * yy) / lx, yy) for yy in (-1e3, 1e3)])
+        else: L = LineString([(xx, (d0 - lx * xx) / ly) for xx in (-1e3, 1e3)])
+        g = hole.intersection(L)
+        if g.is_empty or g.length < 1e-6: continue
+        us = sorted(V.u(*q) for q in g.coords)
+        out.append(sbox(us[0], -BIG, us[-1], BIG))
+    return unary_union(out) if out else None
 
 
 def edge_color(cls):
@@ -64,10 +92,24 @@ def draw(c):
     from sect import eavetrim                         # ครอบ/เชิงชายที่ถูกตัด: รูปทรงตามต้นฉบับ (Earth 11 ธ.ค. 2569)
     done = eavetrim.draw(c, cuts); cuts = [f for f in cuts if f not in done]
     by = {}
+    TT = {x['id']: (x.get('z', 0.9), x.get('tile_t', 0.0)) for x in c.m.get('finishes', []) if x.get('kind') == 'counter' and x.get('tile_t')}
+    for f in list(cuts):                              # เคาน์เตอร์มีชั้นผิว (tile_t): แยกหน้าตัดแผ่น คสล. / แกรนิตโต้ (ต้นฉบับ ท12 A.6.04 · Earth 14 ธ.ค. 2569)
+        if f.cls == 'counter' and f.src in TT:
+            zt, tt = TT[f.src]; u0, _, u1, _ = f.poly.bounds
+            top = f.poly.intersection(sbox(u0 - 1, zt - tt, u1 + 1, zt + 1))
+            if not top.is_empty and top.area > 1e-8: by.setdefault('counter_tile', []).append(top)
+            f.poly = f.poly.difference(sbox(u0 - 1, zt - tt, u1 + 1, zt + 1))
+    lh = lav_holes(c)
+    if lh:                                            # ช่องอ่างวางบนเคาน์เตอร์ที่ระนาบตัดผ่าน (ต้นฉบับ ท12 A.6.04 รูปตัด X · Earth 17 ธ.ค. 2569 "คิดจากอ่างในโมเดลอัตโนมัติ")
+        for f in cuts:
+            if f.cls == 'counter' and not f.poly.is_empty: f.poly = f.poly.difference(lh)
+        if 'counter_tile' in by: by['counter_tile'] = [g for g in (p.difference(lh) for p in by['counter_tile']) if not g.is_empty]
+    c.info['lav_holes'] = [tuple(round(v, 3) for v in g.bounds[::2]) for g in getattr(lh, 'geoms', [lh])] if lh else []
     for f in cuts:
+        if f.poly.is_empty: continue
         g = grp.get(f.src)
         by.setdefault(f'box{g}' if g is not None and f.cls not in LAYERS_UNDER else f.cls, []).append(f.poly)
-    for bk, ks in (('sbeam', ('slab', 'wall', 'curb')), ('lintel', ('wall',))):   # คานคอดิน/ทับหลังเต็มรูป แผ่นพื้น/ผนังชนข้างคาน หรือพาดเหนือหลังคาน (ต้นฉบับ ท12 · Earth 11 ธ.ค. 2569)
+    for bk, ks in (('sbeam', ('slab', 'wall', 'curb')), ('lintel', ('wall',)), ('counter', ('wall',))):   # คานคอดิน/ทับหลังเต็มรูป แผ่นพื้น/ผนังชนข้างคาน หรือพาดเหนือหลังคาน (ต้นฉบับ ท12 · Earth 11 ธ.ค. 2569)
         if bk not in by: continue
         B = unary_union(by[bk]).buffer(1e-6)
         for k in ks:

@@ -519,7 +519,11 @@ def counters(V, m, out):
         z = c.get('z', 0.9)
         shapes = [[(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])] for r in c.get('rects', [])]
         if c.get('polygon'): shapes.append([tuple(p[:2]) for p in c['polygon']])
-        for pts in shapes: prism(V, pts, z - COUNTER_T, z, 'counter', out, top=False, src=c['id'])
+        tt = c.get('tile_t', 0.0)
+        zb = z - tt - COUNTER_T                                        # tile_t: ชั้นแกรนิตโต้บนแผ่น คสล. (z = ผิวสำเร็จ · Earth 14 ธ.ค. 2569)
+        for pts in shapes: prism(V, pts, zb, z, 'counter', out, top=False, src=c['id'])
+        for r in c.get('thru', []):                                    # แผ่นต่อทะลุผนัง (ไม่มีผิว · A.6.04 ท12)
+            prism(V, [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])], zb, z - tt, 'counter', out, top=False, src=c['id'] + ':thru')
 
 
 def roof_z(r):

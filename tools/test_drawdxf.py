@@ -332,4 +332,11 @@ _dv = collections.Counter(round(d.get_measurement(), 2) for d in fmsp.query('DIM
 check('A.6.03: มิติห้องส้วม 8×(1.00 0.35 0.50) · โถปัสสาวะ 0.80×2 · ก๊อกผนัง 0.50×2 · กริด', _dv[1.0] == 8 and _dv[0.35] == 8 and _dv[0.8] >= 2 + 2 * 2 + 2 and _dv[10.8] == 1 and _dv[5.8] == 1 and _dv[2.7] == 2, dict(_dv))
 check('A.6.03: ไม่มีเลขประตู/ป้ายห้อง/ป้ายผนัง/แนวตัด', not list(fmsp.query('INSERT[name=="UD-RM-TAG"]')) and not list(fmsp.query('INSERT[name=="UD-WALL-TAG"]')) and not list(fmsp.query('INSERT[layer=="A-ANNO-SECT"]')) and finfo['door_tags'] == 0)
 
+# ก้อน 6c แบบขยาย A.6.04 เคาน์เตอร์ แปลน+รูปตัด 1:25 (14–17 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 20)
+cdoc = ezdxf.readfile(drawdxf.TEMPLATE); cinfo = drawdxf.PAGES['A.6.04'](cdoc, m); cmsp = cdoc.modelspace(); _cx = cinfo['sect_X']
+_cd = collections.Counter(round(d.get_measurement(), 2) for d in cmsp.query('DIMENSION'))
+check('A.6.04: 1:25 · ตาราง 5 แถว · แนวตัดหักมุม 4 จุด · T.1/T.2', cinfo['scale'] == 25 and cinfo['table_rows'] == 5 and len(cinfo['sect_line']) == 4 and sum(1 for e in cmsp.query('TEXT') if e.dxf.text in ('T.1', 'T.2')) >= 4, (cinfo['table_rows'], cinfo['sect_line']))
+check('A.6.04: มิติแปลน 2.70/1.80/1.20/0.60/0.35/0.15 · รูปตัดช่องอ่าง 0.07/0.41/0.12 · 0.71 · 3.10', all(_cd[v] >= 1 for v in (2.7, 1.8, 1.2, 0.6, 0.35, 0.15, 0.07, 0.41, 0.12, 0.71, 3.1)), dict(_cd))
+check('A.6.04: รูปตัดเหล็ก (คานใต้แผ่น · ชิ้นแผ่นฝั่งในแบ่งด้วยช่องอ่าง) · ป้ายชี้ ≥ 5 (ไม่มี KB: ท่อน้ำทิ้งไม่มีอ่างให้ชี้) · ย้ายครบ', _cx['bars']['lintel'] and len(_cx['bars']['pieces'][0]) == 2 and _cx['notes'] >= (5 if os.environ.get('UD_KB_DRAWING') else 4) and _cx['translate_fail'] == 0, _cx['bars'])
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

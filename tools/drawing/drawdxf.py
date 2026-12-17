@@ -171,6 +171,8 @@ from detail import fixplan as d_fixplan
 PAGES['A.6.03'] = lambda doc, m, scale=None: d_fixplan.draw(doc, m, scale)   # ก้อน 6a แบบขยาย: แปลนตำแหน่งสุขภัณฑ์
 from detail import disroom as d_disroom
 PAGES['A.6.02'] = lambda doc, m, scale=None: d_disroom.draw(doc, m, scale or 25)   # ก้อน 6b แบบขยายห้องน้ำคนพิการ 1:25
+from detail import counter as d_counter
+PAGES['A.6.04'] = lambda doc, m, scale=None: d_counter.draw(doc, m, scale or 25)   # ก้อน 6c แบบขยายเคาน์เตอร์ แปลน+รูปตัด 1:25
 for _e in default_elevations(): PAGES[_e['sheet']] = (lambda sh: (lambda doc, m, scale=None: draw_elev(doc, m, scale, sheet_no=sh)))(_e['sheet'])
 for _n in range(1, 7): PAGES[f'A.4.0{_n}'] = (lambda sh: (lambda doc, m, scale=None: draw_sect(doc, m, scale, sheet_no=sh)))(f'A.4.0{_n}')
 
