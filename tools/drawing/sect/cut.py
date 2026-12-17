@@ -114,6 +114,19 @@ def draw(c):
         B = unary_union(by[bk]).buffer(1e-6)
         for k in ks:
             if k in by: by[k] = [g for g in (p.difference(B) for p in by[k]) if not g.is_empty]
+    if 'wall' in by and 'slab' in by and 'sbeam' in by:   # ผนังวางบนคานคอดิน: แผ่นพื้นชนผิวผนัง ไม่สอดเข้าใต้ผนังเหนือหลังคาน (ต้นฉบับ ท12 A.6.04 รูปตัด X · Earth 17 ธ.ค. 2569 "พื้นจมเข้าผนัง")
+        B = unary_union(by['sbeam'])
+        strips = []
+        for p in by['wall']:
+            u0, zb_, u1, zt_ = p.bounds
+            under = B.intersection(sbox(u0 + 1e-4, zb_ - 0.02, u1 - 1e-4, zb_ + 1e-4))
+            if under.is_empty or under.area < 1e-8: continue
+            bu0, _, bu1, btop = under.bounds
+            if bu0 > u0 + 1e-3 or bu1 < u1 - 1e-3: continue            # คานรับไม่เต็มหนาผนัง → ไม่ใช่ผนังบนคาน
+            strips.append(sbox(u0, btop - 1e-6, u1, zt_))
+        if strips:
+            W_ = unary_union(strips)
+            by['slab'] = [g for g in (p.difference(W_) for p in by['slab']) if not g.is_empty and g.area > 1e-7]
     if 'wall' in by and 'slab' in by:            # ผนังก่อบนพื้น: ฐานผนังในโมเดล = หลังพื้นโครงสร้าง (ต่ำกว่าผิวสำเร็จ) แต่แบบวาดแผ่น+ผิวสำเร็จแถบเดียว → ผนังเริ่มที่ผิวพื้น (ต้นฉบับ ท12 A.4.02 · Earth 12 ธ.ค. 2569 "ผนังจมพื้น")
         S = unary_union(by['slab']).buffer(1e-6)
         by['wall'] = [g for g in (p.difference(S) for p in by['wall']) if not g.is_empty and g.area > 1e-7]

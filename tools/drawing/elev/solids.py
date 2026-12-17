@@ -79,6 +79,16 @@ def _ccw(pts):
     return pts if a > 0 else pts[::-1]
 
 
+def side_mark(V, mark, nx, ny):
+    """รูปตัด/รูปด้านแบบขยาย (มีระนาบตัด): ป้ายผิวด้านที่หันหาผู้มอง: mark "ซ้าย|ขวา" ตามทิศแนวผนัง (ซ้าย = ด้านตั้งฉาก (nx, ny)) — ผนังระนาบเดียวกันที่ผิวด้านที่เห็นเหมือนกัน
+    รวมผืน ไม่มีรอยต่อ (ต้นฉบับ ท12 A.6.05 T.2 W-B4|W-B6 ด้านในผิว 2 ทั้งคู่ · ด้านนอก 1 | 1+4 ยังเห็นรอยต่อ — Earth 17 ธ.ค. 2569)"""
+    if CLIP is None or not mark or '|' not in mark: return mark          # รูปด้าน A.3 คงกติกาเดิม (mark ทั้งสองด้าน · Earth ผ่าน 10 ธ.ค. 2569)
+    a, b = mark.split('|', 1)
+    if V.faces_viewer(nx, ny): return a
+    if V.faces_viewer(-nx, -ny): return b
+    return mark
+
+
 def prism(V, pts, zb, zt, cls, out, top=True, bottom=False, holes=None, sides=True, hid=False, **kw):
     """ทรงตันฐานรูปหลายเหลี่ยม pts · zb/zt = ค่าเดียวหรือรายจุด · holes(i) → รูบนผิวข้างที่ i (พิกัด u, v) หรือ None"""
     pts = [tuple(p[:2]) for p in pts]
@@ -252,6 +262,7 @@ def walls(V, m, out):
             zfs = [z for z in zfs if z is not None]
             zbs = zb if CLIP is not None else max([zb] + [z for z in zfs if z < zt])    # รูปตัด: ผนังลงถึงหลังคาน (ไม่มีแถบขอบพื้น) · โคนผนังใต้ผิวพื้นสำเร็จ (บนคาน) อยู่ในแถบขอบพื้น — รูปด้านเริ่มผนังที่ผิวพื้น (ต้นฉบับ ท12)
             rect = [(ax + nx * t / 2, ay + ny * t / 2), (ax - nx * t / 2, ay - ny * t / 2), (bx - nx * t / 2, by - ny * t / 2), (bx + nx * t / 2, by + ny * t / 2)]
+            fin = side_mark(V, w.get('mark'), nx, ny)
             ops = []
             for o in byw.get(w['id'], []):
                 ty = ot.get(o['type'])
@@ -273,18 +284,18 @@ def walls(V, m, out):
                 prism(V, rect, 0.0, zbs, 'floor', out, top=False, src=w['id'] + ':base')
             if rise:                                         # ผนังลาด (คันทางลาด rise) — ท้อง/ยอดเพิ่มตามระยะตามแนว
                 r0, r1 = rise * L0 / Ltot, rise * (L0 + L) / Ltot
-                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=True, src=w['id'], fin=w.get('mark'))   # ยอดคันลาดหันหาผู้มองด้านข้าง (รอบ 4)
+                prism(V, rect, [zbs + r0, zbs + r0, zbs + r1, zbs + r1], [zt + r0, zt + r0, zt + r1, zt + r1], wcls, out, top=True, src=w['id'], fin=fin)   # ยอดคันลาดหันหาผู้มองด้านข้าง (รอบ 4)
             else:
                 xop = _cross_op(ax, ay, ux, uy, L, ops) if CLIP is not None else None
                 if xop is None:
-                    prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
+                    prism(V, rect, zbs, zt, wcls, out, top=False, holes=holes, src=w['id'], fin=fin)
                 else:                                        # รูปตัดผ่านช่องเปิด: แยกผนังรอบช่อง → หน้าตัดเว้นช่อง (ต้นฉบับ ท12 A.4.01 ประตู B · A.4.04 บล็อกแก้วกริด 4 — 5c-3)
                     o, ty, s0, s1, z0, z1, sc = xop
                     def rs(a, b):
                         return [(ax + ux * a + nx * t / 2, ay + uy * a + ny * t / 2), (ax + ux * a - nx * t / 2, ay + uy * a - ny * t / 2),
                                 (ax + ux * b - nx * t / 2, ay + uy * b - ny * t / 2), (ax + ux * b + nx * t / 2, ay + uy * b + ny * t / 2)]
                     for a, b, za, zc in ((0, s0, zbs, zt), (s1, L, zbs, zt), (s0, s1, zbs, z0), (s0, s1, z1, zt)):
-                        if b - a > 1e-6 and zc - za > 1e-6: prism(V, rs(a, b), za, zc, wcls, out, top=False, holes=holes, src=w['id'], fin=w.get('mark'))
+                        if b - a > 1e-6 and zc - za > 1e-6: prism(V, rs(a, b), za, zc, wcls, out, top=False, holes=holes, src=w['id'], fin=fin)
                     if ty.get('kind') in INFILL and ty.get('kind') != 'door':   # บล็อกแก้ว/ช่องลมที่ถูกตัด = หน้าตัดเต็มหนาผนัง (เส้นรอยต่อก้อน: sect/cut)
                         px, py = ax + ux * sc, ay + uy * sc
                         ua, ub = sorted((V.u(px + nx * t / 2, py + ny * t / 2), V.u(px - nx * t / 2, py - ny * t / 2)))

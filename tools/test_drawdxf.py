@@ -339,4 +339,13 @@ check('A.6.04: 1:25 · ตาราง 5 แถว · แนวตัดหั�
 check('A.6.04: มิติแปลน 2.70/1.80/1.20/0.60/0.35/0.15 · รูปตัดช่องอ่าง 0.07/0.41/0.12 · 0.71 · 3.10', all(_cd[v] >= 1 for v in (2.7, 1.8, 1.2, 0.6, 0.35, 0.15, 0.07, 0.41, 0.12, 0.71, 3.1)), dict(_cd))
 check('A.6.04: รูปตัดเหล็ก (คานใต้แผ่น · ชิ้นแผ่นฝั่งในแบ่งด้วยช่องอ่าง) · ป้ายชี้ ≥ 5 (ไม่มี KB: ท่อน้ำทิ้งไม่มีอ่างให้ชี้) · ย้ายครบ', _cx['bars']['lintel'] and len(_cx['bars']['pieces'][0]) == 2 and _cx['notes'] >= (5 if os.environ.get('UD_KB_DRAWING') else 4) and _cx['translate_fail'] == 0, _cx['bars'])
 
+# ก้อน 6d A.6.05 รูปด้านเคาน์เตอร์ T.1/T.2 1:25 (17 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 21)
+edoc = ezdxf.readfile(drawdxf.TEMPLATE); einfo = drawdxf.PAGES['A.6.05'](edoc, m); emsp = edoc.modelspace()
+_ed = collections.Counter(round(d.get_measurement(), 2) for d in emsp.query('DIMENSION'))
+check('A.6.05: T.1/T.2 1:25 · ย้ายครบ · ระดับพื้น +0.25/+0.20', einfo['scale'] == 25 and all(einfo[t]['translate_fail'] == 0 for t in ('T.1', 'T.2')) and (einfo['T.1']['floor'], einfo['T.2']['floor']) == (0.25, 0.2), {t: einfo[t]['floor'] for t in ('T.1', 'T.2')})
+check('A.6.05: มิติ 3.05/3.10 · 1.80/1.65/1.20/1.70 · 1.50/2.20 · 2.70 · 0.66/0.71 · ป้าย 1.25', all(_ed[v] >= 1 for v in (3.05, 3.1, 1.8, 1.65, 1.2, 1.7, 1.5, 2.2, 2.7, 0.66, 0.71, 1.25)), dict(_ed))
+check('A.6.05: MIRROR ×2 · callout D.2 · บัว · ท่อ PVC 2+3 (มี KB)', sum(1 for e in emsp.query('TEXT') if e.dxf.text == 'MIRROR') == 2 and 'D.2' in einfo['T.1']['notes'] and 'AC-MD' in einfo['T.1']['notes']
+      and (not os.environ.get('UD_KB_DRAWING') or ('PVC×2' in einfo['T.1']['notes'] and 'PVC×3' in einfo['T.2']['notes'])), (einfo['T.1']['notes'], einfo['T.2']['notes']))
+check('A.6.05: ป้ายผิว T.1 (7 · 4×2 · 1×4) · T.2 ผนังตัด 6', (sorted(t.split('@')[0] for t in einfo['T.1']['tags']) == ['1', '1', '1', '1', '4', '4', '7'] or not os.environ.get('UD_KB_DRAWING') and len(einfo['T.1']['tags']) >= 6) and len(einfo['T.2']['tags']) >= 17, (einfo['T.1']['tags'], len(einfo['T.2']['tags'])))
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

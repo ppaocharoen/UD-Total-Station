@@ -143,6 +143,10 @@ def fixtures(c, lib, lav=True):
         if not name or name not in lib: continue
         if kind == 'S': z = z + (tb.get('S_dz') or 0.0)
         bb = lib[name].get('bb') or [-0.2, -0.1, 0.2, 0.2]
+        if kind == 'S' and tb.get('S_dz') and lav:           # อ่างวางบนเคาน์เตอร์มองข้าง: กลางบล็อกตรงกลางช่องอ่าง (ต้นฉบับ ท12 A.6.04 sec Sin: ขอบหลังอ่างห่างผิวผนัง 0.105 ทั้งสองฝั่ง · Earth 17 ธ.ค. 2569)
+            from sect.cut import LAV_CT_HOLE
+            sh = (LAV_CT_HOLE[1] + LAV_CT_HOLE[2]) / 2 + (bb[0] + bb[2]) / 2
+            x, y = x + nx * sh, y + ny * sh
         u = V.u(x, y)
         ub = sorted((u + bb[0] * xs, u + bb[2] * xs))
         if _frac(c, V.d(x, y), (ub[0], z + bb[1], ub[1], z + bb[3]), skip=('counter',)) < VIS_MIN: continue   # อ่างวางบนเคาน์เตอร์ (ฝังขอบล่าง)
