@@ -175,6 +175,8 @@ from detail import counter as d_counter
 PAGES['A.6.04'] = lambda doc, m, scale=None: d_counter.draw(doc, m, scale or 25)   # ก้อน 6c แบบขยายเคาน์เตอร์ แปลน+รูปตัด 1:25
 from detail import counter_elev as d_counter_elev
 PAGES['A.6.05'] = lambda doc, m, scale=None: d_counter_elev.draw(doc, m, scale or 25)   # ก้อน 6d รูปด้านเคาน์เตอร์ T.1/T.2 1:25
+from detail import mount as d_mount
+PAGES['A.6.01'] = lambda doc, m, scale=None: d_mount.draw(doc, m, scale or 25)   # ก้อน 6e รายการสุขภัณฑ์ + มาตรฐานการติดตั้ง 1:25
 for _e in default_elevations(): PAGES[_e['sheet']] = (lambda sh: (lambda doc, m, scale=None: draw_elev(doc, m, scale, sheet_no=sh)))(_e['sheet'])
 for _n in range(1, 7): PAGES[f'A.4.0{_n}'] = (lambda sh: (lambda doc, m, scale=None: draw_sect(doc, m, scale, sheet_no=sh)))(f'A.4.0{_n}')
 
