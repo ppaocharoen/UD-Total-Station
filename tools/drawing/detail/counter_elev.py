@@ -321,7 +321,8 @@ def elev_notes(c, m, ev, it, cts):
                 z = o['z']; from shapely.geometry import LineString
                 ln = reg.intersection(LineString([(c.win[0], z), (c.win[2], z)]))
                 if not ln.is_empty:
-                    tip = (ln.bounds[0], z)
+                    sg = min((g for g in getattr(ln, 'geoms', [ln]) if not g.is_empty), key=lambda g: g.bounds[0])
+                    tip = ((sg.bounds[0] + sg.bounds[2]) / 2, z)          # กลางแถบบัว (ต้นฉบับ x 9.54 · ไม่ชี้ที่ขอบอิฐ — Earth 20 ธ.ค. 2569 "เส้นลูกศรเกิน")
                     lines = _note_lines(fin['spec'])
                     n = dict(key=o['finish'], lines=lines, kind='leader')
                     EN.render(c, EN.geom(c, n, [tip], o['row'], 1, c.win[2] + o.get('end', 0.40)), n); out.append(o['finish'])

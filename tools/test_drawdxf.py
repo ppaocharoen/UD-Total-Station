@@ -51,7 +51,9 @@ _low = [e for e in msp.query('LWPOLYLINE[layer=="A-ELEV"]') if _ctr.contains(dra
 check('ไม่มีเส้นผนังเตี้ยใต้แผ่นเคาน์เตอร์', not _low, len(_low))
 check('เคาน์เตอร์ 4 · ราวจับ 5 เส้น', info['counters'] == 4 and info['grab_bars'] == 5, (info['counters'], info['grab_bars']))
 tc = info['turning_circles']
-check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง (A-ACCS)', len(tc) == 1 and len(list(msp.query('CIRCLE[layer=="A-ACCS"]'))) == 1, tc)
+_tcs = list(msp.query('CIRCLE[layer=="A-ACCS"]')) + list(msp.query('ARC[layer=="A-ACCS"]'))
+check('วงหมุนรถเข็น Ø1.50 ห้องคนพิการ 1 วง (A-ACCS · ส่วนในผนังไม่วาด = ARC)', len(tc) == 1 and len(_tcs) >= 1 and all(abs(e.dxf.radius - 0.75) < 1e-6 for e in _tcs)
+      and len({(round(e.dxf.center.x, 3), round(e.dxf.center.y, 3)) for e in _tcs}) == 1, (tc, len(_tcs)))
 check('ป้ายวัสดุผนังครบทุกผิวที่เห็น (หาที่ไม่ได้ 0) · 92–102 ป้าย (ป้ายคู่หน้า–หลัง ต้นฉบับ 97 ในแปลน)', 92 <= info['wall_tags'] <= 102 and not info['tag_miss'], (info['wall_tags'], info['tag_miss']))
 hid = info['tag_hidden']
 check('ผนังเตี้ยใต้เคาน์เตอร์ไม่ติดป้าย 12 ด้าน', sum(1 for t in hid if t.startswith('KW-')) == 12, hid)

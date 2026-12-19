@@ -214,7 +214,7 @@ def draw_fixtures(msp, m, wallgeo):
         for g in foot: free = free.difference(g)
         if free.is_empty: continue
         big = max(polys(free), key=lambda q: q.area); c = polylabel(big, tolerance=0.005)
-        msp.add_circle((c.x, c.y), 0.75, dxfattribs={'layer': 'A-ACCS', 'linetype': 'HIDDEN'})   # ต้นฉบับ: ชั้น 8 HIDDEN2
+        _turn_circle(msp, (c.x, c.y), 0.75, wallgeo)   # ต้นฉบับ: ชั้น 8 HIDDEN2
         tc.append(dict(room=fl['room'], center=(round(c.x, 3), round(c.y, 3)), clear=round(big.exterior.distance(c), 3)))
         tcg.append(Point_(c.x, c.y).buffer(0.75).exterior.buffer(0.01))
     info['turning_circles'] = tc
@@ -229,3 +229,22 @@ def draw(c):
     allwall = unary_union([p for _, p in c.cut] + [p for _, p in c.low])
     c.fx_geo, fx_info, c.tc_geo = draw_fixtures(c.msp, c.m, allwall)
     c.info.update(fx_info)
+
+
+def _turn_circle(msp, c, r, wallgeo):
+    """วงหมุนรถเข็น: ส่วนที่เข้าไปในผนัง/เสาไม่วาด (Earth 20 ธ.ค. 2569 "เส้นวงรถเข็นทะลุกำแพง") · ไม่ชนผนัง = วงกลมเดิม"""
+    import math
+    from shapely.geometry import Point
+    A = {'layer': 'A-ACCS', 'linetype': 'HIDDEN'}
+    ring = Point(*c).buffer(r, 720).exterior
+    if wallgeo is None or not ring.intersects(wallgeo):
+        msp.add_circle(c, r, dxfattribs=A); return 0
+    out = ring.difference(wallgeo)
+    ang = lambda p: math.degrees(math.atan2(p[1] - c[1], p[0] - c[0])) % 360
+    n = 0
+    for g in getattr(out, 'geoms', [out]):
+        if g.is_empty or g.length < 0.01: continue
+        cs = list(g.coords); a0, a1, am = ang(cs[0]), ang(cs[-1]), ang(cs[len(cs) // 2])
+        if not ((am - a0) % 360 < (a1 - a0) % 360): a0, a1 = a1, a0      # ทวนเข็มจาก a0 ถึง a1 ต้องผ่านจุดกลาง
+        msp.add_arc(c, r, a0, a1, dxfattribs=A); n += 1
+    return n

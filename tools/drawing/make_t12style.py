@@ -199,6 +199,13 @@ def main(src_path, kb=None):
                               # 11 ธ.ค. 2569 (Earth "รูปตัด D อ่างควรเห็น"): อ่างแขวน C014 ด้านหน้า จากบล็อก Sec WC hadicap (F C014 · ขอบบน 0.85 เหนือพื้น)
                               ('UD-FXE-LAV-WH-F', 'F C014', T(-968.072, -1536.241), 'อ่างแขวนผนัง C014 ด้านหน้า (Sec WC hadicap · (0,0) = กึ่งกลางขอบบนอ่าง)')):
         it = flat(sb, M)
+        if name == 'UD-FXE-LAV-WH-F':     # + ที่ดักกลิ่นใต้อ่าง จาก Sec WC hadicap (F C014 วางที่ (77.0445, −150.284) → ขอบบนอ่างกลาง = 1045.1165, 1385.957) · Earth 20 ธ.ค. 2569 "เส้นมาไม่ครบ"
+            def _in(v):
+                try: b_ = bbox.extents([v], fast=True)
+                except Exception: return False
+                return b_.has_data and -0.045 <= b_.extmin.x and b_.extmax.x <= 0.045 and -0.36 <= b_.extmin.y and b_.extmax.y <= -0.19
+            it += [x for x in flat('Sec WC hadicap', T(-1045.1165, -1385.957)) if x[0] == 'E' and _in(x[1])]
+            note += ' + ที่ดักกลิ่นใต้อ่าง (Sec WC hadicap)'
         for k_, v, _ in it:
             if k_ == 'E' and v.dxftype() != 'WIPEOUT': v.dxf.color = 0; v.dxf.lineweight = -2; v.dxf.linetype = 'BYBLOCK'
         put(fx, name, it)

@@ -16,6 +16,9 @@ from shapely.ops import unary_union
 BEND = 0.06          # รัศมีโค้งมุมพับ (แนวศูนย์กลาง)
 FLANGE = 0.07        # Ø หน้าแปลน (ต้นฉบับ ≈ 0.07)
 PLATE = (0.03, 0.08) # แผ่นยึดราวพับ หนา × ยื่นเลยขาบน/ล่าง
+# ราวพับมองตรง (ตัว U ตั้งฉากกับระนาบภาพ · ต้นฉบับ ท12 A.6.02 รูปตัด X RAL.2 · Earth 20 ธ.ค. 2569 "เส้นมาไม่ครบ"):
+# ท่อตั้งปลายล่างมน (ขาบน → ขาล่าง) + แผ่นยึดแนวนอนที่ขาบน กว้าง FRONT_PLATE[0] สูง [1] ศูนย์เหนือขาบน FRONT_DZ + วงกลมน็อต 2 วง ห่างกลาง ±FRONT_BOLT[0] Ø [1]
+FRONT_PLATE, FRONT_DZ, FRONT_BOLT = (0.12, 0.04), 0.025, (0.04, 0.045)
 VIS_PAD = 0.04
 ARC_N = 8
 
@@ -76,7 +79,8 @@ def _chains(c):
                     for p in uv[1:]:
                         if math.hypot(p[0] - q[-1][0], p[1] - q[-1][1]) >= dia: q.append(p)
                     d = sum(V.d(p[0], p[1]) for p in r) / len(r)
-                    out.append(dict(fin=f, pts=q, dia=dia, fold=fold, d=d, cut=False))
+                    endon = fold and len(q) == 2 and len(q) < len(uv) and abs(q[0][0] - q[1][0]) < 1e-3     # ราวพับมองตรง: ขายื่นตั้งฉากภาพ เหลือท่อนตั้ง
+                    out.append(dict(fin=f, pts=q, dia=dia, fold=fold, d=d, cut=False, endon=endon))
                 for u, z in cuts: out.append(dict(fin=f, pts=[(u, z)], dia=dia, fold=fold, d=0.0, cut=True))
     return out
 
@@ -92,7 +96,14 @@ def draw(c):
     for ch in _chains(c):
         if vis is None or vis.is_empty: break
         r = ch['dia'] / 2; pts = ch['pts']; geoms = []
-        if ch['cut'] or len(pts) == 1:
+        if ch.get('endon'):
+            u = pts[0][0]; lo, hi = sorted((pts[0][1], pts[1][1])); zc = hi + FRONT_DZ
+            pl = sbox(u - FRONT_PLATE[0] / 2, zc - FRONT_PLATE[1] / 2, u + FRONT_PLATE[0] / 2, zc + FRONT_PLATE[1] / 2)
+            bar = LineString([(u, lo), (u, zc)]).buffer(r, cap_style=1).difference(pl)
+            geoms += [g.exterior for g in getattr(bar, 'geoms', [bar]) if not g.is_empty]
+            geoms.append(pl.exterior)
+            geoms += [Point(u + sx * FRONT_BOLT[0], zc).buffer(FRONT_BOLT[1] / 2, 24).exterior for sx in (-1, 1)]
+        elif ch['cut'] or len(pts) == 1:
             geoms.append(Point(pts[0]).buffer(r if ch['cut'] else FLANGE / 2, 24).exterior)
         else:
             cl = LineString(_fillet(pts, BEND))
@@ -114,7 +125,8 @@ def draw(c):
             else:
                 for e in (pts[0], pts[-1]): geoms.append(Point(e).buffer(FLANGE / 2, 24).exterior)
         hs = [h for dd, h in getattr(c, 'fx_all', []) if h is not None and dd < ch['d'] - 1e-3] if not ch['cut'] else []
-        mask = vis.difference(unary_union(hs)) if hs else vis
+        vv = vis.union(pl.buffer(FRONT_BOLT[0] + FRONT_BOLT[1])) if ch.get('endon') and vis.intersects(bar.buffer(VIS_PAD)) else vis   # แผ่นยึด/น็อตอยู่ที่ผนัง เห็นพร้อมท่อ
+        mask = vv.difference(unary_union(hs)) if hs else vv
         col = color.get(ch['fin']['id'])
         if hs and unary_union(geoms).buffer(r).intersects(unary_union(hs)): col = None     # มีสุขภัณฑ์อยู่หน้าราว → สีตามเลเยอร์เท่าสุขภัณฑ์ (ไม่ดูเหมือนราวอยู่หน้า · Earth 11 ธ.ค. 2569)
         from elev import hidden
