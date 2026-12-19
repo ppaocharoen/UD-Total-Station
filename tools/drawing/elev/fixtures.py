@@ -134,6 +134,8 @@ def fixtures(c, lib, lav=True):
             near = min(lavs, key=lambda l: math.hypot(l['xyz'][0] - x, l['xyz'][1] - y), default=None)
             if near is None or math.hypot(near['xyz'][0] - x, near['xyz'][1] - y) > 0.4: continue
             rot = near['rot']
+            nt = ((c.m.get('mep') or {}).get('plumbing', {}).get('fixture_types') or {}).get(near.get('type'), {})
+            if nt.get('kind') == 'lavatory' and nt.get('mount') != 'counter': z = z + K1_WH_DZ   # ก๊อกบนอ่างแขวน: ฐานก๊อกบนดาดฟ้าอ่าง (Earth 20 ธ.ค. 2569 รอบ 2 "ก๊อกลอย")
         nx, ny = math.cos(math.radians(rot)), math.sin(math.radians(rot))
         face = -(nx * V.lx + ny * V.ly)                         # 1 = หันหาผู้มอง
         if face > 0.7: kind, xs = 'F', 1.0
@@ -180,6 +182,7 @@ def rails(c):
 
 
 LAV_SIDE = dict(gap=0.0, depth=0.43, h=0.09, r=0.005)        # ชิดผนัง (Earth 10 ธ.ค. 2569)
+K1_WH_DZ = -0.10     # ก๊อกบนอ่างแขวน C014: บล็อกก๊อกตั้งที่ขอบบนอ่าง ฐานบล็อกสูง +0.077 → ฐานก๊อกต่ำกว่าขอบบนอ่าง 0.023 (ต้นฉบับ Sec WC hadicap: F C014 ขอบบน 1385.957 · ฐานก๊อก 1385.934)
 LAV_CT_RIM = 0.09     # อ่างวางบนเคาน์เตอร์: ขอบบนอ่างสูงกว่าหลังเคาน์เตอร์ (ต้นฉบับ SEC B บล็อก A$C97952319 วางที่หลังเคาน์เตอร์)
 
 

@@ -214,6 +214,7 @@ def draw_fixtures(msp, m, wallgeo):
         for g in foot: free = free.difference(g)
         if free.is_empty: continue
         big = max(polys(free), key=lambda q: q.area); c = polylabel(big, tolerance=0.005)
+        c = _fit_in_room(c, Polygon(fl['polygon']), wallgeo, 0.75)   # วงต้องไม่ชนผนัง (Earth 20 ธ.ค. 2569 รอบ 2 · ต้นฉบับ A.6.02 วงชิดผนังแต่ไม่ทับ)
         _turn_circle(msp, (c.x, c.y), 0.75, wallgeo)   # ต้นฉบับ: ชั้น 8 HIDDEN2
         tc.append(dict(room=fl['room'], center=(round(c.x, 3), round(c.y, 3)), clear=round(big.exterior.distance(c), 3)))
         tcg.append(Point_(c.x, c.y).buffer(0.75).exterior.buffer(0.01))
@@ -229,6 +230,16 @@ def draw(c):
     allwall = unary_union([p for _, p in c.cut] + [p for _, p in c.low])
     c.fx_geo, fx_info, c.tc_geo = draw_fixtures(c.msp, c.m, allwall)
     c.info.update(fx_info)
+
+
+def _fit_in_room(c, floor, wallgeo, r):
+    """ศูนย์วงหมุน: ถ้าวงล้นเข้าผนัง/เสา → เลื่อนไปจุดที่ใกล้ที่สุดซึ่งวงทั้งวงอยู่ในห้อง (ทับสุขภัณฑ์/ราวได้ ตามต้นฉบับ ท12)"""
+    from shapely.geometry import Point
+    from shapely.ops import nearest_points
+    room = floor.difference(wallgeo) if wallgeo is not None else floor
+    ok = room.buffer(-(r + 0.002), 64)
+    if ok.is_empty or ok.contains(c): return c
+    return nearest_points(ok, c)[0]
 
 
 def _turn_circle(msp, c, r, wallgeo):
