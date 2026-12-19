@@ -358,4 +358,20 @@ _ad = collections.Counter(round(d.get_measurement(), 2) for d in amsp.query('DIM
 check('A.6.01: รูปด้านคนพิการ 3 รูป · มิติ 0.50/0.55/0.95/0.45/0.90/0.15/1.10', isinstance(ainfo['views'], dict) and len(ainfo['views']) == 3
       and all(_ad[v_] >= 1 for v_ in (0.55, 0.95, 0.45, 0.9, 0.15, 1.1)) and _ad[0.5] >= 4, dict(_ad))
 
+# ก้อน 6f A.5.01 แบบขยายทางลาด แปลน + รูปตัด X 1:25 / Y 1:10 (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 16)
+rdoc = ezdxf.readfile(drawdxf.TEMPLATE); rinfo = drawdxf.PAGES['A.5.01'](rdoc, m); rmsp = rdoc.modelspace()
+def _dv(d):
+    ov = d.get_dim_style().dxf.get('dimlfac', 1.0)
+    try: ov = d.override().get('dimlfac', ov)
+    except Exception: pass
+    return round(d.get_measurement() * ov, 2)
+_rd = collections.Counter(_dv(d) for d in rmsp.query('DIMENSION'))
+check('A.5.01: แปลน มิติ 7 · ป้ายคัน 3 · ป้ายชี้ทางลาด', rinfo['plan_dims'] == 7 and rinfo['curb_tags'] == 3 and rinfo['note'] == 'ทางลาดพื้นผิวทรายล้าง', (rinfo['plan_dims'], rinfo['curb_tags'], rinfo['note']))
+check('A.5.01: รูปตัด X (มิติ 8 · ป้ายห้อง 2 · SLOPE · ไม่เห็นอาคาร dmax −0.1) · Y 1:10 (มิติ 5 · ป้ายห้อง 1 · ระดับ 2 · ป้าย 6)',
+      rinfo['sect_X']['dims'] == 8 and rinfo['sect_X']['room_tags'] == 2 and rinfo['sect_X'].get('slope') == 1 and rinfo['sect_X']['dmax'] == -0.1
+      and rinfo['sect_Y']['dims'] == 5 and rinfo['sect_Y']['room_tags'] == 1 and rinfo['sect_Y'].get('levels') == 2 and rinfo['sect_Y']['wall_tags'] == 1
+      and rinfo['sect_X']['translate_fail'] == 0 and rinfo['sect_Y']['translate_fail'] == 0, {k_: rinfo[k_] for k_ in ('sect_X', 'sect_Y')})
+check('A.5.01: ค่ามิติตามต้นฉบับ (Y ใช้ dimlfac 0.4)', all(_rd[v_] >= 1 for v_ in (2.4, 1.1, 0.1, 3.6, 0.9, 1.0, 0.05, 0.2, 0.25)) and _rd[2.5] == 0, dict(_rd))
+check('A.6.01: RAL.3 สูง 0.70 (Earth 20 ธ.ค. 2569)', _ad[0.7] >= 1, dict(_ad))
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

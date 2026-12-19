@@ -38,13 +38,15 @@ def legend_items(m):
     return out
 
 
-def draw_legend(msp, T, k, m, x0, x1, ytop):
+def draw_legend(msp, T, k, m, x0, x1, ytop, only=None, gap=0.0, row0=6.6):
     """ตารางรายการวัสดุพื้น / ผนัง / ฝ้าเพดาน — ลอกจากต้นฉบับ ท12 (ก้อนตาราง 6 ธ.ค. 2569) · คืน y ล่างสุด
     กล่องปิดสี 1 ต่อส่วน (หัว 10.1 มม. · ตัวตาราง) ชิดขอบขวากรอบ กว้าง 77.5 มม. · หัวข้อสี 3 สูง 3 มม. · รายการสี 7 สูง 2 มม.
     แถวแรกห่างหัว 6.6 มม. · แถวละ 7.25 มม. · บรรทัดต่อ 4.9 มม. · ท้ายส่วน 6.5 มม. (รายการท้ายหลายบรรทัด 4.2 มม.)
     ข้อความเริ่ม พื้น/ฝ้า 12.6 · ผนัง 11.5 มม. จากขอบซ้าย · ตัดบรรทัดที่ 68 มม. (ตามที่ต้นฉบับตัด: ระแนง 7 ขึ้นบรรทัดใหม่ที่ "ทาสีน้ำมัน")
     สัญลักษณ์: พื้น = กรอบ 6.7 มม. สี 9 + รหัส · ผนัง = UD-WALL-TAG ×1.426 (เลขที่ 5.0 มม.) · ฝ้า = วงรี 7.4×3.8 มม. สี 11 + รหัส"""
     items = legend_items(m)
+    if only is not None:                           # แบบขยาย (A.5.01): เฉพาะรหัสที่อยู่ในแผ่น · ส่วนห่างกัน gap · แถวแรก row0 มม.
+        items = {key: [r for r in rows if r[0] in (only.get(key) or ())] for key, rows in items.items()}
     T0 = T
     def T(*a, **kw):                               # ข้อความตาราง width factor 0.9 (ต้นฉบับ ท12 · ข้อ 2 ผู้ตรวจแยก 8 ธ.ค. 2569)
         e = T0(*a, **kw); e.dxf.width = 0.9; return e
@@ -55,7 +57,7 @@ def draw_legend(msp, T, k, m, x0, x1, ytop):
         rows = items.get(key) or []
         if not rows: continue
         box(y, y - 10.1 * k); T(head, ((x0 + x1) / 2, y - 5.05 * k), h=hH, layer='A-ANNO-TABL').dxf.color = 3
-        y -= 10.1 * k; top = y; cy = y - 6.6 * k; xt = x0 + (11.5 if key == 'wall' else 12.6) * k; last = 1
+        y -= 10.1 * k; top = y; cy = y - row0 * k; xt = x0 + (11.5 if key == 'wall' else 12.6) * k; last = 1
         for code, txt in rows:
             lines = [l2 for para in str(txt).split('\n') for l2 in wrap(para, hI * 0.9, tw)]   # wf 0.9
             if key == 'floor':
@@ -73,7 +75,7 @@ def draw_legend(msp, T, k, m, x0, x1, ytop):
             for i, ln in enumerate(lines): T(ln, (xt, cy - i * 4.9 * k), h=hI, layer='A-ANNO-TABL', align='MIDDLE_LEFT').dxf.color = 7
             last = len(lines); cy -= (len(lines) - 1) * 4.9 * k + 7.25 * k
         cy += 7.25 * k; y = cy - (4.2 if last > 1 else 6.5) * k
-        box(top, y)
+        box(top, y); y -= gap * k
     return y
 
 
