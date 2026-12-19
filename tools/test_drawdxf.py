@@ -350,4 +350,12 @@ check('A.6.05: MIRROR ×2 · callout D.2 · บัว · ท่อ PVC 2+3 (ม�
       and (not os.environ.get('UD_KB_DRAWING') or ('PVC×2' in einfo['T.1']['notes'] and 'PVC×3' in einfo['T.2']['notes'])), (einfo['T.1']['notes'], einfo['T.2']['notes']))
 check('A.6.05: ป้ายผิว T.1 (7 · 4×2 · 1×4) · T.2 ผนังตัด 6', (sorted(t.split('@')[0] for t in einfo['T.1']['tags']) == ['1', '1', '1', '1', '4', '4', '7'] or not os.environ.get('UD_KB_DRAWING') and len(einfo['T.1']['tags']) >= 6) and len(einfo['T.2']['tags']) >= 17, (einfo['T.1']['tags'], len(einfo['T.2']['tags'])))
 
+# ก้อน 6e A.6.01 รายการสุขภัณฑ์ + มาตรฐานการติดตั้ง + รูปด้านห้องน้ำคนพิการ (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 17)
+adoc = ezdxf.readfile(drawdxf.TEMPLATE); ainfo = drawdxf.PAGES['A.6.01'](adoc, m); amsp = adoc.modelspace()
+check('A.6.01: ตาราง 15 รายการ (LAV.1 2 · LAV.2 2 · UR. 3 บรรทัด) · ขอบล่าง 140.35 มม. (ต้นฉบับ 140.4)', len(ainfo['table']) == 15 and {'LAV.1:2', 'LAV.2:2', 'UR.:3'} <= set(ainfo['table']) and abs(ainfo['table_bottom_mm'] - 140.35) < 0.05, ainfo['table'])
+check('A.6.01: มาตรฐานติดตั้งตรงโมเดล (ไม่มีคำเตือน)', ainfo['standard']['warn'] == [], ainfo['standard'])
+_ad = collections.Counter(round(d.get_measurement(), 2) for d in amsp.query('DIMENSION'))
+check('A.6.01: รูปด้านคนพิการ 3 รูป · มิติ 0.50/0.55/0.95/0.45/0.90/0.15/1.10', isinstance(ainfo['views'], dict) and len(ainfo['views']) == 3
+      and all(_ad[v_] >= 1 for v_ in (0.55, 0.95, 0.45, 0.9, 0.15, 1.1)) and _ad[0.5] >= 4, dict(_ad))
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
