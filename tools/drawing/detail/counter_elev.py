@@ -4,7 +4,9 @@ drawing.details[] = {sheet: 'A.6.05', counters: [...], elevs: [{id, axis, at, lo
 - รูปด้านเคาน์เตอร์ = ระนาบตัด sect/ ที่ตำแหน่งสัญลักษณ์ T.n บนแปลน A.6.04 (Earth 17 ธ.ค. 2569) มองไปทางเคาน์เตอร์
   · ของที่ถูกตัดแรเงาหน้าตัด · ของหลังระนาบฉายเป็นรูปด้าน (ลบเส้นบัง · ลายวัสดุ elev/patterns)
   · กรอบ: u ตาม x ของ elev · z = พื้นฝั่งเคาน์เตอร์ − ELEV_Z[0] → ยอดผนัง + ELEV_Z[1] · กรอบเส้นประ HIDDEN2
-- ร่าง 1 (6d-1): เรขาคณิต + กรอบ + ชื่อรูป · คำอธิบาย (กากบาทใต้เคาน์เตอร์ กระจก MIRROR ก๊อก ท่อ PVC มิติ ป้าย) ก้อนถัดไป
+- คำอธิบาย (6d-2): _items ของจากโมเดล · elev_dims (คอลัมน์ COL_M จากปลายเคาน์เตอร์ · ล่าง BOT_Z) · elev_tags (finish_regions
+  + elevs[].tags {add, remove} · add 4 ค่า = ป้ายผนังตัด [เลข, x, z, L|R]) · elev_notes (MIRROR · ท่อ PVC · callout · ป้ายชี้บัว
+  notes.moulding {finish, z, row, end} ปลายลูกศร = กลางแถบบัวที่ z — Earth 20 ธ.ค. 2569) · ปากกา ELEV_PENS หลัง sect_pens
 """
 import re
 from shapely.geometry import box as sbox
