@@ -1,6 +1,6 @@
 {
  "model": "t12.bm.json",
- "model_hash": "a9d3883324df4992",
+ "model_hash": "ca13ee22999ddf89",
  "quantities": {
   "excav": {
    "group_code": "1.1.2",
@@ -278,9 +278,9 @@
    "group_code": "1.2.3",
    "name": "เสาเอ็น-ทับหลัง คสล.",
    "unit": "ม.",
-   "qty_net": 280.05,
+   "qty_net": 279.05,
    "waste": 0.0,
-   "qty": 280.05
+   "qty": 279.05
   },
   "plaster_ext_brick": {
    "group_code": "1.2.4",
@@ -1986,7 +1986,8 @@
    "LW-MF": 2.7,
    "LW-G1": 4.1,
    "LW-G4": 4.1,
-   "LW-C1": 1.95,
+   "LW-C1a": 0.4,
+   "LW-C1b": 0.55,
    "LW-C2": 2.05,
    "LW-C3": 2.1,
    "LW-C4": 4.1,
@@ -2853,8 +2854,8 @@
  "validate": {
   "level": 3,
   "counts": {
-   "nodes": 459,
-   "members": 318,
+   "nodes": 461,
+   "members": 319,
    "supports": 12,
    "slabs": 20,
    "walls": 68,
@@ -3325,8 +3326,5 @@
    "note": "รับรอง 20 ธ.ค. 2569 รอบ 2: ลูกฟัก DR2 ตาม A.7.01 — เปลี่ยนเฉพาะชื่อแถว open_DR2 · ปริมาณไม่เปลี่ยน · rehash ผล SAP (s2k ตรง 084fd75)"
   }
  ],
- "certified": {
-  "by": "Earth",
-  "note": "รับรอง 20 ธ.ค. 2569 รอบ 2: ลูกฟัก DR2 ตาม A.7.01 — เปลี่ยนเฉพาะชื่อแถว open_DR2 · ปริมาณไม่เปลี่ยน · rehash ผล SAP (s2k ตรง 084fd75)"
- }
+ "certified": null
 }
