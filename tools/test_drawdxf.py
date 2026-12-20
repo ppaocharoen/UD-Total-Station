@@ -435,4 +435,19 @@ check('S.3.01: ชื่อรูป 3 · มาตราส่วน 1 : 20 ×2
 check('S.3.01: ขาเดือยในโมเดลพอดีฐาน (F2 0.20 · Earth 20 ธ.ค.) — ไม่ต้องตัดในแบบ', 'dowel_leg_cut' not in _fi, _fi.get('dowel_leg_cut'))
 check('S.3.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _fm), '')
 
+# S.3.02 แบบขยายเสา/คาน 1:20 · ทางลาด 1:10 · พื้น GS ใน/นอก 1:15 (21 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 29)
+_d = ezdxf.readfile(drawdxf.TEMPLATE); _si2 = drawdxf.PAGES['S.3.02'](_d, m); _sm = _d.modelspace()
+_st = collections.Counter(e.dxf.text for e in _sm.query('TEXT'))
+check('S.3.02: เสา C1 · คาน B1 B2 · ทางลาด · GS ใน/นอก · 1:20', _si2['col_types'] == ['C1'] and _si2['beam_types'] == ['B1', 'B2'] and _si2['ramp']
+      and _si2['gs_in'] and _si2['gs_out'] and _si2['scale'] == 20, _si2)
+check('S.3.02: ป้ายเหล็กแบบเดียว (4-DB 16mm. · RB 6mm.@0.20 m.) ตามโมเดล', _st['4-DB 16mm.'] == 1 and _st['8-DB 16mm.'] == 1 and _st['RB 6mm.@0.20 m.'] == 1
+      and _st['RB 6mm.@0.25 m.'] == 2 and _st['3-DB 16mm.'] == 1 and _st['2-DB 16mm.'] == 3 and _st['RB 6mm.@0.15 m.'] == 2, dict(_st))
+check('S.3.02: ป้ายระดับตารางเสา (drawing.struct.col_table_labels)', _st['พื้นห้องน้ำ'] == 2 and _st['อะเส'] == 1 and _st['ตอม่อ'] == 1, '')
+check('S.3.02: ทางลาด RB9 ×2 · RB12 · mesh · ระดับ +0.25', _st['RB 9mm.@0.20 m.'] == 2 and _st['RB 12mm.@0.20 m.'] == 1
+      and _st['WIRE MESH Ø4mm.@0.20 m.#'] == 2 and _st['+0.25'] == 1, '')
+check('S.3.02: เหล็กทางลาดมีระยะหุ้ม (เหล็กรูป C — Earth 21 ธ.ค.)', 'ring_clamped' not in _si2, _si2.get('ring_clamped'))
+check('S.3.02: ชื่อรูป 5 · มาตราส่วน 1 : 20 ×2 · 1 : 10 · 1 : 15 ×2', sum(1 for e in _sm.query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 5
+      and _st['1 : 20'] == 2 and _st['1 : 10'] == 1 and _st['1 : 15'] == 2, '')
+check('S.3.02: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _sm), '')
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

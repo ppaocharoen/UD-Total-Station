@@ -277,6 +277,24 @@ def draw_fdetail(doc, m, scale=None, sheet_no='S.3.01'):
 PAGES['S.3.01'] = draw_fdetail
 
 
+def draw_sdetail(doc, m, scale=None, sheet_no='S.3.02'):
+    """แบบโครงสร้าง S.3.02 แบบขยายเสา/คาน 1:20 · ทางลาด 1:10 · พื้น GS ใน/นอก 1:15 (structural/sdetail · ต้นฉบับ ท12)"""
+    from structural import common as s_common, sdetail as s_sd
+    from common import frame
+    sym_lib(doc)
+    c = Ctx(doc, m, scale or 20, extent=(0, 0, 1, 1))
+    c.lay = dict(s=c.scale / 100, ox=0.0, oy=0.0)
+    s_common.setup(doc)
+    info = s_sd.draw(c)
+    if not info: raise SystemExit('โมเดลไม่มีเสา/คาน/พื้น GS — เขียน S.3.02 ไม่ได้')
+    frame.frame_block(c, sheet_no)
+    s_common.to_s(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info, **info)
+
+
+PAGES['S.3.02'] = draw_sdetail
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()
