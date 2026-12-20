@@ -116,7 +116,7 @@ def draw(doc, m, scale=25, sheet_no='A.6.02', title=None):
     annotate(c, det, win, inner)
     s = c.scale / 100
     c.lay = dict(s=s, ox=win[0] - PLAN_AT_MM[0] * c.k, oy=win[1] - PLAN_AT_MM[1] * c.k)
-    frame.frame_block(c, sheet_no)
+    frame.frame_block(c, sheet_no, frame.ORIG_MM_FIX)
     fxy = (c.lay['ox'], c.lay['oy'])
     draw_title(c, TITLE_AT_MM['plan'], det.get('title') or 'แบบขยาย', None, sheet_no)
     from detail import fixplan

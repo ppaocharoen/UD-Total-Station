@@ -371,7 +371,7 @@ def draw(doc, m, scale=25, sheet_no='A.6.01'):
     det = D.detail_of(m, sheet_no) or {}
     c = Ctx(doc, m, scale, extent=(0, 0, 1, 1))
     c.lay = dict(s=c.scale / 100, ox=0.0, oy=0.0)
-    frame.frame_block(c, sheet_no)
+    frame.frame_block(c, sheet_no, frame.ORIG_MM_FIX)
     fxy = (c.lay['ox'], c.lay['oy'])
     table(c, FP.items(m), fxy, det.get('note') or NOTE)
     standard(c, m, fxy, det)

@@ -157,7 +157,7 @@ def draw_plan_part(doc, m, det, scale):
     annotate_plan(c, det, win, r, land)
     plan_dims(c, det, win, r, land)
     c.lay = dict(s=c.scale / 100, ox=win[0] - PLAN_AT_MM[0] * c.k, oy=win[1] - PLAN_AT_MM[1] * c.k)
-    frame.frame_block(c, det['sheet'])
+    frame.frame_block(c, det['sheet'], frame.ORIG_MM_FIX)
     section_lines(c, det, win, r, land)
     D.draw_title(c, TITLE_AT_MM['plan'], det.get('title') or 'แบบขยายทางลาด', None, det['sheet'])
     L0, L1, LT = LEGEND_MM

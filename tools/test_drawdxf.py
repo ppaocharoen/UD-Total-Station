@@ -374,4 +374,13 @@ check('A.5.01: รูปตัด X (มิติ 8 · ป้ายห้อง 
 check('A.5.01: ค่ามิติตามต้นฉบับ (Y ใช้ dimlfac 0.4)', all(_rd[v_] >= 1 for v_ in (2.4, 1.1, 0.1, 3.6, 0.9, 1.0, 0.05, 0.2, 0.25)) and _rd[2.5] == 0, dict(_rd))
 check('A.6.01: RAL.3 สูง 0.70 (Earth 20 ธ.ค. 2569)', _ad[0.7] >= 1, dict(_ad))
 
+# ก้อน 7 A.7.01 แบบขยายประตู + ป้าย D.1–D.3 (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 22)
+ddoc = ezdxf.readfile(drawdxf.TEMPLATE); dinfo = drawdxf.PAGES['A.7.01'](ddoc, m); dmsp = ddoc.modelspace()
+_dd = collections.Counter(_dv(d) for d in dmsp.query('DIMENSION'))
+check('A.7.01: ประตู 1 บานเปิด (มิติ 6 ตาราง 6 แถว) · ประตู 2 บานเลื่อน (มิติ 9 ตาราง 7 แถว · ป้าย D.3 สูง 1.737 จากพื้น ตามต้นฉบับ)',
+      dinfo['doors']['DR1'] == {'style': 'swing', 'dims': 6, 'rows': 6} and dinfo['doors']['DR2']['dims'] == 9 and dinfo['doors']['DR2']['rows'] == 7
+      and dinfo['doors']['DR2']['sign_z'] == 1.737 and dinfo['overflow'] == [], dinfo['doors'])
+check('A.7.01: ค่ามิติ (ประตู + ป้าย 1:15 dimlfac)', all(_dd[v_] >= 1 for v_ in (0.8, 0.7, 2.15, 2.0, 0.1, 2.1, 1.1, 1.0, 0.95)) and _dd[0.5] == 4 and _dd[0.3] == 2, dict(_dd))
+check('A.7.01: กรอบเลื่อนตามจุดตั้งกรอบต้นฉบับ (align_point)', abs(dinfo['frame'][0] - 0.0984) < 1e-3 and abs(dinfo['frame'][1] - 0.01668) < 1e-3, dinfo['frame'])
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

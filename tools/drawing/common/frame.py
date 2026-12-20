@@ -125,9 +125,14 @@ def finish(c, sheet_no, title):
     frame_block(c, sheet_no)
 
 
-def frame_block(c, sheet_no):
-    """กรอบ A3 (UD-A3-FRAME) + ชื่อโครงการ/ผู้ลงนาม/เลขแผ่น ที่ c.lay ox oy (ใช้ทุกแผ่น)"""
-    msp, T, m, L = c.msp, c.T, c.m, c.lay; s, ox, oy = L['s'], L['ox'], L['oy']
+# แบบขยายที่วางของตามพิกัด มม. ต้นฉบับ (A.5.01 A.6.01 A.6.02 A.7.01): ค่า มม. วัดจาก insert ของข้อความเลขแผ่นต้นฉบับ
+# แต่จุดตั้งกรอบจริงใช้ align_point (ห่าง 3.936, 0.667 มม.) → เลื่อนกรอบแทนการแก้ค่าทุกตัว (ซ้อนภาพ PDF ต้นฉบับ 220 dpi ตรง < 0.2 มม. · 20 ธ.ค. 2569)
+ORIG_MM_FIX = (3.936, 0.667)
+
+
+def frame_block(c, sheet_no, shift_mm=(0.0, 0.0)):
+    """กรอบ A3 (UD-A3-FRAME) + ชื่อโครงการ/ผู้ลงนาม/เลขแผ่น ที่ c.lay ox oy (ใช้ทุกแผ่น) · shift_mm = เลื่อนกรอบ (มม. กระดาษ)"""
+    msp, T, m, L = c.msp, c.T, c.m, c.lay; s, ox, oy = L['s'], L['ox'] + shift_mm[0] * c.k, L['oy'] + shift_mm[1] * c.k
     msp.add_blockref('UD-A3-FRAME', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'FLAME3'})
     msp.add_blockref('UD-A3-PLOT', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'DEFPOINTS'})
     sh = (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}
