@@ -338,12 +338,48 @@ def staleness(m):
     return h, hq, {"results": is_stale(res, h), "design": is_stale(des, h), "quantities": q_stale}
 
 
+def check_lintel_openings(m, rep):
+    """ทับหลัง/คานเอ็น (lintel) ห้ามพาดผ่านช่องเปิด — ทับช่วงช่องทั้งตามแนวยาวและความสูง = คานลอยข้ามช่อง
+    (ท12 LW-C1 ข้ามช่อง OP1 ที่สูงเต็มผนัง: แบบไม่เห็นเพราะรูปด้านไม่เขียนทับหลัง/รูปตัดเขียนเฉพาะตัวที่ถูกตัด · 3D เห็น — Earth 21 ธ.ค. 2569)"""
+    nodes = {n["id"]: n for n in m.get("nodes", [])}
+    secs = {s["id"]: s for s in m.get("sections", [])}
+    walls = {w["id"]: w for w in m.get("walls", [])}
+    ots = m.get("opening_types") or {}
+    if isinstance(ots, list):
+        ots = {t.get("id"): t for t in ots}
+    lin = [x for x in m.get("members", []) if x.get("type") == "lintel" and x.get("i") in nodes and x.get("j") in nodes]
+    for o in m.get("openings", []):
+        w, t = walls.get(o.get("wall")), ots.get(o.get("type"))
+        if not w or not t or len(w.get("path") or []) != 2 or t.get("w") is None or t.get("h") is None:
+            continue
+        (ax, ay), (bx, by) = w["path"]
+        L = math.hypot(bx - ax, by - ay)
+        if L < 1e-6:
+            continue
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        s0, s1 = o["at"] - t["w"] / 2, o["at"] + t["w"] / 2
+        z0 = (w.get("bottom") or 0) + (t.get("sill") or 0)
+        z1 = z0 + t["h"]
+        for x in lin:
+            a, b = nodes[x["i"]], nodes[x["j"]]
+            pa = (a["x"] - ax) * ux + (a["y"] - ay) * uy
+            pb = (b["x"] - ax) * ux + (b["y"] - ay) * uy
+            off = max(abs((n["x"] - ax) * uy - (n["y"] - ay) * ux) for n in (a, b))
+            if off > (w.get("t") or 0.1) / 2 + 0.01:
+                continue
+            h = (secs.get(x.get("section")) or {}).get("h") or 0.1
+            lz1 = max(a["z"], b["z"]); lz0 = min(a["z"], b["z"]) - h
+            if min(pa, pb) < s1 - 0.01 and max(pa, pb) > s0 + 0.01 and lz0 < z1 - 0.01 and lz1 > z0 + 0.01:
+                rep.warn(f"members/{x['id']}", f"ทับหลัง/คานเอ็นพาดผ่านช่องเปิด {o.get('id')} ({o.get('type')} ระดับ {z0:+.2f}…{z1:+.2f}) — ตัดเป็นท่อนสองข้างช่อง หรือลดความสูงช่อง")
+
+
 def validate(model):
     rep = Report()
     check_schema(model, rep)
     ctx = check_refs(model, rep)
     flagged = collect_status(model)
     check_rules(model, ctx, rep, flagged)
+    check_lintel_openings(model, rep)
     h, hq, stale = staleness(model)
     level, why = completeness(model, ctx, flagged, stale)
     return {

@@ -91,5 +91,16 @@ tests = [
 ]
 
 ok = all([run(*t) for t in tests])
+
+# ทับหลัง/คานเอ็นพาดผ่านช่องเปิด (Earth 21 ธ.ค. 2569 · ท12 LW-C1 ข้ามช่อง OP1)
+T12 = json.load(open(os.path.join(HERE, "..", "examples", "t12", "t12.bm.json"), encoding="utf-8"))
+hit = lambda r: [w for w in r["warnings"] if "พาดผ่านช่องเปิด" in w]
+ok1 = not hit(validate(copy.deepcopy(T12)))
+bad = copy.deepcopy(T12)
+next(x for x in bad["members"] if x["id"] == "LW-C1a")["j"] = "N-2.050_5.850_2.800"   # รวมกลับเป็นตัวเดียว (ก่อน v8.38)
+ok2 = any("LW-C1a" in w and "W-C1-OP1" in w for w in hit(validate(bad)))
+print(("PASS " if ok1 else "FAIL ") + "ท12 ไม่มีทับหลังพาดผ่านช่องเปิด")
+print(("PASS " if ok2 else "FAIL ") + "คานเอ็นพาดข้ามช่อง OP1 → เตือน")
+ok = ok and ok1 and ok2
 print(f"\n{'ทั้งหมดผ่าน' if ok else 'มีที่ไม่ผ่าน'} ({len(tests)} กรณี)")
 sys.exit(0 if ok else 1)
