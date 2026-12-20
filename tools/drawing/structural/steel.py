@@ -271,12 +271,30 @@ def truss_elev(c, y_top):
     zb = min(min(o['p'][2], o['q'][2]) - o['s'].get('h', 0.075) / 2 for o in ms)
     Y = lambda z: y_top - (zt - z)
     ch = [o for o in ms if o['t'] == 'truss_chord']; wb = [o for o in ms if o['t'] == 'truss_web']
-    chg = unary_union([foot((o['p'][0], Y(o['p'][2])), (o['q'][0], Y(o['q'][2])), o['s'].get('h', 0.075)) for o in ch])
+    # มุมเสมอ: เสาปลาย (เว็บดิ่งที่ปลายคอร์ดล่าง) → คอร์ดล่างยืดถึงผิวนอกเสา · เว็บอื่นตัดเฉพาะในกรอบ truss
+    bx = [v for o in ch if abs(o['p'][2] - o['q'][2]) < 1e-3 and min(o['p'][2], o['q'][2]) < zt - 0.1 for v in (o['p'][0], o['q'][0])]
+    bx0, bx1 = (min(bx), max(bx)) if bx else (None, None)
+    post = lambda o: abs(o['p'][0] - o['q'][0]) < 1e-3 and bx and min(abs(o['p'][0] - bx0), abs(o['p'][0] - bx1)) < 1e-3
+    hw = {round(o['p'][0], 4): o['s'].get('b', o['s'].get('h', 0.075)) / 2 for o in wb if post(o)}
+    def ext(o):
+        p, q = [o['p'][0], o['p'][2]], [o['q'][0], o['q'][2]]
+        if abs(p[1] - q[1]) < 1e-3 and min(p[1], q[1]) < zt - 0.1:
+            for e in (p, q):
+                w = hw.get(round(e[0], 4), 0)
+                if w and abs(e[0] - bx0) < 1e-3: e[0] -= w
+                if w and abs(e[0] - bx1) < 1e-3: e[0] += w
+        return foot((p[0], Y(p[1])), (q[0], Y(q[1])), o['s'].get('h', 0.075))
+    chg = unary_union([ext(o) for o in ch])
     for g in getattr(chg, 'geoms', [chg]): c.L(list(g.exterior.coords)[:-1], 'S-STEL', close=True, color=2)
+    pg = unary_union([foot((o['p'][0], Y(o['p'][2])), (o['q'][0], Y(o['q'][2])), 2 * hw[round(o['p'][0], 4)]) for o in wb if post(o)])
+    env = sbox(bx0 - hw.get(round(bx0, 4), 0), Y(zb), bx1 + hw.get(round(bx1, 4), 0), Y(zt)) if bx else None
     for o in wb:
         g = foot((o['p'][0], Y(o['p'][2])), (o['q'][0], Y(o['q'][2])), o['s'].get('h', 0.038)).difference(chg)
+        if not post(o):
+            if not pg.is_empty: g = g.difference(pg)
+            if env is not None: g = g.intersection(env)
         for q in getattr(g, 'geoms', [g]):
-            if q.is_empty or q.geom_type != 'Polygon': continue
+            if q.is_empty or q.geom_type != 'Polygon' or q.area < 1e-6: continue
             c.L(list(q.exterior.coords)[:-1], 'S-STEL', close=True, color=2)
     x0 = min(min(o['p'][0], o['q'][0]) for o in ch); x1 = max(max(o['p'][0], o['q'][0]) for o in ch)
     yt, yb = Y(zt), Y(zb)
