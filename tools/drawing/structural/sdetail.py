@@ -70,8 +70,8 @@ def rc_section(p, x0, y0, b, h, f, stirrup, bars):
                 q0, q1 = ring[k], ring[(k + 1) % 4]
                 for i in range(per): pts.append((q0[0] + (q1[0] - q0[0]) * i / per, q0[1] + (q1[1] - q0[1]) * i / per))
     dots = unary_union([dotg(q, dm, f) for q in pts]) if pts else None
-    if stirrup:   # หน้า → หลัง: เหล็กหลัก → ขอปลายขาบน (ทับปลอก) → ปลอก → ขอปลายขาซ้าย (ลอดใต้ — เห็นเว้นช่องที่ขอบปลอก) · ส่วนที่ถูกบังไม่วาด (Earth 21 ธ.ค.)
-        layered(p, [(dots, FD.REBAR_COL), (hk[0], FD.REBAR_COL), (st, FD.REBAR_COL), (hk[1], FD.REBAR_COL)], hidden=False)
+    if stirrup:   # หน้า → หลัง: เหล็กหลัก → ปลอก (มุมต่อเนื่อง) → ขอปลายขาบน → ขอปลายขาซ้าย · หางขอเริ่มที่ขอบในปลอก · ส่วนที่ถูกบังไม่วาด (Earth 21 ธ.ค. รอบ 2)
+        layered(p, [(dots, FD.REBAR_COL), (st, FD.REBAR_COL), (hk[0], FD.REBAR_COL), (hk[1], FD.REBAR_COL)], hidden=False)
     else: layered(p, [(dots, FD.REBAR_COL), (st, FD.REBAR_COL)])
     return dict(x0=x0, y0=y0, B=B, H=H, pts=pts, yt=yt, yb=yb)
 
