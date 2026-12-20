@@ -326,15 +326,16 @@ def leader(c, tip, elbow, text_at, lines, align_right=False):
         except Exception: pass
 
 
-def level_mark(c, u, z, text, right):
-    """เครื่องหมายระดับพื้นข้างรูปตัด (ต้นฉบับ ท12 A.6.04: ข้อความสูง 2.1 มม. + ▽ กว้าง 2.6 สูง 2.3 มม. + เส้นใต้)"""
+def level_mark(c, u, z, text, right, ap_off=1.8):
+    """เครื่องหมายระดับพื้นข้างรูปตัด (ต้นฉบับ ท12 A.6.04: ข้อความสูง 2.1 มม. + ▽ กว้าง 2.6 สูง 2.3 มม. + เส้นใต้)
+    ap_off = ระยะ ▽ จากปลายเส้นด้านรูป (มม.) — ถอยมากขึ้นเมื่อปลายเส้นอยู่ชิดข้อความมิติ"""
     k, msp = c.k, c.msp; A = {'layer': 'A-ANNO-LEVL'}; H = 2.1 * k; tw_, th_ = 1.3 * k, 2.3 * k
     tw = text_w(text, H) * 0.9
     if right:
-        x0 = u; ap = x0 + 1.8 * k; tx = ap + tw_ + 1.0 * k; x1 = tx + tw + 0.5 * k
+        x0 = u; ap = x0 + ap_off * k; tx = ap + tw_ + 1.0 * k; x1 = tx + tw + 0.5 * k
         e = c.T(text, (tx, z + 0.6 * k), h=H, layer='A-ANNO-LEVL', align='LEFT')
     else:
-        x1 = u; ap = x1 - 1.8 * k; tx = ap - tw_ - 1.0 * k; x0 = tx - tw - 0.5 * k
+        x1 = u; ap = x1 - ap_off * k; tx = ap - tw_ - 1.0 * k; x0 = tx - tw - 0.5 * k
         e = c.T(text, (tx, z + 0.6 * k), h=H, layer='A-ANNO-LEVL', align='RIGHT')
     e.dxf.color = 2
     try: e.dxf.width = 0.9

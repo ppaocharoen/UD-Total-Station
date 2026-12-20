@@ -6,7 +6,7 @@
 - ช่วงแคบกว่าป้าย (รางน้ำ ฯลฯ) ไม่ใส่ · รหัสพื้น = common.core.floor_codes · ระดับ = z ผิวพื้น (ทางลาด = ระดับสูงสุด)
 - โซนย่อยที่ไม่มีในโมเดล (drawing.room_tags.add {name, at}) ใส่เมื่อผืนพื้นที่จุดนั้นถูกตัด ที่ u ของจุด
 - จุดวาง: กลางช่วงก่อน แล้วเลื่อนซ้าย/ขวาในช่วงจนไม่ทับสุขภัณฑ์/ข้อความ/ป้ายอื่น
-แก้ต่อโครงการ: drawing.sect_room_tags = {แผ่น: {at: [[u มุมล่างซ้าย, ชื่อ, รหัสพื้น, ระดับ], …]}} (แทนอัตโนมัติทั้งแผ่น · z = ผิวพื้นที่ u กลางป้าย)
+แก้ต่อโครงการ: drawing.sect_room_tags = {แผ่น: {at: [[u มุมล่างซ้าย, ชื่อ, รหัสพื้น, ระดับ, (ยก ม.)], …]}} (แทนอัตโนมัติทั้งแผ่น · z = ผิวพื้นที่ u กลางป้าย + ยก)
 """
 from shapely.geometry import LineString, Polygon, Point, box as sbox
 from shapely.ops import unary_union
@@ -50,7 +50,9 @@ def _obst(c):
     """ข้อความ/บล็อก + สุขภัณฑ์ + เส้นมิติ/เส้นช่วย (5d แก้6: เส้นมิติ 2.35 ผ่านกรอบ F2 A.4.01) + หน้าตัดผนัง/เสา (ป้าย +0.25 ชนผนังกริด B)"""
     from elev.notes import _obstacles
     gs = [_obstacles(c)] + [h for _, h in getattr(c, 'fx_all', []) if h is not None]
+    skip = getattr(c, 'h0', None) or ()
     for e in c.msp.query('DIMENSION'):
+        if e.dxf.handle in skip: continue
         blk = e.get_geometry_block()
         for x in blk or []:
             if x.dxftype() == 'LINE': gs.append(LineString([(x.dxf.start.x, x.dxf.start.y), (x.dxf.end.x, x.dxf.end.y)]))
@@ -102,10 +104,12 @@ def draw(c, sheet_no):
         if u0 >= ub1 - 0.1: return 'L'
         return 'C'
     if ov.get('at') is not None:
-        for u, name, code, lev in ov['at']:
+        for row in ov['at']:
+            u, name, code, lev = row[:4]; dz = row[4] if len(row) > 4 else 0.0    # ตัวที่ 5 = ยกป้ายเหนือผิวพื้น (ม.) — แบบขยาย 1:25 ต้นฉบับยกป้าย ~2 มม.
             uc = u + CX * s
             z = next((x[5] for x in sp if x[0] - 0.05 <= uc <= x[1] + 0.05), None)
             if z is None: z = float(lev.replace('+', '')) if lev else 0.0
+            z += dz
             al = align(u, u + W * s)
             if al == 'L': u = max(u, ub1 + MIN_OUT)              # ทางเดินนอกอาคาร: บล็อกห่างเสา/ผนังริม ≥ MIN_OUT (รูปตัด F ตามโมเดล ขอบอาคารต่างจากต้นฉบับ)
             if al == 'R': u = min(u, ub0 - MIN_OUT - W * s)

@@ -309,18 +309,28 @@ def doors(c):
             n += _lines(c, [(u0, z0), (u1, z0), (u1, H), (u0, H)], vis, close=True)
             iu0, iu1, iz0, iz1 = u0 + fr, u1 - fr, z0 + fr, H - fr
             n += _lines(c, [(iu0, iz0), (iu1, iz0), (iu1, iz1), (iu0, iz1)], vis, close=True)
-            k = max(1, len(look.get('panes') or [1, 1, 1, 1])); ph = (iz1 - iz0 - (k - 1) * rl) / k
-            for i in range(1, k):
-                zb = iz0 + i * ph + (i - 1) * rl
-                n += _lines(c, [(iu0, zb), (iu1, zb), (iu1, zb + rl), (iu0, zb + rl)], vis, close=True)
+            pn = look.get('panes') or [1, 1, 1, 1]; k = max(1, len(pn))
+            if abs(sum(pn) - (H - z0)) < 0.02:                  # ลูกฟักตามโมเดล (ล่าง→บน · รอยต่อ = กลางคั่น) — Earth 20 ธ.ค. 2569 แบ่งตาม A.7.01
+                cum = [z0 + sum(pn[:i]) for i in range(1, k)]
+            else:                                               # ไม่ระบุ/รวมไม่เท่าบาน → แบ่งเท่ากัน
+                ph = (iz1 - iz0 - (k - 1) * rl) / k; cum = [iz0 + i * ph + (i - 0.5) * rl for i in range(1, k)]
+            rls = [(zc - rl / 2, zc + rl / 2) for zc in cum]
+            for za, zb in rls:
+                n += _lines(c, [(iu0, za), (iu1, za), (iu1, zb), (iu0, zb)], vis, close=True)
+            edges = [iz0] + [v for ab in rls for v in ab] + [iz1]
             glass = k - 1 if 'ทึบ' in (ty.get('desc') or '') else k
             for i in range(glass):                              # ขีดกระจกฝ้า (ต้นฉบับ: เส้นยาว 1 + สั้น 2 · สี 8)
-                cu = (iu0 + iu1) / 2; cz = iz0 + i * (ph + rl) + ph / 2
+                cu = (iu0 + iu1) / 2; cz = (edges[2 * i] + edges[2 * i + 1]) / 2
                 for (a, b) in (((-0.101, -0.117), (0.102, 0.116)), ((-0.065, -0.020), (0.002, 0.053)), ((-0.005, -0.076), (0.057, -0.007))):
                     n += _lines(c, [(cu + a[0], cz + a[1]), (cu + b[0], cz + b[1])], vis, color=8)
             au = (iu0 + iu1) / 2; az = z0 + SLIDE['z']; L2 = SLIDE['len'] / 2; sg = -1 if stack_left else 1     # ลูกศรทางเลื่อนเปิด (ชี้ด้านเก็บบาน)
-            tip = (au + sg * L2, az)
-            n += _lines(c, [(au - sg * L2, az), tip, (tip[0] - sg * SLIDE['head'], az + SLIDE['head'])], vis, color=1)
+            tip = (au + sg * L2, az); hd = SLIDE['head']                                   # หัวสี่เหลี่ยมด้านขนาน 6 จุดตามต้นฉบับ (เหมือนแปลน A.2.01)
+            ap = [(au - sg * L2, az), tip, (tip[0] - sg * hd, az + hd), (tip[0] - sg * 0.110, az + hd),
+                  (tip[0] - sg * 0.072, az + hd), (tip[0] - sg * 0.034, az)]
+            if vis.buffer(1e-4).contains(LineString(ap)):     # เส้นย้อนทับตัวเอง: ตัดด้วย shapely แล้วเพี้ยน → มองเห็นทั้งตัวเขียนเส้นเดียว
+                c.msp.add_lwpolyline(ap, dxfattribs={'layer': 'A-ELEV-DOOR', 'color': 1}); n += 1
+            else:
+                n += _lines(c, ap, vis, color=1)
             hw, hh, hz = DOOR['handle']                         # มือจับที่ขอบนำ (ฝั่งตรงข้ามที่เก็บบาน)
             hu0 = u1 - fr + (fr - hw) / 2 if stack_left else u0 + (fr - hw) / 2
             n += _lines(c, [(hu0, z0 + hz), (hu0 + hw, z0 + hz), (hu0 + hw, z0 + hz + hh), (hu0, z0 + hz + hh)], vis, close=True)

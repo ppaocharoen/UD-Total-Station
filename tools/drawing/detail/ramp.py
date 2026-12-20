@@ -290,6 +290,7 @@ def draw_section(doc, m, det, sec, r, land, c):
             else:
                 tip = (b[0] + 0.025, zc); end = (b[0] - 0.156, zc)
                 _leader(cp, tip, [end], LAYER_TEXT[cl], False)
+        cp.h0 = h0                                                   # ป้ายห้องหลบเฉพาะของในรูปตัดนี้ (ไม่นับสัญลักษณ์แนวตัดของแปลนที่พิกัดซ้อน)
         info['room_tags'] = _room_tags(cp, det, sec)
         if sec['axis'] == 'y': info['slope'] = _slope_mark(cp, r)
         info['wall_tags'] = _sect_wall_tags(cp, det, sec, A, ua, ub)
@@ -336,8 +337,9 @@ def _levels_y(cp, r, land, ua, win):
     cp.msp.add_lwpolyline([(win[0], 0.0), (ua, 0.0)], dxfattribs={'layer': 'A-ELEV-GRND'})
     zl = max(f.get('z', 0) for f in land) if land else r.get('z', 0)
     lv = lambda z: f"{'+' if z > 0 else ('±' if abs(z) < 1e-9 else '')}{z:.2f}"
-    level_mark(cp, ua - 0.203, zl, f'ระดับชานพัก {lv(zl)}', False)
-    level_mark(cp, ua - 0.203, 0.0, f'ระดับพื้น {lv(0.0)}', False)
+    # ▽ ถอยจากปลายเส้น 4.8 มม. (เดิม 1.8) ให้พ้นตัวเลขมิติแนวตั้ง 0.10/0.25 ที่วางชิดปลายเส้น (Earth 20 ธ.ค. 2569 ข้อ 3)
+    level_mark(cp, ua - 0.203, zl, f'ระดับชานพัก {lv(zl)}', False, ap_off=4.8)
+    level_mark(cp, ua - 0.203, 0.0, f'ระดับพื้น {lv(0.0)}', False, ap_off=4.8)
     return 2
 
 
@@ -358,9 +360,11 @@ def sect_dims(c, cp, sec, r, land):
     X: ล่าง ต้นทางลาด→ชานพัก→ผิวในคัน→ปลาย / รวม · ซ้าย ±0.00→ทางเดิน→ชานพัก · ขวา ±0.00→ชานพัก→ยอดคัน
     Y: บน ผิวนอก→ผิวในคัน→ผิวนอกกล่องด้านอาคาร / รวม · ซ้าย ±0.00→ชานพัก→ยอดคัน"""
     S, f_ = cp.S, cp.f; k = c.k; n = 0
-    def dim(p1, p2, base, vert):
+    def dim(p1, p2, base, vert, ext=None):
         nonlocal n
         a, b = S(*p1), S(*p2)
+        if ext is not None:                                         # เส้นต่อสั้น: จุดวัดเลื่อนมาที่ ext (พิกัดแผ่น) ตามแนวเดิม ไม่ลากผ่านป้ายห้อง (ต้นฉบับ A.5.01 X)
+            a, b = ((ext, a[1]), (ext, b[1])) if vert else ((a[0], ext), (b[0], ext))
         ov = {'dimsah': 1, 'dimlfac': 1 / f_}
         if vert: d_ = c.msp.add_linear_dim(base=(base, a[1]), p1=a, p2=b, angle=90, dimstyle=c.dimname, override=ov, dxfattribs={'layer': 'A-ANNO-DIMS'})
         else: d_ = c.msp.add_linear_dim(base=(a[0], base), p1=a, p2=b, dimstyle=c.dimname, override=ov, dxfattribs={'layer': 'A-ANNO-DIMS'})
@@ -375,7 +379,8 @@ def sect_dims(c, cp, sec, r, land):
         for a_, b_ in zip(xs, xs[1:]): dim((a_, z0r if a_ <= rb[0] + 1e-6 else zl), (b_, zl), zrow1, False)
         dim((xs[0], z0r), (xs[-1], zl), zrow2, False)
         ul = S(xs[0], 0)[0]
-        dim((xs[0], 0.0), (xs[0], z0r), ul - 30.3 * k, True); dim((xs[0], z0r), (xs[0], zl), ul - 38.2 * k, True)
+        ex = ul - 30.3 * k + 4.0 * k                                # ปลายเส้นต่อ 4 มม. ขวาแถวใน (ต้นฉบับ: เส้นต่อสั้น ป้ายทางเดินไม่ถูกเส้นพาด — Earth 20 ธ.ค. 2569 ข้อ 3)
+        dim((xs[0], 0.0), (xs[0], z0r), ul - 30.3 * k, True, ext=ex); dim((xs[0], z0r), (xs[0], zl), ul - 38.2 * k, True, ext=ex)
         ur = S(xs[-1], 0)[0]
         dim((xs[-1], 0.0), (xs[-1], zl), ur + 17.1 * k, True); dim((xs[-1], zl), (xs[-1], ctop), ur + 17.1 * k, True)
     else:

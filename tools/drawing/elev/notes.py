@@ -206,8 +206,9 @@ def render(c, g, n):
 def _obstacles(c):
     """ข้อความ/บล็อกที่วางแล้ว (ป้าย ระดับ กริด มิติ) — ป้ายชี้ห้ามทับ"""
     from ezdxf import bbox as zbb
-    gs = []
+    gs = []; skip = getattr(c, 'h0', None) or ()               # h0 = ของเดิมใน msp ก่อนวาดรูปนี้ (แบบขยายวาดหลายรูปทับพิกัดกัน → ไม่นับ)
     for e in c.msp:
+        if e.dxf.handle in skip: continue
         t = e.dxftype()
         ents = [v for v in e.virtual_entities() if v.dxftype() in ('TEXT', 'MTEXT')] if t == 'DIMENSION' else [e] if t in ('TEXT', 'MTEXT', 'INSERT') else []
         for v in ents:

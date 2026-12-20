@@ -42,10 +42,11 @@ def _dim(c, p1, p2, base, vert, lfac=1.0):
     d.render(); return 1
 
 
-def _slide_arrow(c, S, x0mm, ymm):
-    """ลูกศรครึ่งหัวทิศบานเลื่อน (ต้นฉบับ DIM สี 1: ยาว 14.88 มม. หัวทแยง 1.53 มม.) ชี้ไปทางที่เก็บบาน (−x)"""
-    pts = [(x0mm + 14.88, ymm), (x0mm, ymm), (x0mm + 1.53, ymm + 1.52)]
-    c.msp.add_lwpolyline([S.P(*p) for p in pts], dxfattribs={'layer': 'A-ANNO-SPEC', 'color': 1})
+def _slide_arrow(c, S, x0mm, ymm, side=1):
+    """ลูกศรทิศบานเลื่อน (ต้นฉบับ ท12 ชั้น DIM สี 1 · เส้นต่อเนื่องเส้นเดียว 6 จุด): ก้าน 14.874 มม. ชี้ไปทางที่เก็บบาน (−x)
+    หัวสี่เหลี่ยมด้านขนาน: ปลาย → (1.525, 1.525) → (4.415, 1.525) → ย้อน (2.88, 1.525) → ลงก้าน (1.355, 0) · side = ด้านของหัว (+1 บน รูปด้าน / −1 ล่าง แปลน)"""
+    pts = [(14.874, 0), (0, 0), (1.525, 1.525), (4.415, 1.525), (2.88, 1.525), (1.355, 0)]
+    c.msp.add_lwpolyline([S.P(x0mm + u, ymm + side * v) for u, v in pts], dxfattribs={'layer': 'A-ANNO-SPEC', 'color': 1})
 
 
 def _floor_z(m, xy):
@@ -141,7 +142,7 @@ def slide(c, S, ot, d, m):
     _rect(msp, Pp(P1 + st, 0), Pp(P1 + 2 * st, t), A)
     _rect(msp, Pp(P2, -st), Pp(P3, t), A)
     msp.add_lwpolyline([Pp(P0 + pw, 0), Pp(P0, 0), Pp(P0, -st), Pp(P0 + pw, -st)], dxfattribs={'layer': 'A-DOOR', 'color': 1, 'linetype': 'HIDDEN3', 'ltscale': 0.6})
-    _slide_arrow(c, S, x0 + 14.56, PLAN_Y - 5.0)
+    _slide_arrow(c, S, x0 + 14.56, PLAN_Y - 5.0, side=-1)
     n += _dim(c, Pp(P1 + st, t), Pp(P3, t), S.P(0, PLAN_Y + 22.6)[1], False)
     n += _dim(c, Pp(P1 + 2 * st, t), Pp(P2, t), S.P(0, PLAN_Y + 14.3)[1], False)
     yb = S.P(0, PLAN_Y - 17.88)[1]
