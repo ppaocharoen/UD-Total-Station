@@ -116,10 +116,11 @@ def dotg(ctr, d_mm, f):
 HID_MIN = 1.5            # ช่วงที่ถูกบังสั้นกว่านี้ (ลอดใต้เหล็กที่ตัดผ่าน) ไม่วาด · ยาวกว่า = เส้นประ (มม.)
 
 
-def layered(p, items, opaque=None):
+def layered(p, items, opaque=None, hidden=True):
     """กติกาเส้นเหล็ก (Earth 20 ธ.ค. รอบ 2): items เรียงหน้า/บน → หลัง/ล่าง [(geom, color)]
     วาดเฉพาะ "ขอบ" ของเหล็ก — ส่วนขอบที่อยู่ใต้/หลังเหล็กชิ้นหน้า (หรือในคอนกรีตทึบ opaque เช่น ตอม่อใน TOP VIEW):
-    สั้น < HID_MIN = ไม่วาด (อ่านว่าลอดใต้ ไม่ปิดปลาย → ยังเป็นชิ้นเดียว) · ยาว = เส้นประ HIDDEN2 สี 8"""
+    สั้น < HID_MIN = ไม่วาด (อ่านว่าลอดใต้ ไม่ปิดปลาย → ยังเป็นชิ้นเดียว) · ยาว = เส้นประ HIDDEN2 สี 8
+    hidden=False: ส่วนที่ถูกบังไม่วาดเลย (ขอปลอกพันมุม — Earth 21 ธ.ค.)"""
     from shapely.ops import linemerge
     front = opaque if (opaque is not None and not opaque.is_empty) else None
     for g, col in items:
@@ -131,7 +132,7 @@ def layered(p, items, opaque=None):
             hid = edge.intersection(front)
             hid = linemerge(hid) if hid.geom_type == 'MultiLineString' else hid
             for q in getattr(hid, 'geoms', [hid]):
-                if q.geom_type == 'LineString' and q.length >= HID_MIN:
+                if hidden and q.geom_type == 'LineString' and q.length >= HID_MIN:
                     p.L(list(q.coords), 'S-REBR', color=8, linetype='HIDDEN2', ltscale=3 * p.k)
         front = g if front is None else front.union(g)
 

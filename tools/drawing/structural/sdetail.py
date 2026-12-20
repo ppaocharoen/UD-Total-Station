@@ -59,7 +59,6 @@ def rc_section(p, x0, y0, b, h, f, stirrup, bars):
         for t0, t1, sg in ((90, 225, 1), (180, 45, -1)):
             arc = [(xl + rc * math.cos(math.radians(t0 + (t1 - t0) * i / 8)), yt + rc * math.sin(math.radians(t0 + (t1 - t0) * i / 8))) for i in range(9)]
             hk.append(bar(arc + [(arc[-1][0] + ext * k_, arc[-1][1] - ext * k_)], ds, f))
-        st = unary_union([st] + hk)
     pts = []
     for n, d, where in bars:
         if where == 'top': pts += [(xl + (xr - xl) * i / max(n - 1, 1), yt) for i in range(n)]
@@ -71,7 +70,9 @@ def rc_section(p, x0, y0, b, h, f, stirrup, bars):
                 q0, q1 = ring[k], ring[(k + 1) % 4]
                 for i in range(per): pts.append((q0[0] + (q1[0] - q0[0]) * i / per, q0[1] + (q1[1] - q0[1]) * i / per))
     dots = unary_union([dotg(q, dm, f) for q in pts]) if pts else None
-    layered(p, [(dots, FD.REBAR_COL), (st, FD.REBAR_COL)])
+    if stirrup:   # หน้า → หลัง: เหล็กหลัก → ขอปลายขาบน (ทับปลอก) → ปลอก → ขอปลายขาซ้าย (ลอดใต้ — เห็นเว้นช่องที่ขอบปลอก) · ส่วนที่ถูกบังไม่วาด (Earth 21 ธ.ค.)
+        layered(p, [(dots, FD.REBAR_COL), (hk[0], FD.REBAR_COL), (st, FD.REBAR_COL), (hk[1], FD.REBAR_COL)], hidden=False)
+    else: layered(p, [(dots, FD.REBAR_COL), (st, FD.REBAR_COL)])
     return dict(x0=x0, y0=y0, B=B, H=H, pts=pts, yt=yt, yb=yb)
 
 
