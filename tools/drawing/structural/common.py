@@ -8,8 +8,11 @@ S_LAYERS = {
     'S-REBR': (8, 'HIDDEN3'),           # ตะแกรงเหล็กในแปลน (ชั้น 8 สี 8 HIDDEN3 ltscale 0.25 ที่ 1:50)
     'S-COLS': (5, 'Continuous'),        # เสาที่ต่อขึ้น (COL 5) · ตอม่อใส่สี 3 รายชิ้น (COLM 3)
     'S-CONC-HATC': (8, 'Continuous'),   # แรเงาตอม่อ 45° (L-SURFACE DRAIN 8)
-    'S-ANNO-TEXT': (7, 'Continuous'), 'S-ANNO-DIMS': (1, 'Continuous'), 'S-ANNO-TITL': (3, 'Continuous'),
-    'S-BEAM': (7, 'Continuous'), 'S-SLAB': (7, 'Continuous'), 'S-STRS': (7, 'Continuous'), 'S-WALL': (7, 'Continuous'), 'S-STEL': (7, 'Continuous'),
+    'S-ANNO-TEXT': (7, 'Continuous'), 'S-ANNO-DIMS': (1, 'Continuous'), 'S-ANNO-TITL': (3, 'Continuous'), 'S-ANNO-SYMB': (15, 'Continuous'),
+    'S-BEAM': (7, 'Continuous'),       # ขอบคาน (CPAC-Purlin 7) · แรเงาคาน SOLID สี 252 รายชิ้น
+    'S-SLAB': (1, 'HIDDEN2'),          # กากบาทแผ่นพื้น (S_LINE_02 HIDDEN2 · ภายใน สี 1 · ทางเดินนอก สี 8) · ขอบพื้นนอกสี 15 รายชิ้น
+    'S-BEAM-MARK': (15, 'HIDDEN2'),    # เส้นแสดงช่วงคาน (วงเล็บ) S_LINE_02 สี 15
+    'S-STRS': (7, 'Continuous'), 'S-WALL': (7, 'Continuous'), 'S-STEL': (7, 'Continuous'),
 }
 
 

@@ -205,6 +205,27 @@ def draw_found(doc, m, scale=None, sheet_no='S.2.01', title='แปลนฐา�
 PAGES['S.2.01'] = draw_found
 
 
+def draw_beams(doc, m, scale=None, sheet_no='S.2.02', title='แปลนคาน, เสา, พื้น'):
+    """แบบโครงสร้าง S.2.02 แปลนคาน เสา พื้น (structural/beams · ต้นฉบับ ท12)"""
+    from structural import common as s_common, sgrid as s_grid, beams as s_beams
+    sym_lib(doc)
+    ext = s_beams.extent(m)
+    if ext is None: raise SystemExit('โมเดลไม่มีคานคอดิน/พื้น — เขียน S.2.02 ไม่ได้')
+    c = Ctx(doc, m, scale or pick_scale(Plan(m)), extent=ext); c.slab_ext = ext
+    s_common.setup(doc)
+    bb = s_grid.draw(c, ext)
+    s_beams.draw(c)
+    s_grid.dims(c)
+    s_beams.dims(c)
+    s_common.layout(c, bb)
+    s_common.title(c, sheet_no, title)
+    s_common.to_s(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
+
+
+PAGES['S.2.02'] = draw_beams
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()

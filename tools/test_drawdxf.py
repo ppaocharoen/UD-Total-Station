@@ -394,4 +394,14 @@ check('S.2.01: ไม่มีชั้น A- (เปลี่ยนเป็น
 _rb = [e for e in smsp.query('LWPOLYLINE[layer=="S-REBR"]')]
 check('S.2.01: ตะแกรง F1 9 เส้น (กรอบ + 7×2) F2 5 เส้น (กรอบ + 3×2)', len(_rb) == 8 * 15 + 4 * 7, len(_rb))
 
+# S.2.02 แปลนคาน เสา พื้น (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 24: ป้าย GS 27 · ป้ายคาน 29)
+bdoc = ezdxf.readfile(drawdxf.TEMPLATE); binfo = drawdxf.PAGES['S.2.02'](bdoc, m); bmsp = bdoc.modelspace()
+_bt = collections.Counter(e.dxf.text for e in bmsp.query('TEXT[layer=="S-ANNO-TEXT"]'))
+check('S.2.02: คาน 55 · เสา 10 · ตอม่อเปล่า 2 · ป้าย GS 27 ป้ายคาน 29 · RAMP', binfo['beams'] == 55 and binfo['cols'] == 10 and binfo['peds_only'] == 2
+      and _bt['GS'] == 27 and _bt['B1'] + _bt['B2'] == 29 and _bt['RAMP'] == 1, (binfo, dict(_bt)))
+_bd = collections.Counter(round(d.get_measurement(), 2) for d in bmsp.query('DIMENSION'))
+check('S.2.02: มิติแกนคาน/ทางลาด (2.40 1.20 · ขอบทางเดิน 1.10)', _bd[2.4] == 1 and _bd[1.2] == 1 and _bd[1.1] >= 8 and binfo['axis_dims'] == 23, dict(_bd))
+_bl = {e.dxf.layer for e in bmsp}
+check('S.2.02: ไม่มีชั้น A-', not any(l.startswith('A-') for l in _bl), sorted(_bl))
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
