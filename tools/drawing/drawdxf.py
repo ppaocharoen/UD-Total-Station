@@ -295,6 +295,22 @@ def draw_sdetail(doc, m, scale=None, sheet_no='S.3.02'):
 PAGES['S.3.02'] = draw_sdetail
 
 
+def draw_notes(doc, m, scale=None, sheet_no='S.1.01'):
+    """แบบโครงสร้าง S.1.01 รายการประกอบแบบโครงสร้าง (structural/notes · รูปแบบตาม A.0.01 ต้นฉบับ ท12 · กรอบ 1:50)"""
+    from structural import common as s_common, notes as s_notes
+    from common import frame
+    c = Ctx(doc, m, scale or 50, extent=(0, 0, 1, 1))
+    c.lay = dict(s=c.scale / 100, ox=0.0, oy=0.0)
+    s_common.setup(doc)
+    info = s_notes.draw(c, sheet_no)
+    frame.frame_block(c, sheet_no)
+    s_common.to_s(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **info)
+
+
+PAGES['S.1.01'] = draw_notes
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()

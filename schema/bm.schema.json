@@ -407,7 +407,7 @@
         },
         "struct": {
           "type": "object",
-          "description": "แบบโครงสร้าง S- (M6): rebar_style 'outline' (มีมิติ ค่าเริ่มต้น) | 'line' · col_marks {member id: ชื่อแบบเสา} · col_table_labels [ล่าง, …, บน] ป้ายระดับซ้ายตารางเสา S.3.02 (ค่าเริ่มต้น ตอม่อ / พื้นชั้น 1 / อะเส)",
+          "description": "แบบโครงสร้าง S- (M6): rebar_style 'outline' (มีมิติ ค่าเริ่มต้น) | 'line' · col_marks {member id: ชื่อแบบเสา} · col_table_labels [ล่าง, …, บน] ป้ายระดับซ้ายตารางเสา S.3.02 (ค่าเริ่มต้น ตอม่อ / พื้นชั้น 1 / อะเส) · s101 ค่ารายการประกอบแบบโครงสร้าง S.1.01",
           "properties": {
             "rebar_style": {
               "enum": [
@@ -423,6 +423,17 @@
               "items": {
                 "type": "string"
               }
+            },
+            "s101": {
+              "type": "object",
+              "description": "S.1.01 รายการประกอบแบบโครงสร้าง — ค่าที่แบบต้นฉบับไม่ระบุ (เก็บใน drawing ไม่ให้ quantities ล้าสมัย · ไม่กระทบถอดปริมาณ): title · cover {footing_bottom footing_soil pedestal other} ม. · grades {RB DB steel} ข้อความ · lap {DB RB} เท่าของ d · stiffener_sheet footing_sheet · sections [{head, items[]}] = แทนข้อความที่สร้างอัตโนมัติทั้งหมด",
+              "properties": {
+                "cover": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0}},
+                "grades": {"type": "object", "additionalProperties": {"type": "string"}},
+                "lap": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0}},
+                "sections": {"type": ["array", "null"], "items": {"type": "object", "required": ["head"], "properties": {"head": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}}}}}
+              },
+              "additionalProperties": true
             }
           },
           "additionalProperties": true

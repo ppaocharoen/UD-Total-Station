@@ -450,4 +450,24 @@ check('S.3.02: ชื่อรูป 5 · มาตราส่วน 1 : 20 ×2
       and _st['1 : 20'] == 2 and _st['1 : 10'] == 1 and _st['1 : 15'] == 2, '')
 check('S.3.02: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _sm), '')
 
+# S.1.01 รายการประกอบแบบโครงสร้าง (21 ธ.ค. 2569 · รูปแบบ A.0.01 ต้นฉบับ ท12 · ค่าจากโมเดล + drawing.struct.s101)
+from structural import notes as _nt
+from common.core import text_w as _tw
+_d = ezdxf.readfile(drawdxf.TEMPLATE); _ni = drawdxf.PAGES['S.1.01'](_d, m); _nm = _d.modelspace()
+_nt_all = ' '.join(e.dxf.text for e in _nm.query('TEXT[layer=="S-ANNO-TEXT"]'))
+check('S.1.01: 1:50 · 6 หัวข้อ · 1 คอลัมน์ · ไม่มีคำเตือน', _ni['scale'] == 50 and _ni['sections'] == 6 and _ni['columns'] == 1 and not _ni['warnings'], _ni)
+check('S.1.01: ค่าจากโมเดล (240 ลูกบาศก์ · 10 ตัน · ทราย 0.10 คอนกรีตหยาบ 0.05 · เดือย 0.65 · เสาเอ็น 2-RB 9 @0.20)',
+      all(s in _nt_all for s in ('240 กก./ตร.ซม.', 'ลูกบาศก์ 0.15x0.15x0.15', '10 ตัน/ตร.ม.', 'หนา 0.10 ม.', 'หนา 0.05 ม.', 'ทาบ 0.65 ม.', '2-RB 9 มม.', '@0.20 ม.', 'S.3.03')), '')
+check('S.1.01: ค่าที่ Earth กำหนด (SR24 SD40 SSC400 · หุ้ม 0.075/0.05/0.05/0.025 · ทาบ 40/48)',
+      all(s in _nt_all for s in ('SR24', 'SD40', 'SSC400', '0.075 ม.', 'รวมคานคอดิน 0.025 ม.', '40 เท่า', '48 เท่า')), '')
+check('S.1.01: ไม่มีอักขระที่ cordia.shx ไม่มี (× ·)', '×' not in _nt_all and '·' not in _nt_all, '')
+_over = [e.dxf.text[:20] for e in _nm.query('TEXT[layer=="S-ANNO-TEXT"]')
+         if e.dxf.insert.x + _tw(e.dxf.text, e.dxf.height * e.dxf.width) > _nt.COL_X0 + _nt.COL_W + 1e-6]
+check('S.1.01: ข้อความไม่ล้นคอลัมน์', not _over, _over)
+_m2 = json.loads(json.dumps(m)); _m2['drawing']['struct']['s101'] = {'cover': {'other': 0.03}, 'sections': None}
+check('S.1.01: drawing.struct.s101 แก้ค่าได้', 'รวมคานคอดิน 0.03 ม.' in ' '.join(sum((i for _, i in _nt.sections(_m2)[0]), [])), '')
+_m2['drawing']['struct']['s101'] = {'sections': [{'head': 'ทดสอบ', 'items': ['ก', 'ข']}]}
+check('S.1.01: drawing.struct.s101.sections แทนข้อความทั้งหมด', _nt.sections(_m2)[0] == [('ทดสอบ', ['ก', 'ข'])], '')
+check('S.1.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _nm), '')
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
