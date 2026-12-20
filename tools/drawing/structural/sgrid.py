@@ -34,8 +34,8 @@ def draw(c, ext):
     return (lb - rr, E['bottom'], E['right'], tb + rr)
 
 
-def dims(c):
-    """มิติกริด 2 แถว บน + ซ้าย (หัวจุดที่กริด UD-DIM-DOT)"""
+def dims(c, edges=None):
+    """มิติกริด 2 แถว บน + ซ้าย (หัวจุดที่กริด UD-DIM-DOT) · edges = (x0, y0, x1, y1) ขอบหลังคา → เพิ่มช่วงชายคาในแถวใน (หัวขีด · S.2.03–S.2.05)"""
     msp, k, P, E = c.msp, c.k, c.P, c.sgrid_E; n = 0
     dot = 'UD-DIM-DOT' if 'UD-DIM-DOT' in c.doc.blocks else c.doc.dimstyles.get(c.dimname).dxf.dimblk
     for side in ('top', 'left'):
@@ -43,11 +43,16 @@ def dims(c):
         gs = sorted(g['coord'] for g in (P.gx if horiz else P.gy))
         if len(gs) < 2: continue
         e0 = E[side]
-        for i, segs in enumerate((list(zip(gs, gs[1:])), [(gs[0], gs[-1])] if len(gs) > 2 else [])):
+        row1 = list(zip(gs, gs[1:]))
+        if edges:
+            lo, hi = (edges[0], edges[2]) if horiz else (edges[1], edges[3])
+            row1 = [(lo, gs[0])] * (lo < gs[0] - 0.05) + row1 + [(gs[-1], hi)] * (hi > gs[-1] + 0.05)
+        tick = c.doc.dimstyles.get(c.dimname).dxf.dimblk
+        for i, segs in enumerate((row1, [(gs[0], gs[-1])] if len(gs) > 2 else [])):
             base = e0 + out * (ROW1_MM + i * ROW_MM) * k
             p0 = e0 + out * EXO_MM * k if i == 0 else base - out * OUT_EXT_MM * k
-            ov = {'dimsah': 1, 'dimblk1': dot, 'dimblk2': dot, 'dimexo': 0}
             for a, b in segs:
+                ov = {'dimsah': 1, 'dimblk1': dot if any(abs(a - g) < 1e-4 for g in gs) else tick, 'dimblk2': dot if any(abs(b - g) < 1e-4 for g in gs) else tick, 'dimexo': 0}
                 if horiz: d = msp.add_linear_dim(base=(a, base), p1=(a, p0), p2=(b, p0), dimstyle=c.dimname, override=ov, dxfattribs={'layer': 'A-ANNO-DIMS'})
                 else: d = msp.add_linear_dim(base=(base, a), p1=(p0, a), p2=(p0, b), angle=90, dimstyle=c.dimname, override=ov, dxfattribs={'layer': 'A-ANNO-DIMS'})
                 d.render(); n += 1

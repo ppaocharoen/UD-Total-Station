@@ -226,6 +226,39 @@ def draw_beams(doc, m, scale=None, sheet_no='S.2.02', title='แปลนคา�
 PAGES['S.2.02'] = draw_beams
 
 
+def draw_steel(doc, m, scale=None, sheet_no='S.2.03'):
+    """แบบโครงสร้าง S.2.03 แปลนอะเส · S.2.04 แปลนอะเสรับโครงหลังคา + แบบขยายโครง TRUSS · S.2.05 แปลนโครงสร้างหลังคา (structural/steel)"""
+    from structural import common as s_common, sgrid as s_grid, steel as s_steel
+    from roof import outline as r_outline
+    sym_lib(doc)
+    ext = r_outline.extent(m)
+    if ext is None: raise SystemExit('โมเดลไม่มี roofs[].outline — เขียนแปลนโครงหลังคาไม่ได้')
+    c = Ctx(doc, m, scale or pick_scale(Plan(m)), extent=ext); c.truss_sheet = 'S.2.04'
+    s_common.setup(doc)
+    bb = s_grid.draw(c, ext)
+    {'S.2.03': s_steel.plan_203, 'S.2.04': s_steel.plan_204, 'S.2.05': s_steel.plan_205}[sheet_no](c)
+    s_grid.dims(c, edges=ext)
+    bb = (bb[0], bb[1], max(bb[2], s_steel.legend_right(c)), bb[3])   # รวมตารางรายการเหล็ก (ต้นฉบับจัดกลางรวมตาราง)
+    tb = None
+    if sheet_no == 'S.2.04':
+        tb = s_steel.truss_elev(c, ext[1] - 25 * c.k)
+        if tb: bb = (min(bb[0], tb[0]), min(bb[1], tb[1]), bb[2], bb[3])
+    bb0 = bb
+    if tb: bb = (bb[0], bb[1], bb[2], bb0[3])
+    s_common.layout(c, bb, dx_mm=-5.7, dy_mm=5.6 if tb else 0)   # ซ้อน PDF ต้นฉบับ S.2.03/S.2.04 (กริด 1 ห่างขอบกรอบ 74 มม.)
+    s_steel.legend(c, c.steel)
+    titles = {'S.2.03': 'แปลนอะเส', 'S.2.04': 'แปลนอะเสรับโครงหลังคา', 'S.2.05': 'แปลนโครงสร้างหลังคา'}
+    if tb:
+        s_common.title(c, sheet_no, 'แบบขยายโครง TRUSS ' + next((o['mark'] for o in c.steel if o['t'] == 'truss_chord'), ''), uy=c.lay['uy'] - 4.2 * c.k)   # ซ้อนต้นฉบับ S.2.04
+        s_common.title(c, sheet_no, titles[sheet_no], uy=tb[3] + 15.3 * c.k, frame=False)
+    else: s_common.title(c, sheet_no, titles[sheet_no])
+    s_common.to_s(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
+
+
+for _s in ('S.2.03', 'S.2.04', 'S.2.05'): PAGES[_s] = (lambda sh: (lambda doc, m, scale=None: draw_steel(doc, m, scale, sheet_no=sh)))(_s)
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()

@@ -404,4 +404,16 @@ check('S.2.02: มิติแกนคาน/ทางลาด (2.40 1.20 · �
 _bl = {e.dxf.layer for e in bmsp}
 check('S.2.02: ไม่มีชั้น A-', not any(l.startswith('A-') for l in _bl), sorted(_bl))
 
+# S.2.03–S.2.05 แปลนโครงหลังคาเหล็ก + แบบขยาย TRUSS (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 25–27)
+_si = {}
+for _p in ('S.2.03', 'S.2.04', 'S.2.05'):
+    _d = ezdxf.readfile(drawdxf.TEMPLATE); _si[_p] = (drawdxf.PAGES[_p](_d, m), _d.modelspace())
+check('S.2.03: ป้าย 9 (อะเส 4 + T1 + ดั้ง 4) · + เสา 10 · ตาราง 6 แถว', _si['S.2.03'][0]['tags'] == 9 and _si['S.2.03'][0]['col_marks'] == 10 and _si['S.2.03'][0]['legend'] == ['CX', 'T1', '1', '2', '3', '4'], _si['S.2.03'][0])
+check('S.2.04: ป้าย 2 (อะเสบน 1 + T1) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 2 and _si['S.2.04'][0]['truss']['members'] == 32
+      and sum(1 for e in _si['S.2.04'][1].query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 2, _si['S.2.04'][0])
+_td = collections.Counter(d.dxf.text for d in _si['S.2.04'][1].query('DIMENSION'))
+check('S.2.04: มิติ truss 4EQ = 4.20 / 2EQ = 2.30 / 4EQ = 4.30', all(_td[t_] == 1 for t_ in ('4EQ = 4.20', '2EQ = 2.30', '4EQ = 4.30')), dict(_td))
+check('S.2.05: ป้าย 3 (จันทัน 1 + แป 2 กลุ่ม)', _si['S.2.05'][0]['tags'] == 3, _si['S.2.05'][0])
+check('S.2.03–05: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for _, ms_ in _si.values() for e in ms_), '')
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

@@ -85,27 +85,27 @@ def col_marks(m):
     return out
 
 
-def layout(c, bb, bottom_mm=37.4, dx_mm=1.1):
+def layout(c, bb, bottom_mm=37.4, dx_mm=1.1, dy_mm=0.0):
     """วางกรอบ A3: รูป (bb = กรอบรวมกริด หัวกริด มิติ) กลางแนวนอนในกรอบ · แนวตั้งกลางระหว่างขอบบนพื้นที่เขียนกับ bottom_mm เหนือขอบล่างกรอบ
     (ต้นฉบับ ท12 S.2.01 วัดจาก PDF: กลางแนวนอน 209 มม. ≈ กลางกรอบ · กลางแนวตั้ง ≈ ซ้อน PDF ต้นฉบับ 150 dpi ตรง < 1 มม.) · ไม่มีตารางวัสดุ ไม่มีทิศรูปด้าน"""
     k = c.k; s = c.scale / 100
     cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
     ox = cx - (INNER[0] + INNER[2]) / 2 * s + dx_mm * k
-    oy = cy - (bottom_mm * k + INNER[3] * s) / 2
+    oy = cy - (bottom_mm * k + INNER[3] * s) / 2 + dy_mm * k
     fr = ox + FRAME_W * s
     c.lay = dict(s=s, ox=ox, oy=oy, xr=ox + INNER[2] * s, xl=ox + INNER[2] * s, yb=oy + INNER[1] * s, yt=oy + INNER[3] * s,
                  fr=fr, ft=oy + FRAME_H * s, uy=oy + 37.1 * k, tx=fr - 45.9 * k, ty=oy + 38.9 * k, ybot=float('-inf'))
 
 
-def title(c, sheet_no, text):
+def title(c, sheet_no, text, uy=None, frame=True):
     """ชื่อรูปแบบโครงสร้าง (บล็อกชื่อรูปต้นฉบับ ท12 S.2.01–S.2.05 · *U396) + กรอบ A3
     เส้นใต้สี 1 ยาวคงที่ 55.9 มม. ปลายขวาห่างขอบขวากรอบ 26.3 มม. · ชื่อสี 4 สูง 3.1 มม. ชิดขวา (ปลายเส้น − 0.7) ฐานเหนือเส้น 1.5 มม.
     "มาตราส่วน" สี 2 สูง 1.9 มม. ชิดซ้ายต้นเส้น · "1 : 50" ชิดขวาที่ปลายเส้น − 18.4 มม. · ฐานใต้เส้น 4.0 มม."""
     from common.frame import frame_block
     k, L, T = c.k, c.lay, c.T
-    x1 = L['fr'] - 26.3 * k; x0 = x1 - 55.9 * k; uy = L['uy']
+    x1 = L['fr'] - 26.3 * k; x0 = x1 - 55.9 * k; uy = L['uy'] if uy is None else uy
     c.msp.add_lwpolyline([(x0, uy), (x1, uy)], dxfattribs={'layer': 'S-ANNO-TITL', 'color': 1})
     T(text, (x1 - 0.7 * k, uy + 1.5 * k), h=3.1 * k, layer='S-ANNO-TITL', align='BOTTOM_RIGHT').dxf.color = 4
     T('มาตราส่วน', (x0, uy - 4.0 * k), h=1.9 * k, layer='S-ANNO-TITL', align='BOTTOM_LEFT').dxf.color = 2
     T(f'1 : {c.scale}', (x1 - 18.4 * k, uy - 4.0 * k), h=1.9 * k, layer='S-ANNO-TITL', align='BOTTOM_RIGHT').dxf.color = 2
-    frame_block(c, sheet_no)
+    if frame: frame_block(c, sheet_no)
