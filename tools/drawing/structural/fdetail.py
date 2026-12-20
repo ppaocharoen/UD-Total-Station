@@ -1,0 +1,373 @@
+"""S.3.01 แบบขยายฐานราก (TOP VIEW + SECTION VIEW 1:20 ต่อแบบฐาน) + แบบขยายแผ่นเหล็กหัวเสา 1:10 — ลอกจากต้นฉบับ ท12 (20 ธ.ค. 2569)
+
+ค่าทั้งหมดจากโมเดล (สเปกในแบบ ไม่ใช้ผลออกแบบเว็บ):
+- ฐาน: supports[kind spread] b d h bottom sand lean · design.supports[].soil_qa (หมายเหตุดิน · อยู่ใน design ไม่กระทบ hash ผลวิเคราะห์) · แบบละ 1 รูป (ฐานแรกของ mark เรียงตามชื่อ) · รองรับ 2 แบบต่อแผ่น (ต้นฉบับ F1 F2)
+- เหล็กฐาน: design.supports[].rebar bars_x/bars_y [n, Ø] · rings [n, Ø] (RB รัดรอบ) · dowel [n, Ø, L] + dowel_lap dowel_leg (Earth 20 ธ.ค.: ขาเดือยตามโมเดล)
+  ป้ายระยะ @ = (กว้าง − 2×0.05) / (n − 1) ปัดขึ้นทีละ 0.05 (Earth 20 ธ.ค.: F1 0.1375 → @0.15 ตามต้นฉบับ)
+- ตอม่อ: เสาล่างสุดในกองที่ศูนย์ฐาน (หน้าตัด + design.members rebar main/stirrup — ปลอกตามโมเดล Earth 20 ธ.ค.) · ระดับดิน = levels GL (z 0)
+- แผ่นเหล็กหัวเสา: design.plates (plate [B, L, t มม.] · bolts [n, Ø มม., ยาว ซม.]) แผ่นแรก · เสาใต้แผ่น = เสา คสล. ที่โหนด · เสาเหล็กบนแผ่น = steel_column ที่โหนด
+พิกัดบนแผ่น = มม. จากมุมล่างซ้ายกรอบ (วัดจาก DXF ต้นฉบับ S.3.01 · กรอบที่ (1200.5517 + 0.1697, 1442.2057 + 0.212) ม.)
+"""
+import math
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+from common.core import text_w, wipeout
+
+COVER_PLAN = 0.05        # ตะแกรงในแปลน (เหมือน S.2.01)
+COVER_BOT = 0.075        # หุ้มล่าง/ข้างในรูปตัด
+COVER_COL = 0.04         # เหล็กเดือย/เหล็กยืนตอม่อจากผิว
+PED_ABOVE_GL = 0.144     # ตอม่อในรูปตัดโผล่เหนือดิน (ต้นฉบับ 7.2 มม. ที่ 1:20)
+BOLT_EDGE = 0.035        # J-Bolt ห่างขอบแผ่น (ต้นฉบับ)
+# ตำแหน่งรูป (มม. บนแผ่น): ศูนย์ TOP VIEW · แนวศูนย์ SECTION + ระดับดิน · ชื่อรูป
+VIEWS = [dict(top=(76.86, 228.36), sec_x=76.86, gl=166.4, title_x=51.91, top_lbl=185.67),
+         dict(top=(223.94, 228.36), sec_x=223.94, gl=166.4, title_x=198.99, top_lbl=195.67)]
+SEC_LBL_Y, TITLE_UY = 56.27, 38.99
+PLATE = dict(plan=(328.0, 244.4), side_x=328.0, col_top=205.8, title_x=309.95, title_uy=150.39)
+TH = 2.0                 # ความสูงข้อความ มม.
+LINE_PAD = 0.2           # เส้นใต้ชื่อรูปเลยท้ายชื่อ (ต้นฉบับ F1 −0.4 · แผ่นเหล็ก +0.9)
+
+
+def ceil05(v): return math.ceil(round(v / 0.05, 6)) * 0.05
+
+
+def types(m):
+    """[(mark, support, rebar, pedestal dict)] แบบละ 1 ฐาน"""
+    from .common import stacks
+    nd = {n['id']: n for n in m.get('nodes', [])}; ds = (m.get('design') or {}).get('supports') or {}
+    dm = (m.get('design') or {}).get('members') or {}; secs = {s['id']: s for s in m.get('sections', [])}
+    st = stacks(m); out = {}
+    for s in m.get('supports', []):
+        if s.get('kind') != 'spread' or s.get('node') not in nd: continue
+        mk = s.get('mark') or s['id']
+        if mk in out: continue
+        n = nd[s['node']]; key = min(st, key=lambda q: math.hypot(q[0] - n['x'], q[1] - n['y'])) if st else None
+        ped = None
+        if key and math.hypot(key[0] - n['x'], key[1] - n['y']) < 1e-3:
+            z0, z1, x = st[key][0]; sc = secs.get(x['section'], {})
+            ped = dict(b=sc.get('b', 0.3), h=sc.get('h', 0.3), rb=(dm.get(x['id']) or {}).get('rebar') or {}, mark=x.get('mark'))
+        rb = dict((ds.get(s['id']) or {}).get('rebar') or {}); rb['soil_qa'] = (ds.get(s['id']) or {}).get('soil_qa')
+        out[mk] = (mk, s, rb, ped)
+    return [out[k] for k in sorted(out)]
+
+
+class Pen:
+    """วาดเป็น มม. บนแผ่น → พิกัดแบบ (1:20 → 0.02 ม./มม.)"""
+    def __init__(self, c): self.c, self.k = c, c.k
+    def P(self, x, y): return (x * self.k, y * self.k)
+    def L(self, pts, layer='S-FNDN', close=False, **a):
+        a.setdefault('linetype', 'Continuous')
+        return self.c.L([self.P(*p) for p in pts], layer, close=close, **a)
+    def poly(self, g, layer='S-REBR', **a):
+        for q in getattr(g, 'geoms', [g]):
+            if q.is_empty: continue
+            if q.geom_type == 'Polygon': self.L(list(q.exterior.coords)[:-1], layer, close=True, **a)
+            elif q.geom_type == 'LineString': self.L(list(q.coords), layer, **a)
+    def T(self, txt, at, h=TH, align='MIDDLE_LEFT', color=2, layer='S-ANNO-TEXT', rot=0):
+        e = self.c.T(txt, self.P(*at), h=h * self.k, layer=layer, align=align, rot=rot); e.dxf.color = color; return e
+    def circle(self, ctr, r, layer='S-REBR', color=7):
+        self.c.msp.add_circle(self.P(*ctr), r * self.k, dxfattribs={'layer': layer, 'color': color})
+    def dim(self, p1, p2, base, angle=0, text='<>', override=None):
+        d = self.c.msp.add_linear_dim(base=self.P(*base), p1=self.P(*p1), p2=self.P(*p2), angle=angle, text=text, override=override,
+                                      dimstyle=self.c.dimname, dxfattribs={'layer': 'S-ANNO-DIMS'}); d.render()
+    def arrow(self, tip, frm, solid=True):
+        """หัวลูกศรที่ tip ชี้จาก frm (ต้นฉบับ SPEC_D สี 1: ยาว 2.0 กว้าง 1.0 มม.)"""
+        dx, dy = tip[0] - frm[0], tip[1] - frm[1]; L = math.hypot(dx, dy) or 1; ux, uy = dx / L, dy / L
+        a, b = (tip[0] - ux * 2.0 - uy * 0.5, tip[1] - uy * 2.0 + ux * 0.5), (tip[0] - ux * 2.0 + uy * 0.5, tip[1] - uy * 2.0 - ux * 0.5)
+        if solid: self.c.msp.add_solid([self.P(*tip), self.P(*a), self.P(*b)], dxfattribs={'layer': 'S-ANNO-TEXT', 'color': 1})
+        else: self.L([a, tip, b], 'S-ANNO-TEXT', close=True, color=1)
+    def tick(self, at):
+        self.L([(at[0] - 0.75, at[1] - 1.0), (at[0] + 0.75, at[1] + 1.0)], 'S-ANNO-TEXT', color=1)
+    def leader(self, pts, text, tx, **kw):
+        self.L(pts, 'S-ANNO-TEXT', color=1)
+        if isinstance(text, str): text = [text]
+        y = pts[-1][1] + 1.6 + (len(text) - 1) * 3.0
+        for ln in text: self.T(ln, (tx, y), align='MIDDLE_LEFT', **kw); y -= 3.0
+
+
+def bar(cl, d_mm, f):
+    """เส้นเหล็ก (เส้นศูนย์ ม. เป็น มม. แผ่นแล้ว) → รูปทรงกว้างเท่าขนาดเหล็ก ปลายมน"""
+    return LineString(cl).buffer(d_mm / 1000 / 2 * f, cap_style=1, join_style=1, resolution=8)
+
+
+# ---------------- TOP VIEW ----------------
+def top_view(p, v, mk, s, rb, ped):
+    f = 50.0                                     # ม. → มม. แผ่น (1:20)
+    cx, cy = v['top']; hb, hd = s['b'] / 2 * f, s['d'] / 2 * f
+    x0, x1, y0, y1 = cx - hb, cx + hb, cy - hd, cy + hd
+    p.L([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 'S-FNDN', close=True, color=7)
+    c = COVER_PLAN * f; ix0, ix1, iy0, iy1 = x0 + c, x1 - c, y0 + c, y1 - c
+    nx = (rb.get('bars_x') or [0, 0])[0]; ny = (rb.get('bars_y') or [0, 0])[0]
+    A = dict(color=8, linetype='Continuous')
+    for i in range(nx): yy = iy0 + (iy1 - iy0) * i / max(nx - 1, 1); p.L([(ix0, yy), (ix1, yy)], 'S-REBR', **A)
+    for i in range(ny): xx = ix0 + (ix1 - ix0) * i / max(ny - 1, 1); p.L([(xx, iy0), (xx, iy1)], 'S-REBR', **A)
+    if ped:
+        pb, ph = ped['b'] / 2 * f, ped['h'] / 2 * f
+        pts = [(cx - pb, cy - ph), (cx + pb, cy - ph), (cx + pb, cy + ph), (cx - pb, cy + ph)]
+        wipeout(p.c.msp, [p.P(*q) for q in pts], 'S-CONC-HATC')
+        h = p.c.msp.add_hatch(color=8, dxfattribs={'layer': 'S-CONC-HATC'})
+        h.set_pattern_fill('ANSI31', color=8, scale=1.0)
+        sp = 0.015 * (p.c.scale / 50)            # ระยะแรเงาบนแผ่นเท่า S.2.01
+        h.set_pattern_definition([[45, (0, 0), (-sp / math.sqrt(2), sp / math.sqrt(2)), []]])
+        h.paths.add_polyline_path([p.P(*q) for q in pts], is_closed=True)
+        p.L(pts, 'S-COLS', close=True, color=7)
+        dw = rb.get('dowel')
+        if dw:
+            n, d_mm = dw[0], dw[1]; ins = COVER_COL * f + d_mm / 1000 / 2 * f
+            leg = (rb.get('dowel_leg') or 0) * f
+            corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)][:int(n)]
+            for sx, sy in corners:
+                q = (cx + sx * (pb - ins), cy + sy * (ph - ins))
+                p.circle(q, d_mm / 1000 / 2 * f, color=8)
+                if leg:                          # ขาเดือยเฉียงออกตามแนวทแยง ยาว = ขาเดือย + ระยะเดือยถึงผิวตอม่อ (เท่ารูปตัด · Earth 20 ธ.ค.)
+                    L_ = leg + ins; e = (q[0] + sx * L_ * 0.7071, q[1] + sy * L_ * 0.7071)
+                    p.poly(bar([q, e], d_mm, f), 'S-REBR', color=8)
+        # ป้ายตอม่อ (ต้นฉบับ: ชี้จุดในตอม่อ หักขึ้น แล้วแนวนอนไปข้อความขวาฐาน)
+        tx = x1 + 8.65; ty = cy + 17.47
+        tip = (cx + 3.5, cy + 0.0)
+        p.leader([tip, (cx + 7.0, ty - 1.6), (tx - 1.5, ty - 1.6)], f"เสาตอม่อ {ped['b']:.2f}x{ped['h']:.2f} ม.", tx)
+        p.arrow(tip, (cx + 7.0, ty - 1.6), solid=False)
+    # เครื่องหมายแนวตัด (ต้นฉบับ: เส้นนอนจากนอกฐาน 8.5 มม. เข้าใน 3.5 มม. + ขีดตั้ง + ลิ่มทึบชี้ขึ้น = ทิศมอง)
+    for side in (-1, 1):
+        xe = (x0 if side < 0 else x1); xo = xe + side * 8.5; xi = xe - side * 3.5; yl = cy - 1.9
+        p.L([(xi, yl), (xo, yl), (xo, yl + 1.5)], 'S-ANNO-SYMB', color=7)
+        p.c.msp.add_solid([p.P(xo - 0.5 * side * 0 - 0.45, yl + 1.5), p.P(xo + 0.45, yl + 1.5), p.P(xo, yl + 8.5)], dxfattribs={'layer': 'S-ANNO-SYMB', 'color': 7})
+    # มิติ: ขอบฐาน (ซ้าย 12.5 · บน 7.0) + ตะแกรง (ใน: ตั้งห่างขอบซ้าย 7.0 · นอนห่างขอบล่าง 7.5) ป้าย n-DB Ø @s
+    p.dim((x0, y0), (x0, y1), (x0 - 12.5, cy), angle=90)
+    p.dim((x0, y1), (x1, y1), (cx, y1 + 7.0))
+    for key, lo, hi, n, along in (('bars_y', ix0, ix1, ny, 'x'), ('bars_x', iy0, iy1, nx, 'y')):
+        if not n: continue
+        dia = (rb.get(key) or [0, 0])[1]; span = (hi - lo) / f
+        txt = f"{n}-DB {dia}mm. @{ceil05(span / max(n - 1, 1)):.2f}"
+        off = 7.0 if hd * 2 >= 55 else 9.7          # ต้นฉบับ: F1 (60 มม.) 7.0/7.5 · F2 (45 มม.) 9.7/9.75 ไม่ให้ป้ายชนกัน
+        if along == 'x': p.dim((ix0, iy0), (ix1, iy0), (cx, y0 + off + 0.5 * (off < 9)), text=txt)
+        else: p.dim((ix0, iy0), (ix0, iy1), (x0 + off, cy), angle=90, text=txt)
+    p.T('TOP VIEW', (cx, v['top_lbl']), h=3.0, align='MIDDLE_CENTER', color=7)
+    box_(p, 'TOP VIEW', (cx, v['top_lbl']))
+
+
+def box_(p, txt, at):
+    """กรอบข้อความ TOP VIEW / SECTION VIEW (ต้นฉบับ: กรอบสี่เหลี่ยมรอบป้าย)"""
+    w = text_w(txt, 3.0) / 1.0 + 3.0; h = 5.6
+    p.L([(at[0] - w / 2, at[1] - h / 2), (at[0] + w / 2, at[1] - h / 2), (at[0] + w / 2, at[1] + h / 2), (at[0] - w / 2, at[1] + h / 2)], 'S-ANNO-TEXT', close=True, color=7)
+
+
+# ---------------- SECTION VIEW ----------------
+def section(p, v, mk, s, rb, ped, gl_z=0.0):
+    f = 50.0; cx = v['sec_x']; G = v['gl']
+    Y = lambda z: G + (z - gl_z) * f
+    ftop = s['bottom'] + s['h']; zb = s['bottom']; zl = zb - (s.get('lean') or 0); zs = zl - (s.get('sand') or 0)
+    hb = s['b'] / 2 * f; x0, x1 = cx - hb, cx + hb
+    pb = (ped['b'] if ped else 0.3) / 2 * f
+    # ฐาน + ตอม่อ (รูปเดียวกัน) · คอนกรีตหยาบ · ทราย
+    ytop_ped = Y(gl_z + PED_ABOVE_GL)
+    outline = [(x0, Y(zb)), (x1, Y(zb)), (x1, Y(ftop)), (cx + pb, Y(ftop)), (cx + pb, ytop_ped), (cx - pb, ytop_ped), (cx - pb, Y(ftop)), (x0, Y(ftop))]
+    p.L(outline, 'S-FNDN', close=True, color=7)
+    _break(p, cx, ytop_ped, pb + 0.7)
+    for za, zb_, pat, col in ((zb, zl, None, 8), (zl, zs, 'AR-SAND', 252)):   # คอนกรีตหยาบไม่แรเงา (ต้นฉบับ)
+        if za - zb_ < 1e-4: continue
+        pts = [(x0, Y(zb_)), (x1, Y(zb_)), (x1, Y(za)), (x0, Y(za))]
+        p.L(pts, 'S-FNDN', close=True, color=7)
+        if not pat: continue
+        h = p.c.msp.add_hatch(color=col, dxfattribs={'layer': 'S-CONC-HATC'})
+        from ezdxf.tools import pattern as _pat
+        h.set_pattern_fill(pat, color=col, scale=0.012 * p.c.scale / 20, definition=_pat.IMPERIAL_PATTERN[pat])
+        h.paths.add_polyline_path([p.P(*q) for q in pts], is_closed=True)
+    # ดิน: เส้นระดับดิน + ครึ่งวงกลมแรเงาดินสองข้างตอม่อ (ต้นฉบับ r 9.8 มม.)
+    gx0, gx1 = x0 - 23.0, x1 + 31.5
+    p.L([(gx0, G), (cx - pb, G)], 'S-FNDN', color=7); p.L([(cx + pb, G), (gx1, G)], 'S-FNDN', color=7)
+    for ccx in (cx - pb - 11.3, cx + pb + 11.3):
+        arc = [(ccx + 9.8 * math.cos(math.pi + t * math.pi / 24), G + 9.8 * math.sin(math.pi + t * math.pi / 24)) for t in range(25)]
+        p.L(arc, 'S-FNDN', color=8)
+        h = p.c.msp.add_hatch(color=8, dxfattribs={'layer': 'S-CONC-HATC'})
+        from ezdxf.tools import pattern as _pat
+        h.set_pattern_fill('EARTH', color=8, scale=0.16 * p.c.scale / 20, angle=45, definition=_pat.IMPERIAL_PATTERN['EARTH'])   # เท่ารูปตัดทางลาด (0.2 ที่ 1:25)
+        h.paths.add_polyline_path([p.P(*q) for q in arc], is_closed=True)
+    # ระดับดิน: สามเหลี่ยม + ±0.00 ระดับพื้นดิน
+    lx = x1 + 4.5
+    p.L([(lx, G), (lx - 1.0, G + 1.6), (lx + 1.0, G + 1.6)], 'S-ANNO-SYMB', close=True, color=7)
+    p.T('±0.00', (lx + 1.0, G + 1.2), h=1.64, align='BOTTOM_LEFT'); p.T('ระดับพื้นดิน', (lx + 11.9, G + 1.2), h=1.7, align='BOTTOM_LEFT')
+    # ---- เหล็ก ----
+    shapes = []
+    dmat = (rb.get('bars_x') or [0, 12])[1]; dper = (rb.get('bars_y') or [0, 12])[1]; ny = (rb.get('bars_y') or [0])[0]
+    cb = COVER_BOT * f; yb_line = Y(zb) + cb + dmat / 1000 / 2 * f; ytop_in = Y(ftop) - cb
+    xi0, xi1 = x0 + cb, x1 - cb
+    mat = bar([(xi0, ytop_in), (xi0, yb_line), (xi1, yb_line), (xi1, ytop_in)], dmat, f); p.poly(mat, 'S-REBR', color=7); shapes.append(mat)
+    ydot = yb_line + (dmat + dper) / 1000 / 2 * f; dots = []
+    for i in range(ny):                          # เหล็กอีกแนว (หน้าตัด) + ปลายงอขึ้นด้านไกล (เส้นเทา)
+        xx = xi0 + (dper / 1000 / 2 * f) + (xi1 - xi0 - dper / 1000 * f) * i / max(ny - 1, 1); dots.append((xx, ydot))
+        p.circle((xx, ydot), dper / 1000 / 2 * f, color=7)
+        if 0 < i < ny - 1: p.L([(xx, ydot + dper / 1000 / 2 * f), (xx, ytop_in)], 'S-REBR', color=8)
+    ring = rb.get('rings'); ring_pts = []
+    if ring:                                     # RB รัดรอบ: วงที่มุมบนในขอ + เส้นด้านไกล
+        dr = ring[1]; yr = ytop_in - (dmat + dr) / 1000 / 2 * f
+        ring_pts = [(xi0 + (dmat + dr) / 1000 / 2 * f, yr), (xi1 - (dmat + dr) / 1000 / 2 * f, yr)]
+        for q in ring_pts: p.circle(q, dr / 1000 / 2 * f, color=7)
+    # ตอม่อ: เหล็กยืน (ถึงตะแกรง) · ปลอก · เดือย
+    if ped:
+        dm_ = (ped['rb'].get('main') or [0, 16])[1]; xm = pb - COVER_COL * f - dm_ / 1000 / 2 * f
+        for sx in (-1, 1):
+            g = bar([(cx + sx * xm, ytop_ped), (cx + sx * xm, ydot + 1.0)], dm_, f).difference(mat); p.poly(g, 'S-REBR', color=7); shapes.append(g)
+        st = ped['rb'].get('stirrup')
+        if st:
+            ds_, sp = st[0], st[1] * f; y = Y(ftop) + 0.05 * f
+            while y < ytop_ped - 0.5:
+                g = bar([(cx - xm, y), (cx + xm, y)], ds_, f); p.poly(g, 'S-REBR', color=7)
+                y += sp
+            g = bar([(cx - xm, ytop_in - 0.5), (cx + xm, ytop_in - 0.5)], ds_, f); p.poly(g, 'S-REBR', color=7)   # ปลอกในฐาน (ต้นฉบับ)
+        dw = rb.get('dowel')
+        if dw:
+            dd = dw[1]; xd = xm - (dm_ + dd) / 1000 / 2 * f - 0.3; lap = (rb.get('dowel_lap') or 0) * f; leg = (rb.get('dowel_leg') or 0) * f
+            yleg = ytop_in - 0.6
+            for sx in (-1, 1):
+                cl = [(cx + sx * xd, Y(ftop) + lap), (cx + sx * xd, yleg), (cx + sx * (pb + leg), yleg)]
+                g = bar(cl, dd, f); p.poly(g, 'S-REBR', color=7); shapes.append(g)
+            # ป้าย DOWEL BAR: เส้นนอนผ่านเดือยทั้งสอง + ขีด (ต้นฉบับ)
+            yl = Y(ftop) + lap * 0.75
+            lines_ = ['DOWEL BAR', f'{dw[0]}-DB {dd}mm.', f"(ระยะทาบ {rb.get('dowel_lap', 0):.2f} ม.)"]
+            for i, ln in enumerate(lines_): p.T(ln, (cx - 35.2, yl + 2.6 - i * 2.6), align='MIDDLE_LEFT')
+            xs_ = cx - 35.2 + text_w(lines_[1], TH) * 0.9 + 1.0   # เส้นชี้ต่อท้ายบรรทัด "4-DB 16mm." (ต้นฉบับ: เริ่มท้ายข้อความ)
+            p.L([(xs_, yl), (cx + xd + 0.5, yl)], 'S-ANNO-TEXT', color=1)
+            for sx in (-1, 1): p.tick((cx + sx * xd, yl))
+            if leg: p.dim((cx - pb - leg, Y(ftop) + 2.0), (cx - pb, Y(ftop) + 2.0), (cx - pb - leg / 2, Y(ftop) + 8.5))
+    # เส้นรัดรอบด้านไกล (เว้นที่ชนเหล็กอื่น)
+    if ring_pts:
+        g = LineString(ring_pts).difference(unary_union(shapes + [box(cx - pb, ring_pts[0][1] - 1, cx + pb, ring_pts[0][1] + 1)]).buffer(0.4))
+        p.poly(g, 'S-REBR', color=7)
+    # ---- ป้ายชี้ขวา (ต้นฉบับ: x = ขอบขวาฐาน + 7.5) ----
+    tx = x1 + 7.5; ft = Y(ftop)
+    nper = (rb.get('bars_y') or [0])[0]; nmat = (rb.get('bars_x') or [0])[0]
+    span = s['b'] - 2 * COVER_PLAN
+    if dots:
+        d0 = dots[min(len(dots) - 1, len(dots) // 2 + 1)]; p.circle(d0, 1.75, layer='S-ANNO-TEXT', color=1)
+        ty = ft + 24.75; e = (d0[0] + (ty - d0[1]) * 0.27, ty)
+        p.leader([(d0[0] + (e[0] - d0[0]) * 1.75 / math.hypot(e[0] - d0[0], e[1] - d0[1]), d0[1] + 1.75 * (e[1] - d0[1]) / math.hypot(e[0] - d0[0], e[1] - d0[1])), e, (tx - 1.0, ty)],
+                 f"{nper}-DB {dper}มม. @{ceil05(span / max(nper - 1, 1)):.2f} ม.", tx)
+    if nmat:
+        q = (cx + (x1 - cx) * 0.45, yb_line - dmat / 1000 / 2 * f); ty = ft + 16.37; e = (q[0] + (ty - q[1]) * 0.27, ty)
+        p.tick(q); p.leader([q, e, (tx - 1.0, ty)], f"{nmat}-DB {dmat}มม. @{ceil05(span / max(nmat - 1, 1)):.2f} ม.", tx)
+    if ring_pts:
+        q = ring_pts[1]; p.circle(q, 1.75, layer='S-ANNO-TEXT', color=1); ty = ft + 10.29
+        q2 = (q[0] - 7.0, ring_pts[0][1]); p.tick(q2)
+        e1 = (q[0] + 0.3 * (ty - q[1]) * 0.27 + 2.5, ty); e2 = (q2[0] + (ty - q2[1]) * 0.27, ty)
+        p.L([(q[0] + 0.6, q[1] + 1.65), e1], 'S-ANNO-TEXT', color=1); p.leader([q2, e2, (tx - 1.0, ty)], f"RB {ring[1]}mm.(รัดรอบ)", tx)
+    if ped:
+        ty = ft + 41.9; tip = (cx + pb, ty - 1.6)
+        p.leader([tip, (tx - 1.0, ty - 1.6)], f"เสาตอม่อ {ped['b']:.2f}x{ped['h']:.2f} ม.", tx + 1.2); p.arrow(tip, (tx, ty - 1.6), solid=False)
+    if s.get('lean'):
+        ya = (Y(zb) + Y(zl)) / 2 + 0.0; xa = x1 - 3.5; yh = Y(zs) - 2.0
+        p.L([(xa, Y(zl) + 0.6), (xa, yh), (tx - 1.0, yh)], 'S-ANNO-TEXT', color=1); p.arrow((xa, Y(zl) + 0.6 + 1.6), (xa, yh)); p.T('คอนกรีตหยาบ', (tx, yh + 2.5))
+    if s.get('sand'):
+        xa = x1 - 8.5; yh = Y(zs) - 10.5; ym = (Y(zl) + Y(zs)) / 2
+        p.L([(xa, ym), (xa, yh), (tx - 1.0, yh)], 'S-ANNO-TEXT', color=1); p.arrow((xa, ym + 1.6), (xa, yh)); p.T('ทรายหยาบอัดแน่น', (tx, yh + 3.6))
+    # ---- มิติซ้าย: ต่อเนื่อง (ดิน → หลังฐาน → ท้องฐาน → คอนกรีตหยาบ → ทราย) + รวม ----
+    chain = [gl_z, ftop, zb] + ([zl] if s.get('lean') else []) + ([zs] if s.get('sand') else [])
+    xc = min(x0 - 10.6, cx - 38.5); xt = xc - 5.0          # ต้นฉบับ: F1 ห่างศูนย์ 38.5 (= ขอบ − 10.6) · F2 ห่างศูนย์เท่ากัน
+    for a, b in zip(chain, chain[1:]):
+        if (a - b) * f > 5.5: p.dim((x0, Y(b)), (x0, Y(a)), (xc, (Y(a) + Y(b)) / 2), angle=90); continue
+        d_ = p.c.msp.add_linear_dim(base=p.P(xc, (Y(a) + Y(b)) / 2), p1=p.P(x0, Y(b)), p2=p.P(x0, Y(a)), angle=90, dimstyle=p.c.dimname,
+                                    override={'dimtxt': 1e-4}, dxfattribs={'layer': 'S-ANNO-DIMS'}); d_.render()
+        blk = d_.dimension.get_geometry_block()
+        for e_ in list(blk):
+            if e_.dxftype() in ('MTEXT', 'TEXT'): blk.delete_entity(e_)   # ช่วงสั้น: ป้ายแนวนอนขวาเส้นมิติ (ต้นฉบับ 0.05 0.10)
+        p.T(f'{a - b:.2f}', (xc + 0.5, (Y(a) + Y(b)) / 2 - (0.9 if b == chain[-1] else -0.4)), align='MIDDLE_LEFT', color=3)
+    p.dim((x0, Y(chain[-1])), (x0, Y(chain[0])), (xt, (Y(chain[0]) + Y(chain[-1])) / 2), angle=90)
+    p.dim((x0, Y(zs)), (x1, Y(zs)), (cx, Y(zs) - 17.5), text=f"{s['b']:.2f}x{s['d']:.2f}")
+    # หมายเหตุดิน
+    qa = s.get('soil_qa') or rb.get('soil_qa')
+    if qa:
+        p.T('หมายเหตุ :  ดินรับน้ำหนักแบกทานได้', (x1 - 0.4, Y(zs) - 26.3), align='MIDDLE_LEFT', color=1)
+        p.T(f"ไม่น้อยกว่า {qa:g} ตัน/ตร.ม", (x1 + 9.6, Y(zs) - 29.7), align='MIDDLE_LEFT', color=1)
+    p.T('SECTION VIEW', (cx, SEC_LBL_Y), h=3.0, align='MIDDLE_CENTER', color=7); box_(p, 'SECTION VIEW', (cx, SEC_LBL_Y))
+
+
+def _break(p, cx, y, hw, layer='S-FNDN'):
+    """เส้นตัดจบ (break): เส้นนอนกว้างกว่าชิ้น + หยัก S กลาง (ต้นฉบับ)"""
+    p.L([(cx - hw, y), (cx - 0.8, y)], layer, color=7); p.L([(cx + 0.8, y), (cx + hw, y)], layer, color=7)
+    s = [(cx - 0.8, y), (cx - 0.3, y - 0.2), (cx - 0.1, y - 1.3), (cx + 0.1, y + 1.3), (cx + 0.3, y + 0.2), (cx + 0.8, y)]
+    p.L(s, layer, color=7)
+
+
+# ---------------- แผ่นเหล็กหัวเสา 1:10 ----------------
+def plate_detail(p, m):
+    pl = (m.get('design') or {}).get('plates') or {}
+    if not pl: return None
+    secs = {s['id']: s for s in m.get('sections', [])}; nd = {n['id']: n for n in m.get('nodes', [])}
+    def steel_on(nid):                           # เหล็กที่วางบนแผ่น (ต้นฉบับวาดหน้าตัด 2C ตั้งบนแผ่น): ผ่านจุดแผ่นในแปลน ±0.06 · ศูนย์สูงกว่าแผ่น 0–0.15 ม.
+        q = nd.get(nid)
+        if not q: return None
+        for x in m.get('members', []):
+            if x['type'] not in ('steel_column', 'steel_beam'): continue
+            a, b = nd[x['i']], nd[x['j']]
+            if LineString([(a['x'], a['y']), (b['x'], b['y'])] if (a['x'], a['y']) != (b['x'], b['y']) else [(a['x'], a['y']), (a['x'] + 1e-9, a['y'])]).distance(Point(q['x'], q['y'])) > 0.06: continue
+            if -1e-3 <= min(a['z'], b['z']) - q['z'] < 0.15: return secs.get(x['section'])
+    nid = next((k_ for k_ in pl if steel_on(k_)), next(iter(pl)))   # แผ่นที่มีเสาเหล็กตั้ง (ต้นฉบับวาดเสาเหล็ก 2C บนแผ่น)
+    d = pl[nid]; stl = steel_on(nid)
+    B, Lp, t = [v / 1000 for v in d['plate']]; nb, db, lb = d.get('bolts') or [4, 10, 30]
+    col = next((secs.get(x['section']) for x in m.get('members', []) if x['type'] == 'column' and nid in (x['i'], x['j'])), None)
+    f = 100.0                                   # 1:10 บนแผ่น 1:20 → มม. แผ่น = ม. × 100
+    cx, cy = PLATE['plan']; hb, hl = B / 2 * f, Lp / 2 * f
+    p.L([(cx - hb, cy - hl), (cx + hb, cy - hl), (cx + hb, cy + hl), (cx - hb, cy + hl)], 'S-STEL', close=True, color=7)
+    e = BOLT_EDGE * f
+    bx = [(cx - hb + e, cy - hl + e), (cx + hb - e, cy - hl + e), (cx + hb - e, cy + hl - e), (cx - hb + e, cy + hl - e)][:int(nb)]
+    for q in bx:
+        p.circle(q, db / 1000 * f * 0.87, layer='S-STEL', color=7); p.circle(q, db / 1000 * f * 0.55, layer='S-STEL', color=7); p.circle(q, db / 1000 / 2 * f * 0.63, layer='S-STEL', color=7)
+    if stl:                                      # 2C ประกบ: กรอบ 2b × h + เส้นกลาง
+        two = str(stl.get('id', '')).startswith('2C'); sw = stl.get('b', 0.1) / 2 * f;   # b ในโมเดล = กว้างรวม (2C ประกบ 0.10)
+        sh = stl.get('h', 0.1) / 2 * f
+        p.L([(cx - sw, cy - sh), (cx + sw, cy - sh), (cx + sw, cy + sh), (cx - sw, cy + sh)], 'S-STEL', close=True, color=7)
+        if two: p.L([(cx, cy - sh), (cx, cy + sh)], 'S-STEL', color=7)
+    p.dim((cx - hb, cy - hl), (cx - hb, cy + hl), (cx - hb - 8.5, cy), angle=90, text=f'{B:.2f}')
+    p.dim((cx - hb, cy + hl), (cx + hb, cy + hl), (cx, cy + hl + 6.3), text=f'{Lp:.2f}')
+    # รูปด้าน: เสา คสล. ใต้แผ่น (ตัดจบล่าง) · แผ่น · เสาเหล็กบน (ตัดจบบน) · J-Bolt
+    sx = PLATE['side_x']; yt = PLATE['col_top']; cw = (col.get('b', 0.2) if col else B) / 2 * f
+    yb = yt - 35.4; tt = max(t * f, 0.9)
+    p.L([(sx - cw, yb), (sx - cw, yt), (sx + cw, yt), (sx + cw, yb)], 'S-COLS', color=7); _break(p, sx, yb, cw + 3.0, 'S-COLS')
+    p.L([(sx - hb, yt), (sx + hb, yt), (sx + hb, yt + tt), (sx - hb, yt + tt)], 'S-STEL', close=True, color=7)
+    if stl:
+        sw = stl.get('b', 0.1) / 2 * f; ys = yt + tt + 17.1
+        p.L([(sx - sw, yt + tt), (sx - sw, ys)], 'S-STEL', color=7); p.L([(sx + sw, yt + tt), (sx + sw, ys)], 'S-STEL', color=7); _break(p, sx, ys, sw + 2.5, 'S-STEL')
+    r = db / 1000 / 2 * f; Lb = lb / 100 * f; hk = 1.9
+    for k_, xb in enumerate((sx - hb + e, sx + hb - e)):
+        top = yt + tt + 0.8; bot = top - Lb; inw = 1 if k_ == 0 else -1
+        p.L([(xb - r, top), (xb - r, bot + hk)], 'S-STEL', color=7); p.L([(xb + r, top), (xb + r, bot + hk)], 'S-STEL', color=7)
+        p.L([(xb - r * 1.6, top - 0.5), (xb + r * 1.6, top - 0.5), (xb + r * 1.6, top + 0.4), (xb - r * 1.6, top + 0.4)], 'S-STEL', close=True, color=7)   # น็อต
+        yy = top - 1.0
+        while yy > top - 7.5: p.L([(xb - r, yy), (xb + r, yy)], 'S-STEL', color=7); yy -= 0.25   # เกลียว
+        cxh = xb + inw * hk
+        for rr in (hk - r, hk + r):
+            arc = [(cxh + inw * -1 * rr * math.cos(a_ * math.pi / 16), bot + hk - rr * math.sin(a_ * math.pi / 16)) for a_ in range(17)]
+            p.L(arc, 'S-STEL', color=7)
+        p.L([(cxh + inw * (hk - r), bot + hk), (cxh + inw * (hk - r), bot + hk + 3.4)], 'S-STEL', color=7)
+        p.L([(cxh + inw * (hk + r), bot + hk), (cxh + inw * (hk + r), bot + hk + 3.4)], 'S-STEL', color=7)
+        p.L([(cxh + inw * (hk - r), bot + hk + 3.4), (cxh + inw * (hk + r), bot + hk + 3.4)], 'S-STEL', color=7)
+    tx = sx + hb + 9.3
+    tip = (sx + hb - 0.6, yt + tt / 2); ty = yt + 9.1
+    p.leader([tip, (sx + hb + 1.5, ty), (tx - 1.0, ty)], f"Plate {d['plate'][0]:g}x{d['plate'][1]:g}x{d['plate'][2]:g} มม", tx); p.tick(tip)
+    xb = sx + hb - e + r; tip2 = (xb, yt - 16.0); ty2 = yt - 1.0
+    p.leader([tip2, (sx + hb + 1.5, ty2), (tx - 1.0, ty2)], ['J-Bolt ชุบกัลวาไนซ์', f'{db:g}x{lb * 10:g} มม'], tx); p.tick(tip2)
+    return nid
+
+
+def title(p, x0, uy, text, scale_txt):
+    """ชื่อรูปแบบขยาย (ต้นฉบับ S.3.01: ชื่อชิดซ้าย x0 + 2.49 สูง 3.1 สี 4 · เส้นใต้สี 1 ยาวตามชื่อ · มาตราส่วน ใต้เส้น 4.0 · 1 : n ที่ +24.64)"""
+    from common.core import text_w as tw_
+    k = p.k; w = tw_(text, 3.1) + 2.49 + LINE_PAD
+    p.c.msp.add_line(p.P(x0, uy), p.P(x0 + max(w, 49.89), uy), dxfattribs={'layer': 'S-ANNO-TITL', 'color': 1})
+    p.T(text, (x0 + 2.49, uy + 2.5), h=3.1, align='LEFT', color=4, layer='S-ANNO-TITL')
+    p.T('มาตราส่วน', (x0, uy - 4.0), h=1.9, align='MIDDLE_LEFT', color=2, layer='S-ANNO-TITL')
+    p.T(scale_txt, (x0 + 24.64, uy - 4.0), h=1.9, align='MIDDLE_LEFT', color=2, layer='S-ANNO-TITL')
+
+
+def draw(c):
+    p = Pen(c); m = c.m
+    gl = next((l['z'] for l in m.get('levels', []) if l.get('name') == 'GL'), 0.0)
+    ts = types(m)
+    if len(ts) > len(VIEWS): c.info['warn'] = f'ฐาน {len(ts)} แบบ — แผ่นนี้วางได้ {len(VIEWS)} แบบ (เกินไม่วาด)'
+    for v, (mk, s, rb, ped) in zip(VIEWS, ts):
+        top_view(p, v, mk, s, rb, ped)
+        section(p, v, mk, s, rb, ped, gl)
+        title(p, v['title_x'], TITLE_UY, f'แบบขยายฐานราก {mk}', f'1 : {c.scale}')
+    c.info['footing_types'] = [t[0] for t in ts[:len(VIEWS)]]
+    c.info['plate'] = plate_detail(p, m)
+    if c.info['plate']: title(p, PLATE['title_x'], PLATE['title_uy'], 'แบบขยายแผ่นเหล็กหัวเสา', f'1 : {c.scale // 2}')
+    return ts[:len(VIEWS)]

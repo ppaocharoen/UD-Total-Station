@@ -416,4 +416,22 @@ check('S.2.04: มิติ truss 4EQ = 4.20 / 2EQ = 2.30 / 4EQ = 4.30', all(_td
 check('S.2.05: ป้าย 3 (จันทัน 1 + แป 2 กลุ่ม)', _si['S.2.05'][0]['tags'] == 3, _si['S.2.05'][0])
 check('S.2.03–05: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for _, ms_ in _si.values() for e in ms_), '')
 
+# S.2.04 มุม truss เสมอ (Earth 20 ธ.ค. 2569): คอร์ดล่างยืดถึงผิวนอกเสาปลาย · ไม่มีเส้น truss เลยผิวนอกเสาปลาย
+_tp = [p_ for e in _si['S.2.04'][1].query('LWPOLYLINE[layer=="S-STEL"]') if e.dxf.color == 2 for p_ in e.get_points('xy')]
+_bot = min(y for _, y in _tp); _botx = [x for x, y in _tp if abs(y - _bot) < 1e-6]
+check('S.2.04: มุม truss เสมอ — ขอบล่างคอร์ดล่าง −0.0375 … 10.8375', abs(min(_botx) + 0.0375) < 1e-6 and abs(max(_botx) - 10.8375) < 1e-6, (min(_botx), max(_botx)))
+
+# S.3.01 แบบขยายฐานราก F1 F2 + แผ่นเหล็กหัวเสา (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 28)
+_d = ezdxf.readfile(drawdxf.TEMPLATE); _fi = drawdxf.PAGES['S.3.01'](_d, m); _fm = _d.modelspace()
+_ft = collections.Counter(e.dxf.text for e in _fm.query('TEXT'))
+_fd = collections.Counter(d.dxf.text for d in _fm.query('DIMENSION'))
+check('S.3.01: ฐาน F1 F2 + แผ่นหัวเสา · 1:20', _fi['footing_types'] == ['F1', 'F2'] and _fi['plate'] and _fi['scale'] == 20, _fi)
+check('S.3.01: ป้ายตะแกรงปัดขึ้น 0.05 (F1 @0.15 · F2 @0.20)', _ft['9-DB 12มม. @0.15 ม.'] == 2 and _ft['5-DB 12มม. @0.20 ม.'] == 2
+      and _fd['9-DB 12mm. @0.15'] == 2 and _fd['5-DB 12mm. @0.20'] == 2, (dict(_ft), dict(_fd)))
+check('S.3.01: DOWEL ทาบ 0.65 · หมายเหตุดิน 10 · Plate/J-Bolt', _ft['(ระยะทาบ 0.65 ม.)'] == 2 and _ft['ไม่น้อยกว่า 10 ตัน/ตร.ม'] == 2
+      and _ft['Plate 200x200x9 มม'] == 1 and _ft['10x300 มม'] == 1 and _fd['1.20x1.20'] == 1 and _fd['0.90x0.90'] == 1, dict(_ft))
+check('S.3.01: ชื่อรูป 3 · มาตราส่วน 1 : 20 ×2 + 1 : 10', sum(1 for e in _fm.query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 3
+      and _ft['1 : 20'] == 2 and _ft['1 : 10'] == 1, '')
+check('S.3.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _fm), '')
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

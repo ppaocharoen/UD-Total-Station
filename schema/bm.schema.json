@@ -3106,6 +3106,14 @@
           "items": {
             "$ref": "#/$defs/extraBar"
           }
+        },
+        "dowel_lap": {
+          "type": "number",
+          "description": "ฐานราก: ระยะทาบเหล็กเดือยเหนือหลังฐาน ม. (ป้าย DOWEL BAR ใน S.3.01)"
+        },
+        "dowel_leg": {
+          "type": "number",
+          "description": "ฐานราก: ขางอเหล็กเดือยในฐาน วัดจากผิวตอม่อ ม. (มิติใน S.3.01)"
         }
       }
     },
@@ -3138,6 +3146,10 @@
         },
         "laps": {
           "type": "object"
+        },
+        "soil_qa": {
+          "type": "number",
+          "description": "ฐานราก (design.supports): กำลังรับน้ำหนักปลอดภัยของดิน ตัน/ตร.ม. — หมายเหตุแบบขยายฐานราก S.3.01 (ต้นฉบับ ท12 = 10)"
         }
       }
     },
