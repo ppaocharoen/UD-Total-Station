@@ -3105,7 +3105,7 @@
         },
         "bend": {
           "type": "object",
-          "description": "พื้น: ปลายเหล็กงอลง {L: ม. ต่อปลาย, sides: [ด้านของ polygon]}",
+          "description": "พื้น: ปลายเหล็กงอลง {L: ม. ต่อปลาย, sides: [ด้านของ polygon], edge_bars: จำนวนเหล็กตามยาวขอบที่ปลายล่างขางอ (ขนาดเดียวกับตะแกรง · ยาวเท่าด้าน)}",
           "properties": {
             "L": {
               "type": "number"
@@ -3115,6 +3115,10 @@
               "items": {
                 "type": "integer"
               }
+            },
+            "edge_bars": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         },

@@ -29,6 +29,7 @@ BEAM_T = dict(x=(43.80, 63.80, 132.17), top=137.46, row=36.36, sec_l=80.02, txt_
 RAMP = dict(x0=219.80, g=214.09, f=100.0, title=(189.34, 167.10))
 GSI = dict(lb=197.29, top=140.26, f=200 / 3, slab_w=1.568, title=(189.34, 96.30))
 GSO = dict(x0=220.00, top=74.25, f=200 / 3, slab_w=1.078, title=(189.34, 34.27))
+HOOK_MIN = 0.05          # ขอปลอกยื่นอย่างน้อย (ม.)
 JOINT = 0.01             # ร่องรอบพื้น GS (ต้นฉบับ 0.01)
 
 
@@ -53,6 +54,12 @@ def rc_section(p, x0, y0, b, h, f, stirrup, bars):
     core = box(x0 + a + rc, y0 + a + rc, x0 + B - a - rc, y0 + H - a - rc)
     st = core.buffer(rc + ws / 2, resolution=8).difference(core.buffer(rc - ws / 2, resolution=8))
     xl, xr, yb, yt = x0 + a + rc, x0 + B - a - rc, y0 + a + rc, y0 + H - a - rc
+    if stirrup:                                  # ขอ 135° ที่มุมบนซ้าย ยื่น 6d ≥ 0.05 ม. (Earth 21 ธ.ค. · วาดในแบบอย่างเดียว ไม่แตะปริมาณ)
+        ext = max(6 * ds / 1000, HOOK_MIN) * f; k_ = math.sqrt(0.5); hk = []
+        for t0, t1, sg in ((90, 225, 1), (180, 45, -1)):
+            arc = [(xl + rc * math.cos(math.radians(t0 + (t1 - t0) * i / 8)), yt + rc * math.sin(math.radians(t0 + (t1 - t0) * i / 8))) for i in range(9)]
+            hk.append(bar(arc + [(arc[-1][0] + ext * k_, arc[-1][1] - ext * k_)], ds, f))
+        st = unary_union([st] + hk)
     pts = []
     for n, d, where in bars:
         if where == 'top': pts += [(xl + (xr - xl) * i / max(n - 1, 1), yt) for i in range(n)]
@@ -339,7 +346,9 @@ def ramp_detail(p, m):
     for lbl, pts, dia in rings:
         out_ = [q for q in pts if not conc.buffer(-0.015 * f).contains(Point(U(q[1]), Y(q[2])))]   # ตรวจระยะหุ้ม ≥ 0.015 (เหล็กโผล่ผิว → แจ้ง)
         if out_: info['ring_clamped'].append(f'{lbl} {out_[0]}')
-        geoms.append((lbl, bar([(U(q[1]), Y(q[2])) for q in pts], dia, f), dia, pts))
+        cl_ = [(U(q[1]), Y(q[2])) for q in pts]
+        if 'ตามขวาง' in lbl: cl_ = hook180(cl_, W(dia, f))   # ขอ 180° สองปลาย — วาดในแบบ (ปริมาณคิดยาวตรง)
+        geoms.append((lbl, bar(cl_, dia, f), dia, pts))
     for lbl, (yq, zq), dia in longs: dots.append((lbl, (U(yq), Y(zq)), dia))
     # wire mesh พื้นบน: วางบนวงใน (ชิดใต้เหล็กบนของวงนอก)
     wm = ((ds.get(land['id']) or {}).get('rebar') or {}).get('wire_mesh')
@@ -357,6 +366,7 @@ def ramp_detail(p, m):
     tx_l = X0 - 0.5 - 25.0
     fam = {}                                     # ป้ายละครอบครัว (นอก / ใน) ชี้ขาตั้งซ้ายสุด (ต้นฉบับ: 2 ป้าย RB9 ชี้จากซ้ายบน)
     for lbl, g, d, pts in geoms:
+        if d != 9: continue
         key = 'ใน' if 'ใน' in lbl.replace('ฝั่ง', '') and 'นอก' not in lbl else 'นอก'
         xs_ = min(U(q_[1]) for q_ in pts)
         if key not in fam or xs_ < fam[key][0]: fam[key] = (xs_, lbl, d, pts)
@@ -373,6 +383,10 @@ def ramp_detail(p, m):
         ty = q[1] - 25.5; tx = xr + 8.0
         p.circle(q, 1.75, layer='S-ANNO-TEXT', color=LEAD)
         p.L([(q[0] + 0.5, q[1] - 1.7), (q[0] + 6.0, ty), (tx - 1.0, ty)], 'S-ANNO-TEXT', color=LEAD)
+        tr = next((g for g in geoms if 'ตามขวาง' in g[0]), None)   # ตะแกรงสองทาง: ขีดบนเหล็กตามขวางด้วย (ต้นฉบับ)
+        if tr:
+            yb_ = Y(tr[3][0][2]); q2 = (q[0] - 5.0, yb_); p.tick(q2)
+            p.L([q2, (q[0] + 6.0, ty)], 'S-ANNO-TEXT', color=LEAD)
         p.T(fmt_st(d, _spacing(rb, lbl)), (tx, ty + 0.6), align='BOTTOM_LEFT')
     if mesh:
         q = mesh[1][len(mesh[1]) // 3]; q = (q[0], Y(mesh[4]))
@@ -398,6 +412,17 @@ def ramp_detail(p, m):
         p.T('(หรือ VARIES ตามทางลาด)', (xrd + 4.8, (Y(zt + fin) + G) / 2 + 2.0), align='BOTTOM_LEFT', color=2)
     title(p, *RAMP['title'], 'แบบขยายทางลาด (RAMP)', '1 : 10')
     return info
+
+
+def hook180(cl, w):
+    """ต่อขอ 180° ขึ้นด้านบนที่สองปลายเส้นนอน (ต้นฉบับ: ขอวนขึ้นแล้วหางกลับเข้าใน)"""
+    a, b = cl[0], cl[-1]; R = w
+    def hk(p, out):
+        c = (p[0], p[1] + R)
+        arc = [(c[0] + out * R * math.sin(t * math.pi / 8), c[1] - R * math.cos(t * math.pi / 8)) for t in range(9)]
+        return arc + [(p[0] - out * 2.5 * R, p[1] + 2 * R)]
+    out = 1 if b[0] > a[0] else -1
+    return list(reversed(hk(a, -out))) + cl[1:-1] + hk(b, out)
 
 
 def _wm(s):
@@ -533,10 +558,12 @@ def gs_outside(p, m, s, ds):
     L = ((rb.get('bend') or {}).get('L') or 0.0)
     zr = zt - 0.04; xa = x0 + COVER * f + W(dm_, f) / 2; xe = xs1 - COVER * f
     cl = ([(xa, Y(zr - L))] if L else []) + [(xa, Y(zr)), (xe, Y(zr))]
-    n = int(round((xe - xa) / (sp * f))); dots = [(xe - i * (xe - xa) / max(n, 1), Y(zr) - W(dm_, f)) for i in range(n + 1)]
-    dots = [q for q in dots if q[0] > xa + W(dm_, f)]
+    w_ = W(dm_, f); dots = []; xq = xa + w_                 # เหล็กขนานขอบ @sp เริ่มที่มุมงอ (ตามที่โมเดลนับ floor(W/@)+1 เส้น — Earth 21 ธ.ค.)
+    while xq <= xe - w_ / 2 + 1e-6: dots.append((xq, Y(zr) - w_)); xq += sp * f
+    if L and (rb.get('bend') or {}).get('edge_bars'):         # เหล็กตามยาวขอบที่ปลายล่างขางอ (ต้นฉบับ)
+        dots.append((xa + w_, Y(zr - L) + w_))
     layered(p, [(unary_union([dotg(q, dm_, f) for q in dots]), FD.REBAR_COL), (bar(cl, dm_, f), FD.REBAR_COL)])
-    q = dots[len(dots) // 2] if dots else (xa, Y(zr))
+    q = dots[len(dots) // 2 - 1] if len(dots) > 2 else (xa, Y(zr))
     p.circle(q, 1.75, layer='S-ANNO-TEXT', color=LEAD)
     e = (q[0] - 4.1, Y(zt) + 9.45); p.L([(q[0] - 0.55, q[1] + 1.66), e, (e[0] - 8.0, e[1])], 'S-ANNO-TEXT', color=LEAD)
     p.T(fmt_st(dm_, sp), (e[0] - 9.0, e[1] + 0.6), align='BOTTOM_RIGHT')

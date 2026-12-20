@@ -712,6 +712,9 @@ class Takeoff:
                 pg = s["polygon"]
                 nb = sum(math.floor(dist2(pg[i], pg[(i + 1) % len(pg)]) / sp) + 1 for i in bd["sides"]) * layers
                 self.rebar(s["id"], dia, nb * bd["L"], f"ปลายงอ {nb} ปลาย × {bd['L']:g} ม.")
+                if bd.get("edge_bars"):   # เหล็กตามยาวขอบที่ปลายล่างขางอ (ต้นฉบับ ท12 S.3.02 พื้น GS ภายนอก — Earth 21 ธ.ค. 2569)
+                    Le = sum(dist2(pg[i], pg[(i + 1) % len(pg)]) for i in bd["sides"]) * bd["edge_bars"] * layers
+                    self.rebar(s["id"], dia, Le, f"เหล็กตามยาวขอบพับ {bd['edge_bars']} เส้น × ยาวด้าน {Le / (bd['edge_bars'] * layers):.2f} ม.")
         elif rb.get("mesh_xy"):   # เหล็กสองแนวต่างขนาด/ระยะ (ผลออกแบบพื้นจากเว็บ): x = เหล็กวางตามแนวแกน x
             mx = rb["mesh_xy"]; layers = mx.get("layers", 1)
             xs = [p[0] for p in s["polygon"]]; ys = [p[1] for p in s["polygon"]]

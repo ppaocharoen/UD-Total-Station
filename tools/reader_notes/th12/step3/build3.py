@@ -54,7 +54,7 @@ row('คาน', f'GB B2 ({nb["B2"]} ช่วง)', '0.20×0.40: บน 2-DB16 
 for s in m['slabs']:
     sid = s['id']
     if sid.startswith('S-WK'):   # ภายนอก: RB6 @0.25 # ชั้นเดียว · ปลายงอลงที่ขอบพับ
-        d['slabs'][sid] = {'rebar': {'mesh': [6, 0.25, 1], 'bend': {'L': 0.17, 'sides': s['edge_thicken']['sides']}}, 'status': FD,
+        d['slabs'][sid] = {'rebar': {'mesh': [6, 0.25, 1], 'bend': {'L': 0.17, 'sides': s['edge_thicken']['sides'], 'edge_bars': 1}}, 'status': FD,
                            'src': 'S.3.02 แบบขยายพื้น GS (ภายนอก): RB6 @0.25 · ปลายงอลงในขอบพับ', 'note': 'ปลายงอยาว 0.17 วัดจากรูป (หนา 0.12 + ขอบพับ 0.12 − ระยะหุ้ม)'}
     elif sid in ('S-RAMP', 'S-LAND'):
         d['slabs'][sid] = {'rebar': {'wire_mesh': 'WM-4@0.20'}, 'status': FD, 'src': 'S.3.02 แบบขยายทางลาด: พื้นบน WIRE MESH Ø4.00 มม. @0.20#'}
@@ -75,7 +75,9 @@ CV, HK, LEG = 0.03, 0.05, 0.25
 YB = -0.10
 YIo, YIi = -0.15 - CV, -0.25 + CV
 YOo, YOi = -1.10 + CV, -1.00 - CV
-ZB, ZB2 = -0.10 + CV, 0.0 - CV
+ZT_ = -0.10 + CV + 0.006                 # พื้นล่าง ชั้นล่างสุด: RB12 ตามขวาง (Earth 21 ธ.ค.: ตะแกรง RB12 @0.20 สองทาง · ปลายขอ 180° วาดในแบบ ปริมาณคิดยาวตรง)
+ZL_ = ZT_ + 0.012                        # RB12 ตามยาว วางบนตามขวาง
+ZB, ZB2 = ZL_ + 0.006 + 0.0045, 0.0 - CV  # ขาล่างเหล็ก C นอก วางบน RB12 ตามยาว / เหล็ก C ใน
 ex = []
 def bar(label, dia, a, b, kind=None): ex.append(dict({'label': label, 'dia': dia, 'a': R3(a), 'b': R3(b)}, **({'kind': kind} if kind else {})))
 def poly(label, dia, pts):
@@ -92,12 +94,13 @@ while xk < RX1 - 0.05:
         nhi += 1
         for yw, yl in ((YIi, -0.25 - 0.30), (YOi, -1.00 + 0.30)):
             poly('ทางลาด เหล็กรูป C ใน RB9 @0.20', 9, [(xk, yl, zt), (xk, yw, zt), (xk, yw, ZB2), (xk, yl, ZB2)])
+    bar('ทางลาด เหล็กตามขวางพื้นล่าง RB12 @0.20', 12, (xk, YIo, ZT_), (xk, YOo, ZT_), kind='RB')
     xk = round(xk + 0.20, 3)
 ys = [round(YOo + k * 0.20, 3) for k in range(0, 5)]
 for y in ys:
-    bar('ทางลาด เหล็กตามยาวพื้นล่าง RB12 @0.20', 12, (RX0 + CV, y, ZB + 0.012), (RX1 - CV, y, ZB + 0.012), kind='RB')
+    bar('ทางลาด เหล็กตามยาวพื้นล่าง RB12 @0.20', 12, (RX0 + CV, y, ZL_), (RX1 - CV, y, ZL_), kind='RB')
 d['slabs']['S-RB'] = {'rebar': {'extra_bars': ex}, 'status': FD,
-                     'src': 'S.3.02 แบบขยายทางลาด: RB9 @0.20 รูป C (นอก ฝั่งอาคาร/ฝั่งคัน · ใน สองข้าง) · RB12 @0.20 พื้นล่าง',
+                     'src': 'S.3.02 แบบขยายทางลาด: RB9 @0.20 รูป C (นอก ฝั่งอาคาร/ฝั่งคัน · ใน สองข้าง) · พื้นล่างตะแกรง RB12 @0.20 สองทาง',
                      'note': '(ดูโมเดล — ข้อความเต็มเขียนตอนแก้ 21 ธ.ค. 2569)'}
 for w in m['walls']:
     if w['kind'] == 'rc':
