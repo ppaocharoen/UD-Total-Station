@@ -11672,7 +11672,7 @@
       1.075
      ],
      "dowel_lap": 0.65,
-     "dowel_leg": 0.25
+     "dowel_leg": 0.2
     },
     "soil_qa": 10,
     "status": "from_drawing",
@@ -11756,7 +11756,7 @@
       1.075
      ],
      "dowel_lap": 0.65,
-     "dowel_leg": 0.25
+     "dowel_leg": 0.2
     },
     "soil_qa": 10,
     "status": "from_drawing",
@@ -11840,7 +11840,7 @@
       1.075
      ],
      "dowel_lap": 0.65,
-     "dowel_leg": 0.25
+     "dowel_leg": 0.2
     },
     "soil_qa": 10,
     "status": "from_drawing",
@@ -11924,7 +11924,7 @@
       1.075
      ],
      "dowel_lap": 0.65,
-     "dowel_leg": 0.25
+     "dowel_leg": 0.2
     },
     "soil_qa": 10,
     "status": "from_drawing",

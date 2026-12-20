@@ -158,7 +158,7 @@ def geo(s, rb, ped, f=50.0):
         g['xm'] = pb - COVER_COL * f - w(dm_) / 2
         g['xd'] = g['xm'] - (w(dm_) + w(dd)) / 2
         g['y_leg'] = c + w(dmat) + w(dper) + w(dd) / 2
-        lim = g['x_v'] - w(dmat) / 2 - w(dd) / 2 - 0.3
+        lim = g['x_v'] - w(dmat) / 2 - w(dd) / 2 - 0.2
         want = pb + (rb.get('dowel_leg') or 0) * f
         g['leg_end'] = min(want, lim); g['leg_cut'] = want > lim + 1e-6
         g['y_main0'] = g['y_leg'] + w(dd) / 2 + w(dm_) / 2

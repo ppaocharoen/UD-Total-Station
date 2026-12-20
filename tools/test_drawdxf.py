@@ -432,6 +432,7 @@ check('S.3.01: DOWEL ทาบ 0.65 · หมายเหตุดิน 10 · P
       and _ft['Plate 200x200x9 มม'] == 1 and _ft['10x300 มม'] == 1 and _fd['1.20x1.20'] == 1 and _fd['0.90x0.90'] == 1, dict(_ft))
 check('S.3.01: ชื่อรูป 3 · มาตราส่วน 1 : 20 ×2 + 1 : 10', sum(1 for e in _fm.query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 3
       and _ft['1 : 20'] == 2 and _ft['1 : 10'] == 1, '')
+check('S.3.01: ขาเดือยในโมเดลพอดีฐาน (F2 0.20 · Earth 20 ธ.ค.) — ไม่ต้องตัดในแบบ', 'dowel_leg_cut' not in _fi, _fi.get('dowel_leg_cut'))
 check('S.3.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _fm), '')
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
