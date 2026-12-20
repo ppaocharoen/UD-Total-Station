@@ -136,6 +136,8 @@ def fixtures(c, lib, lav=True):
             rot = near['rot']
             nt = ((c.m.get('mep') or {}).get('plumbing', {}).get('fixture_types') or {}).get(near.get('type'), {})
             if nt.get('kind') == 'lavatory' and nt.get('mount') != 'counter': z = z + K1_WH_DZ   # ก๊อกบนอ่างแขวน: ฐานก๊อกบนดาดฟ้าอ่าง (Earth 20 ธ.ค. 2569 รอบ 2 "ก๊อกลอย")
+            ct_side = nt.get('kind') == 'lavatory' and nt.get('mount') == 'counter' and (_tb(c, near) or {}).get('S_dz')
+        else: ct_side = False
         nx, ny = math.cos(math.radians(rot)), math.sin(math.radians(rot))
         face = -(nx * V.lx + ny * V.ly)                         # 1 = หันหาผู้มอง
         if face > 0.7: kind, xs = 'F', 1.0
@@ -145,10 +147,15 @@ def fixtures(c, lib, lav=True):
         if not name or name not in lib: continue
         if kind == 'S': z = z + (tb.get('S_dz') or 0.0)
         bb = lib[name].get('bb') or [-0.2, -0.1, 0.2, 0.2]
-        if kind == 'S' and tb.get('S_dz') and lav:           # อ่างวางบนเคาน์เตอร์มองข้าง: กลางบล็อกตรงกลางช่องอ่าง (ต้นฉบับ ท12 A.6.04 sec Sin: ขอบหลังอ่างห่างผิวผนัง 0.105 ทั้งสองฝั่ง · Earth 17 ธ.ค. 2569)
-            from sect.cut import LAV_CT_HOLE
-            sh = (LAV_CT_HOLE[1] + LAV_CT_HOLE[2]) / 2 + (bb[0] + bb[2]) / 2
+        if kind == 'S' and tb.get('S_dz') and lav:           # อ่างวางบนเคาน์เตอร์มองข้าง: กลางบล็อกตรงกลางช่องอ่าง (ต้นฉบับ ท12 A.6.04 sec Sin · Earth 17 ธ.ค. 2569)
+            from sect.cut import lav_side_back                 # + หน้าอ่างไม่เลยขอบเคาน์เตอร์ตื้น (Earth 20 ธ.ค. 2569 "ตำแหน่งอ่าง")
+            sh = lav_side_back(c.m, f, bb[2] - bb[0]) + bb[2]
             x, y = x + nx * sh, y + ny * sh
+        if kind == 'S' and ct_side:                            # ก๊อกบนอ่างวางบนเคาน์เตอร์มองข้าง: วางบนดาดฟ้าหลังอ่าง ไม่ใช้จุดก๊อกในแปลน (Earth 20 ธ.ค. 2569 "ตำแหน่งก๊อก")
+            from sect.cut import lav_side_back, K1_ON_LAV
+            lb = lib.get((_tb(c, near) or {}).get('S'), {}).get('bb') or [-0.43, -0.168, 0.02, 0.0]
+            sh = lav_side_back(c.m, near, lb[2] - lb[0]) + K1_ON_LAV + bb[2]
+            x, y = near['xyz'][0] + nx * sh, near['xyz'][1] + ny * sh
         u = V.u(x, y)
         ub = sorted((u + bb[0] * xs, u + bb[2] * xs))
         if _frac(c, V.d(x, y), (ub[0], z + bb[1], ub[1], z + bb[3]), skip=('counter',)) < VIS_MIN: continue   # อ่างวางบนเคาน์เตอร์ (ฝังขอบล่าง)

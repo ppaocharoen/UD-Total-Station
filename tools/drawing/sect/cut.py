@@ -26,6 +26,38 @@ RC_EDGE = 7
 
 
 LAV_CT_HOLE = (0.37, 0.12, 0.53)   # ช่องอ่างวางบนเคาน์เตอร์ (กว้าง · ระยะจากผิวผนังหลัง เริ่ม–จบ) = ช่องในบล็อกแปลน UD-FX-LAV-CT + ร่น 0.05 (ต้นฉบับ ท12 A.6.04: 0.12 / 0.41 / 0.07)
+LAV_CT_LIP = 0.07      # ขอบหน้าช่องอ่างถึงขอบเคาน์เตอร์ (ต้นฉบับ A.6.04 เคาน์เตอร์ลึก 0.60: 0.12 + 0.41 + 0.07)
+LAV_CT_FRONT = 0.03    # หน้าอ่าง (มองข้าง) ร่นจากขอบเคาน์เตอร์อย่างน้อย (ต้นฉบับ A.6.04 เคาน์เตอร์ใน ลึก 0.50: หน้าอ่าง 0.469)
+K1_ON_LAV = 0.055      # ก๊อกบนอ่างวางบนเคาน์เตอร์ (มองข้าง): หลังก๊อกห่างหลังอ่าง (ต้นฉบับ A.6.04 ทั้งสองฝั่ง 2.19 มม. ที่ 1:25)
+
+
+def counter_depth(m, f):
+    """ความลึกเคาน์เตอร์จากจุดวางอ่าง (ผิวผนังหลัง) ตามทิศหน้าอ่าง — None ถ้าไม่อยู่บนเคาน์เตอร์ใดในโมเดล"""
+    from shapely.geometry import Point, Polygon
+    x, y, _ = f['xyz']; r = math.radians(f['rot']); nx, ny = math.cos(r), math.sin(r)
+    for ct in m.get('finishes', []):
+        if ct.get('kind') != 'counter': continue
+        g = unary_union([sbox(*q) for q in ct.get('rects', [])] + ([Polygon(ct['polygon'])] if ct.get('polygon') else []))
+        if g.is_empty or not g.buffer(0.05).contains(Point(x, y)): continue
+        pts = list(g.exterior.coords) if g.geom_type == 'Polygon' else [q for pg in g.geoms for q in pg.exterior.coords]
+        return max((px - x) * nx + (py - y) * ny for px, py in pts)
+    return None
+
+
+def lav_hole_ab(m, f):
+    """ช่องอ่าง (เริ่ม, จบ) จากผิวผนังหลัง — จบไม่เกินลึกเคาน์เตอร์ − LAV_CT_LIP (เคาน์เตอร์ตื้นกว่า 0.60 · Earth 20 ธ.ค. 2569 "ตำแหน่งอ่าง")"""
+    _, a, b = LAV_CT_HOLE
+    D = counter_depth(m, f)
+    if D is not None: b = max(a + 0.10, min(b, D - LAV_CT_LIP))
+    return a, b
+
+
+def lav_side_back(m, f, W):
+    """หลังอ่าง (มองข้าง กว้าง W) จากผิวผนังหลัง: กลางอ่างตรงกลางช่อง แต่หน้าอ่างไม่เกินขอบเคาน์เตอร์ − LAV_CT_FRONT"""
+    a, b = lav_hole_ab(m, f); back = (a + b) / 2 - W / 2
+    D = counter_depth(m, f)
+    if D is not None: back = max(0.0, min(back, D - LAV_CT_FRONT - W))
+    return back
 
 
 def lav_holes(c):
@@ -35,10 +67,11 @@ def lav_holes(c):
     from shapely.geometry import Polygon, LineString
     lx, ly, d0 = solids.CLIP; V = c.V
     pl = (c.m.get('mep') or {}).get('plumbing') or {}; T = pl.get('fixture_types') or {}
-    w, a, b = LAV_CT_HOLE; out = []
+    w = LAV_CT_HOLE[0]; out = []
     for f in pl.get('fixtures', []):
         t = T.get(f.get('type')) or {}
         if t.get('kind') != 'lavatory' or t.get('mount') != 'counter' or 'rot' not in f: continue
+        a, b = lav_hole_ab(c.m, f)
         x, y, _ = f['xyz']; r = math.radians(f['rot']); nx, ny = math.cos(r), math.sin(r); tx, ty = -ny, nx
         P = lambda s_, d_: (x + tx * s_ + nx * d_, y + ty * s_ + ny * d_)
         hole = Polygon([P(-w / 2, a), P(w / 2, a), P(w / 2, b), P(-w / 2, b)])
