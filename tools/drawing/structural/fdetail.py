@@ -98,10 +98,33 @@ class Pen:
         for ln in text: self.T(ln, (tx, y), align='MIDDLE_LEFT', **kw); y -= 3.0
 
 
+MIN_W = 0.5              # เหล็กเล็ก (RB6 = 0.3 มม. ที่ 1:20) วาดกว้างอย่างน้อย 0.5 มม. ให้เห็นสองเส้น (Earth 20 ธ.ค.)
+GAP = 0.25               # ช่องเว้นรอบเหล็กที่อยู่หน้า/บน (มม.)
+
+
 def bar(cl, d_mm, f, cap=1):
-    """เส้นเหล็ก (เส้นศูนย์ มม. แผ่น): outline = รูปทรงกว้างเท่าขนาดจริง ปลายมน · line = เส้นศูนย์"""
-    if REBAR_STYLE == 'outline': return LineString(cl).buffer(d_mm / 1000 / 2 * f, cap_style=cap, join_style=1, resolution=8)
+    """เส้นเหล็ก (เส้นศูนย์ มม. แผ่น): outline = รูปทรงกว้างเท่าขนาดจริง (≥ MIN_W) ปลายมน · line = เส้นศูนย์"""
+    if REBAR_STYLE == 'outline': return LineString(cl).buffer(max(d_mm / 1000 * f, MIN_W) / 2, cap_style=cap, join_style=1, resolution=8)
     return LineString(cl)
+
+
+def dotg(ctr, d_mm, f):
+    """หน้าตัดเหล็ก = วงกลมเท่าขนาดจริง (≥ 0.3 มม. รัศมี)"""
+    return Point(ctr).buffer(max(d_mm / 1000 / 2 * f, 0.3), resolution=8)
+
+
+def layered(p, items, hidden=None):
+    """กติกาเส้นเหล็ก (Earth 20 ธ.ค.): items เรียงหน้า/บน → หลัง/ล่าง [(geom, color)] · ชิ้นที่อยู่หลังเว้นช่อง GAP ตรงที่ทับ
+    · hidden = พื้นที่ที่คอนกรีตอื่นบัง (ตอม่อใน TOP VIEW) → ส่วนในนั้นเส้นประ HIDDEN สี 8 · จุดหน้าตัดทึบเมื่อ REBAR_STYLE line"""
+    front = None
+    for g, col in items:
+        if g is None or g.is_empty: continue
+        vis = g if front is None else g.difference(front.buffer(GAP))
+        if hidden is not None and not hidden.is_empty:
+            p.poly(vis.difference(hidden), 'S-REBR', color=col)
+            p.poly(vis.intersection(hidden), 'S-REBR', color=8, linetype='HIDDEN2', ltscale=4 * p.k)
+        else: p.poly(vis, 'S-REBR', color=col)
+        front = g if front is None else front.union(g)
 
 
 # ---------------- TOP VIEW ----------------
@@ -109,35 +132,40 @@ def top_view(p, v, mk, s, rb, ped):
     f = 50.0                                     # ม. → มม. แผ่น (1:20)
     cx, cy = v['top']; hb, hd = s['b'] / 2 * f, s['d'] / 2 * f
     x0, x1, y0, y1 = cx - hb, cx + hb, cy - hd, cy + hd
-    p.L([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 'S-FNDN', close=True, color=7)
+    p.L([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 'S-FNDN', close=True, color=3)   # คอนกรีตสี 3 (0.35)
     c = COVER_PLAN * f; ix0, ix1, iy0, iy1 = x0 + c, x1 - c, y0 + c, y1 - c
     nx = (rb.get('bars_x') or [0, 0])[0]; ny = (rb.get('bars_y') or [0, 0])[0]
-    A = dict(color=8, linetype='Continuous')
     dx_ = (rb.get('bars_x') or [0, 12])[1]; dy_ = (rb.get('bars_y') or [0, 12])[1]
-    grid = [bar([(ix0, iy0 + (iy1 - iy0) * i / max(nx - 1, 1)), (ix1, iy0 + (iy1 - iy0) * i / max(nx - 1, 1))], dx_, f, cap=2) for i in range(nx)]
-    grid += [bar([(ix0 + (ix1 - ix0) * i / max(ny - 1, 1), iy0), (ix0 + (ix1 - ix0) * i / max(ny - 1, 1), iy1)], dy_, f, cap=2) for i in range(ny)]
-    p.poly(unary_union(grid) if REBAR_STYLE == 'outline' else unary_union(grid), 'S-REBR', **A)
+    low = unary_union([bar([(ix0, iy0 + (iy1 - iy0) * i / max(nx - 1, 1)), (ix1, iy0 + (iy1 - iy0) * i / max(nx - 1, 1))], dx_, f, cap=2) for i in range(nx)])   # bars_x ชั้นล่าง
+    up = unary_union([bar([(ix0 + (ix1 - ix0) * i / max(ny - 1, 1), iy0), (ix0 + (ix1 - ix0) * i / max(ny - 1, 1), iy1)], dy_, f, cap=2) for i in range(ny)])    # bars_y ชั้นบน
+    ring = rb.get('rings'); rg = None
+    if ring:                                     # RB รัดรอบ: กรอบในปลายงอตะแกรง (อยู่บนตะแกรง)
+        e_ = c + (max(dx_, dy_) + ring[1]) / 1000 / 2 * f
+        rg = bar([(x0 + e_, y0 + e_), (x1 - e_, y0 + e_), (x1 - e_, y1 - e_), (x0 + e_, y1 - e_), (x0 + e_, y0 + e_)], ring[1], f)
+    legs = None; dots_ = []; H = None
     if ped:
         pb, ph = ped['b'] / 2 * f, ped['h'] / 2 * f
+        H = box(cx - pb, cy - ph, cx + pb, cy + ph)
+        dw = rb.get('dowel')
+        if dw:
+            n, d_mm = dw[0], dw[1]; ins = COVER_COL * f + d_mm / 1000 / 2 * f
+            leg = (rb.get('dowel_leg') or 0) * f; lg = []
+            for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)][:int(n)]:
+                q = (cx + sx * (pb - ins), cy + sy * (ph - ins)); dots_.append(dotg(q, d_mm, f))
+                if leg:                          # ขาเดือยเฉียงออกตามแนวทแยง ยาว = ขาเดือย + ระยะเดือยถึงผิวตอม่อ (เท่ารูปตัด · Earth 20 ธ.ค.)
+                    L_ = leg + ins; lg.append(bar([q, (q[0] + sx * L_ * 0.7071, q[1] + sy * L_ * 0.7071)], d_mm, f))
+            legs = unary_union(lg) if lg else None
         pts = [(cx - pb, cy - ph), (cx + pb, cy - ph), (cx + pb, cy + ph), (cx - pb, cy + ph)]
-        wipeout(p.c.msp, [p.P(*q) for q in pts], 'S-CONC-HATC')
         h = p.c.msp.add_hatch(color=8, dxfattribs={'layer': 'S-CONC-HATC'})
         h.set_pattern_fill('ANSI31', color=8, scale=1.0)
         sp = 0.015 * (p.c.scale / 50)            # ระยะแรเงาบนแผ่นเท่า S.2.01
         h.set_pattern_definition([[45, (0, 0), (-sp / math.sqrt(2), sp / math.sqrt(2)), []]])
         h.paths.add_polyline_path([p.P(*q) for q in pts], is_closed=True)
-        p.L(pts, 'S-COLS', close=True, color=7)
-        dw = rb.get('dowel')
-        if dw:
-            n, d_mm = dw[0], dw[1]; ins = COVER_COL * f + d_mm / 1000 / 2 * f
-            leg = (rb.get('dowel_leg') or 0) * f
-            corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)][:int(n)]
-            for sx, sy in corners:
-                q = (cx + sx * (pb - ins), cy + sy * (ph - ins))
-                p.dot(q, d_mm, f, color=8)
-                if leg:                          # ขาเดือยเฉียงออกตามแนวทแยง ยาว = ขาเดือย + ระยะเดือยถึงผิวตอม่อ (เท่ารูปตัด · Earth 20 ธ.ค.)
-                    L_ = leg + ins; e = (q[0] + sx * L_ * 0.7071, q[1] + sy * L_ * 0.7071)
-                    p.poly(bar([q, e], d_mm, f), 'S-REBR', color=8)
+        p.L(pts, 'S-COLS', close=True, color=3)
+    # บน → ล่าง: เดือย (หน้าตัดในตอม่อที่ตัด + ขา) → รัดรอบ → ตะแกรงบน → ตะแกรงล่าง · ใต้ตอม่อ = เส้นประ
+    layered(p, [(legs, REBAR_COL), (rg, REBAR_COL), (up, REBAR_COL), (low, REBAR_COL)], hidden=H)
+    for g in dots_: p.poly(g, 'S-REBR', color=REBAR_COL)   # เดือยในตอม่อ = หน้าตัด (ตอม่อถูกตัดใน TOP VIEW)
+    if ped:
         # ป้ายตอม่อ (ต้นฉบับ: ชี้จุดในตอม่อ หักขึ้น แล้วแนวนอนไปข้อความขวาฐาน)
         tx = x1 + 8.65; ty = cy + 17.47
         tip = (cx + 3.5, cy + 0.0)
@@ -179,7 +207,7 @@ def section(p, v, mk, s, rb, ped, gl_z=0.0):
     # ฐาน + ตอม่อ (รูปเดียวกัน) · คอนกรีตหยาบ · ทราย
     ytop_ped = Y(gl_z + PED_ABOVE_GL)
     outline = [(x0, Y(zb)), (x1, Y(zb)), (x1, Y(ftop)), (cx + pb, Y(ftop)), (cx + pb, ytop_ped), (cx - pb, ytop_ped), (cx - pb, Y(ftop)), (x0, Y(ftop))]
-    p.L(outline, 'S-FNDN', close=True, color=7)
+    p.L(outline, 'S-FNDN', close=True, color=3)   # คอนกรีตที่ตัดสี 3 (0.35)
     _break(p, cx, ytop_ped, pb + 0.7)
     for za, zb_, pat, col in ((zb, zl, None, 8), (zl, zs, 'AR-SAND', 252)):   # คอนกรีตหยาบไม่แรเงา (ต้นฉบับ)
         if za - zb_ < 1e-4: continue
@@ -204,53 +232,50 @@ def section(p, v, mk, s, rb, ped, gl_z=0.0):
     lx = x1 + 4.5
     p.L([(lx, G), (lx - 1.0, G + 1.6), (lx + 1.0, G + 1.6)], 'S-ANNO-SYMB', close=True, color=7)
     p.T('±0.00', (lx + 1.0, G + 1.2), h=1.64, align='BOTTOM_LEFT'); p.T('ระดับพื้นดิน', (lx + 11.9, G + 1.2), h=1.7, align='BOTTOM_LEFT')
-    # ---- เหล็ก ----
-    shapes = []
+    # ---- เหล็ก (กติกาเส้น Earth 20 ธ.ค.: หน้า → หลัง เว้นช่องตรงที่ทับ · เหล็กด้านไกลสี 8) ----
     dmat = (rb.get('bars_x') or [0, 12])[1]; dper = (rb.get('bars_y') or [0, 12])[1]; ny = (rb.get('bars_y') or [0])[0]
     cb = COVER_BOT * f; yb_line = Y(zb) + cb + dmat / 1000 / 2 * f; ytop_in = Y(ftop) - cb
     xi0, xi1 = x0 + cb, x1 - cb
-    mat = bar([(xi0, ytop_in), (xi0, yb_line), (xi1, yb_line), (xi1, ytop_in)], dmat, f); p.poly(mat, 'S-REBR', color=REBAR_COL); shapes.append(mat)
-    ydot = yb_line + (dmat + dper) / 1000 / 2 * f; dots = []
-    for i in range(ny):                          # เหล็กอีกแนว (หน้าตัด) + ปลายงอขึ้นด้านไกล (เส้นเทา)
+    mat = bar([(xi0, ytop_in), (xi0, yb_line), (xi1, yb_line), (xi1, ytop_in)], dmat, f)
+    ydot = yb_line + (dmat + dper) / 1000 / 2 * f; dots = []; bends = []
+    for i in range(ny):                          # เหล็กอีกแนว (หน้าตัด) + ปลายงอขึ้นด้านไกล
         xx = xi0 + (dper / 1000 / 2 * f) + (xi1 - xi0 - dper / 1000 * f) * i / max(ny - 1, 1); dots.append((xx, ydot))
-        p.dot((xx, ydot), dper, f)
-        if 0 < i < ny - 1: p.poly(bar([(xx, ydot + dper / 1000 / 2 * f), (xx, ytop_in)], dper, f, cap=2), 'S-REBR', color=8)
+        if 0 < i < ny - 1: bends.append(bar([(xx, ydot), (xx, ytop_in)], dper, f, cap=2))
     ring = rb.get('rings'); ring_pts = []
-    if ring:                                     # RB รัดรอบ: วงที่มุมบนในขอ + เส้นด้านไกล
+    if ring:                                     # RB รัดรอบ: หน้าตัดที่มุมบนในขอ + เส้นด้านไกล
         dr = ring[1]; yr = ytop_in - (dmat + dr) / 1000 / 2 * f
         ring_pts = [(xi0 + (dmat + dr) / 1000 / 2 * f, yr), (xi1 - (dmat + dr) / 1000 / 2 * f, yr)]
-        for q in ring_pts: p.dot(q, dr, f)
-    # ตอม่อ: เหล็กยืน (ถึงตะแกรง) · ปลอก · เดือย
+    cut = unary_union([dotg(q, dper, f) for q in dots] + [dotg(q, ring[1], f) for q in ring_pts])
+    mains = ties = dows = None
     if ped:
         dm_ = (ped['rb'].get('main') or [0, 16])[1]; xm = pb - COVER_COL * f - dm_ / 1000 / 2 * f
-        for sx in (-1, 1):
-            g = bar([(cx + sx * xm, ytop_ped), (cx + sx * xm, ydot + 1.0)], dm_, f).difference(mat); p.poly(g, 'S-REBR', color=REBAR_COL); shapes.append(g)
+        mains = unary_union([bar([(cx + sx * xm, ytop_ped), (cx + sx * xm, ydot + 1.0)], dm_, f) for sx in (-1, 1)])
         st = ped['rb'].get('stirrup')
         if st:
-            ds_, sp = st[0], st[1] * f; y = Y(ftop) + 0.05 * f
+            ds_, sp = st[0], st[1] * f; y = Y(ftop) + 0.05 * f; tl = []
             while y < ytop_ped - 0.5:
-                g = bar([(cx - xm, y), (cx + xm, y)], ds_, f); p.poly(g, 'S-REBR', color=REBAR_COL)
-                y += sp
-            g = bar([(cx - xm, ytop_in - 0.5), (cx + xm, ytop_in - 0.5)], ds_, f); p.poly(g, 'S-REBR', color=REBAR_COL)   # ปลอกในฐาน (ต้นฉบับ)
+                tl.append(bar([(cx - xm - dm_ / 1000 / 2 * f, y), (cx + xm + dm_ / 1000 / 2 * f, y)], ds_, f)); y += sp
+            tl.append(bar([(cx - xm, ytop_in - 0.5), (cx + xm, ytop_in - 0.5)], ds_, f))   # ปลอกในฐาน (ต้นฉบับ)
+            ties = unary_union(tl)
         dw = rb.get('dowel')
         if dw:
             dd = dw[1]; xd = xm - (dm_ + dd) / 1000 / 2 * f - 0.3; lap = (rb.get('dowel_lap') or 0) * f; leg = (rb.get('dowel_leg') or 0) * f
             yleg = ytop_in - 0.6
-            for sx in (-1, 1):
-                cl = [(cx + sx * xd, Y(ftop) + lap), (cx + sx * xd, yleg), (cx + sx * (pb + leg), yleg)]
-                g = bar(cl, dd, f); p.poly(g, 'S-REBR', color=REBAR_COL); shapes.append(g)
-            # ป้าย DOWEL BAR: เส้นนอนผ่านเดือยทั้งสอง + ขีด (ต้นฉบับ)
-            yl = Y(ftop) + lap * 0.75
-            lines_ = ['DOWEL BAR', f'{dw[0]}-DB {dd}mm.', f"(ระยะทาบ {rb.get('dowel_lap', 0):.2f} ม.)"]
-            for i, ln in enumerate(lines_): p.T(ln, (cx - 35.2, yl + 2.6 - i * 2.6), align='MIDDLE_LEFT')
-            xs_ = cx - 35.2 + text_w(lines_[1], TH) * 0.9 + 1.0   # เส้นชี้ต่อท้ายบรรทัด "4-DB 16mm." (ต้นฉบับ: เริ่มท้ายข้อความ)
-            p.L([(xs_, yl), (cx + xd + 0.5, yl)], 'S-ANNO-TEXT', color=1)
-            for sx in (-1, 1): p.tick((cx + sx * xd, yl))
-            if leg: p.dim((cx - pb - leg, Y(ftop) + 2.0), (cx - pb, Y(ftop) + 2.0), (cx - pb - leg / 2, Y(ftop) + 8.5))
-    # เส้นรัดรอบด้านไกล (เว้นที่ชนเหล็กอื่น)
-    if ring_pts:
-        g = bar(ring_pts, ring[1], f).difference(unary_union(shapes + [box(cx - pb, ring_pts[0][1] - 1, cx + pb, ring_pts[0][1] + 1)]).buffer(0.4))
-        p.poly(g, 'S-REBR', color=REBAR_COL)
+            dows = unary_union([bar([(cx + sx * xd, Y(ftop) + lap), (cx + sx * xd, yleg), (cx + sx * (pb + leg), yleg)], dd, f) for sx in (-1, 1)])
+    far_ring = bar(ring_pts, ring[1], f) if ring_pts else None
+    # หน้า → หลัง: หน้าตัด (ตะแกรงอีกแนว รัดรอบ) → ตะแกรงในระนาบ → เหล็กยืน → เดือย → ปลอก (ขาด้านไกล) → รัดรอบด้านไกล → ปลายงอด้านไกล
+    layered(p, [(cut, REBAR_COL), (mat, REBAR_COL), (mains, REBAR_COL), (dows, REBAR_COL), (ties, REBAR_COL),
+                (far_ring, 8), (unary_union(bends) if bends else None, 8)])
+    if ped and rb.get('dowel'):
+        dw = rb['dowel']
+        # ป้าย DOWEL BAR: เส้นนอนผ่านเดือยทั้งสอง + ขีด (ต้นฉบับ)
+        yl = Y(ftop) + lap * 0.75
+        lines_ = ['DOWEL BAR', f'{dw[0]}-DB {dd}mm.', f"(ระยะทาบ {rb.get('dowel_lap', 0):.2f} ม.)"]
+        for i, ln in enumerate(lines_): p.T(ln, (cx - 35.2, yl + 2.6 - i * 2.6), align='MIDDLE_LEFT')
+        xs_ = cx - 35.2 + text_w(lines_[1], TH) * 0.9 + 1.0   # เส้นชี้ต่อท้ายบรรทัด "4-DB 16mm." (ต้นฉบับ: เริ่มท้ายข้อความ)
+        p.L([(xs_, yl), (cx + xd + 0.5, yl)], 'S-ANNO-TEXT', color=1)
+        for sx in (-1, 1): p.tick((cx + sx * xd, yl))
+        if leg: p.dim((cx - pb - leg, Y(ftop) + 2.0), (cx - pb, Y(ftop) + 2.0), (cx - pb - leg / 2, Y(ftop) + 8.5))
     # ---- ป้ายชี้ขวา (ต้นฉบับ: x = ขอบขวาฐาน + 7.5) ----
     tx = x1 + 7.5; ft = Y(ftop)
     nper = (rb.get('bars_y') or [0])[0]; nmat = (rb.get('bars_x') or [0])[0]
