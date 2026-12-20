@@ -383,4 +383,15 @@ check('A.7.01: ประตู 1 บานเปิด (มิติ 6 ตาร
 check('A.7.01: ค่ามิติ (ประตู + ป้าย 1:15 dimlfac)', all(_dd[v_] >= 1 for v_ in (0.8, 0.7, 2.15, 2.0, 0.1, 2.1, 1.1, 1.0, 0.95)) and _dd[0.5] == 4 and _dd[0.3] == 2, dict(_dd))
 check('A.7.01: กรอบเลื่อนตามจุดตั้งกรอบต้นฉบับ (align_point)', abs(dinfo['frame'][0] - 0.0984) < 1e-3 and abs(dinfo['frame'][1] - 0.01668) < 1e-3, dinfo['frame'])
 
+# แบบโครงสร้าง S.2.01 แปลนฐานราก เสาตอม่อ (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 23 · ซ้อนภาพตรง < 0.5 มม.)
+sdoc = ezdxf.readfile(drawdxf.TEMPLATE); sinfo = drawdxf.PAGES['S.2.01'](sdoc, m); smsp = sdoc.modelspace()
+_sd = collections.Counter(round(d.get_measurement(), 2) for d in smsp.query('DIMENSION'))
+_st = collections.Counter(e.dxf.text for e in smsp.query('TEXT[layer=="S-ANNO-TEXT"]'))
+check('S.2.01: ฐาน 12 · ป้าย F1,C1 ×8 F2,C1 ×4 (ตอม่ออย่างเดียว 2A 3A = C1)', sinfo['footings'] == 12 and _st == {'F1,C1': 8, 'F2,C1': 4}, (sinfo, dict(_st)))
+check('S.2.01: มิติกริด 7 + ขนาดฐาน 4', sinfo['grid_dims'] == 7 and sinfo['footing_dims'] == 4 and _sd[1.2] == 2 and _sd[0.9] == 2 and _sd[10.8] == 1, dict(_sd))
+_sl = {e.dxf.layer for e in smsp}
+check('S.2.01: ไม่มีชั้น A- (เปลี่ยนเป็น S-)', not any(l.startswith('A-') for l in _sl) and {'S-FNDN', 'S-REBR', 'S-COLS', 'S-CONC-HATC', 'S-GRID'} <= _sl, sorted(_sl))
+_rb = [e for e in smsp.query('LWPOLYLINE[layer=="S-REBR"]')]
+check('S.2.01: ตะแกรง F1 9 เส้น (กรอบ + 7×2) F2 5 เส้น (กรอบ + 3×2)', len(_rb) == 8 * 15 + 4 * 7, len(_rb))
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

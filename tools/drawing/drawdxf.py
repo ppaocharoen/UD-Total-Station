@@ -185,6 +185,26 @@ for _e in default_elevations(): PAGES[_e['sheet']] = (lambda sh: (lambda doc, m,
 for _n in range(1, 7): PAGES[f'A.4.0{_n}'] = (lambda sh: (lambda doc, m, scale=None: draw_sect(doc, m, scale, sheet_no=sh)))(f'A.4.0{_n}')
 
 
+def draw_found(doc, m, scale=None, sheet_no='S.2.01', title='แปลนฐานราก, เสาตอม่อ'):
+    """แบบโครงสร้าง S.2.01 (structural/ · ต้นฉบับ ท12) — มาตราส่วนเท่าแปลนพื้น"""
+    from structural import common as s_common, sgrid as s_grid, found as s_found
+    sym_lib(doc)
+    ext = s_found.extent(m)
+    if ext is None: raise SystemExit('โมเดลไม่มีฐานแผ่น (supports kind spread) — เขียน S.2.01 ไม่ได้')
+    c = Ctx(doc, m, scale or pick_scale(Plan(m)), extent=ext)
+    s_common.setup(doc)
+    bb = s_grid.draw(c, ext)
+    s_found.draw(c)
+    s_grid.dims(c)
+    s_common.layout(c, bb)
+    s_common.title(c, sheet_no, title)
+    s_common.to_s(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
+
+
+PAGES['S.2.01'] = draw_found
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()
