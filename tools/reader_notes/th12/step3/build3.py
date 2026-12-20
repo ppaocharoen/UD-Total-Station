@@ -99,6 +99,24 @@ while xk < RX1 - 0.05:
 ys = [round(YOo + k * 0.20, 3) for k in range(0, 5)]
 for y in ys:
     bar('ทางลาด เหล็กตามยาวพื้นล่าง RB12 @0.20', 12, (RX0 + CV, y, ZL_), (RX1 - CV, y, ZL_), kind='RB')
+
+# เหล็กตามยาวในผนัง RB12 ที่มุมเหล็ก C (Earth 21 ธ.ค. 2569 ตรวจ S.3.02 r2 — ต้นฉบับมีจุดเหล็กที่มุม/กลางผนัง) · ตามระดับทางลาด (หักที่ชานพัก) · ปริมาณคิดยาวตรง
+OF = 0.0045 + 0.006                                      # ศูนย์ RB12 ห่างศูนย์ RB9 (แตะกันในมุม)
+def wall_bar(y, zf, x0, x1):
+    xs = [x0] + ([RXL] if x0 < RXL < x1 else []) + [x1]
+    for a, b in zip(xs, xs[1:]):
+        bar('ทางลาด เหล็กตามยาวผนัง RB12', 12, (a, y, zf(a)), (b, y, zf(b)), kind='RB')
+zT = lambda x: zs(x) - CV - OF                           # ใต้ขาบนเหล็ก C
+zC = lambda x: (zs(x) + 0.13 if x <= RXL else 0.35) - CV - OF   # ใต้ยอดคัน
+xo0, xo1 = RX0 + CV, RX1 - CV                            # เหล็ก C นอก: ตลอดกล่อง
+xin = [round(RX0 + 0.10 + 0.20 * k, 3) for k in range(18) if zs(RX0 + 0.10 + 0.20 * k) - 0.10 + CV - ZB2 >= 0.04 and RX0 + 0.10 + 0.20 * k < RX1 - 0.10]
+xi0, xi1 = xin[0], xin[-1]                               # เหล็ก C ใน: ช่วงที่มีเหล็ก C ใน
+for y, zf in ((YB - CV - OF, zT), (YIo + OF, zT), (YIo - OF, lambda x: (zT(x) + ZB + OF) / 2), (YIo - OF, lambda x: ZB + OF),     # ผนังใน: บนขอ · มุมบน · กลาง · ล่าง
+              (YOo + OF, lambda x: ZB + OF), (YOo + OF, lambda x: (zT(x) + ZB + OF) / 2), (YOo + OF, zT), (YOo + OF, zC), (YOi - OF, zC)):  # ผนังนอก: ล่าง กลาง ระดับพื้นบน ยอดคัน 2
+    wall_bar(y, zf, xo0, xo1)
+for y, zf in ((YIi - OF, lambda x: (zT(x) + ZB2 + OF) / 2), (YIi - OF, lambda x: ZB2 + OF),
+              (YOi + OF, zT), (YOi + OF, lambda x: (zT(x) + ZB2 + OF) / 2), (YOi + OF, lambda x: ZB2 + OF)):
+    wall_bar(y, zf, xi0, xi1)
 d['slabs']['S-RB'] = {'rebar': {'extra_bars': ex}, 'status': FD,
                      'src': 'S.3.02 แบบขยายทางลาด: RB9 @0.20 รูป C (นอก ฝั่งอาคาร/ฝั่งคัน · ใน สองข้าง) · พื้นล่างตะแกรง RB12 @0.20 สองทาง',
                      'note': '(ดูโมเดล — ข้อความเต็มเขียนตอนแก้ 21 ธ.ค. 2569)'}

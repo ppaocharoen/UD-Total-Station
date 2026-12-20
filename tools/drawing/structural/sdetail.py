@@ -356,7 +356,9 @@ def ramp_detail(p, m):
     if wm:
         dw, sp = _wm(wm)
         zm = ztop_conc - COVER - 0.0045 - dw / 2000 - 0.0005   # ใต้ขาบนเหล็ก C ที่หุ้ม COVER (ต้นฉบับ: mesh ใต้เหล็กบน)
-        xa_, xb_ = U(y1) + 3.0, xcurb - 3.0
+        if len(wi) >= 2:                           # ระหว่างผิวในผนัง (ภายในกรงเหล็ก C · ไม่ชนเหล็ก C ในและเหล็กตามยาวผนัง)
+            xa_, xb_ = U(wi[0]['path'][0][1] - wi[0].get('t', 0.1) / 2), U(wi[-1]['path'][0][1] + wi[-1].get('t', 0.1) / 2)
+        else: xa_, xb_ = U(y1) + 3.0, xcurb - 3.0
         mesh = (bar([(xa_, Y(zm)), (xb_, Y(zm))], dw, f, cap=2), [(xa_ + i * sp * f, Y(zm) - W(dw, f)) for i in range(int((xb_ - xa_) / (sp * f)) + 1)], dw, sp, zm)
     items = [(unary_union([dotg(q, d, f) for _, q, d in dots]) if dots else None, FD.REBAR_COL)]   # หน้า → หลัง: เหล็กตามยาว (ตัด) → เหล็ก C → mesh (ใต้ขาบน)
     for lbl, g, d, _ in geoms: items.append((g, FD.REBAR_COL))
@@ -379,18 +381,24 @@ def ramp_detail(p, m):
         p.tick(tip); p.L([tip, (X0 - 10.0 - 3.0 * k_, ty), (tx_l + 1.0, ty)], 'S-ANNO-TEXT', color=LEAD)
         p.T(fmt_st(d, _spacing(rb, lbl)), (tx_l, ty + 0.6), align='BOTTOM_RIGHT')
     if dots:
-        lbl, q, d = dots[1] if len(dots) > 2 else dots[-1]
+        sl = [t for t in dots if 'พื้นล่าง' in t[0]] or dots
+        lbl, q, d = sl[1] if len(sl) > 2 else sl[-1]
         ty = q[1] - 25.5; tx = xr + 8.0
         p.circle(q, 1.75, layer='S-ANNO-TEXT', color=LEAD)
         p.L([(q[0] + 0.5, q[1] - 1.7), (q[0] + 6.0, ty), (tx - 1.0, ty)], 'S-ANNO-TEXT', color=LEAD)
+        wl = [t for t in dots if 'ผนัง' in t[0]]
+        if wl:                                   # เหล็กตามยาวผนัง: วงกลมที่จุดล่างผนังนอก → รวมเส้นชี้ป้ายเดียวกัน
+            qw = max((t[1] for t in wl), key=lambda v: (v[0], -v[1]))
+            p.circle(qw, 1.75, layer='S-ANNO-TEXT', color=LEAD)
+            p.L([(qw[0] - 0.3, qw[1] - 1.73), (q[0] + 6.0, ty)], 'S-ANNO-TEXT', color=LEAD)
         tr = next((g for g in geoms if 'ตามขวาง' in g[0]), None)   # ตะแกรงสองทาง: ขีดบนเหล็กตามขวางด้วย (ต้นฉบับ)
         if tr:
             yb_ = Y(tr[3][0][2]); q2 = (q[0] - 5.0, yb_); p.tick(q2)
             p.L([q2, (q[0] + 6.0, ty)], 'S-ANNO-TEXT', color=LEAD)
         p.T(fmt_st(d, _spacing(rb, lbl)), (tx, ty + 0.6), align='BOTTOM_LEFT')
     if mesh:
-        q = mesh[1][len(mesh[1]) // 3]; q = (q[0], Y(mesh[4]))
-        ty = ytop_ + 4.0; tx = q[0] + 11.0
+        q = mesh[1][0]; q = (q[0], Y(mesh[4]))
+        ty = ytop_ + 4.0; tx = q[0] + 9.0
         p.circle(q, 1.75, layer='S-ANNO-TEXT', color=LEAD)
         p.L([(q[0] + 0.4, q[1] + 1.7), (q[0] + 6.5, ty), (tx - 1.0, ty)], 'S-ANNO-TEXT', color=LEAD)
         p.T(f'WIRE MESH Ø{mesh[2]:g}mm.@{mesh[3]:.2f} m.#', (tx, ty + 0.6), align='BOTTOM_LEFT')
@@ -400,8 +408,8 @@ def ramp_detail(p, m):
                   U(wi[-1]['path'][0][1] + wi[-1].get('t', 0.1) / 2), U(wi[-1]['path'][0][1] - wi[-1].get('t', 0.1) / 2)]
     xs = sorted(set(round(v, 4) for v in xs))
     ytop = Y(max([zt + fin] + [w['top'] for w in curbs]))
-    chain_h(p, ytop + 1.5, ytop + 10.8, xs, f)
-    p.dim((xs[0], ytop + 1.5), (xs[-1], ytop + 1.5), ((xs[0] + xs[-1]) / 2, ytop + 18.8), text=f'{(xs[-1] - xs[0]) / f:.2f}')
+    chain_h(p, ytop + 7.5, ytop + 10.8, xs, f)
+    p.dim((xs[0], ytop + 7.5), (xs[-1], ytop + 7.5), ((xs[0] + xs[-1]) / 2, ytop + 18.8), text=f'{(xs[-1] - xs[0]) / f:.2f}')
     zl = [zt + fin, zt, zs_, base['top'] if base else 0.0]
     if base: zl += [base['top'] - base['t']] + ([base['top'] - base['t'] - base['lean']] if base.get('lean') else []) + ([zbot] if base.get('sand') else [])
     chain_v(p, X0 - 2.0, X0 - 36.0, zl, Y, f)
@@ -463,7 +471,15 @@ def _ramp_bars(rb, xc):
                 else: continue
                 used[j] = True; grow = True
         out.append((e['label'], pts, e['dia']))
-    longs = [(e['label'], (e['a'][1], e['a'][2]), e['dia']) for e in eb if abs(e['a'][0] - e['b'][0]) > 1e-6 and min(e['a'][0], e['b'][0]) <= x <= max(e['a'][0], e['b'][0])]
+    def at_x(e):                                 # ตำแหน่ง (y, z) ที่สถานี x (เหล็กลาดตามทางลาด)
+        t = (x - e['a'][0]) / (e['b'][0] - e['a'][0])
+        return (e['a'][1] + t * (e['b'][1] - e['a'][1]), e['a'][2] + t * (e['b'][2] - e['a'][2]))
+    seen = set(); longs = []
+    for e in eb:
+        if abs(e['a'][0] - e['b'][0]) > 1e-6 and min(e['a'][0], e['b'][0]) - 1e-6 <= x <= max(e['a'][0], e['b'][0]) + 1e-6:
+            q = at_x(e); k_ = (round(q[0], 4), round(q[1], 4))
+            if k_ in seen: continue                 # จุดต่อท่อนที่หักพอดีสถานี
+            seen.add(k_); longs.append((e['label'], q, e['dia']))
     return out, longs
 
 
