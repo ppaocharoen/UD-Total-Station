@@ -24,7 +24,11 @@ VIEWS = [dict(top=(76.86, 228.36), sec_x=76.86, gl=166.4, title_x=51.91, top_lbl
 SEC_LBL_Y, TITLE_UY = 56.27, 38.99
 PLATE = dict(plan=(328.0, 244.4), side_x=328.0, col_top=205.8, title_x=309.95, title_uy=150.39)
 TH = 2.0                 # ความสูงข้อความ มม.
-REBAR_COL = 3            # เหล็กเสริม = เส้นเดียว สี 3 (0.35 หนากว่าขอบคอนกรีต 0.25) · จุดเหล็กทึบ (Earth 20 ธ.ค.: เอาแบบเดียวทั้งแผ่น)
+# เหล็กเสริมแบบเดียวทั้งแผ่น (Earth 20 ธ.ค.) — ตั้งได้ที่ drawing.struct.rebar_style:
+#   'outline' = มีมิติ: ขอบเหล็กกว้างเท่าขนาดจริง ปลายมน สี 7 · หน้าตัด = วงกลมกลวงเท่าขนาดจริง (ค่าเริ่มต้น — Earth ขอลอง)
+#   'line'    = เส้นเดียว สี 3 (0.35) · หน้าตัด = จุดทึบ
+REBAR_STYLE = 'outline'
+REBAR_COL = 7
 LINE_PAD = 0.2           # เส้นใต้ชื่อรูปเลยท้ายชื่อ (ต้นฉบับ F1 −0.4 · แผ่นเหล็ก +0.9)
 
 
@@ -61,15 +65,19 @@ class Pen:
     def poly(self, g, layer='S-REBR', **a):
         for q in getattr(g, 'geoms', [g]):
             if q.is_empty: continue
-            if q.geom_type == 'Polygon': self.L(list(q.exterior.coords)[:-1], layer, close=True, **a)
+            if q.geom_type == 'Polygon':
+                self.L(list(q.exterior.coords)[:-1], layer, close=True, **a)
+                for r_ in q.interiors: self.L(list(r_.coords)[:-1], layer, close=True, **a)
             elif q.geom_type == 'LineString': self.L(list(q.coords), layer, **a)
     def T(self, txt, at, h=TH, align='MIDDLE_LEFT', color=2, layer='S-ANNO-TEXT', rot=0):
         e = self.c.T(txt, self.P(*at), h=h * self.k, layer=layer, align=align, rot=rot); e.dxf.color = color; return e
-    def circle(self, ctr, r, layer='S-REBR', color=REBAR_COL):
+    def circle(self, ctr, r, layer='S-REBR', color=7):
         self.c.msp.add_circle(self.P(*ctr), r * self.k, dxfattribs={'layer': layer, 'color': color})
-    def dot(self, ctr, d_mm, f, color=REBAR_COL):
-        """จุดเหล็ก (หน้าตัด) ทึบ — รัศมีเท่าเหล็กจริง ไม่เล็กกว่า 0.3 มม."""
+    def dot(self, ctr, d_mm, f, color=None):
+        """หน้าตัดเหล็ก: outline = วงกลมกลวงเท่าขนาดจริง · line = จุดทึบ (ไม่เล็กกว่า 0.3 มม.)"""
+        color = REBAR_COL if color is None else color
         r = max(d_mm / 1000 / 2 * f, 0.3); self.circle(ctr, r, color=color)
+        if REBAR_STYLE == 'outline': return
         h = self.c.msp.add_hatch(color=color, dxfattribs={'layer': 'S-REBR'}); h.set_solid_fill(color=color)
         h.paths.add_polyline_path([self.P(ctr[0] + r * math.cos(t * math.pi / 12), ctr[1] + r * math.sin(t * math.pi / 12)) for t in range(24)], is_closed=True)
     def dim(self, p1, p2, base, angle=0, text='<>', override=None):
@@ -90,8 +98,9 @@ class Pen:
         for ln in text: self.T(ln, (tx, y), align='MIDDLE_LEFT', **kw); y -= 3.0
 
 
-def bar(cl, d_mm, f):
-    """เส้นเหล็ก = เส้นศูนย์ (มม. แผ่น) — เส้นเดียวทุกชิ้น ไม่วาดความหนาเหล็ก"""
+def bar(cl, d_mm, f, cap=1):
+    """เส้นเหล็ก (เส้นศูนย์ มม. แผ่น): outline = รูปทรงกว้างเท่าขนาดจริง ปลายมน · line = เส้นศูนย์"""
+    if REBAR_STYLE == 'outline': return LineString(cl).buffer(d_mm / 1000 / 2 * f, cap_style=cap, join_style=1, resolution=8)
     return LineString(cl)
 
 
@@ -104,8 +113,10 @@ def top_view(p, v, mk, s, rb, ped):
     c = COVER_PLAN * f; ix0, ix1, iy0, iy1 = x0 + c, x1 - c, y0 + c, y1 - c
     nx = (rb.get('bars_x') or [0, 0])[0]; ny = (rb.get('bars_y') or [0, 0])[0]
     A = dict(color=8, linetype='Continuous')
-    for i in range(nx): yy = iy0 + (iy1 - iy0) * i / max(nx - 1, 1); p.L([(ix0, yy), (ix1, yy)], 'S-REBR', **A)
-    for i in range(ny): xx = ix0 + (ix1 - ix0) * i / max(ny - 1, 1); p.L([(xx, iy0), (xx, iy1)], 'S-REBR', **A)
+    dx_ = (rb.get('bars_x') or [0, 12])[1]; dy_ = (rb.get('bars_y') or [0, 12])[1]
+    grid = [bar([(ix0, iy0 + (iy1 - iy0) * i / max(nx - 1, 1)), (ix1, iy0 + (iy1 - iy0) * i / max(nx - 1, 1))], dx_, f, cap=2) for i in range(nx)]
+    grid += [bar([(ix0 + (ix1 - ix0) * i / max(ny - 1, 1), iy0), (ix0 + (ix1 - ix0) * i / max(ny - 1, 1), iy1)], dy_, f, cap=2) for i in range(ny)]
+    p.poly(unary_union(grid) if REBAR_STYLE == 'outline' else unary_union(grid), 'S-REBR', **A)
     if ped:
         pb, ph = ped['b'] / 2 * f, ped['h'] / 2 * f
         pts = [(cx - pb, cy - ph), (cx + pb, cy - ph), (cx + pb, cy + ph), (cx - pb, cy + ph)]
@@ -203,7 +214,7 @@ def section(p, v, mk, s, rb, ped, gl_z=0.0):
     for i in range(ny):                          # เหล็กอีกแนว (หน้าตัด) + ปลายงอขึ้นด้านไกล (เส้นเทา)
         xx = xi0 + (dper / 1000 / 2 * f) + (xi1 - xi0 - dper / 1000 * f) * i / max(ny - 1, 1); dots.append((xx, ydot))
         p.dot((xx, ydot), dper, f)
-        if 0 < i < ny - 1: p.L([(xx, ydot + dper / 1000 / 2 * f), (xx, ytop_in)], 'S-REBR', color=8)
+        if 0 < i < ny - 1: p.poly(bar([(xx, ydot + dper / 1000 / 2 * f), (xx, ytop_in)], dper, f, cap=2), 'S-REBR', color=8)
     ring = rb.get('rings'); ring_pts = []
     if ring:                                     # RB รัดรอบ: วงที่มุมบนในขอ + เส้นด้านไกล
         dr = ring[1]; yr = ytop_in - (dmat + dr) / 1000 / 2 * f
@@ -238,7 +249,7 @@ def section(p, v, mk, s, rb, ped, gl_z=0.0):
             if leg: p.dim((cx - pb - leg, Y(ftop) + 2.0), (cx - pb, Y(ftop) + 2.0), (cx - pb - leg / 2, Y(ftop) + 8.5))
     # เส้นรัดรอบด้านไกล (เว้นที่ชนเหล็กอื่น)
     if ring_pts:
-        g = LineString(ring_pts).difference(unary_union(shapes + [box(cx - pb, ring_pts[0][1] - 1, cx + pb, ring_pts[0][1] + 1)]).buffer(0.4))
+        g = bar(ring_pts, ring[1], f).difference(unary_union(shapes + [box(cx - pb, ring_pts[0][1] - 1, cx + pb, ring_pts[0][1] + 1)]).buffer(0.4))
         p.poly(g, 'S-REBR', color=REBAR_COL)
     # ---- ป้ายชี้ขวา (ต้นฉบับ: x = ขอบขวาฐาน + 7.5) ----
     tx = x1 + 7.5; ft = Y(ftop)
@@ -366,7 +377,10 @@ def title(p, x0, uy, text, scale_txt):
 
 
 def draw(c):
+    global REBAR_STYLE, REBAR_COL
     p = Pen(c); m = c.m
+    REBAR_STYLE = (((m.get('drawing') or {}).get('struct') or {}).get('rebar_style')) or 'outline'
+    REBAR_COL = 7 if REBAR_STYLE == 'outline' else 3
     gl = next((l['z'] for l in m.get('levels', []) if l.get('name') == 'GL'), 0.0)
     ts = types(m)
     if len(ts) > len(VIEWS): c.info['warn'] = f'ฐาน {len(ts)} แบบ — แผ่นนี้วางได้ {len(VIEWS)} แบบ (เกินไม่วาด)'
