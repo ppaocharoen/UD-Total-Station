@@ -18,7 +18,7 @@ from common.core import text_w, wipeout
 from . import fdetail as FD
 from .fdetail import Pen, bar, dotg, layered, title, MIN_W, TH
 
-COVER = 0.03             # ผิวคอนกรีต → ขอบนอกปลอก/เหล็กนอกสุด (ม.)
+COVER = 0.03             # กล่องทางลาด + พื้น GS: ผิวคอนกรีต → เหล็กนอกสุด (ม.) · คาน/เสา/ตอม่อใช้ FD.cover(m) = S.1.01 (Earth 21 ธ.ค. 2569)
 CONC = 3                 # คอนกรีตที่ถูกตัด สี 3 (0.35)
 LEAD = 1                 # เส้นชี้ สี 1
 TABLE_C = 1              # เส้นตาราง สี 1 (ต้นฉบับ titlebox สี 1)
@@ -41,16 +41,16 @@ def W(d_mm, f): return max(d_mm / 1000 * f, MIN_W)
 
 
 # ---------------- หน้าตัดคาน/เสา (ใช้ร่วม) ----------------
-def rc_section(p, x0, y0, b, h, f, stirrup, bars):
+def rc_section(p, x0, y0, b, h, f, stirrup, bars, cov=None):
     """หน้าตัด คสล. มุมล่างซ้าย (x0, y0) มม. แผ่น · stirrup (Ø, @) · bars = [(n, Ø, 'top'|'bot'|'ring')]
-    ปลอกขอบนอกห่างผิว COVER มุมมนเท่าเหล็กหลัก · เหล็กหลักแตะในมุมปลอก (กติกา S.3.01: แตะกันพอดี)"""
+    ปลอกขอบนอกห่างผิว cov (ไม่ระบุ = หุ้มคาน/เสา S.1.01) มุมมนเท่าเหล็กหลัก · เหล็กหลักแตะในมุมปลอก (กติกา S.3.01: แตะกันพอดี)"""
     B, H = b * f, h * f
     p.L([(x0, y0), (x0 + B, y0), (x0 + B, y0 + H), (x0, y0 + H)], 'S-BEAM', close=True, color=CONC)
     ds = stirrup[0] if stirrup else 6
     dm = max((d for _, d, _ in bars), default=16)
     ws, wm = W(ds, f), W(dm, f)
     rc = wm / 2 + ws / 2                         # รัศมีมุมปลอก (เส้นศูนย์) = เหล็กหลักแตะด้านใน
-    a = COVER * f + ws / 2                       # เส้นศูนย์ปลอกห่างผิว
+    a = (FD.cover(p.c.m)['other'] if cov is None else cov) * f + ws / 2                       # เส้นศูนย์ปลอกห่างผิว
     core = box(x0 + a + rc, y0 + a + rc, x0 + B - a - rc, y0 + H - a - rc)
     st = core.buffer(rc + ws / 2, resolution=8).difference(core.buffer(rc - ws / 2, resolution=8))
     xl, xr, yb, yt = x0 + a + rc, x0 + B - a - rc, y0 + a + rc, y0 + H - a - rc
@@ -121,7 +121,8 @@ def col_table(p, m, name, segs):
             p.L([(lx - 2.98, y1 - 3.15 + dy), (lx - 2.98, y1 - 1.73 + dy), (lx, y1 + dy), (lx + 2.98, y1 - 1.73 + dy), (lx + 2.98, y1 - 3.15 + dy)], 'S-ANNO-TEXT', color=LEAD)
         b, h = sc.get('b', 0.2), sc.get('h', 0.2); main = rb.get('main') or [4, 16]; stp = rb.get('stirrup') or [6, 0.2]
         cy = rbm + 14.2 + max(0, 0.20 - h) * f / 2
-        s = rc_section(p, T['sq_r'] - b * f, cy - h * f / 2 + 0.0, b, h, f, stp, [(main[0], main[1], 'ring')])
+        s = rc_section(p, T['sq_r'] - b * f, cy - h * f / 2 + 0.0, b, h, f, stp, [(main[0], main[1], 'ring')],
+                       cov=FD.cover(m)['pedestal'] if k == 0 and n > 1 else None)   # ช่วงล่างสุด = ตอม่อ
         dims_bh(p, s, b, h, 8.71, 7.65)
         p.T(fmt_bar(*main), (T['txt_x'], cy + 2.0), align='BOTTOM_LEFT')
         p.T(fmt_st(stp[0], stp[1]), (T['txt_x'], cy - 3.7), align='BOTTOM_LEFT')
@@ -539,7 +540,7 @@ def gs_inside(p, m, s, ds, btype):
     short_v(p, xa + 7.0, Y(zt), Y(zm), f'{zt - zm:.2f}')
     joint_dim(p, xl + bw, xs0, Y(zt) + 6.4)
     # หมายเหตุร่อง (ต้นฉบับ: ชี้รอยต่อขวา)
-    tip = (xs1 + JOINT * f / 2, Y(zt - t / 2)); e = (tip[0] - 7.9, Y(zb - sd) - 16.4)
+    tip = (xs1 + JOINT * f / 2, Y(zt - t / 2)); e = (tip[0] - 7.9, yb_ - 7.0)   # บรรทัดบนพ้นขอบล่างลายดิน
     p.L([tip, e, (e[0] - 8.0, e[1])], 'S-ANNO-TEXT', color=LEAD); p.arrow(tip, (tip[0] - 0.8, tip[1] - 2.4), solid=False)
     tx = e[0] - 9.0
     p.T('เซาะร่องกว้าง 1-2.5 ซม.', (tx, e[1] + 0.8), align='BOTTOM_RIGHT'); p.T('ยาแนววัสดุกันซึมและยืดหยุ่น', (tx, e[1] - 4.4), align='BOTTOM_RIGHT')

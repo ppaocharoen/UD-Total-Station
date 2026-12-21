@@ -144,7 +144,7 @@ def panel(p, t, ox, oy):
     if hs: q = max(hs, key=lambda q: q[1]); tips.append((U(q[3]) - 3.0, V(q[1])))
     for tp in tips: p.L([tp, (lab_x - 5, ly)], 'S-ANNO-TEXT', color=LEAD)
     p.L([(lab_x - 5, ly), (lab_x - 0.8, ly)], 'S-ANNO-TEXT', color=LEAD)
-    _T(p, 'เสาเอ็นทับหลัง' if vs else 'เอ็นทับหลัง', (lab_x, ly + 0.5))
+    _T(p, 'เสาเอ็นทับหลัง', (lab_x, ly + 0.5))
     _T(p, 'พื้นชั้นล่าง , พื้นชั้นบน', (lab_x, yf + 0.6))
     # มิติ: สูง (ซ้าย) · ระยะระหว่างศูนย์เสา (ล่าง) + หัวกริด
     p.dim((xl - COLW, yf), (xl - COLW, yt), (ox + 6.0, (yf + yt) / 2), angle=90, text='3.10-3.20 m.')
@@ -157,7 +157,10 @@ def panel(p, t, ox, oy):
     # หมายเหตุประจำแบบ (ขวาล่าง) + ชื่อแบบ (ใต้รูป)
     ny = yf - 6.0
     _T(p, 'หมายเหตุ', (lab_x - 4, ny), h=2.0, color=4)
-    for ln in wrap(t['note'], 1.8, 128 - (lab_x - 4 - ox)):
+    nw = 128 - (lab_x - 4 - ox); lns = wrap(t['note'], 1.8, nw)
+    if len(lns) > 1 and ' (' in t['note']:       # ยาวเกิน → ตัดก่อนวงเล็บ ไม่ให้ "ม.)" ตกบรรทัดเดี่ยว (21 ธ.ค. 2569)
+        a_, b_ = t['note'].split(' (', 1); lns = wrap(a_, 1.8, nw) + wrap('(' + b_, 1.8, nw)
+    for ln in lns:
         ny -= PITCH * 1.8; _T(p, ln, (lab_x - 4, ny), h=1.8)
     cx = (xa + xb) / 2
     _T(p, f'แบบที่ {t["n"]}', (cx, yf - 17.0), h=2.6, align='BOTTOM_CENTER', color=4)

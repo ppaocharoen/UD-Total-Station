@@ -12,10 +12,17 @@ import math
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from common.core import text_w, wipeout
+from .notes import values as _s101
+
+
+def cover(m):
+    """ระยะหุ้มชุดเดียวกับ S.1.01 (drawing.struct.s101.cover ทับค่าเริ่มต้น)"""
+    return _s101(m)[0]['cover']
+
 
 COVER_PLAN = 0.05        # ตะแกรงในแปลน (เหมือน S.2.01)
 COVER_BOT = 0.075        # หุ้มล่าง/ข้างในรูปตัด
-COVER_COL = 0.04         # เหล็กเดือย/เหล็กยืนตอม่อจากผิว
+COVER_COL = 0.05         # ตอม่อ: ผิว → ขอบนอกปลอก (ค่าจริงจาก drawing.struct.s101.cover.pedestal — ให้ตรง S.1.01 · Earth 21 ธ.ค. 2569)
 PED_ABOVE_GL = 0.144     # ตอม่อในรูปตัดโผล่เหนือดิน (ต้นฉบับ 7.2 มม. ที่ 1:20)
 BOLT_EDGE = 0.035        # J-Bolt ห่างขอบแผ่น (ต้นฉบับ)
 # ตำแหน่งรูป (มม. บนแผ่น): ศูนย์ TOP VIEW · แนวศูนย์ SECTION + ระดับดิน · ชื่อรูป
@@ -157,7 +164,7 @@ def geo(s, rb, ped, f=50.0):
     if ped:
         pb = ped['b'] / 2 * f; dm_ = (ped['rb'].get('main') or [0, 16])[1]; dw = rb.get('dowel') or [0, 16, 0]; dd = dw[1]
         g['pb'] = pb; g['dm'] = dm_; g['dd'] = dd
-        g['xm'] = pb - COVER_COL * f - w(dm_) / 2
+        st_ = ped['rb'].get('stirrup'); g['xm'] = pb - COVER_COL * f - (w(st_[0]) if st_ else 0) - w(dm_) / 2   # หุ้มวัดถึงผิวเหล็กนอกสุด (ปลอก)
         g['xd'] = g['xm'] - (w(dm_) + w(dd)) / 2
         g['y_leg'] = c + w(dmat) + w(dper) + w(dd) / 2
         lim = g['x_v'] - w(dmat) / 2 - w(dd) / 2 - 0.2
@@ -452,8 +459,9 @@ def title(p, x0, uy, text, scale_txt):
 
 
 def draw(c):
-    global REBAR_STYLE, REBAR_COL
+    global REBAR_STYLE, REBAR_COL, COVER_COL
     p = Pen(c); m = c.m
+    COVER_COL = cover(m)['pedestal']
     REBAR_STYLE = (((m.get('drawing') or {}).get('struct') or {}).get('rebar_style')) or 'outline'
     REBAR_COL = 7 if REBAR_STYLE == 'outline' else 3
     gl = next((l['z'] for l in m.get('levels', []) if l.get('name') == 'GL'), 0.0)

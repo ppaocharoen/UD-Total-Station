@@ -450,6 +450,13 @@ check('S.3.02: ชื่อรูป 5 · มาตราส่วน 1 : 20 ×2
       and _st['1 : 20'] == 2 and _st['1 : 10'] == 1 and _st['1 : 15'] == 2, '')
 check('S.3.02: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _sm), '')
 
+# ระยะหุ้มในรูป = S.1.01 (Earth 21 ธ.ค. 2569: คาน/เสา 0.025 · ตอม่อ 0.05 วัดถึงขอบนอกปลอก)
+from structural import fdetail as _fd, sdetail as _sd
+_cv = _fd.cover(m); _g = _fd.geo({'b': 1.2, 'h': 0.25}, {'bars_x': [9, 12], 'bars_y': [9, 12], 'dowel': [4, 16, 0]}, {'b': 0.3, 'rb': {'main': [8, 16], 'stirrup': [6, 0.25]}})
+_w = lambda d: max(d / 1000 * 50, _fd.MIN_W)
+check('ระยะหุ้มตอม่อ S.3.01 ถึงขอบนอกปลอก = S.1.01 (0.05)', _cv['pedestal'] == 0.05 and abs((_g['pb'] - _g['xm'] - _w(16) / 2 - _w(6)) / 50 - 0.05) < 1e-6, _g)
+check('S.3.01/S.3.02 ใช้ค่าหุ้มชุดเดียวกับ S.1.01 (แก้ drawing.struct.s101 แล้วตาม)', _fd.cover({'drawing': {'struct': {'s101': {'cover': {'pedestal': 0.06}}}}}) == dict(_cv, pedestal=0.06), '')
+
 # S.1.01 รายการประกอบแบบโครงสร้าง (21 ธ.ค. 2569 · รูปแบบ A.0.01 ต้นฉบับ ท12 · ค่าจากโมเดล + drawing.struct.s101)
 from structural import notes as _nt
 from common.core import text_w as _tw
@@ -479,6 +486,9 @@ check('S.3.03: เหล็กตามโมเดล (0.10x0.10 · 2-RB 9 ม�
       all(k in _wa for k in ('0.10x0.10 ม.', '2-RB 9 มม.', 'RB 9 มม. @0.20 ม.', '4-RB 9 มม.')) and '0.07x0.10' not in _wa and 'RB6 mm' not in _wa, '')
 check('S.3.03: ไม่มีหน้าตัด/คานใต้เคาน์เตอร์/ตาราง (Earth ให้เอาออก)', not any(k in _wa for k in ('ตารางเสาเอ็น', 'คานเอ็นใต้เคาน์เตอร์', '+0.79', 'แบบขยายหน้าตัด')), '')
 check('S.3.03: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in _wa for ch in '–×·'), '')
+check('S.3.03: ไม่มีบรรทัด "ม.)" เดี่ยว', not any(t.strip() in ('ม.)', '3.00-6.00 ม.)') for t in _wt), '')
+_lw = {x['id'] for x in m['members']}
+check('ท12: ใต้อะเส RB-B ไม่มีคานเอ็นยอดผนัง (LW-B1 LW-B6) · ผนังอื่นที่ยอด +3.30 ไม่มีอะเสทับยังมี', not _lw & {'LW-B1', 'LW-B6'} and {'LW-B1R', 'LW-B6R', 'LW-DL', 'LW-DR', 'LW-DB', 'LW-MF'} <= _lw, '')
 check('S.3.03: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _wm), '')
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
