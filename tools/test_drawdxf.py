@@ -352,7 +352,7 @@ check('A.6.05: ป้ายผิว T.1 (7 · 4×2 · 1×4) · T.2 ผนัง
 
 # ก้อน 6e A.6.01 รายการสุขภัณฑ์ + มาตรฐานการติดตั้ง + รูปด้านห้องน้ำคนพิการ (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 17)
 adoc = ezdxf.readfile(drawdxf.TEMPLATE); ainfo = drawdxf.PAGES['A.6.01'](adoc, m); amsp = adoc.modelspace()
-check('A.6.01: ตาราง 15 รายการ (LAV.1 2 · LAV.2 2 · UR. 3 บรรทัด) · ขอบล่าง 140.35 มม. (ต้นฉบับ 140.4)', len(ainfo['table']) == 15 and {'LAV.1:2', 'LAV.2:2', 'UR.:3'} <= set(ainfo['table']) and abs(ainfo['table_bottom_mm'] - 140.35) < 0.05, ainfo['table'])
+check('A.6.01: ตาราง 15 รายการ (LAV.1 2 · LAV.2 2 · UR. 3 · FD. 2 บรรทัด) · ขอบล่าง 134.8 มม. (ต้นฉบับ 140.4 · FD ยี่ห้อครบ 3 ยาวขึ้น 1 บรรทัด Earth 22 ธ.ค. 2569)', len(ainfo['table']) == 15 and {'LAV.1:2', 'LAV.2:2', 'UR.:3', 'FD.:2'} <= set(ainfo['table']) and abs(ainfo['table_bottom_mm'] - 134.8) < 0.05, (ainfo['table'], ainfo['table_bottom_mm']))
 check('A.6.01: มาตรฐานติดตั้งตรงโมเดล (ไม่มีคำเตือน)', ainfo['standard']['warn'] == [], ainfo['standard'])
 _ad = collections.Counter(round(d.get_measurement(), 2) for d in amsp.query('DIMENSION'))
 check('A.6.01: รูปด้านคนพิการ 3 รูป · มิติ 0.50/0.55/0.95/0.45/0.90/0.15/1.10', isinstance(ainfo['views'], dict) and len(ainfo['views']) == 3
@@ -473,6 +473,25 @@ _over = [e.dxf.text[:20] for e in _nm.query('TEXT[layer=="S-ANNO-TEXT"]')
 check('S.1.01: ข้อความไม่ล้นคอลัมน์', not _over, _over)
 _m2 = json.loads(json.dumps(m)); _m2['drawing']['struct']['s101'] = {'cover': {'other': 0.03}, 'sections': None}
 check('S.1.01: drawing.struct.s101 แก้ค่าได้', 'รวมคานคอดิน 0.03 ม.' in ' '.join(sum((i for _, i in _nt.sections(_m2)[0]), [])), '')
+
+# A.0.01 รายละเอียดประกอบแบบทั่วไป (22 ธ.ค. 2569 · ต้นฉบับ ท12 แก้ตามที่ Earth เลือกใน docs/a001_conflicts.md · ค่าจากโมเดล)
+from general import notes as _gn
+_d = ezdxf.readfile(drawdxf.TEMPLATE); _gi = drawdxf.PAGES['A.0.01'](_d, m); _gm = _d.modelspace()
+_gt = [e for e in _gm.query('TEXT[layer=="A-ANNO-TEXT"]')]; _ga = ' '.join(e.dxf.text for e in _gt)
+check('A.0.01: 1:50 · 14 หัวข้อ · 2 คอลัมน์ · ไม่มีคำเตือน · ไม่มีชั้น S-', _gi['scale'] == 50 and _gi['sections'] == 14 and _gi['columns'] == 2 and not _gi['warnings']
+      and not any(e.dxf.layer.startswith('S-') for e in _gm), _gi)
+check('A.0.01: ค่าจากโมเดล (240 กก./ตร.ซม. · เสาเอ็น 2-RB 9 @0.20 · หนวดกุ้ง ยาว 0.30 @0.50/@0.40 · ท่อ 4" 2" 1" 1/2" · ถัง 2,000 ลิตร · ปั๊ม 300 วัตต์)',
+      all(x in _ga for x in ('240 กก./ตร.ซม.', '2-RB 9 มม.', '@0.20 ม.', 'S.3.03', 'ยาว 0.30 ม. @0.50 ม. (ผนังอิฐ) @0.40 ม. (ผนังบล็อก)', 'โสโครก (ส้วม) PVC 4 นิ้ว',
+                              'น้ำทิ้ง PVC 2 นิ้ว', 'สุขภัณฑ์ PVC 1 นิ้ว', 'สุขภัณฑ์ PVC 1/2 นิ้ว', '2,000 ลิตร', '300 วัตต์', 'WAVE, DOS', 'AQUA, WAVE, COTTO, DOS')), '')
+check('A.0.01: ตามที่ Earth เลือก (เดินลอย · มอก. · อะคริลิก · รองพื้นกันสนิม 1 ทับหน้า 2 · คณะกรรมการตรวจรับพัสดุ · A.6.01) ไม่มีข้อความเดิมที่ตัด',
+      all(x in _ga for x in ('เดินลอย', 'E.2.01', 'มาตรฐาน มอก.', 'สีน้ำอะคริลิก', 'รองพื้นกันสนิม 1 ครั้ง', 'ทับหน้า 2 ครั้ง', 'ตรวจรับพัสดุ', 'A.6.01', 'ถังบำบัดน้ำเสีย , หลังคา'))
+      and not any(x in _ga for x in ('ฝังดิน', 'PANASONIC', 'พลาสติก', 'ตรวจการจ้าง', 'ตร.ม. (หรือ', 'RB 6 มม. 2 เส้น', '6 นิ้ว', '3/4')), '')
+check('A.0.01: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in _ga for ch in '–×·'), '')
+_over = [e.dxf.text[:20] for e in _gt if e.dxf.insert.x + _tw(e.dxf.text, e.dxf.height * e.dxf.width) > _nt.COL_X0 + 2 * _nt.COL_W + _nt.GUTTER + 1e-6
+         or e.dxf.insert.y < _nt.MIN_Y - 1e-6]
+check('A.0.01: ข้อความไม่ล้นคอลัมน์ ไม่ลงแถบชื่อแบบ', not _over, _over)
+_m2 = json.loads(json.dumps(m)); _m2['drawing']['a001'] = {'sections': [{'head': 'ทดสอบ', 'items': ['ก'], 'mode': 'plain'}]}
+check('A.0.01: drawing.a001.sections แทนข้อความได้', _gn.sections(_m2)[0] == [('ทดสอบ', ['ก'], 'plain')], '')
 _m2['drawing']['struct']['s101'] = {'sections': [{'head': 'ทดสอบ', 'items': ['ก', 'ข']}]}
 check('S.1.01: drawing.struct.s101.sections แทนข้อความทั้งหมด', _nt.sections(_m2)[0] == [('ทดสอบ', ['ก', 'ข'])], '')
 check('S.1.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _nm), '')
@@ -536,6 +555,10 @@ _need = {'REF.01': {s_['id'] for s_ in m['supports'] if s_.get('kind') == 'sprea
          'REF.03': {s_['id'] for s_ in m['slabs'] if s_.get('work') != 'septic'},
          'REF.04': {w['id'] for w in m['walls'] if w.get('work') != 'septic'}}
 _calc = {k_ for it in m['quantities']['items'] for k_ in (it.get('calc') or {})}
+_rs = json.loads(subprocess.check_output(['node', '-e', "const Q=require('./lib/qsheet.js');console.log(JSON.stringify(Q.refSheets(JSON.parse(require('fs').readFileSync('examples/t12/t12.bm.json','utf8')))))"], cwd=R))
+for _pg, _ids in _need.items():   # lib/qsheet.js refSheets (ชีตคำนวณปริมาณชี้เลขแผ่น) ต้องตรงกับชิ้นที่ผังแต่ละแผ่นเขียน
+    _all = set().union(*_need.values())
+    check(f'{_pg}: เลขแผ่นที่ชีตคำนวณปริมาณชี้ (qsheet.refSheets) ตรงกับชิ้นในผัง', {k_ for k_, v_ in _rs.items() if v_ == _pg and k_ in _all} == _ids, sorted({k_ for k_, v_ in _rs.items() if v_ == _pg and k_ in _all} ^ _ids))
 for _pg, _ids in _need.items():
     _d = ezdxf.readfile(drawdxf.TEMPLATE); _i = drawdxf.PAGES[_pg](_d, m); _ms = _d.modelspace()
     _tx = [e for e in _ms.query('TEXT') if e.dxf.layer == 'S-ANNO-TEXT']
@@ -554,5 +577,26 @@ for _pg, _ids in _need.items():
     _fn = [e.dxf.name for e in _ms.query('INSERT') if 'FRAME' in e.dxf.name]
     check(f'{_pg}: กรอบเรียบ UD-QTY-FRAME ไม่ใช่กรอบหน่วยงาน (Earth 22 ธ.ค. 2569) + ป้ายห้ามใช้ก่อสร้าง', _fn == ['UD-QTY-FRAME'] and any('ห้ามใช้ก่อสร้าง' in e.dxf.text for e in _ms.query('TEXT')), _fn)
     check(f'{_pg}: ไม่มีชั้น A- · กรอบ A3 1:50', not any(e.dxf.layer.startswith('A-') for e in _ms) and _i['scale'] == 50, '')
+
+# A.1.01 ผังบริเวณ 1:500 + ปก (22 ธ.ค. 2569 · Earth: รอบข้างยกจากต้นฉบับ อาคารจากโมเดล)
+from siteplan import sheet as _sps
+_sps.MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'examples', 't12')
+_d = ezdxf.readfile(drawdxf.TEMPLATE); _ai = drawdxf.PAGES['A.1.01'](_d, m); _am = _d.modelspace()
+_bgi = list(_am.query('INSERT[name=="UD-SITE-BG"]'))
+check('A.1.01: 1:500 · รอบข้างจากต้นฉบับ (บล็อก UD-SITE-BG ที่ 0,0 ชั้น A-SITE)', _ai['scale'] == 500 and _ai['bg'] == 't12_site.dxf' and len(_bgi) == 1
+      and tuple(_bgi[0].dxf.insert)[:2] == (0, 0) and _bgi[0].dxf.layer == 'A-SITE' and len(_d.blocks.get('UD-SITE-BG')) > 8000, _ai)
+_bgt = ' '.join(e.dxf.text if e.dxftype() == 'TEXT' else e.text for e in _d.blocks.get('UD-SITE-BG') if e.dxftype() in ('TEXT', 'MTEXT'))
+check('A.1.01: ข้อความต้นฉบับ (หมายเหตุ ระยะ 4.87/6.53/4.43) · ไม่มีกรอบ/ชื่อรูปเดิม', all(t_ in _bgt for t_ in ('ตำแหน่งที่จะก่อสร้างอาคารห้องน้ำ', 'หมายเหตุ', '4.87', '6.53', '4.43'))
+      and 'นายกเทศมนตรี' not in _bgt and 'SCALE' not in _bgt, '')
+_aw = [e for e in _am.query('LWPOLYLINE[layer=="A-WALL"]')]
+_ax = [p_[0] for e in _aw for p_ in e.get_points('xy')]
+check('A.1.01: อาคารจากโมเดล (ผนัง เสา) · ไม่มีเลขประตู', _aw and min(_ax) > -0.2 and max(_ax) < 12.1 and _ai['cols'] > 0 and not list(_am.query('*[layer=="A-ANNO-DOOR"]')), (min(_ax), max(_ax)))
+_at = {e.dxf.text for e in _am.query('TEXT')}
+check('A.1.01: ชื่อรูป + 1 : 500 + เลขแผ่น · กรอบตามต้นฉบับ', {'ผังบริเวณ โรงเรียนเทศบาล 12', '1 : 500', 'A.1.01'} <= _at and abs(_ai['frame'][0] + 80.553) < 1e-6 and abs(_ai['frame'][2] - 201.525) < 1e-3, _ai['frame'])
+_cd = ezdxf.readfile(drawdxf.TEMPLATE); _ci = drawdxf.PAGES['COVER'](_cd, m); _cm = _cd.modelspace()
+_ct = [e for e in _cm.query('TEXT')]
+check('ปก: กรอบ UD-A3-COVER · ตรา · 7 บรรทัดกลางกระดาษ', len(list(_cm.query('INSERT[name=="UD-A3-COVER"]'))) == 1 and len(list(_cm.query('INSERT[name=="A$C00651211"]'))) == 1
+      and len(_ct) == 7 and all(abs(e.dxf.align_point.x - 40.305 / 2) < 1e-6 for e in _ct)
+      and [e.dxf.text for e in _ct][3:5] == ['โครงการก่อสร้างห้องสุขา พร้อมติดตั้งระบบบำบัดน้ำเสีย', 'และปรับปรุงภูมิทัศน์'], [e.dxf.text for e in _ct])
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

@@ -96,6 +96,17 @@ async function check(rel, fresh) {
     ok(f1 && f1.lines.length === 1 && f1.lines[0].expr === '8 ชิ้น × 1.2 × 1.2 × หนา 0.25', 'ท12 คอนกรีต F1 = 8 ชิ้น × 1.2 × 1.2 × หนา 0.25');
     const l = TK.rows.find(x => x.key === 'lintel'), st = l.groups.find(g => /^เสาเอ็น 0\.10×0\.10/.test(g.name));
     ok(st && st.lines.every(x => /^(\d+ ชิ้น × )?ยาว [0-9.]+$/.test(x.expr)), 'ท12 เสาเอ็น/ทับหลัง แยกตามชนิดและความยาว (จำนวน × ยาว)');
+    // ผูกผังอ้างอิง REF.01–04 (ก้อน 3 · Earth 22 ธ.ค. 2569): รหัสชิ้นบอกเลขแผ่น
+    const grp = (key, re) => (TK.rows.find(x => x.key === key) || { groups: [] }).groups.filter(g => g.ids.some(id => re.test(id)));
+    const allg = TK.rows.flatMap(x => x.groups), refOf = id => allg.find(g => g.ids.includes(id));
+    ok(['GB-01', 'F2-1A', 'PD-1A', 'C-1A', 'S-WCM', 'W-G1', 'RL-B3', 'WF-K-R-L'].every(id => refOf(id) && refOf(id).refs.length) &&
+       refOf('GB-01').refs.join() === 'REF.02' && refOf('F2-1A').refs.includes('REF.01') && refOf('S-WCM').refs.includes('REF.03') && refOf('RL-B3').refs.join() === 'REF.04',
+       'ท12 กลุ่มที่มีชิ้นในผังอ้างอิงบอกเลขแผ่น (คาน REF.02 · ฐาน/เสา REF.01 · พื้น REF.03 · ผนัง/ระแนง REF.04)');
+    const wf = k => (TK.rows.find(x => x.key.startsWith(k)) || { groups: [] }).groups.find(g => g.ids.includes('W-F1'));
+    ok(wf('wall_brick_mon') && wf('wall_brick_mon').name === 'ผนัง W-F1' && wf('wall_brick_mon').refs.join() === 'REF.04' && wf('pipe_waste') && wf('pipe_waste').name === 'ท่อ W-F1' && !wf('pipe_waste').refs.length,
+       'ท12 รหัสซ้ำ ผนัง W-F1 / ท่อน้ำทิ้ง W-F1: แถวผนังชื่อผนัง (ผัง REF.04) · แถวท่อชื่อท่อ ไม่ชี้ผัง');
+    ok(!refOf('S-ST1B') || !refOf('S-ST1B').refs.length, 'ท12 งานถังบำบัดไม่ชี้ผังอ้างอิง');
+    ok(QS.refTxt({ refs: ['REF.02'] }) === ' (ผัง REF.02)' && QS.refTxt({ refs: [] }) === '', 'ข้อความเลขแผ่น');
     ok(!nlegacy, `ท12 ไม่มีบรรทัด "ปริมาณที่ระบุในโมเดล" (${nlegacy})`);
   }
   // งานนับจำนวนแยกตามห้อง
