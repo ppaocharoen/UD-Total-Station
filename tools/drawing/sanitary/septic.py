@@ -35,6 +35,7 @@ def tank(m):
     x, y = e['xyz'][:2]; near = lambda s: abs(sum(q[0] for q in s['polygon']) / len(s['polygon']) - x) < .3 and abs(sum(q[1] for q in s['polygon']) / len(s['polygon']) - y) < .3
     sl = sorted((s for s in m.get('slabs', []) if s.get('work') == 'septic' and near(s)), key=lambda s: s['top'])
     if len(sl) < 2: return None
+    cap = sl[2] if len(sl) > 2 else None; sl = sl[:2]           # ค.ส.ล.รัดปากบ่อบนอิฐ (วงแหวน · Earth 21 ธ.ค. 2569)
     wl = next((w for w in m.get('walls', []) if w.get('work') == 'septic' and abs(sum(q[0] for q in w['path']) / len(w['path']) - x) < .3), None)
     ds = (m.get('design') or {}).get('slabs') or {}
     mesh = lambda s: ((ds.get(s['id']) or {}).get('rebar') or {}).get('mesh') or [9, 0.2, 1]
@@ -44,7 +45,7 @@ def tank(m):
     op = max((max(p_[0] for p_ in o) - min(p_[0] for p_ in o) for o in [q.get('polygon', q) if isinstance(q, dict) else q for q in (sl[-1].get('openings') or sl[-1].get('holes') or [])] if o), default=0.6)
     n = sum(1 for q in p['equipment'] if q['kind'] == 'septic_tank')
     tops = sorted({round(-s['top'], 3) for s in m['slabs'] if s.get('work') == 'septic' and s['t'] <= 0.12})
-    return dict(e=e, base=sl[0], ring=sl[-1], wall=wl, mesh_b=mesh(sl[0]), mesh_r=mesh(sl[-1]), model=model, row=row, H=H, A=A, Od=e['dims'][0], op=op, n=n, collar=tops)
+    return dict(e=e, base=sl[0], ring=sl[-1], cap=cap, wall=wl, mesh_b=mesh(sl[0]), mesh_r=mesh(sl[-1]), model=model, row=row, H=H, A=A, Od=e['dims'][0], op=op, n=n, collar=tops)
 
 
 def table(p, t):
@@ -126,11 +127,20 @@ def section(p, t):
         wipeout(p.c.msp, [p.P(*v) for v in q], 'S-FNDN'); p.L(q, 'S-FNDN', close=True, color=3)
         d2, sp2 = t['mesh_r'][:2]; mesh_bar(p, x0 + 1.2, x1 - 1.6, Y(zr - r['t']) + .035 * F, d2, sp2)
         if t['wall']:
-            tw = t['wall']['t'] * F; xi, xo = cx + s * o, cx + s * (o + tw); xa, xb = sorted((xi, xo)); z = zr
-            p.L([(xa, Y(zr)), (xb, Y(zr)), (xb, G), (xa, G)], 'S-WALL', close=True, color=7); n = max(1, int(round(-zr / .075)))
-            for i in range(1, n): p.L([(xa, Y(zr - zr * i / n)), (xb, Y(zr - zr * i / n))], 'S-WALL', color=8)
+            tw = t['wall']['t'] * F; xi, xo = cx + s * o, cx + s * (o + tw); xa, xb = sorted((xi, xo)); zw = t['wall']['top']
+            p.L([(xa, Y(zr)), (xb, Y(zr)), (xb, Y(zw)), (xa, Y(zw))], 'S-WALL', close=True, color=7); n = max(1, int(round((zw - zr) / .075)))
+            for i in range(1, n): p.L([(xa, Y(zr + (zw - zr) * i / n)), (xb, Y(zr + (zw - zr) * i / n))], 'S-WALL', color=8)
             g0, g1 = sorted((xo, cx + s * (a + 16))); p.L([(g0, G), (g1, G)], 'S-FNDN', color=7)
             soil(p, [(g0, G - 5), (g1, G - 5), (g1, G), (g0, G)])
+    if t['cap']:                                   # วงแหวน ค.ส.ล. บนอิฐ: เหล็กวง 2 เส้น (หน้าตัด) บนเหล็กตามขวาง
+        cp = t['cap']; wc = (max(q[0] for q in cp['polygon']) - min(q[0] for q in cp['polygon'])) / 2 * F; cv = .025 * F
+        for s in (-1, 1):
+            xa, xb = sorted((cx + s * o, cx + s * wc)); z0, z1 = Y(cp['top'] - cp['t']), Y(cp['top'])
+            p.L([(xa, z0), (xb, z0), (xb, z1), (xa, z1)], 'S-FNDN', close=True, color=3)
+            w = W(9, F); yb = z0 + cv + w / 2
+            dots = unary_union([dotg((x, yb + w), 9, F) for x in (xa + cv + w / 2 + .15, xb - cv - w / 2 - .15)])
+            layered(p, [(dots, FD.REBAR_COL), (bar([(xa + cv + w / 2, yb), (xb - cv - w / 2, yb)], 9, F), FD.REBAR_COL)], hidden=False)
+        leader_l(p, (cx - wc + 1.6, G - 1.5), (cx - o - 9, G + 24.5), cx - o - 20, f"ค.ส.ล.รัดปากบ่อ {cp['t']:.2f}x{(wc - o) / F:.2f} ม. RB 9 มม. @0.20 ม. #")
     p.L([(cx - o, G - 1.0), (cx + o, G - 1.0), (cx + o, G), (cx - o, G)], 'S-FNDN', close=True, color=7)      # ฝาถัง
     # ระดับดิน
     gx = cx - a - 14; p.L([(gx, G), (gx - .9, G + 1.6), (gx + .9, G + 1.6)], 'S-ANNO-SYMB', close=True, color=2); p.T('ระดับดิน', (gx + 2.2, G + .8), align='BOTTOM_LEFT')
@@ -146,7 +156,7 @@ def section(p, t):
     # ป้าย
     p.T('ST', (cx, Y(zb) + .38 * F), h=3.0, align='MIDDLE_CENTER', color=7)
     leader_r(p, (cx + 8, G - .5), (cx + 16, G + 18.0), cx + 24, 'ฝาถัง (NYLON) SURFACE COVER')
-    if t['wall']: leader_r(p, (cx + o + .05 * F, G - 4), (cx + o + 12, G + 11), cx + o + 19, 'ก่ออิฐมอญโดยรอบ'); p.T('กรณีฝาถังต่ำกว่าระดับดิน', (cx + o + 19, G + 11.6 - 2.6 * TH), align='BOTTOM_LEFT')
+    if t['wall']: leader_r(p, (cx + o + .05 * F, Y((zr + t['wall']['top']) / 2)), (cx + o + 12, G + 11), cx + o + 19, 'ก่ออิฐมอญโดยรอบ'); p.T('กรณีฝาถังต่ำกว่าระดับดิน', (cx + o + 19, G + 11.6 - 2.6 * TH), align='BOTTOM_LEFT')
     leader_l(p, (cx - o - .22 * F, Y(zr) - r['t'] * F * .5), (cx - o - 14, G + 11), cx - o - 20, f"ค.ส.ล.รัดฝาถัง หนา {r['t']:.2f} ม.")
     leader_l(p, (cx - o - .12 * F, Y(zr - r['t']) + .035 * F), (cx - o - 9, G + 17.5), cx - o - 20, f'RB {d2} มม. @{sp2:.2f} ม. #')
     leader_l(p, (xl + 5, Y(zb) + .3 * F), (xl - 6, Y(zb) - 12), xl - 14, 'ทรายหยาบ')

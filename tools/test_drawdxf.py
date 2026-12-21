@@ -493,6 +493,7 @@ _mx = max(p[1] for e in _ms.query('LWPOLYLINE[layer=="SN-CW"]') for p in e.get_p
 check('SN.2.02: ท่อประธานอยู่ตำแหน่งตามโมเดล (y 5.967 นอกคาน)', any(abs(p[1] - 5.967) < 1e-3 for e in _ms.query('LWPOLYLINE[layer=="SN-CW"]') for p in e.get_points()), _mx)
 _d, _i, _t = _sn('SN.3.01'); _tt = ' '.join(_t)
 check('SN.3.01: KS-2000 (S),(F) แถวเดียว · H 1.67 · ไม่มีบ่อซึม ไม่มีท่อระบายอากาศ', _i['tank'] == 'KS-2000 (S),(F)' and _i['row'] and _i['H'] == 1.67 and 'บ่อซึม' not in _tt and 'ระบายอากาศ' not in _tt, _i)
+check('SN.3.01: มี ค.ส.ล.รัดปากบ่อบนอิฐ (S-ST1T S-ST2T 0.10x0.10 เสมอดิน · อิฐหยุดใต้วงแหวน)', any('ค.ส.ล.รัดปากบ่อ 0.10x0.10' in x for x in _t) and all(q['t'] == 0.1 and q['top'] == 0 for q in m['slabs'] if q['id'] in ('S-ST1T', 'S-ST2T')) and all(w['top'] == -0.1 for w in m['walls'] if w['id'] in ('W-ST1', 'W-ST2')), _t)
 check('SN.3.01: ไม่เหลือชั้น S-/A-', not any(e.dxf.layer.startswith(('S-', 'A-')) for e in _d.modelspace()), {e.dxf.layer for e in _d.modelspace()})
 for _p in ('SN.2.01', 'SN.2.02', 'SN.3.01'): check(f'{_p}: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in ' '.join(_sn(_p)[2]) for ch in '–×·'), '')
 
