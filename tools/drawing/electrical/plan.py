@@ -343,11 +343,11 @@ def circuits(c, ytop):
             w = f'{q["conductors"]}x{q["wire_size"]:g}' + (f' + G {q["ground_size"]:g}' if q.get('ground') else '')
             row([q['id'], d, q['breaker'], w])
         fr = pn['ways'] - len(cs)
-        if fr > 0: row(['-', f'ช่องว่าง {fr} ช่อง', '-', '-'])
+        if fr > 0: row(['-', 'ช่องว่าง' if any('RCBO' in (q.get('breaker') or '').upper() for q in cs) else f'ช่องว่าง {fr} ช่อง', '-', '-'])   # RCBO บางรุ่นกิน 2 ช่อง → ไม่ระบุจำนวน
         if fr < 0: c.info['panel_over'] = -fr
         x = x0
         for w, _ in COLS[:-1]: x += w * k; c.L([(x, ytab), (x, y)], A)
-        c.L([(x0, y), (x1, y)], A); cell(c, 'เมนเบรกเกอร์ : ' + (cfg(m).get('main_breaker') or 'ให้วิศวกรไฟฟ้ากำหนด'), x0, x1, y - H / 2 * k); y -= H * k
+        c.L([(x0, y), (x1, y)], A); cell(c, 'เมนเบรกเกอร์ : ' + (cfg(m).get('main_breaker') or pn.get('main') or 'ให้วิศวกรไฟฟ้ากำหนด'), x0, x1, y - H / 2 * k); y -= H * k
         c.L([(x0, y), (x1, y), (x1, top), (x0, top)], A, close=True, color=2)
     c.info['circuits'] = len(e['circuits'])
     return y
