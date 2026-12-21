@@ -496,6 +496,25 @@ check('SN.3.01: KS-2000 (S),(F) แถวเดียว · H 1.67 · ไม่�
 check('SN.3.01: ไม่เหลือชั้น S-/A-', not any(e.dxf.layer.startswith(('S-', 'A-')) for e in _d.modelspace()), {e.dxf.layer for e in _d.modelspace()})
 for _p in ('SN.2.01', 'SN.2.02', 'SN.3.01'): check(f'{_p}: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in ' '.join(_sn(_p)[2]) for ch in '–×·'), '')
 
+# E.2.01 แปลนระบบไฟฟ้าและแสงสว่าง (Earth 21 ธ.ค. 2569 · เส้นสาย 2 แบบเลือกต่อโครงการ)
+def _el(mm):
+    d = ezdxf.readfile(drawdxf.TEMPLATE); i = drawdxf.PAGES['E.2.01'](d, mm); return d, i, [e.dxf.text for e in d.modelspace().query('TEXT')]
+_m0 = json.dumps(m, default=lambda o: None); _me = json.loads(_m0); _mc = json.loads(_m0); _mc['drawing']['electrical'] = {'wiring': 'control'}; _np = len(m['mep']['electrical']['points'])
+for _w, _mm in (('conduit', _me), ('control', _mc)):
+    _d, _i, _t = _el(_mm); _ms = _d.modelspace(); _tt = ' '.join(_t)
+    check(f'E.2.01 {_w}: จุดครบตามโมเดล · โคม 18W 12 · 9W 4 · โคมกิ่ง 2 · สวิตช์ 11 · เต้ารับ 5', _i['wiring'] == _w and _i['points'] == _np == 34 and sum(t.startswith('LED 18W.') for t in _t) == 13 and sum(t.startswith('LED 9W.') for t in _t) == 5
+          and len(_ms.query('INSERT[name=="UD-E-WALL"]')) == 3 and len(_ms.query('INSERT[name=="UD-E-SW"]')) == 12 and len(_ms.query('INSERT[name=="UD-E-OUT"]')) == 6, _i)
+    check(f'E.2.01 {_w}: ป้าย/เส้น/ช่องตารางมีที่ครบ · อยู่ในกรอบ', not any(q in _i for q in ('no_room', 'no_wire', 'cell_over', 'tight_mm', 'over_top_mm', 'panel_over')) and _i['column_room_mm'] > 0, _i)
+    check(f'E.2.01 {_w}: ข้อความตามโมเดล (เหนือฝ้า · ไม่มี FLEX) · คำผิดต้นฉบับแก้แล้ว · ตารางวงจร 3 + ช่องว่าง 1 · ป้ายสายเมน', 'เหนือฝ้า' in _tt and not any(q in _tt for q in ('FLEX', 'ใต้ท้องฝ้า', 'สวิท', 'ปลั๊ก')) and all(q in _t for q in ('L1', 'P1', 'P2', 'ช่องว่าง 1 ช่อง', 'MCB 1P 16A')) and 'สายเมน' in _tt, _t)
+    check(f'E.2.01 {_w}: คำอธิบายอยู่ชั้น E- ไม่เหลือ SN- · ไม่มีอักขระที่ cordia.shx ไม่มี', not any(e.dxf.layer.startswith(('SN-', 'A-GRID', 'A-ANNO')) for e in _ms) and not any(l.dxf.name.startswith('SN-') for l in _d.layers) and not any(ch in _tt for ch in '–×·'), '')
+    _nl = lambda q: len(_ms.query(f'LWPOLYLINE[layer=="{q}"]'))
+    check(f'E.2.01 {_w}: ชั้นเส้นสายถูกแบบ', (_nl('E-COND') > 20 and _nl('E-CTRL') == 0) if _w == 'conduit' else (_nl('E-COND') == 0 and _i['control_lines'] == 18), (_nl('E-COND'), _nl('E-CTRL')))
+_sw = {p['id']: p['controls'] for p in m['mep']['electrical']['points'] if p.get('controls')}
+from electrical import plan as _ep
+_lt = _ep.letters(_me); _d, _i, _t = _el(_me)
+check('E.2.01: อักษรคุมครบ 11 สวิตช์ · จำนวนโคมต่ออักษรตรงกับ controls ในโมเดล', len(_lt) == 11 and all(sum(t.endswith(f'({_lt[q]})') for t in _t) == len(v) for q, v in _sw.items()), _lt)
+check('E.2.01: ตัวเขียนไม่แก้โมเดล (สุขภัณฑ์ FD คืนครบ)', any(q['type'] == 'FD' for q in _me['mep']['plumbing']['fixtures']), '')
+
 # S.3.03 แบบมาตรฐานการเสริมเสาเอ็น/คานทับหลัง 8 แบบ (Earth 21 ธ.ค. รอบ 2 · รูปแนบ · ค่าเหล็กตามโมเดล RB9)
 from structural import wallstd as _ws
 _d = ezdxf.readfile(drawdxf.TEMPLATE); _wi = drawdxf.PAGES['S.3.03'](_d, m); _wm = _d.modelspace()

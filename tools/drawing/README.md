@@ -337,3 +337,10 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
 - `--page SN.3.01` แบบขยายถังบำบัด 1:20 (`sanitary/septic`): ขนาดจากโมเดล · ตารางรุ่นแรเงาแถวที่เลือก · ไม่มีบ่อซึม · วงแหวน ค.ส.ล. บนอิฐรอบปากถังในรูปต้นฉบับ ไม่ต้องมี (Earth 21 ธ.ค. 2569)
 - สัญลักษณ์ถัง: `make_snsym.py <dxf ต้นฉบับ>` → `ud_sn_symbols.dxf/.json`
 - **ต้องตั้ง `UD_KB_DRAWING`** ทุกครั้งที่เขียน A.2.01 A.3 A.4 A.6 SN.2 (คลังบล็อกสุขภัณฑ์ใน `_claude_kb/drawing`) — ไม่พบคลัง `drawdxf.py` หยุด (ตั้งใจใช้รูปสำรอง: `--no-kb`)
+
+แบบไฟฟ้า E- (`electrical/` · 21 ธ.ค. 2569 · ต้นฉบับ ท12 E.2.01 หน้า 30):
+- `--page E.2.01` แปลนระบบไฟฟ้าและแสงสว่าง จาก `mep.electrical` · เส้นสายเลือกต่อโครงการ `drawing.electrical.wiring` (Earth): `conduit` (ค่าตั้งต้น) = แนวท่อ + กล่องพักสายตามโมเดล + อักษร a b c ที่สวิตช์/โคม · `control` = เส้นโยงสวิตช์ → โคมแบบต้นฉบับ หาแนวเองด้วยคะแนน (ยาว หัก ทับผนัง/สุขภัณฑ์/เส้นอื่น)
+- `drawing.electrical` อื่น: `notes` [[บรรทัด]] · `circuits` false = ไม่ใส่ตารางวงจร · `main_breaker` ข้อความ (ไม่มี = "ให้วิศวกรไฟฟ้ากำหนด")
+- สายเมนเขียนเฉพาะป้ายที่แผง · ข้อความเดินสายตามโมเดล (เหนือฝ้า ไม่มี FLEX) · สวิตช์ชิดกัน < 0.187 ม. ถ่างสัญลักษณ์ออก (ตำแหน่งจริงดูโมเดล)
+- เลเยอร์ E-LITE 2 · E-SWCH 15 · E-POWR 7 · E-PANL 7 · E-COND 7 CENTER2 · E-CTRL 30 CENTER2 (ltscale 0.2) · E-ANNO-*/E-GRID* · ต้องตั้ง `UD_KB_DRAWING`
+- info ที่ต้องว่าง: `no_room` `no_wire` `cell_over` `tight_mm` `over_top_mm` `panel_over` · `column_room_mm` > 0
