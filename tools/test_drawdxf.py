@@ -539,9 +539,12 @@ _calc = {k_ for it in m['quantities']['items'] for k_ in (it.get('calc') or {})}
 for _pg, _ids in _need.items():
     _d = ezdxf.readfile(drawdxf.TEMPLATE); _i = drawdxf.PAGES[_pg](_d, m); _ms = _d.modelspace()
     _tx = [e for e in _ms.query('TEXT') if e.dxf.layer == 'S-ANNO-TEXT']
-    _got = {t_.strip() for e in _tx for t_ in e.dxf.text.split(' / ')}
+    _got = {t_.split(' (')[0].strip() for e in _tx for t_ in e.dxf.text.split(' / ')}
     check(f'{_pg}: รหัสชิ้นครบ', _ids <= _got, sorted(_ids - _got))
     check(f'{_pg}: รหัสชิ้นที่หน้าคำนวณปริมาณใช้ (หมวดนี้) อยู่ในผังครบ', (_ids & _calc) <= _got, sorted((_ids & _calc) - _got))
+    if _pg == 'REF.04':   # Earth 22 ธ.ค. 2569: ผนังที่คิดปริมาณด้วยรหัสอื่น เติมรหัสนั้นในวงเล็บ
+        _al = ' '.join(e.dxf.text for e in _tx)
+        check('REF.04: วงเล็บรหัสปริมาณ (ระแนง RL- · แผง RL-A2 · คัน WF-K- · ฉาก = ประตู DR1)', all(t_ in _al for t_ in ('SL-B3 (RL-B3)', 'W-A2S (RL-A2)', 'K-R (WF-K-R-L/R)', 'F-1 (ประตู DR1)')), _i.get('qty_alias'))
     check(f'{_pg}: ไม่มีป้ายที่ฝืนวางทับ', _i['labels']['forced'] == 0, _i['labels'])
     _rc = []
     for e in _tx:

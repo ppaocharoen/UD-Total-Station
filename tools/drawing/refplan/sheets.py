@@ -166,11 +166,29 @@ def wall_groups(m):
     return groups
 
 
+def qty_alias(m):
+    """ผนังที่หน้าคำนวณปริมาณไม่ได้คิดด้วยรหัสผนัง → ข้อความในวงเล็บ (Earth 22 ธ.ค. 2569 "เอาตามแนะนำ")
+    - คิดผ่านรหัสผิว (finishes[].wall = ผนังนี้ และรหัสผิวอยู่ใน calc): ระแนง SL-B3 → RL-B3 · คัน K-R → WF-K-R-L/R
+    - แผงที่มีแต่ช่องเปิด (ฉาก F-1 = ประตูห้องส้วม): "ประตู DR1" (นับเป็นชุดในแถวประตู ไม่มีสูตร)"""
+    calc = {k for it in (m.get('quantities') or {}).get('items', []) for k in (it.get('calc') or {})}
+    out = {}
+    for w in m.get('walls', []):
+        if w['id'] in calc: continue
+        fs = [f['id'] for f in m.get('finishes', []) if f.get('wall') == w['id'] and f['id'] in calc]
+        if fs:
+            pre = {f.rsplit('-', 1)[0] for f in fs}
+            out[w['id']] = (pre.pop() + '-' + '/'.join(f.rsplit('-', 1)[1] for f in fs)) if len(pre) == 1 and len(fs) > 1 else '/'.join(fs)
+            continue
+        op = sorted({o['type'] for o in m.get('openings', []) if o.get('wall') == w['id']})
+        if op and w.get('kind') == 'other': out[w['id']] = 'ประตู ' + '/'.join(op)
+    return out
+
+
 def ref04(c, P):
     m, k = c.m, c.k
     cols = context_cols(c)
     P.hard += [q for q in cols]
-    groups = wall_groups(m)
+    groups = wall_groups(m); alias = qty_alias(m)
     full, rest = [], []
     for g in groups:
         for w in g:
@@ -186,7 +204,7 @@ def ref04(c, P):
     P.hard += [poly for _, poly in full + rest]
     for g in sorted(groups, key=lambda g: _axis(g[0]).length):
         a = _axis(g[0]); t = max(w['t'] for w in g)
-        txt = ' / '.join(w['id'] for w in g)
+        txt = ' / '.join(w['id'] + (f' ({alias[w["id"]]})' if w['id'] in alias else '') for w in g)
         p0, p1 = a.coords[0], a.coords[-1]
         hz = abs(p1[0] - p0[0]) >= abs(p1[1] - p0[1])
         off = t / 2 + P.h * 0.5 + 0.9 * k
@@ -197,7 +215,7 @@ def ref04(c, P):
             q = a.interpolate(f, normalized=True)
             cands += [(q.x, q.y - off), (q.x, q.y + off)] if hz else [(q.x + off, q.y), (q.x - off, q.y)]
         P.put([txt], cands, target=a, rot=0 if hz else 1)
-    c.info.update(walls=sum(len(g) for g in groups), wall_labels=len(groups),
+    c.info.update(walls=sum(len(g) for g in groups), wall_labels=len(groups), qty_alias=alias,
                   walls_septic=sum(1 for w in m.get('walls', []) if septic(w)))
 
 
@@ -211,7 +229,9 @@ def note(c, P, sheet_no):
     sep = sorted({o['id'] for key in ('walls', 'slabs') for o in m.get(key, []) if septic(o)})
     if sheet_no in ('REF.03', 'REF.04') and sep: lines.append('งานถังบำบัด (' + ' '.join(sep) + ') ไม่อยู่ในผังนี้ ดูตำแหน่งในแบบสุขาภิบาล')
     if sheet_no == 'REF.01': lines.append('ป้ายกองเสาเรียงบนลงล่าง: เสา · เสาช่วงต่อใต้พื้น (…j) · ตอม่อ (PD-)')
-    if sheet_no == 'REF.04': lines.append('ผนังแนวเดียวกันที่ซ้อนกันเขียนป้ายเดียว เรียงล่าง / บน · พื้นทึบ = ผนังเต็มความสูง · เส้นอย่างเดียว = ผนังเตี้ย แผง ฉากกั้น · เส้นประ = ผนังกันดินใต้ผิวพื้น')
+    if sheet_no == 'REF.04':
+        lines.append('ผนังแนวเดียวกันที่ซ้อนกันเขียนป้ายเดียว เรียงล่าง / บน · พื้นทึบ = ผนังเต็มความสูง · เส้นอย่างเดียว = ผนังเตี้ย แผง ฉากกั้น · เส้นประ = ผนังกันดินใต้ผิวพื้น')
+        lines.append('(วงเล็บ) = รหัสที่ใช้ในรายการคำนวณปริมาณแทนรหัสผนัง (ระแนง แผงเหล็ก ผิวคันทางลาด) · ประตู = นับเป็นชุดในแถวประตู')
     L = c.lay; x0 = L['ox'] + 12 * k; y = L['oy'] + (25.5 + 4.0 * (len(lines) - 1)) * k
     for i, t in enumerate(lines):
         e = c.T(t, (x0, y - i * 4.0 * k), h=2.0 * k, layer='S-ANNO-TEXT', align='MIDDLE_LEFT', style=f'1-{c.scale}'); e.dxf.color = 7
