@@ -39,12 +39,14 @@ def draw(doc, m, scale=None):
     if p: import_bg(doc, p); info['bg'] = os.path.basename(p)
     else: info['bg'] = None   # ไม่มีไฟล์รอบข้าง → อาคารอย่างเดียว
     # อาคารจากโมเดล (โมดูลแปลนพื้น · ไม่มีมิติ/ป้าย — ที่ 1:500 ตัวอักษรไม่พอที่)
+    before = {e.dxf.handle for e in c.msp}
     walls.geometry(c); walls.draw(c)
     floors.draw_edges(c)
     walls.draw_columns(c)
     doors.draw(c)
     for e in c.msp.query('*[layer=="A-ANNO-DOOR"]'): c.msp.delete_entity(e)   # เลขประตูไม่ใส่ที่ 1:500 (ต้นฉบับไม่มี)
     fixtures.draw(c)
+    info['thinned'] = thin(c, before)
     # กรอบ A3 + ชื่อรูป (ตำแหน่งกรอบตามต้นฉบับ: drawing.site.frame)
     k = c.k; s = scale / 100
     ox, oy = st.get('frame') or (c.x0 - 80 * k, c.y0 - 110 * k)
@@ -71,3 +73,20 @@ def title(c, text, line=None, scale_at=None):
     T('มาตราส่วน', (ul, uy - 4.0 * k), h=1.9 * k, layer='A-ANNO-TITL', align='MIDDLE_LEFT').dxf.color = 2
     if scale_at: T(f'1 : {c.scale}', tuple(scale_at), h=1.9 * k, layer='A-ANNO-TITL').dxf.color = 2
     else: T(f'1 : {c.scale}', (ul + uw - 1.5 * k, uy - 4.0 * k), h=1.9 * k, layer='A-ANNO-TITL', align='MIDDLE_RIGHT').dxf.color = 2
+
+
+OUTLINE = ('A-WALL', 'A-COLS', 'A-COLS-TIE')   # เส้นรอบผนัง/เสา สี 1 (0.13) · อื่น ๆ สี 8 (0.15 เทา)
+
+
+def thin(c, before):
+    """เส้นอาคารที่ 1:500 (Earth 22 ธ.ค. 2569 "ขนาดเส้นต้องปรับ ดูไม่รู้เรื่อง"): ตามต้นฉบับผังบริเวณ = เส้นบาง
+    ตัดแรเงาผนัง/เส้นฉาบ/wipeout (ที่ 1:500 ผนัง 0.10 = 0.2 มม. แรเงาทึบเป็นก้อนดำ) · ผนัง เสา สี 1 · ขอบพื้น ประตู สุขภัณฑ์ สี 8"""
+    from plan.walls import C_PLASTER
+    n = 0
+    for e in [e for e in c.msp if e.dxf.handle not in before]:
+        if e.dxftype() in ('HATCH', 'WIPEOUT') or (e.dxf.layer == 'A-WALL' and e.dxf.get('color') == C_PLASTER):
+            c.msp.delete_entity(e); continue
+        e.dxf.color = 1 if e.dxf.layer in OUTLINE else 8
+        if e.dxf.hasattr('lineweight'): e.dxf.discard('lineweight')
+        n += 1
+    return n
