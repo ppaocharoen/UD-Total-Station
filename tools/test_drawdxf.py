@@ -582,4 +582,25 @@ for _pg, _ids in _need.items():
     check(f'{_pg}: กรอบเรียบ UD-QTY-FRAME ไม่ใช่กรอบหน่วยงาน (Earth 22 ธ.ค. 2569) + ป้ายห้ามใช้ก่อสร้าง', _fn == ['UD-QTY-FRAME'] and any('ห้ามใช้ก่อสร้าง' in e.dxf.text for e in _ms.query('TEXT')), _fn)
     check(f'{_pg}: ไม่มีชั้น A- · กรอบ A3 1:50', not any(e.dxf.layer.startswith('A-') for e in _ms) and _i['scale'] == 50, '')
 
+# A.1.01 ผังบริเวณ 1:500 + ปก (22 ธ.ค. 2569 · Earth: รอบข้างยกจากต้นฉบับ อาคารจากโมเดล)
+from siteplan import sheet as _sps
+_sps.MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'examples', 't12')
+_d = ezdxf.readfile(drawdxf.TEMPLATE); _ai = drawdxf.PAGES['A.1.01'](_d, m); _am = _d.modelspace()
+_bgi = list(_am.query('INSERT[name=="UD-SITE-BG"]'))
+check('A.1.01: 1:500 · รอบข้างจากต้นฉบับ (บล็อก UD-SITE-BG ที่ 0,0 ชั้น A-SITE)', _ai['scale'] == 500 and _ai['bg'] == 't12_site.dxf' and len(_bgi) == 1
+      and tuple(_bgi[0].dxf.insert)[:2] == (0, 0) and _bgi[0].dxf.layer == 'A-SITE' and len(_d.blocks.get('UD-SITE-BG')) > 8000, _ai)
+_bgt = ' '.join(e.dxf.text if e.dxftype() == 'TEXT' else e.text for e in _d.blocks.get('UD-SITE-BG') if e.dxftype() in ('TEXT', 'MTEXT'))
+check('A.1.01: ข้อความต้นฉบับ (หมายเหตุ ระยะ 4.87/6.53/4.43) · ไม่มีกรอบ/ชื่อรูปเดิม', all(t_ in _bgt for t_ in ('ตำแหน่งที่จะก่อสร้างอาคารห้องน้ำ', 'หมายเหตุ', '4.87', '6.53', '4.43'))
+      and 'นายกเทศมนตรี' not in _bgt and 'SCALE' not in _bgt, '')
+_aw = [e for e in _am.query('LWPOLYLINE[layer=="A-WALL"]')]
+_ax = [p_[0] for e in _aw for p_ in e.get_points('xy')]
+check('A.1.01: อาคารจากโมเดล (ผนัง เสา) · ไม่มีเลขประตู', _aw and min(_ax) > -0.2 and max(_ax) < 12.1 and _ai['cols'] > 0 and not list(_am.query('*[layer=="A-ANNO-DOOR"]')), (min(_ax), max(_ax)))
+_at = {e.dxf.text for e in _am.query('TEXT')}
+check('A.1.01: ชื่อรูป + 1 : 500 + เลขแผ่น · กรอบตามต้นฉบับ', {'ผังบริเวณ โรงเรียนเทศบาล 12', '1 : 500', 'A.1.01'} <= _at and abs(_ai['frame'][0] + 80.553) < 1e-6 and abs(_ai['frame'][2] - 201.525) < 1e-3, _ai['frame'])
+_cd = ezdxf.readfile(drawdxf.TEMPLATE); _ci = drawdxf.PAGES['COVER'](_cd, m); _cm = _cd.modelspace()
+_ct = [e for e in _cm.query('TEXT')]
+check('ปก: กรอบ UD-A3-COVER · ตรา · 7 บรรทัดกลางกระดาษ', len(list(_cm.query('INSERT[name=="UD-A3-COVER"]'))) == 1 and len(list(_cm.query('INSERT[name=="A$C00651211"]'))) == 1
+      and len(_ct) == 7 and all(abs(e.dxf.align_point.x - 40.305 / 2) < 1e-6 for e in _ct)
+      and [e.dxf.text for e in _ct][3:5] == ['โครงการก่อสร้างห้องสุขา พร้อมติดตั้งระบบบำบัดน้ำเสีย', 'และปรับปรุงภูมิทัศน์'], [e.dxf.text for e in _ct])
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
