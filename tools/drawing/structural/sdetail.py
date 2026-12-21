@@ -542,7 +542,7 @@ def gs_inside(p, m, s, ds, btype):
     tip = (xs1 + JOINT * f / 2, Y(zt - t / 2)); e = (tip[0] - 7.9, Y(zb - sd) - 16.4)
     p.L([tip, e, (e[0] - 8.0, e[1])], 'S-ANNO-TEXT', color=LEAD); p.arrow(tip, (tip[0] - 0.8, tip[1] - 2.4), solid=False)
     tx = e[0] - 9.0
-    p.T('เซาะร่องกว้าง 1-2.5 ซม.', (tx, e[1] + 0.8), align='BOTTOM_RIGHT'); p.T('ยาแนววัสดุกันซึมและยืดหยุ่น', (tx, e[1] - 2.4), align='BOTTOM_RIGHT')
+    p.T('เซาะร่องกว้าง 1-2.5 ซม.', (tx, e[1] + 0.8), align='BOTTOM_RIGHT'); p.T('ยาแนววัสดุกันซึมและยืดหยุ่น', (tx, e[1] - 4.4), align='BOTTOM_RIGHT')
     title(p, *GSI['title'], 'แบบขยายพื้น GS (ภายใน)', '1 : 15')
 
 
@@ -589,7 +589,7 @@ def gs_outside(p, m, s, ds):
     joint_dim(p, xs1, xb, Y(zbt) + 6.4, tx_dir=-1)
     tip = (xs1 + JOINT * f / 2, Y(zb) + 1.0); e = (tip[0], min(ybot, ysoil) - 5.0)
     p.L([tip, e, (e[0] + 4.0, e[1])], 'S-ANNO-TEXT', color=LEAD); p.arrow(tip, (tip[0], tip[1] - 2.4), solid=False)
-    p.T('เซาะร่องกว้าง 1-2.5 ซม.', (e[0] + 5.0, e[1] + 0.8), align='BOTTOM_LEFT'); p.T('ยาแนววัสดุกันซึมและยืดหยุ่น', (e[0] + 5.0, e[1] - 2.4), align='BOTTOM_LEFT')
+    p.T('เซาะร่องกว้าง 1-2.5 ซม.', (e[0] + 5.0, e[1] + 0.8), align='BOTTOM_LEFT'); p.T('ยาแนววัสดุกันซึมและยืดหยุ่น', (e[0] + 5.0, e[1] - 4.4), align='BOTTOM_LEFT')
     title(p, *GSO['title'], 'แบบขยายพื้น GS (ภายนอก)', '1 : 15')
 
 

@@ -428,7 +428,7 @@ _fd = collections.Counter(d.dxf.text for d in _fm.query('DIMENSION'))
 check('S.3.01: ฐาน F1 F2 + แผ่นหัวเสา · 1:20', _fi['footing_types'] == ['F1', 'F2'] and _fi['plate'] and _fi['scale'] == 20, _fi)
 check('S.3.01: ป้ายตะแกรงปัดขึ้น 0.05 (F1 @0.15 · F2 @0.20)', _ft['9-DB 12มม. @0.15 ม.'] == 2 and _ft['5-DB 12มม. @0.20 ม.'] == 2
       and _fd['9-DB 12mm. @0.15'] == 2 and _fd['5-DB 12mm. @0.20'] == 2, (dict(_ft), dict(_fd)))
-check('S.3.01: DOWEL ทาบ 0.65 · หมายเหตุดิน 10 · Plate/J-Bolt', _ft['(ระยะทาบ 0.65 ม.)'] == 2 and _ft['ไม่น้อยกว่า 10 ตัน/ตร.ม'] == 2
+check('S.3.01: DOWEL ทาบ 0.65 · หมายเหตุดิน 10 · Plate/J-Bolt', _ft['(ทาบ 0.65 ม.)'] == 2 and _ft['ไม่น้อยกว่า 10 ตัน/ตร.ม'] == 2
       and _ft['Plate 200x200x9 มม'] == 1 and _ft['10x300 มม'] == 1 and _fd['1.20x1.20'] == 1 and _fd['0.90x0.90'] == 1, dict(_ft))
 check('S.3.01: ชื่อรูป 3 · มาตราส่วน 1 : 20 ×2 + 1 : 10', sum(1 for e in _fm.query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 3
       and _ft['1 : 20'] == 2 and _ft['1 : 10'] == 1, '')

@@ -320,7 +320,7 @@ def leader(c, tip, elbow, text_at, lines, align_right=False):
         h = msp.add_hatch(color=LEAD_C, dxfattribs={'layer': 'A-ANNO-SPEC'}); h.paths.add_polyline_path([tuple(p0), tuple(b + nrm * aw), tuple(b - nrm * aw)], is_closed=True)
     msp.add_line(elbow, text_at, dxfattribs=A)
     for i, t in enumerate(lines):
-        e = c.T(t, (text_at[0] + (-0.8 if align_right else 0.8) * k, text_at[1] - i * 4.0 * k + 0.6 * k), h=2.0 * k, layer='A-ANNO-SPEC', align='BOTTOM_RIGHT' if align_right else 'BOTTOM_LEFT')
+        e = c.T(t, (text_at[0] + (-0.8 if align_right else 0.8) * k, text_at[1] - i * 2.6 * 2.0 * k + 0.6 * k), h=2.0 * k, layer='A-ANNO-SPEC', align='BOTTOM_RIGHT' if align_right else 'BOTTOM_LEFT')
         e.dxf.color = NOTE_C
         try: e.dxf.width = 0.9
         except Exception: pass

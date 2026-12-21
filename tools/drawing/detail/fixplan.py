@@ -431,10 +431,10 @@ def table(c, its, x1, ytop, head=True, blank=0):
     y = yh; tw = (x1 - xb) - 3.0 * k
     for i, it in enumerate(its, 1):
         lines = wrap(short_desc(it, ov), 2.0 * k, tw) or ['']
-        rh = TB_ROW * k + (len(lines) - 1) * 4.2 * k; yb = y - rh
-        T(f'{i}.', (x0 + 1.7 * k, yb + 1.7 * k + (len(lines) - 1) * 4.2 * k), 2.0 * k, 2)
-        T(it['code'], ((xa + xb) / 2, yb + 1.7 * k + (len(lines) - 1) * 4.2 * k), 2.0 * k, 2, 'BOTTOM_CENTER')
-        for j, ln in enumerate(lines): T(ln, (xb + 1.46 * k, yb + 1.7 * k + (len(lines) - 1 - j) * 4.2 * k), 2.0 * k, 2)
+        rh = TB_ROW * k + (len(lines) - 1) * 5.2 * k; yb = y - rh
+        T(f'{i}.', (x0 + 1.7 * k, yb + 1.7 * k + (len(lines) - 1) * 5.2 * k), 2.0 * k, 2)
+        T(it['code'], ((xa + xb) / 2, yb + 1.7 * k + (len(lines) - 1) * 5.2 * k), 2.0 * k, 2, 'BOTTOM_CENTER')
+        for j, ln in enumerate(lines): T(ln, (xb + 1.46 * k, yb + 1.7 * k + (len(lines) - 1 - j) * 5.2 * k), 2.0 * k, 2)
         if i < len(its) + blank: msp.add_line((x0, yb), (x1, yb), dxfattribs={'layer': 'A-ANNO-TABL', 'color': 8})
         y = yb
     for i in range(blank):

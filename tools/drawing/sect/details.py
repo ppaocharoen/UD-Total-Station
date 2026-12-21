@@ -26,7 +26,9 @@ from shapely.ops import unary_union
 ROLES = ('detail',)
 SRC_MM, SRC_CH_MM, ZOOM = 10.0, 1.5, 5.0
 IN_RIGHT_MM, IN_TOP_MM, COL_MM = 24.0, 8.0, 36.0
-ROW_GAP_MM, LINE_MM, TXT_DY_MM, H_MM, WF = 9.0, 4.2, 1.75, 2.0, 0.9
+ROW_GAP_MM, TXT_DY_MM, H_MM, WF = 9.0, 1.75, 2.0, 0.9
+from common.core import LINE_PITCH
+LINE_MM = H_MM * LINE_PITCH       # 5.2 (เดิม 4.2 · Earth 21 ธ.ค. 2569)
 SKIP_LAYERS = ('A-ANNO', 'A-GRID', 'FLAME3', 'DEFPOINTS', 'A-WALL-MASK')
 STRUCT_TXT = 'โครงสร้างหลังคาดูแบบวิศวกรรม'
 

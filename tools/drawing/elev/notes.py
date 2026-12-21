@@ -25,7 +25,9 @@ ROLES = ('leader', 'callout', 'door_tag')
 SLOPE = 0.268
 TOP_MM = (14.72, 25.48)
 BOT_MM = (-9.94, -26.76)
-H_MM, WF, LEAD_MM, TXT_DY_MM = 2.0, 0.9, 4.2, 1.75
+H_MM, WF, TXT_DY_MM = 2.0, 0.9, 1.75
+from common.core import LINE_PITCH
+LEAD_MM = H_MM * LINE_PITCH        # 5.2 (เดิม 4.2 = 2.1h ตามต้นฉบับ ท12 · Earth 21 ธ.ค. 2569 ให้ห่างขึ้น)
 GAP_LEAD_MM, GAP_CO_MM, HLEN_MM = 1.4, 1.12, 7.8
 CO_W, CO_R = 1.286, 0.543            # บล็อก UD-CALLOUT (หน่วยบล็อก · สเกล 10k)
 

@@ -1,4 +1,5 @@
 """ก้อน 9: ลูกศรชี้ (role leader)"""
+from common.core import LINE_PITCH
 import os, re, json, math
 import ezdxf
 from ezdxf.math import Vec2
@@ -69,7 +70,7 @@ def _text_mask(msp, lines, x_t, ly, lead, h, sg):
 def draw_leaders(msp, T, m, k, obst, ext_box, keep=None, walls=None, xmax=None, pref=None, secob=None, out_geo=None, xmin=None):
     """ป้ายชี้ (ต้นฉบับ ท12): เป้า → เส้นเฉียงชัน (dx = 0.27·dy) → เส้นนอนร่วม → ข้อความสี 2 สูง 2 มม. กึ่งกลางที่เส้นนอน
     ข้อความอยู่ปลายเส้นนอน (ซ้าย = ชิดขวา) · ตัดบรรทัดยาวก่อน · วางนอกที่กีดขวาง · คืนจำนวน"""
-    n = 0; h = 2.0 * k; lead = 1.9 * h; placed_boxes = Polygon()   # ระยะบรรทัดเผื่อสระบน/ล่าง Cordia
+    n = 0; h = 2.0 * k; lead = LINE_PITCH * h; placed_boxes = Polygon()   # ระยะบรรทัดเผื่อสระบน/ล่าง Cordia
     region = sbox(xmin if xmin is not None else ext_box[0] - 2 * k, ext_box[1] - 2 * k, xmax if xmax is not None else ext_box[2] + 30 * k, ext_box[3] + 2 * k)
     for txt, tgts in leader_notes(m):
         best = None

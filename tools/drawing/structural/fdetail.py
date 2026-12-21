@@ -94,8 +94,9 @@ class Pen:
     def leader(self, pts, text, tx, **kw):
         self.L(pts, 'S-ANNO-TEXT', color=1)
         if isinstance(text, str): text = [text]
-        y = pts[-1][1] + 1.6 + (len(text) - 1) * 3.0
-        for ln in text: self.T(ln, (tx, y), align='MIDDLE_LEFT', **kw); y -= 3.0
+        ph = kw.get('h', 2.0) * 2.6   # ระยะบรรทัด 2.6h (common.core.LINE_PITCH · Earth 21 ธ.ค. 2569)
+        y = pts[-1][1] + 1.6 + (len(text) - 1) * ph
+        for ln in text: self.T(ln, (tx, y), align='MIDDLE_LEFT', **kw); y -= ph
 
 
 MIN_W = 0.5              # เหล็กเล็ก (RB6 = 0.3 มม. ที่ 1:20) วาดกว้างอย่างน้อย 0.5 มม. ให้เห็นสองเส้น (Earth 20 ธ.ค.)
@@ -318,9 +319,10 @@ def section(p, v, mk, s, rb, ped, gl_z=0.0):
         dw = rb['dowel']
         # ป้าย DOWEL BAR: เส้นนอนผ่านเดือยทั้งสอง + ขีด (ต้นฉบับ)
         yl = Y(ftop) + lap * 0.75
-        lines_ = ['DOWEL BAR', f'{dw[0]}-DB {dd}mm.', f"(ระยะทาบ {rb.get('dowel_lap', 0):.2f} ม.)"]
-        for i, ln in enumerate(lines_): p.T(ln, (cx - 35.2, yl + 2.6 - i * 2.6), align='MIDDLE_LEFT')
-        xs_ = cx - 35.2 + text_w(lines_[1], TH) * 0.9 + 1.0   # เส้นชี้ต่อท้ายบรรทัด "4-DB 16mm." (ต้นฉบับ: เริ่มท้ายข้อความ)
+        lines_ = ['DOWEL BAR', f'{dw[0]}-DB {dd}mm.', f"(ทาบ {rb.get('dowel_lap', 0):.2f} ม.)"]   # สั้นลงให้พอที่ว่างระหว่างมิติกับตอม่อเมื่อระยะบรรทัด 2.6h (21 ธ.ค. 2569)
+        xl_ = min(cx - 35.2, cx - pb - 2.5 - max(text_w(l, TH) for l in lines_))   # ไม่ทับตอม่อ (ระยะบรรทัด 2.6h)
+        for i, ln in enumerate(lines_): p.T(ln, (xl_, yl + 5.2 - i * 5.2), align='MIDDLE_LEFT')
+        xs_ = xl_ + text_w(lines_[1], TH) * 0.9 + 1.0   # เส้นชี้ต่อท้ายบรรทัด "4-DB 16mm." (ต้นฉบับ: เริ่มท้ายข้อความ)
         p.L([(xs_, yl), (cx + xd + 0.5, yl)], 'S-ANNO-TEXT', color=1)
         for sx in (-1, 1): p.tick((cx + sx * xd, yl))
         if leg: p.dim((cx - pb - leg, Y(ftop) + 2.0), (cx - pb, Y(ftop) + 2.0), (cx - pb - leg / 2, Y(ftop) + 8.5))
@@ -367,7 +369,7 @@ def section(p, v, mk, s, rb, ped, gl_z=0.0):
     qa = s.get('soil_qa') or rb.get('soil_qa')
     if qa:
         p.T('หมายเหตุ :  ดินรับน้ำหนักแบกทานได้', (x1 - 0.4, Y(zs) - 26.3), align='MIDDLE_LEFT', color=1)
-        p.T(f"ไม่น้อยกว่า {qa:g} ตัน/ตร.ม", (x1 + 9.6, Y(zs) - 30.4), align='MIDDLE_LEFT', color=1)
+        p.T(f"ไม่น้อยกว่า {qa:g} ตัน/ตร.ม", (x1 + 9.6, Y(zs) - 31.5), align='MIDDLE_LEFT', color=1)
     p.T('SECTION VIEW', (cx, SEC_LBL_Y), h=3.0, align='MIDDLE_CENTER', color=7); box_(p, 'SECTION VIEW', (cx, SEC_LBL_Y))
 
 
