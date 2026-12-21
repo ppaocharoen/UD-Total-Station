@@ -413,7 +413,9 @@ def draw_ref(doc, m, scale=None, sheet_no='REF.01'):
     s_grid.dims(c)
     s_common.layout(c, bb)
     r_sheets.note(c, P, sheet_no)
-    s_common.title(c, sheet_no, r_sheets.SHEETS[sheet_no])
+    s_common.title(c, sheet_no, r_sheets.SHEETS[sheet_no], frame=False)
+    from refplan import frame as r_frame
+    r_frame.draw(c, sheet_no, r_sheets.SHEETS[sheet_no], total=len(r_sheets.SHEETS))   # กรอบเรียบ ไม่ใช่กรอบหน่วยงาน (Earth 22 ธ.ค. 2569)
     s_common.to_s(doc)
     c.info.update(labels=P.stat)
     return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)

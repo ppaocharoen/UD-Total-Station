@@ -551,6 +551,8 @@ for _pg, _ids in _need.items():
         b_ = _bb.extents([e]); _rc.append((e.dxf.text, _b(b_.extmin.x + 0.005, b_.extmin.y + 0.005, b_.extmax.x - 0.005, b_.extmax.y - 0.005)))
     _ov = [(a_[0], c_[0]) for i_, a_ in enumerate(_rc) for c_ in _rc[i_ + 1:] if a_[1].intersects(c_[1])]
     check(f'{_pg}: ป้ายไม่ซ้อนกัน', not _ov, _ov[:6])
+    _fn = [e.dxf.name for e in _ms.query('INSERT') if 'FRAME' in e.dxf.name]
+    check(f'{_pg}: กรอบเรียบ UD-QTY-FRAME ไม่ใช่กรอบหน่วยงาน (Earth 22 ธ.ค. 2569) + ป้ายห้ามใช้ก่อสร้าง', _fn == ['UD-QTY-FRAME'] and any('ห้ามใช้ก่อสร้าง' in e.dxf.text for e in _ms.query('TEXT')), _fn)
     check(f'{_pg}: ไม่มีชั้น A- · กรอบ A3 1:50', not any(e.dxf.layer.startswith('A-') for e in _ms) and _i['scale'] == 50, '')
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

@@ -418,7 +418,7 @@ def main():
     for l in doc.layers:   # DEFPOINTS ไม่พิมพ์ (เหมือน AutoCAD)
         if l.dxf.name.lower() == 'defpoints': l.off()
     texts = collect_texts(doc)
-    frames = [e for e in msp.query('INSERT[name=="UD-A3-FRAME"]')]
+    frames = [e for e in msp.query('INSERT') if e.dxf.name in ('UD-A3-FRAME', 'UD-QTY-FRAME')]   # UD-QTY-FRAME = กรอบเรียบผังอ้างอิงปริมาณ (refplan/frame)
     import pymupdf
     out = pymupdf.open()
     cfg = Configuration(color_policy=ColorPolicy.COLOR, background_policy=BackgroundPolicy.WHITE, lineweight_policy=LineweightPolicy.ABSOLUTE,
