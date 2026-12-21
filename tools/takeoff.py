@@ -287,6 +287,86 @@ def open_area(t):
     return a
 
 
+
+def wire_runs(el):
+    """ความยาวชุดสายวงจรย่อย (L N 1 ชุด) ตามแนวท่อในโมเดล — Earth 22 ธ.ค. 2569
+    - ตู้ → สวิตช์/เต้ารับ/โคมที่ไม่มีสวิตช์: 1 ชุดต่อวงจร (ช่วงที่ใช้ร่วมกันนับครั้งเดียว) · คิดจากตู้จริงแม้ร้อยในท่อของวงจรอื่น
+    - สวิตช์ → โคมที่คุม: สวิตช์ละ 1 ชุด ไม่หักแม้อยู่ท่อเดียวกัน · ช่วงที่มีชุดหลังสวิตช์แล้วไม่บวกสายจากตู้ซ้ำ
+    คืน ({(วงจร, id แนวท่อ): ม.}, [(วงจร, จุดที่ท่อต่อไม่ถึง)])"""
+    import heapq
+    nodes, segs, G = [], [], defaultdict(list)
+    def nd(p):
+        for i, q in enumerate(nodes):
+            if math.dist(p, q) <= 0.005: return i
+        nodes.append(tuple(p)); return len(nodes) - 1
+    # ท่อต่อกันเฉพาะที่ปลายท่อ (กล่อง/โคม) — จุดหักกลางท่อเป็นของท่อนั้นเอง ท่อที่วิ่งซ้อน/ตัดผ่านกันสายข้ามไม่ได้
+    for r in el["conduits"]: nd(r["pts"][0]); nd(r["pts"][-1])
+    n_end = len(nodes)
+    for r in el["conduits"]:
+        ch = []
+        for p in r["pts"]:
+            i = next((i for i in range(n_end) if math.dist(p, nodes[i]) <= 0.005), None)
+            if i is None: nodes.append(tuple(p)); i = len(nodes) - 1
+            if not ch or ch[-1] != i: ch.append(i)
+        for a, b in zip(ch, ch[1:]):            # ปลายท่ออื่นมาจบกลางช่วง (สามทาง) → แบ่งช่วง
+            A, B = nodes[a], nodes[b]; L = math.dist(A, B); cut = []
+            if L < 1e-6: continue
+            for i in range(n_end):
+                t = sum((nodes[i][k] - A[k]) * (B[k] - A[k]) for k in range(3)) / (L * L)
+                if i not in (a, b) and 0 < t < 1 and math.dist(nodes[i], [A[k] + t * (B[k] - A[k]) for k in range(3)]) <= 0.005: cut.append((t, i))
+            c2 = [a] + [i for _, i in sorted(cut)] + [b]
+            segs += [(u, v, math.dist(nodes[u], nodes[v]), r["id"]) for u, v in zip(c2, c2[1:]) if u != v]
+    for i, (a, b, l, _) in enumerate(segs): G[a].append((b, l, i)); G[b].append((a, l, i))
+    comp = list(range(len(nodes)))
+    def root(i):
+        while comp[i] != i: i = comp[i]
+        return i
+    for a, b, _, _ in segs: comp[root(a)] = root(b)
+    gap = sorted((math.dist(nodes[i], nodes[j]), i, j) for i in range(len(nodes)) for j in range(i) if math.dist(nodes[i], nodes[j]) <= 0.12)
+    for _, i, j in gap:                         # ท่อเข้ากล่องเดียวกัน (ปลายห่าง ≤ 0.12) ที่ยังไม่ต่อกัน
+        if root(i) != root(j): comp[root(i)] = root(j); G[i].append((j, 0.0, None)); G[j].append((i, 0.0, None))
+    def near(p, tol):
+        d, i = min((math.dist(p, q), i) for i, q in enumerate(nodes)); return i if d <= tol else None
+    def path(s, t):
+        D, pr, h = {s: 0.0}, {}, [(0.0, s)]
+        while h:
+            d, u = heapq.heappop(h)
+            if d > D[u]: continue
+            for v, l, i in G[u]:
+                if v not in D or d + l < D[v] - 1e-9: D[v] = d + l; pr[v] = (u, i); heapq.heappush(h, (d + l, v))
+        if t not in D: return None
+        out = set()
+        while t != s: t, i = pr[t]; out.add(i)
+        return out - {None}
+    pts = {p["id"]: p for p in el.get("points", [])}; panels = {p["id"]: p for p in el.get("panels", [])}
+    out, broken = defaultdict(float), []
+    for c in el.get("circuits", []):
+        if c.get("panel") not in panels: continue
+        mine = [p for p in pts.values() if p.get("circuit") == c["id"]]; bad = None
+        s0 = near(panels[c["panel"]]["xyz"], 0.3)
+        at = {p["id"]: near(p["xyz"], 0.2) for p in mine}
+        switched = {x for p in mine for x in p.get("controls") or []}
+        feed, legs = set(), []
+        for p in mine:
+            if s0 is None or at[p["id"]] is None: bad = bad or (c["panel"] if s0 is None else p["id"]); continue
+            if p["id"] not in switched:
+                q = path(s0, at[p["id"]])
+                if q is None: bad = bad or p["id"]
+                else: feed |= q
+            if p.get("controls"):
+                leg = set()
+                for x in p["controls"]:
+                    t = at.get(x); q = path(at[p["id"]], t) if t is not None else None
+                    if q is None: bad = bad or x
+                    else: leg |= q
+                legs.append(leg)
+        if bad: broken.append((c["id"], bad)); continue
+        for i in sorted(feed.union(*legs)):
+            n = sum(i in g for g in legs) or 1
+            out[(c["id"], segs[i][3])] += n * segs[i][2]
+    return {k: round(v, 4) for k, v in out.items()}, broken
+
+
 class Takeoff:
     def __init__(self, m, settings=None):
         self.m = m
@@ -1126,9 +1206,19 @@ class Takeoff:
                 it = self.add("1.4", f"conduit_{conduit}", f"ท่อร้อยสายวงจรย่อย {conduit}", "ม.", L, r["id"],
                               waste=self.s["branch_conduit_waste"], task="mep_rough", note="ตามแนวท่อร้อยสายในโมเดล; เผื่อยาว 15%")
                 it["spec"] = {"t": "conduit", "conduit": conduit}
-                n, size = c.get("conductors") or 2, c.get("wire_size")
-                self._wire(wire_t, size, n, L, r["id"], "ความยาวท่อ × จำนวนสายในวงจร; เผื่อยาว 15%")
-                self._ground(c, wire_t, L, r["id"])
+            runs, broken = wire_runs(el)
+            for (cid, src), L in runs.items():
+                c = circuits[cid]
+                self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, src, "เดินจากตู้ตามแนวท่อ; หลังสวิตช์แยก L N ของแต่ละสวิตช์ (ท่อร่วมกันก็คิดแยก); เผื่อยาว 15%")
+                self._ground(c, wire_t, L, src)
+            for cid, why in broken:      # ท่อไม่ต่อถึงกัน → วงจรนั้นคิดแบบเดิม (ท่อของวงจร × จำนวนสาย)
+                self.note(f"ไฟฟ้า: วงจร {cid} แนวท่อไม่ต่อถึง {why} — คิดสาย = ความยาวท่อของวงจร × จำนวนสาย (อาจขาด)")
+                c = circuits[cid]
+                for r in el["conduits"]:
+                    if r.get("circuit") != cid: continue
+                    L = sum(math.dist(u, v) for u, v in zip(r["pts"], r["pts"][1:]))
+                    self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, r["id"], "ความยาวท่อ × จำนวนสายในวงจร; เผื่อยาว 15%")
+                    self._ground(c, wire_t, L, r["id"])
             if not svc.get("length"):
                 self.note("ไฟฟ้า: ยังไม่ได้ใส่ระยะสายเมน มิเตอร์ → แผง (mep.electrical.service.length)")
             return

@@ -344,3 +344,4 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
 - สายเมนเขียนเฉพาะป้ายที่แผง · ข้อความเดินสายตามโมเดล (เหนือฝ้า ไม่มี FLEX) · สวิตช์ชิดกัน < 0.187 ม. ถ่างสัญลักษณ์ออก (ตำแหน่งจริงดูโมเดล)
 - เลเยอร์ E-LITE 2 · E-SWCH 15 · E-POWR 7 · E-PANL 7 · E-COND 7 CENTER2 · E-CTRL 30 CENTER2 (ltscale 0.2) · E-ANNO-*/E-GRID* · ต้องตั้ง `UD_KB_DRAWING`
 - info ที่ต้องว่าง: `no_room` `no_wire` `cell_over` `tight_mm` `over_top_mm` `panel_over` · `column_room_mm` > 0
+- เก็บทั้งสองแบบไว้ให้เลือกตอนเขียน (Earth 22 ธ.ค. 2569): `--wiring conduit|control` แทนค่าในโมเดล · ท12 ใช้ control

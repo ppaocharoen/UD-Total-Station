@@ -240,4 +240,17 @@ t6 = {i["key"]: i["task"] for i in run(m6)[0] if i["key"].startswith("fin_")}
 good = t6['fin_other_เชิงชายสำเร็จรูป 8"'] == "roof_cover" and t6["fin_floor_พื้นคอนกรีตผิวขัดหยาบ"].startswith("lift:") \
     and t6["fin_other_กระจกเงา 0.60x0.90 ม."] == "mep_fix" and t6["fin_floor_กระเบื้อง 30x30 ซม."] == "finish"
 ok &= good; print(("PASS" if good else "FAIL"), "งานในแผนของงานผิว: เชิงชาย → มุงหลังคา · ขัดหยาบ → งานเทพื้น · ของเป็นชุด → ติดตั้งอุปกรณ์ · ปูกระเบื้อง → ปูพื้น", t6)
+# สายวงจรย่อยแยก L N ตามสวิตช์ (Earth 22 ธ.ค. 2569): ตู้ –4 ม.– กล่อง –1 ม.– สวิตช์ 2 ตัวในกล่องเดียว · กล่อง –3 ม.– โคม A –2 ม.– โคม B
+import takeoff as _tk
+_el = {"panels": [{"id": "LC", "xyz": [0, 0, 0]}], "circuits": [{"id": "L", "panel": "LC"}, {"id": "P", "panel": "LC"}],
+       "points": [{"id": "SA", "circuit": "L", "xyz": [4, 1, 0], "controls": ["A"]}, {"id": "SB", "circuit": "L", "xyz": [4, 1, 0.1], "controls": ["B"]},
+                  {"id": "A", "circuit": "L", "xyz": [7, 0, 0]}, {"id": "B", "circuit": "L", "xyz": [9, 0, 0]}, {"id": "O", "circuit": "P", "xyz": [4, -2, 0]}],
+       "conduits": [{"id": "c1", "circuit": "L", "pts": [[0, 0, 0], [4, 0, 0]]}, {"id": "c2", "circuit": "L", "pts": [[4, 0, 0], [4, 1, 0]]}, {"id": "c3", "circuit": "L", "pts": [[4, 0, 0], [7, 0, 0]]},
+                    {"id": "c4", "circuit": "L", "pts": [[7, 0, 0], [9, 0, 0]]}, {"id": "c5", "circuit": "P", "pts": [[4, 0, 0], [4, -2, 0]]}]}
+_r, _b = _tk.wire_runs(_el)
+good = _r == {("L", "c1"): 4, ("L", "c2"): 2, ("L", "c3"): 6, ("L", "c4"): 2, ("P", "c1"): 4, ("P", "c5"): 2} and not _b
+ok &= good; print(("PASS" if good else "FAIL"), "สายแยกตามสวิตช์: ท่อร่วม 2 สวิตช์ = 2 ชุด · ตู้→สวิตช์ 1 ชุด · เต้ารับนับจากตู้ผ่านท่อร่วม", _r, _b)
+_el["conduits"] = _el["conduits"][:2] + [{"id": "x", "circuit": "L", "pts": [[2, -1, 0], [2, 1, 0]]}] + _el["conduits"][3:]
+good = [c for c, _ in _tk.wire_runs(_el)[1]] == ["L"]
+ok &= good; print(("PASS" if good else "FAIL"), "ท่อตัดผ่านกันไม่ถือว่าต่อ · ท่อขาด → แจ้งวงจรที่ต่อไม่ถึง", _tk.wire_runs(_el)[1])
 print("ทั้งหมดผ่าน" if ok else "มีไม่ผ่าน"); sys.exit(0 if ok else 1)

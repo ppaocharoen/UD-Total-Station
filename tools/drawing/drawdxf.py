@@ -401,12 +401,14 @@ PAGES['E.2.01'] = draw_elecplan
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     ap.add_argument('--no-kb', action='store_true', help='ยอมใช้รูปสุขภัณฑ์สำรองเมื่อไม่มีคลังบล็อกต้นฉบับ (UD_KB_DRAWING)')
+    ap.add_argument('--wiring', choices=('conduit', 'control'), help='E.2.01: เส้นสายแบบแนวท่อตามโมเดล+อักษรคุม / เส้นโยงสวิตช์-โคม (แทน drawing.electrical.wiring · ถาม Earth ทุกครั้งที่เขียน)')
     a = ap.parse_args()
     m = json.load(open(a.model, encoding='utf-8'))
     kb = os.environ.get('UD_KB_DRAWING')          # 21 ธ.ค. 2569: ชุดเช้าส่งไปโดยไม่ตั้งค่า → สุขภัณฑ์ผิด/หาย 15 แผ่น จึงหยุดแทนการข้ามเงียบ ๆ
     if a.page.startswith(('A.2.01', 'A.3', 'A.4', 'A.6', 'SN.2', 'E.2')) and not a.no_kb and not (kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf'))):
         raise SystemExit('หยุด: ไม่พบคลังบล็อกสุขภัณฑ์ — ตั้ง UD_KB_DRAWING=<_claude_kb/drawing> (ตั้งใจใช้รูปสำรองให้ใส่ --no-kb)')
     if a.sheet: m.setdefault('drawing', {})['sheet'] = json.load(open(a.sheet, encoding='utf-8'))
+    if a.wiring: m.setdefault('drawing', {}).setdefault('electrical', {})['wiring'] = a.wiring
     doc = ezdxf.readfile(TEMPLATE)
     info = PAGES[a.page](doc, m, a.scale)
     doc.saveas(a.out)
