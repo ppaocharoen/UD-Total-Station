@@ -555,6 +555,10 @@ _need = {'REF.01': {s_['id'] for s_ in m['supports'] if s_.get('kind') == 'sprea
          'REF.03': {s_['id'] for s_ in m['slabs'] if s_.get('work') != 'septic'},
          'REF.04': {w['id'] for w in m['walls'] if w.get('work') != 'septic'}}
 _calc = {k_ for it in m['quantities']['items'] for k_ in (it.get('calc') or {})}
+_rs = json.loads(subprocess.check_output(['node', '-e', "const Q=require('./lib/qsheet.js');console.log(JSON.stringify(Q.refSheets(JSON.parse(require('fs').readFileSync('examples/t12/t12.bm.json','utf8')))))"], cwd=R))
+for _pg, _ids in _need.items():   # lib/qsheet.js refSheets (ชีตคำนวณปริมาณชี้เลขแผ่น) ต้องตรงกับชิ้นที่ผังแต่ละแผ่นเขียน
+    _all = set().union(*_need.values())
+    check(f'{_pg}: เลขแผ่นที่ชีตคำนวณปริมาณชี้ (qsheet.refSheets) ตรงกับชิ้นในผัง', {k_ for k_, v_ in _rs.items() if v_ == _pg and k_ in _all} == _ids, sorted({k_ for k_, v_ in _rs.items() if v_ == _pg and k_ in _all} ^ _ids))
 for _pg, _ids in _need.items():
     _d = ezdxf.readfile(drawdxf.TEMPLATE); _i = drawdxf.PAGES[_pg](_d, m); _ms = _d.modelspace()
     _tx = [e for e in _ms.query('TEXT') if e.dxf.layer == 'S-ANNO-TEXT']

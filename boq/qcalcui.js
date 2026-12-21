@@ -31,10 +31,11 @@ function renderQcalc() {
     if (!open) return;
     gs.forEach(([g, j]) => {
       const ids = g.ids.length > 8 ? g.ids.slice(0, 8).join(', ') + ` … (+${g.ids.length - 8})` : g.ids.join(', ');
+      const ref = QSheet.refTxt(g);   // เลขแผ่นผังอ้างอิง REF.0x (ก้อน 3)
       g.lines.forEach((l, k) => {
         const lid = g.lines.length > 1 && l.ids.length !== g.ids.length ? l.ids.join(', ') : '';
         h += `<tr class="row" data-qcg="${i}|${j}" title="กดเพื่อดู ${g.ids.length} ชิ้นในโมเดล 3D">`
-          + (k === 0 ? `<td rowspan="${g.lines.length}"><b>${esc(g.name)}</b></td><td rowspan="${g.lines.length}" class="mono" style="font-size:11px" title="${esc(g.ids.join(', '))}">${esc(ids)}</td>` : '')
+          + (k === 0 ? `<td rowspan="${g.lines.length}"><b>${esc(g.name)}</b></td><td rowspan="${g.lines.length}" class="mono" style="font-size:11px" title="${esc(g.ids.join(', '))}">${esc(ids)}${ref ? `<div class="hint">${esc(ref.trim())}</div>` : ''}</td>` : '')
           + `<td class="pk-calc">${esc(QCalc.line(l.label, l.expr, l.v, l.unit))}${lid ? `<div class="hint">${esc(lid)}</div>` : ''}</td><td class="r">${n3(l.v)}</td><td>${esc(l.unit)}</td></tr>`;
       });
     });
