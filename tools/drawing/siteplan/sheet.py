@@ -47,6 +47,7 @@ def draw(doc, m, scale=None):
     for e in c.msp.query('*[layer=="A-ANNO-DOOR"]'): c.msp.delete_entity(e)   # เลขประตูไม่ใส่ที่ 1:500 (ต้นฉบับไม่มี)
     fixtures.draw(c)
     info['thinned'] = thin(c, before)
+    if p: info['bg_thinned'] = thin_bg(doc, c, before)
     # กรอบ A3 + ชื่อรูป (ตำแหน่งกรอบตามต้นฉบับ: drawing.site.frame)
     k = c.k; s = scale / 100
     ox, oy = st.get('frame') or (c.x0 - 80 * k, c.y0 - 110 * k)
@@ -89,4 +90,24 @@ def thin(c, before):
         e.dxf.color = 1 if e.dxf.layer in OUTLINE else 8
         if e.dxf.hasattr('lineweight'): e.dxf.discard('lineweight')
         n += 1
+    return n
+
+
+BG_THICK = (4, 5, 6)   # ปากกา 0.45 0.50 0.65 ในต้นฉบับ (ท่อระบาย บ่อพัก จุดต่อ)
+
+
+def thin_bg(doc, c, before, pad=2.0, pad_top=4.5):
+    """เส้นหนาของต้นฉบับที่ทับ/ติดอาคาร (Earth 22 ธ.ค. 2569 "บางเส้นยังหนาอยู่"): ท่อระบายในอาคารถึงบ่อพัก สี 4/5/6 → สี 2 (0.20)
+    เฉพาะชิ้นที่อยู่ในกรอบอาคาร + ระยะเผื่อ (ด้านบนถึงบ่อพักริมแนวเขต) · ไม่แตะข้อความ เส้นมิติ (สี 3) และเส้นรอบข้างที่ยาวพ้นกรอบ"""
+    from ezdxf import bbox
+    own = [e for e in c.msp if e.dxf.handle not in before]
+    b = bbox.extents(own)
+    if not b.has_data: return 0
+    x0, y0, x1, y1 = b.extmin.x - pad, b.extmin.y - pad, b.extmax.x + pad, b.extmax.y + pad_top
+    n = 0
+    for e in doc.blocks.get('UD-SITE-BG'):
+        if e.dxftype() in ('TEXT', 'MTEXT') or e.dxf.get('color', 256) not in BG_THICK: continue
+        eb = bbox.extents([e])
+        if eb.has_data and eb.extmin.x >= x0 and eb.extmax.x <= x1 and eb.extmin.y >= y0 and eb.extmax.y <= y1:
+            e.dxf.color = 2; n += 1
     return n
