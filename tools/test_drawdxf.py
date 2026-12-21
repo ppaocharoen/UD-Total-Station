@@ -499,7 +499,7 @@ for _p in ('SN.2.01', 'SN.2.02', 'SN.3.01'): check(f'{_p}: ไม่มีอั
 # E.2.01 แปลนระบบไฟฟ้าและแสงสว่าง (Earth 21 ธ.ค. 2569 · เส้นสาย 2 แบบเลือกต่อโครงการ)
 def _el(mm):
     d = ezdxf.readfile(drawdxf.TEMPLATE); i = drawdxf.PAGES['E.2.01'](d, mm); return d, i, [e.dxf.text for e in d.modelspace().query('TEXT')]
-_m0 = json.dumps(m, default=lambda o: None); _me = json.loads(_m0); _mc = json.loads(_m0); _mc['drawing']['electrical'] = {'wiring': 'control'}; _np = len(m['mep']['electrical']['points'])
+_m0 = json.dumps(m, default=lambda o: None); _me = json.loads(_m0); _me['drawing']['electrical'] = {'wiring': 'conduit'}; _mc = json.loads(_m0); _mc['drawing']['electrical'] = {'wiring': 'control'}; _np = len(m['mep']['electrical']['points'])
 for _w, _mm in (('conduit', _me), ('control', _mc)):
     _d, _i, _t = _el(_mm); _ms = _d.modelspace(); _tt = ' '.join(_t)
     check(f'E.2.01 {_w}: จุดครบตามโมเดล · โคม 18W 12 · 9W 4 · โคมกิ่ง 2 · สวิตช์ 11 · เต้ารับ 5', _i['wiring'] == _w and _i['points'] == _np == 34 and sum(t.startswith('LED 18W.') for t in _t) == 13 and sum(t.startswith('LED 9W.') for t in _t) == 5
@@ -511,6 +511,7 @@ for _w, _mm in (('conduit', _me), ('control', _mc)):
     check(f'E.2.01 {_w}: ชั้นเส้นสายถูกแบบ', (_nl('E-COND') > 20 and _nl('E-CTRL') == 0) if _w == 'conduit' else (_nl('E-COND') == 0 and _i['control_lines'] == 18), (_nl('E-COND'), _nl('E-CTRL')))
 _sw = {p['id']: p['controls'] for p in m['mep']['electrical']['points'] if p.get('controls')}
 from electrical import plan as _ep
+check('E.2.01: ท12 ใช้เส้นโยงสวิตช์-โคม (Earth 22 ธ.ค. 2569)', m['drawing']['electrical']['wiring'] == 'control', '')
 _lt = _ep.letters(_me); _d, _i, _t = _el(_me)
 check('E.2.01: อักษรคุมครบ 11 สวิตช์ · จำนวนโคมต่ออักษรตรงกับ controls ในโมเดล', len(_lt) == 11 and all(sum(t.endswith(f'({_lt[q]})') for t in _t) == len(v) for q, v in _sw.items()), _lt)
 check('E.2.01: ตัวเขียนไม่แก้โมเดล (สุขภัณฑ์ FD คืนครบ)', any(q['type'] == 'FD' for q in _me['mep']['plumbing']['fixtures']), '')
