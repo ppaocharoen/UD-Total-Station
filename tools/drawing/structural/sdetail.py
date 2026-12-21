@@ -171,7 +171,7 @@ def sand(p, pts):  hatch(p, pts, 'AR-SAND', 252, 0.012 * p.c.scale / 20)
 def soil(p, pts):  hatch(p, pts, 'EARTH', 252, 0.32 * p.c.scale / 20, angle=45)
 
 
-def chain_v(p, x_ref, xd, zs, Y, f, side=-1):
+def chain_v(p, x_ref, xd, zs, Y, f, side=-1, off=0.5):
     """มิติต่อเนื่องแนวตั้ง zs (บน→ล่าง) · ช่วงสั้น (< 5.5 มม.) เขียนค่าข้างเส้นมิติ (แบบ S.3.01)"""
     for a, b in zip(zs, zs[1:]):
         ya, yb = Y(a), Y(b); t = f'{a - b:.2f}'
@@ -181,7 +181,7 @@ def chain_v(p, x_ref, xd, zs, Y, f, side=-1):
         blk = d_.dimension.get_geometry_block()
         for e_ in list(blk):
             if e_.dxftype() in ('MTEXT', 'TEXT'): blk.delete_entity(e_)
-        p.T(t, (xd + side * 0.5, (ya + yb) / 2), align='MIDDLE_RIGHT' if side < 0 else 'MIDDLE_LEFT', color=3)
+        p.T(t, (xd + side * off, (ya + yb) / 2), align='MIDDLE_RIGHT' if side < 0 else 'MIDDLE_LEFT', color=3)
 
 
 def chain_h(p, y_ref, yd, xs, f):

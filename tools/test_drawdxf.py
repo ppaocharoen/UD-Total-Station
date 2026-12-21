@@ -477,11 +477,30 @@ _m2['drawing']['struct']['s101'] = {'sections': [{'head': 'ทดสอบ', 'it
 check('S.1.01: drawing.struct.s101.sections แทนข้อความทั้งหมด', _nt.sections(_m2)[0] == [('ทดสอบ', ['ก', 'ข'])], '')
 check('S.1.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _nm), '')
 
+# SN.2.01 SN.2.02 SN.3.01 แบบสุขาภิบาล (21 ธ.ค. 2569 · ท่อตามโมเดล · ต้นฉบับ ท12 PDF หน้า 31–33)
+def _sn(pg):
+    d = ezdxf.readfile(drawdxf.TEMPLATE); i = drawdxf.PAGES[pg](d, m); return d, i, [e.dxf.text for e in d.modelspace().query('TEXT')]
+_d, _i, _t = _sn('SN.2.01'); _ms = _d.modelspace()
+check('SN.2.01: ถังบำบัด 2 · วงท่อดิ่งโสโครก 4 นิ้ว = โถส้วม 9 · ท่อโค้งข้าม 2', len(_ms.query('INSERT[name=="UD-SN-SEPTIC"]')) == 3 and len([e for e in _ms.query('CIRCLE') if e.dxf.layer == 'SN-SW']) == 9 and _i['hops'] == 2, _i)
+check('SN.2.01: ทุกป้ายหาที่วางได้ · อยู่ในกรอบ', not _i.get('no_room') and _i.get('over_top_mm', 0) <= 0 and 'tight_mm' not in _i, _i)
+check('SN.2.01: ป้ายท่อมีครบ 3 ชนิด · ต่อเข้าระบบระบายน้ำ 2 จุด', all(x in _t for x in ('(S) PVC Ø4"', '(S) PVC Ø2"', '(W) PVC Ø2"')) and _t.count('ต่อเข้ากับระบบระบายน้ำ') == 2, _t)
+check('SN: ตารางไม่มีท่อซีเมนต์ใยหิน/บ่อพัก · ไม่มี "PCV" (Earth 21 ธ.ค.)', not any(k in ' '.join(_t) for k in ('ซีเมนต์ใยหิน', 'บ่อพัก', 'PCV')) and _i['legend'] == ['cw', 'w', 's', 'v', 'septic_tank', 'water_tank', 'pump'], _i['legend'])
+check('SN.2.01: กริด/มิติ/คำอธิบายอยู่ชั้น SN-', not any(e.dxf.layer.startswith(('A-GRID', 'A-ANNO')) for e in _ms), '')
+_d, _i, _t = _sn('SN.2.02'); _ms = _d.modelspace()
+_nt = sum(1 for q in m['mep']['plumbing']['pipes'] if q['system'] == 'cw' and q['dia'] == '1/2"')
+check('SN.2.02: จุดจ่ายน้ำ = ท่อ 1/2 นิ้วในโมเดล · ป้ายหาที่วางได้ · ในกรอบ', _i['taps'] == _nt == 38 and not _i.get('no_room') and _i.get('over_top_mm', 0) <= 0 and 'tight_mm' not in _i, (_nt, _i))
+_mx = max(p[1] for e in _ms.query('LWPOLYLINE[layer=="SN-CW"]') for p in e.get_points() if p[0] < 11)
+check('SN.2.02: ท่อประธานอยู่ตำแหน่งตามโมเดล (y 5.967 นอกคาน)', any(abs(p[1] - 5.967) < 1e-3 for e in _ms.query('LWPOLYLINE[layer=="SN-CW"]') for p in e.get_points()), _mx)
+_d, _i, _t = _sn('SN.3.01'); _tt = ' '.join(_t)
+check('SN.3.01: KS-2000 (S),(F) แถวเดียว · H 1.67 · ไม่มีบ่อซึม ไม่มีท่อระบายอากาศ', _i['tank'] == 'KS-2000 (S),(F)' and _i['row'] and _i['H'] == 1.67 and 'บ่อซึม' not in _tt and 'ระบายอากาศ' not in _tt, _i)
+check('SN.3.01: ไม่เหลือชั้น S-/A-', not any(e.dxf.layer.startswith(('S-', 'A-')) for e in _d.modelspace()), {e.dxf.layer for e in _d.modelspace()})
+for _p in ('SN.2.01', 'SN.2.02', 'SN.3.01'): check(f'{_p}: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in ' '.join(_sn(_p)[2]) for ch in '–×·'), '')
+
 # S.3.03 แบบมาตรฐานการเสริมเสาเอ็น/คานทับหลัง 8 แบบ (Earth 21 ธ.ค. รอบ 2 · รูปแนบ · ค่าเหล็กตามโมเดล RB9)
 from structural import wallstd as _ws
 _d = ezdxf.readfile(drawdxf.TEMPLATE); _wi = drawdxf.PAGES['S.3.03'](_d, m); _wm = _d.modelspace()
 _wt = [e.dxf.text for e in _wm.query('TEXT')]; _wa = ' '.join(_wt)
-check('S.3.03: 8 แบบ + หมายเหตุ 8 ข้อ', _wi['types'] == 8 and _wi['notes'] == 8 and sum(t.startswith('แบบที่ ') for t in _wt) == 8, _wi)
+check('S.3.03: 8 แบบ + หมายเหตุ 9 ข้อ (รวมคานเอ็นยอดผนัง)', _wi['types'] == 8 and _wi['notes'] == 9 and any('คานเอ็นยอดผนังตลอดแนว' in t for t in _wt) and sum(t.startswith('แบบที่ ') for t in _wt) == 8, _wi)
 check('S.3.03: เหล็กตามโมเดล (0.10x0.10 · 2-RB 9 มม. · ลูกโซ่ RB 9 มม. @0.20 · 4-RB 9) ไม่ใช้ RB6/0.07 ของรูปแนบ',
       all(k in _wa for k in ('0.10x0.10 ม.', '2-RB 9 มม.', 'RB 9 มม. @0.20 ม.', '4-RB 9 มม.')) and '0.07x0.10' not in _wa and 'RB6 mm' not in _wa, '')
 check('S.3.03: ไม่มีหน้าตัด/คานใต้เคาน์เตอร์/ตาราง (Earth ให้เอาออก)', not any(k in _wa for k in ('ตารางเสาเอ็น', 'คานเอ็นใต้เคาน์เตอร์', '+0.79', 'แบบขยายหน้าตัด')), '')

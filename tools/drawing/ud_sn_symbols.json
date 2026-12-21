@@ -1,0 +1,16 @@
+{
+ "UD-SN-SEPTIC": {
+  "src": "gsfdgsd45fasr",
+  "n": 392,
+  "r_src": 0.3624
+ },
+ "UD-SN-TANK": {
+  "src": "qeg4",
+  "n": 25,
+  "r_src": 0.75
+ },
+ "UD-SN-SEPSECT": {
+  "src": "SN.3.01 model space",
+  "n": 540
+ }
+}

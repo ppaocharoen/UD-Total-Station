@@ -329,10 +329,57 @@ def draw_wallstd(doc, m, scale=None, sheet_no='S.3.03'):
 PAGES['S.3.03'] = draw_wallstd
 
 
+def draw_sanplan(doc, m, scale=None, sheet_no='SN.2.01'):
+    """แบบสุขาภิบาล SN.2.01 น้ำเสีย · SN.2.02 น้ำดี (sanitary/plan · ต้นฉบับ ท12) — มาตราส่วนเท่าแปลนพื้น"""
+    from sanitary import common as sn_common, plan as sn_plan
+    sym_lib(doc)
+    if not ((m.get('mep') or {}).get('plumbing') or {}).get('pipes'): raise SystemExit(f'โมเดลไม่มีท่อสุขาภิบาล (mep.plumbing.pipes) — เขียน {sheet_no} ไม่ได้')
+    kind, title = {'SN.2.01': ('waste', 'แปลนระบบสุขาภิบาล (น้ำเสีย)'), 'SN.2.02': ('cw', 'แปลนระบบสุขาภิบาล (น้ำดี)')}[sheet_no]
+    c = Ctx(doc, m, scale or pick_scale(Plan(m)))
+    sn_common.setup(doc)
+    r = sn_plan.draw(c, kind)
+    if r is None: raise SystemExit(f'โมเดลไม่มีท่อระบบ {kind} — เขียน {sheet_no} ไม่ได้')
+    T = sn_plan.annotate(c, kind, r); k = c.k; B = r['B']
+    left, top = sn_common.grid(c, top=(B[3] if kind == 'waste' else T[3]) + 11.4 * k, left=min(T[0], c.x0) - 14 * k)
+    sn_common.layout(c, max(c.x1, 0), B[1], sn_plan.TW, left)
+    if top > c.lay['ft'] - 2 * k: c.info['over_top_mm'] = round((top - c.lay['ft']) / k, 1)
+    sn_plan.legend(c, c.lay['uy'] + (22.6 if kind == 'waste' else 9.6) * k)
+    x0 = sn_common.title(c, sheet_no, title)
+    if kind == 'waste': sn_plan.note(c, x0)
+    sn_common.to_sn(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
+
+
+for _s in ('SN.2.01', 'SN.2.02'): PAGES[_s] = (lambda sh: (lambda doc, m, scale=None: draw_sanplan(doc, m, scale, sheet_no=sh)))(_s)
+
+
+def draw_septic(doc, m, scale=None, sheet_no='SN.3.01'):
+    """แบบสุขาภิบาล SN.3.01 แบบขยายถังบำบัดน้ำเสีย (sanitary/septic) 1:20"""
+    from sanitary import common as sn_common, septic as sn_sep
+    from structural import common as s_common
+    sym_lib(doc)
+    c = Ctx(doc, m, scale or 20, extent=(0, 0, 1, 1))
+    s_common.setup(doc); sn_common.setup(doc)
+    k = c.k; s = c.scale / 100; c.lay = dict(s=s, ox=0.0, oy=0.0, fr=FRAME_W * s, uy=37.1 * k)
+    info = sn_sep.draw(c)
+    if not info: raise SystemExit('โมเดลไม่มีถังบำบัด (equipment septic_tank + พื้น work septic) — เขียน SN.3.01 ไม่ได้')
+    sn_common.title(c, sheet_no, 'แบบขยายถังบำบัดน้ำเสีย')
+    sn_common.title(c, sheet_no, 'ขยายพื้นรับน้ำหนักถังบำบัด', x1=(sn_sep.SLAB['x'] + 85) * k, frame=False)
+    sn_common.to_sn(doc, s_too=True)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info, **info)
+
+
+PAGES['SN.3.01'] = draw_septic
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
+    ap.add_argument('--no-kb', action='store_true', help='ยอมใช้รูปสุขภัณฑ์สำรองเมื่อไม่มีคลังบล็อกต้นฉบับ (UD_KB_DRAWING)')
     a = ap.parse_args()
     m = json.load(open(a.model, encoding='utf-8'))
+    kb = os.environ.get('UD_KB_DRAWING')          # 21 ธ.ค. 2569: ชุดเช้าส่งไปโดยไม่ตั้งค่า → สุขภัณฑ์ผิด/หาย 15 แผ่น จึงหยุดแทนการข้ามเงียบ ๆ
+    if a.page.startswith(('A.2.01', 'A.3', 'A.4', 'A.6', 'SN.2')) and not a.no_kb and not (kb and os.path.exists(os.path.join(kb, 'ud_fixtures_t12.dxf'))):
+        raise SystemExit('หยุด: ไม่พบคลังบล็อกสุขภัณฑ์ — ตั้ง UD_KB_DRAWING=<_claude_kb/drawing> (ตั้งใจใช้รูปสำรองให้ใส่ --no-kb)')
     if a.sheet: m.setdefault('drawing', {})['sheet'] = json.load(open(a.sheet, encoding='utf-8'))
     doc = ezdxf.readfile(TEMPLATE)
     info = PAGES[a.page](doc, m, a.scale)
