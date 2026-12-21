@@ -812,11 +812,27 @@
   },
   "panel": {
    "group_code": "1.4",
-   "name": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง",
+   "name": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง พร้อมเมน MCB 2P 40A 10kA",
    "unit": "ชุด",
    "qty_net": 1.0,
    "waste": 0.0,
    "qty": 1
+  },
+  "breaker_MCB 1P 16A": {
+   "group_code": "1.4",
+   "name": "เบรกเกอร์ลูกย่อย MCB 1P 16A",
+   "unit": "ตัว",
+   "qty_net": 1.0,
+   "waste": 0.0,
+   "qty": 1
+  },
+  "breaker_RCBO 1P+N 20A 30mA": {
+   "group_code": "1.4",
+   "name": "เบรกเกอร์ลูกย่อย RCBO 1P+N 20A 30mA",
+   "unit": "ตัว",
+   "qty_net": 2.0,
+   "waste": 0.0,
+   "qty": 2
   },
   "conduit_PVC สีขาว 1\"": {
    "group_code": "1.4",
@@ -2727,6 +2743,12 @@
   "panel": {
    "LC": 1.0
   },
+  "breaker_MCB 1P 16A": {
+   "LC": 1.0
+  },
+  "breaker_RCBO 1P+N 20A 30mA": {
+   "LC": 2.0
+  },
   "conduit_PVC สีขาว 1\"": {
    "LC": 12.59
   },
@@ -3343,7 +3365,14 @@
   {
    "by": "Earth",
    "note": "22 ธ.ค. 2569: v8.44 สายไฟแยก L N ตามสวิตช์ + นับจากตู้ตามแนวท่อ — THW 1.5 292.25 · THW 2.5 56.44 · สายดิน 2.5 28.22 ม. (Earth)"
+  },
+  {
+   "by": "Earth",
+   "note": "22 ธ.ค. 2569: v8.46 ตู้ LC 6 ช่องพร้อมเมน MCB 2P 40A 10kA + ลูกย่อยแยกแถว MCB 1P 16A 1 · RCBO 1P+N 20A 30mA 2 (Earth)"
   }
  ],
- "certified": null
+ "certified": {
+  "by": "Earth",
+  "note": "22 ธ.ค. 2569: v8.46 ตู้ LC 6 ช่องพร้อมเมน MCB 2P 40A 10kA + ลูกย่อยแยกแถว MCB 1P 16A 1 · RCBO 1P+N 20A 30mA 2 (Earth)"
+ }
 }

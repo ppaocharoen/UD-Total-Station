@@ -16558,6 +16558,13 @@
    "sections": [
     "quantities"
    ]
+  },
+  {
+   "at": "2026-12-22T01:03:00+07:00",
+   "by": "tools/takeoff.py",
+   "sections": [
+    "quantities"
+   ]
   }
  ],
  "finishes": [
@@ -47434,7 +47441,7 @@
     "key": "panel",
     "group_code": "1.4",
     "group": "งานระบบไฟฟ้าและสื่อสาร",
-    "name": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง",
+    "name": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง พร้อมเมน MCB 2P 40A 10kA",
     "unit": "ชุด",
     "qty": 1,
     "qty_net": 1.0,
@@ -47451,7 +47458,7 @@
     },
     "spec": {
      "t": "panel",
-     "desc": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง",
+     "desc": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง พร้อมเมน MCB 2P 40A 10kA",
      "ways": 6,
      "phase": 1
     },
@@ -47468,6 +47475,82 @@
      "need_mat": true,
      "no_lab": "ว480 ไม่มีค่าแรงติดตั้งตู้ไฟ — สืบราคารวมติดตั้ง",
      "why": "ตู้ไฟไม่มีในราคาพาณิชย์"
+    }
+   },
+   {
+    "key": "breaker_MCB 1P 16A",
+    "group_code": "1.4",
+    "group": "งานระบบไฟฟ้าและสื่อสาร",
+    "name": "เบรกเกอร์ลูกย่อย MCB 1P 16A",
+    "unit": "ตัว",
+    "qty": 1,
+    "qty_net": 1.0,
+    "waste": 0.0,
+    "waste_included": false,
+    "from": [
+     "LC"
+    ],
+    "task": "mep_fix",
+    "status": "computed",
+    "src": "tools/takeoff.py (หลักเกณฑ์อาคาร 2569)",
+    "by_src": {
+     "LC": 1.0
+    },
+    "spec": {
+     "t": "breaker",
+     "desc": "MCB 1P 16A"
+    },
+    "by_task": {
+     "mep_fix": {
+      "share": 1.0,
+      "from": [
+       "LC"
+      ]
+     }
+    },
+    "price_ref": {
+     "kind": "user",
+     "need_mat": true,
+     "no_lab": "ว480 ไม่มีค่าแรงติดตั้งเบรกเกอร์ — สืบราคารวมติดตั้ง",
+     "why": "เบรกเกอร์ไม่มีในราคาพาณิชย์"
+    }
+   },
+   {
+    "key": "breaker_RCBO 1P+N 20A 30mA",
+    "group_code": "1.4",
+    "group": "งานระบบไฟฟ้าและสื่อสาร",
+    "name": "เบรกเกอร์ลูกย่อย RCBO 1P+N 20A 30mA",
+    "unit": "ตัว",
+    "qty": 2,
+    "qty_net": 2.0,
+    "waste": 0.0,
+    "waste_included": false,
+    "from": [
+     "LC"
+    ],
+    "task": "mep_fix",
+    "status": "computed",
+    "src": "tools/takeoff.py (หลักเกณฑ์อาคาร 2569)",
+    "by_src": {
+     "LC": 2.0
+    },
+    "spec": {
+     "t": "breaker",
+     "desc": "RCBO 1P+N 20A 30mA"
+    },
+    "by_task": {
+     "mep_fix": {
+      "share": 1.0,
+      "from": [
+       "LC"
+      ]
+     }
+    },
+    "price_ref": {
+     "kind": "user",
+     "need_mat": true,
+     "no_lab": "ว480 ไม่มีค่าแรงติดตั้งเบรกเกอร์ — สืบราคารวมติดตั้ง",
+     "why": "เบรกเกอร์ไม่มีในราคาพาณิชย์"
     }
    },
    {

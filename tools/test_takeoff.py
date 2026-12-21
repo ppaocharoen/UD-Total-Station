@@ -223,7 +223,7 @@ good = b4.get("acc_gasket", {}).get("qty", 0) == cnt("wc") and b4.get("acc_suppl
     and b4.get("acc_lav_waste", {}).get("qty", 0) == cnt("lavatory") and b4.get("acc_stop_valve", {}).get("qty", 0) == cnt("lavatory") + cnt("spray") \
     and b4.get("acc_flush_valve", {}).get("qty", 0) == cnt("urinal") and "acc_urinal_waste" not in b4
 ok &= good; print(("PASS" if good else "FAIL"), "อุปกรณ์ประกอบสุขภัณฑ์", {k: v["qty"] for k, v in b4.items() if k.startswith("acc_")}, {k: cnt(k) for k in ("wc", "lavatory", "spray", "urinal")})
-good = b4["paint_ceiling"]["qty"] == 6.0 and b4["ground_rod"]["qty"] == 1 and b4["rack_2"]["qty"] == 1 and b4["panel"]["name"] == "ตู้โหลดเซ็นเตอร์ 1 เฟส 4 ช่อง" \
+good = b4["paint_ceiling"]["qty"] == 6.0 and b4["ground_rod"]["qty"] == 1 and b4["rack_2"]["qty"] == 1 and b4["panel"]["name"].startswith("ตู้โหลดเซ็นเตอร์ 1 เฟส 4 ช่อง พร้อมเมน ") and sum(v["qty"] for k, v in b4.items() if k.startswith("breaker_")) == sum(bool(c.get("breaker")) for c in m4["mep"]["electrical"]["circuits"]) > 0 \
     and b4["wire_ground_THW_2.5"]["spec"]["ground"] and "wire_ground_THW_2.5" in b4["misc_wire"]["price_ref"]["of"] and not any("SL-T" in i["from"] for i in b4.values() if i["key"].startswith("wall_"))
 ok &= good; print(("PASS" if good else "FAIL"), "ทาสีฝ้า · แท่งกราวด์+แร็ค · ตู้ตามแบบ · สายดินแยกแถว · ผนัง other ไม่เป็นแถวผนัง")
 m5 = copy.deepcopy(m); m5["slabs"][0]["pe_sheet"] = True

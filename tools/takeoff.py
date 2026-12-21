@@ -1106,8 +1106,15 @@ class Takeoff:
             it["spec"] = {"t": "point", "kind": t.get("kind"), "desc": t.get("desc", "")}
         for pnl in el.get("panels", []):
             nm = pnl.get("desc") or f"ตู้ไฟฟ้า {pnl.get('ways', '')} ช่อง {pnl.get('main', '')}".strip()   # desc = ชนิดตู้ตามแบบ (ไม่มีในแบบ = ถาม Earth)
+            if pnl.get("main") and pnl["main"] not in nm: nm += f" พร้อมเมน {pnl['main']}"
             it = self.add("1.4", "panel", nm, "ชุด", 1, pnl["id"], count=True, task="mep_fix")
             it["spec"] = {"t": "panel", "desc": nm, "ways": pnl.get("ways"), "phase": pnl.get("phase", 1)}
+            if pnl.get("set"): continue   # ตู้ที่ขายครบชุดรวมลูกย่อย → แถวเดียว (panels[].set: true)
+            for ci in el.get("circuits", []):   # ลูกย่อยแยกแถวตามชนิด/ขนาด — ซื้อแยกจากตู้+เมน (Earth 22 ธ.ค. 2569)
+                bk = ci.get("breaker")
+                if ci.get("panel") != pnl["id"] or not bk: continue
+                it = self.add("1.4", f"breaker_{bk}", f"เบรกเกอร์ลูกย่อย {bk}", "ตัว", 1, pnl["id"], count=True, task="mep_fix")
+                it["spec"] = {"t": "breaker", "desc": bk}
         if el.get("points"):
             self._branch_circuits(el)
             self._misc_elec()
