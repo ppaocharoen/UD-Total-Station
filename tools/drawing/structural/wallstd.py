@@ -61,6 +61,7 @@ COLS = (8.0, 139.0, 270.0)            # มุมซ้ายช่อง (ม�
 ROWS = (272.0, 190.0, 108.0)          # ขอบบนช่อง
 WX, FLOOR, WH, BAND, BEAM, COLW, T = 22.0, 56.0, 36.0, 1.6, 4.0, 2.5, 1.4   # ผนังเริ่ม · พื้นต่ำกว่าขอบบน · สูงผนัง · แถบอิฐยัด · คาน · เสา · เสาเอ็น
 LABEL_DX = 10.0                       # ป้ายห่างเสาขวา
+PITCH = 2.6                           # ระยะบรรทัด / ความสูงตัวอักษร (Thai cordia.shx มีสระบน-ล่าง · เท่า S.1.01 วัดจาก A.0.01 ต้นฉบับ)
 
 # ชิ้นเสาเอ็น/ทับหลังต่อแบบ (หน่วย: u = สัดส่วนความกว้างผนัง · v = สัดส่วนความสูงผนัง)
 # ('v', u, v0, v1) เสาเอ็นตั้งศูนย์กลาง u · ('h', v, u0, u1) ทับหลัง/คานเอ็นศูนย์กลาง v · ('door'|'win'|'pane', u0, u1, v0, v1)
@@ -132,8 +133,8 @@ def panel(p, t, ox, oy):
         hatch(p, [list(g.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in g.interiors], 'ANSI31', 8, 0.35 * p.k)
     p.poly(rcu, 'S-BEAM', color=7)
     # ป้าย (ขวา)
-    _lead(p, [((xl + xr) / 2 - 4, yb1 - 1.0), (lab_x - 4, oy - 3.0)], lab_x, oy - 3.0, 'คาน ค.ส.ล. หรือ อะเส')
-    _lead(p, [((xl + xr) / 2 + 2, yt + BAND / 2), (lab_x - 4, oy - 7.0)], lab_x, oy - 7.0, 'แนวก่ออิฐยัด 45 องศา')
+    _lead(p, [((xl + xr) / 2 - 4, yb1 - 1.0), (lab_x - 4, oy - 2.0)], lab_x, oy - 2.0, 'คาน ค.ส.ล. หรือ อะเส')
+    _lead(p, [((xl + xr) / 2 + 2, yt + BAND / 2), (lab_x - 4, oy - 7.2)], lab_x, oy - 7.2, 'แนวก่ออิฐยัด 45 องศา')
     _T(p, 'พื้นชั้นบน , อะเสเหล็ก', (lab_x, yb1 + 0.6))
     _lead(p, [(xr + COLW, yt - 4), (lab_x - 1.5, yt - 4)], lab_x, yt - 4, 'เสา ค.ส.ล.')
     vs = [q for q in t['parts'] if q[0] == 'v']; hs = [q for q in t['parts'] if q[0] == 'h']
@@ -157,11 +158,11 @@ def panel(p, t, ox, oy):
     ny = yf - 6.0
     _T(p, 'หมายเหตุ', (lab_x - 4, ny), h=2.0, color=4)
     for ln in wrap(t['note'], 1.8, 128 - (lab_x - 4 - ox)):
-        ny -= 3.0; _T(p, ln, (lab_x - 4, ny), h=1.8)
+        ny -= PITCH * 1.8; _T(p, ln, (lab_x - 4, ny), h=1.8)
     cx = (xa + xb) / 2
     _T(p, f'แบบที่ {t["n"]}', (cx, yf - 17.0), h=2.6, align='BOTTOM_CENTER', color=4)
     p.L([(cx - 11, yf - 17.8), (cx + 11, yf - 17.8)], 'S-ANNO-TITL', color=3)
-    _T(p, 'ไม่ได้มาตราส่วน', (cx, yf - 21.0), h=1.7, align='BOTTOM_CENTER')
+    _T(p, 'ไม่ได้มาตราส่วน', (cx, yf - 22.0), h=1.7, align='BOTTOM_CENTER')
 
 
 def notes(m, gs):
@@ -191,11 +192,11 @@ def draw(c):
     for i, t in enumerate(TYPES): panel(p, t, COLS[i % 3], ROWS[i // 3])
     # ช่องที่ 9: หมายเหตุรวม
     x, y = COLS[2] + 4.0, ROWS[2] - 4.0
-    _T(p, 'หมายเหตุ', (x, y), h=2.4, color=4); y -= 1.5
+    _T(p, 'หมายเหตุ', (x, y), h=2.4, color=4); y -= 1.2
     lines = notes(m, gs)
     for k, ln in enumerate(lines, 1):
         for j, w_ in enumerate(wrap(ln, 1.9, 118.0)):
-            y -= 3.4; _T(p, (f'{k}. ' if j == 0 else '    ') + w_, (x, y))
+            y -= PITCH * 1.9; _T(p, (f'{k}. ' if j == 0 else '    ') + w_, (x, y))
     # แบ่งแถว (เส้นบางตามรูปแนบ)
     for yy in (ROWS[1] + 4.0, ROWS[2] + 4.0): p.L([(COLS[0], yy), (396.0, yy)], 'S-ANNO-TEXT', color=8)
     return dict(types=len(TYPES), notes=len(lines), notes_bottom=round(y, 1),
