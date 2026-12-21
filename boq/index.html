@@ -23,6 +23,7 @@
     <div class="nav-tab" data-tab="model">โมเดล 3D</div>
     <div class="nav-tab" data-tab="design">ออกแบบ</div>
     <div class="nav-tab" data-tab="boq">BOQ</div>
+    <div class="nav-tab" data-tab="qcalc">คำนวณปริมาณ</div>
     <div class="nav-tab" data-tab="survey">ราคาสืบ <span id="sv-badge"></span></div>
     <div class="nav-tab" data-tab="plan">แผนงาน / งวดงาน</div>
     <div class="nav-tab" data-tab="diff">เทียบรุ่น</div>
@@ -39,6 +40,7 @@
   <button data-go="more"><i>··</i>อื่นๆ</button>
 </nav>
 <div class="bmore glass" id="bmore">
+  <button data-go="qcalc">รายการคำนวณปริมาณงาน</button>
   <button data-go="design">ออกแบบโครงสร้าง (WSD)</button>
   <button data-go="diff">เทียบรุ่น</button>
   <button data-go="theme">ธีม TERMINAL / DOS SHELL</button>
@@ -250,6 +252,19 @@
   <h2 class="boq-h no-print">แบบสรุป ปร.1 (ก) → ปร.2 (ก) → ปร.3 → ปร.4</h2>
   <div id="summary"></div>
 </section>
+<!-- ================================================================ รายการคำนวณปริมาณงาน (ก้อน 2 · boq/qcalcui.js) -->
+<section class="page" id="page-qcalc">
+  <div class="card">
+    <h2>รายการคำนวณปริมาณงาน <span class="hint">ที่มาของปริมาณทุกรายการที่วัดขนาด — รวมตามชื่อในแบบ (คาน เสา ฐานราก ตามชื่อ · ผนังตามรหัสผนัง · พื้น ฝ้า ตามห้อง) · กดกลุ่มเพื่อดูชิ้นในโมเดล 3D · ชุดเดียวกับชีตในไฟล์ Excel (ช่องปริมาณเป็นสูตร)</span></h2>
+    <div class="btn-row" style="align-items:center"><input id="qc-q" placeholder="ค้นหา รายการ / ชื่อ เช่น B1 / รหัสชิ้น เช่น GB-05" style="min-width:260px"><button class="btn" id="qc-all">เปิด/ปิดทุกรายการ</button><button class="btn" data-xlsx>ส่งออก Excel (แบบฟอร์ม)</button></div>
+    <div id="qc-sum" class="hint" style="margin:6px 0"></div>
+    <div class="table-wrap"><table class="boq" id="qc-table"></table></div>
+  </div>
+  <div class="card">
+    <h2>งานนับจำนวน แยกตามห้อง <span class="hint">ประตู สุขภัณฑ์ จุดไฟฟ้า ฯลฯ — ห้องตามตำแหน่งในโมเดล ใช้เดินนับหน้างาน</span></h2>
+    <div class="table-wrap"><table class="boq" id="qc-count"></table></div>
+  </div>
+</section>
 <!-- ================================================================ แผนงาน -->
 <section class="page" id="page-plan">
   <div class="cols">
@@ -300,6 +315,7 @@
 <script src="../lib/factorf.js"></script>
 <script src="../lib/boqcalc.js"></script>
 <script src="../lib/qcalc.js"></script>
+<script src="../lib/qsheet.js"></script>
 <script src="../lib/matlib.js"></script>
 <script src="../lib/mepsel.js"></script>
 <script src="../lib/viewer3d.js"></script>
@@ -337,6 +353,7 @@
 <script src="../lib/wind1311_data.js"></script>
 <script src="../lib/wind1311.js"></script>
 <script src="app.js"></script>
+<script src="qcalcui.js"></script>
 <script src="bind.js"></script>
 <script src="svlib.js"></script>
 <script src="svreport.js"></script>

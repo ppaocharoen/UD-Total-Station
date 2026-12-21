@@ -94,9 +94,9 @@ def run():
                 if (!window.ExcelJS) await loadScript(EXCELJS.src, EXCELJS.sri);
                 if (!window.FormXlsx) await loadScript('../lib/formxlsx.js');
                 const buf = await (await fetch('form_template.xlsx')).arrayBuffer(), fd = formData();
-                const o = await FormXlsx.build(window.ExcelJS, buf, fd), out = await xlsxFinish(o.wb);
+                const o = await FormXlsx.build(window.ExcelJS, buf, fd), tk = qsAddSheet(o.wb, totals().pr), out = await xlsxFinish(o.wb);
                 let s = ''; const u = new Uint8Array(out); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
-                return { b64: btoa(s), rows: o.rows, src: fd.sources, pr4Text: fd.pr4Text, wm: !!window.XlsxWm, sections: fd.sections.map(x => x.code) }; }""")
+                return { b64: btoa(s), tk: tk && tk.rows.map(x => [x.key, x.qty, x.ok]), rows: o.rows, src: fd.sources, pr4Text: fd.pr4Text, wm: !!window.XlsxWm, sections: fd.sections.map(x => x.code) }; }""")
             f = OUT / f't12_{mode}.xlsx'; f.write_bytes(base64.b64decode(res['b64']))
             chk(res['wm'], f'{mode}: โหลดตัวใส่ลายน้ำได้')
             check_file(f, T, res, mode)
@@ -179,6 +179,14 @@ def check_file(f: Path, T, res, mode):
             for c in r:
                 if isinstance(c.value, float) and 1 < c.value < 2 and abs(c.value - T['F']) < 1e-9: ff = c.value
         chk(ff is not None, f'{mode}: Factor F {T["F"]} อยู่ใน ปร.1 (ก)')
+    # รายการคำนวณปริมาณงาน (ก้อน 2): ช่องปริมาณเป็นสูตร · LibreOffice คำนวณใหม่ได้เท่าจำนวนใน ปร.1 ทุกแถว
+    chk('รายการคำนวณปริมาณงาน' in wb.sheetnames, f'{mode}: มีแผ่น "รายการคำนวณปริมาณงาน"')
+    if 'รายการคำนวณปริมาณงาน' in wb.sheetnames and res.get('tk'):
+        st = wb['รายการคำนวณปริมาณงาน']
+        got = [st[f'F{r}'].value for r in range(1, st.max_row + 1) if str(st[f'B{r}'].value or '').startswith('ปริมาณที่ใช้ใน ปร.4')]
+        qw = {w['key']: w['qty'] for w in web}
+        bad = [(k, q, g) for (k, q, ok), g in zip(res['tk'], got) if not near(g, qw.get(k, q))]
+        chk(len(got) == len(res['tk']) and not bad and all(ok for _, _, ok in res['tk']), f'{mode}: รายการคำนวณปริมาณ {len(got)} แถว สูตรคำนวณใหม่ = จำนวนใน ปร.1 (ต่าง {bad[:3]})')
     # แผ่นที่มาของราคา
     chk('ที่มาของราคา' in wb.sheetnames, f'{mode}: มีแผ่น "ที่มาของราคา"')
     S = res['src'] or {}

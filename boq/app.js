@@ -194,6 +194,7 @@ function applyQtyOv(rs) {
 // ------------------------------------------------------------------ render
 function renderAll() {
   renderProject(); renderSurvey(); renderPR1(); renderPR23(); renderSummary(); renderPlan(); if (S.old) setTimeout(renderDiff, 0);
+  if (typeof renderQcalc === 'function' && $('#page-qcalc.active')) renderQcalc();
   if (typeof renderDesign === 'function') renderDesign();
 }
 
@@ -962,6 +963,7 @@ async function exportXlsx() {
     if (!window.PriceSrc) await loadScript('../lib/pricesrc.js?v=' + (window.UD_VERSION ? UD_VERSION.v : ''));
     const buf = await (await fetch('form_template.xlsx', { cache: 'no-cache' })).arrayBuffer();
     const o = await FormXlsx.build(window.ExcelJS, buf, formData());
+    qsAddSheet(o.wb, T.pr);   // ชีตรายการคำนวณปริมาณงาน (สูตรจริง · lib/qsheet.js)
     const out = await xlsxFinish(o.wb);
     const nm = (isCentral() ? 'ราคากลาง_' : isRepair() ? 'ประมาณราคาซ่อมแซม_' : 'ประมาณราคา_') + (S.boq.project.name || 'โครงการ').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60) + '.xlsx';
     const a = document.createElement('a');
@@ -969,6 +971,12 @@ async function exportXlsx() {
     a.download = nm; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('ส่งออก ' + nm);
   } catch (e) { console.error(e); toast('ส่งออก Excel ไม่สำเร็จ: ' + e.message); }
+}
+/** ชีต "รายการคำนวณปริมาณงาน" ต่อท้ายไฟล์ ปร. — ช่องปริมาณเป็นสูตร Excel จริง (ก้อน 2) · ใช้ทั้งปุ่มส่งออกและชุดทดสอบ */
+function qsAddSheet(wb, pr) {
+  if (!window.QSheet || !S.model) return null;
+  try { const TK = QSheet.build(S.model, pr || totals().pr); QSheet.addSheet(wb, TK, S.boq.project); return TK; }
+  catch (e) { console.error(e); toast('สร้างชีตรายการคำนวณปริมาณไม่สำเร็จ: ' + e.message); return null; }
 }
 function renderSummaryDoc({ pr, p, fc, secs, cost, ff, build, eq, eqV, ins, insV, eqTotal, sp, grand, pr4, est, repair, vat, vatSum, head, box }) {
   const show = pr4, rtl = (RT_LABEL.find(x => x[0] === roundTo()) || [0, ''])[1];   // คิดเพียง เฉพาะประมาณราคา/ซ่อมแซม (ปัดลงตามหลักที่เลือก) · ราคากลางไม่ปัด
@@ -1952,8 +1960,9 @@ function bind() {
     $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.tab));
     if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); }
     if (t.dataset.tab === 'survey') renderSurvey();
+    if (t.dataset.tab === 'qcalc' && typeof renderQcalc === 'function') { qcIsoOff(); const b = $('#pick-info'); if (b && b.querySelector('[data-qc]')) { b.innerHTML = ''; b.classList.remove('on'); } renderQcalc(); }
     if (t.dataset.tab === 'design' && typeof renderDesign === 'function') renderDesign();
-    $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['diff', 'design'].includes(t.dataset.tab))));
+    $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['diff', 'design', 'qcalc'].includes(t.dataset.tab))));
     document.body.classList.toggle('on-model', t.dataset.tab === 'model');
     $('#bmore').classList.remove('on'); scrollTo(0, 0);
   });
