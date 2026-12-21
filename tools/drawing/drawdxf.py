@@ -311,6 +311,24 @@ def draw_notes(doc, m, scale=None, sheet_no='S.1.01'):
 PAGES['S.1.01'] = draw_notes
 
 
+def draw_wallstd(doc, m, scale=None, sheet_no='S.3.03'):
+    """แบบโครงสร้าง S.3.03 แบบมาตรฐานเสาเอ็น ทับหลัง คานเอ็น (structural/wallstd · มาตรฐาน A-19/A-20 · ไม่มีในต้นฉบับ ท12) — กรอบ 1:20"""
+    from structural import common as s_common, wallstd as s_ws
+    from common import frame
+    sym_lib(doc)
+    c = Ctx(doc, m, scale or 20, extent=(0, 0, 1, 1))
+    c.lay = dict(s=c.scale / 100, ox=0.0, oy=0.0)
+    s_common.setup(doc)
+    info = s_ws.draw(c)
+    if not info: raise SystemExit('โมเดลไม่มีเสาเอ็น/ทับหลัง (stiffener/lintel) — เขียน S.3.03 ไม่ได้')
+    frame.frame_block(c, sheet_no)
+    s_common.to_s(doc)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **info)
+
+
+PAGES['S.3.03'] = draw_wallstd
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     a = ap.parse_args()
