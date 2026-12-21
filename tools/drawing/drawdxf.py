@@ -311,6 +311,20 @@ def draw_notes(doc, m, scale=None, sheet_no='S.1.01'):
 PAGES['S.1.01'] = draw_notes
 
 
+def draw_general_notes(doc, m, scale=None, sheet_no='A.0.01'):
+    """A.0.01 รายละเอียดประกอบแบบทั่วไป (general/notes · ต้นฉบับ ท12 แก้ตาม docs/a001_conflicts.md · รูปแบบเดียวกับ S.1.01 กรอบ 1:50)"""
+    from general import notes as g_notes
+    from common import frame
+    c = Ctx(doc, m, scale or 50, extent=(0, 0, 1, 1))
+    c.lay = dict(s=c.scale / 100, ox=0.0, oy=0.0)
+    info = g_notes.draw(c, sheet_no)
+    frame.frame_block(c, sheet_no)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **info)
+
+
+PAGES['A.0.01'] = draw_general_notes
+
+
 def draw_wallstd(doc, m, scale=None, sheet_no='S.3.03'):
     """แบบโครงสร้าง S.3.03 แบบมาตรฐานเสาเอ็น ทับหลัง คานเอ็น (structural/wallstd · มาตรฐาน A-19/A-20 · ไม่มีในต้นฉบับ ท12) — กรอบ 1:20"""
     from structural import common as s_common, wallstd as s_ws

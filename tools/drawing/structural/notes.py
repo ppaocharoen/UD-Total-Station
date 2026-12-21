@@ -15,6 +15,7 @@ from common.core import wrap
 
 COL_X0, TOP_Y = 0.260, 13.186          # มุมบนซ้ายข้อความ (ม. จากมุมล่างซ้ายกรอบ ที่ 1:50 · DXF ต้นฉบับ A.0.01)
 COL_W, GUTTER, COL_H = 9.778, 0.172, 12.067
+MIN_Y = 1.105 + 0.25                   # ฐานบรรทัดล่างสุด: เหนือขอบบนแถบชื่อแบบ (1.105) อย่างน้อย 0.25 (A.0.01 ล้นถึงแถบชื่อ 22 ธ.ค. 2569)
 TITLE_AT = (10.077, 13.331)            # ชื่อแผ่น กึ่งกลาง-ฐาน
 H_HEAD, H_BODY, H_TITLE, WF = 0.11, 0.088, 0.18, 0.925
 NUM_X, IND_X = 0.22, 0.44
@@ -113,32 +114,40 @@ def sections(m):
     return out, warn
 
 
-def draw(c, sheet_no='S.1.01'):
-    """เขียนข้อความลง c.msp (c.lay ox oy = มุมล่างซ้ายกรอบ · s = 0.5) · คืน info"""
+def draw(c, sheet_no='S.1.01', secs=None, title=None, pre='S'):
+    """เขียนข้อความลง c.msp (c.lay ox oy = มุมล่างซ้ายกรอบ · s = 0.5) · คืน info
+    secs/title/pre ใช้ร่วมกับ A.0.01 (general/notes): secs = [(หัวข้อ, [ข้อ…], แบบ)] แบบ 'num' (ค่าเริ่ม) = ข้อมีเลข ·
+    'plain' = ย่อหน้าไม่มีเลข (ข้อที่ขึ้นต้น '- ' = ข้อย่อยมีขีดนำ) · pre = คำนำหน้าชั้น (S- / A-)"""
     L = c.lay; s = L['s'] / 0.5; ox, oy = L['ox'], L['oy']
-    m = c.m; secs, warn = sections(m)
-    title = (((m.get('drawing') or {}).get('struct') or {}).get('s101') or {}).get('title') or DEFAULTS['title']
+    m = c.m
+    if secs is None: secs, warn = sections(m)
+    else: warn = []
+    title = title or (((m.get('drawing') or {}).get('struct') or {}).get('s101') or {}).get('title') or DEFAULTS['title']
     style = f'1-{c.scale}'
     P = lambda x, y: (ox + x * s, oy + y * s)
 
     def put(txt, x, y, h, color):
-        e = c.msp.add_text(txt, height=h * s, dxfattribs={'layer': 'S-ANNO-TEXT', 'style': style, 'color': color, 'width': WF})
+        e = c.msp.add_text(txt, height=h * s, dxfattribs={'layer': f'{pre}-ANNO-TEXT', 'style': style, 'color': color, 'width': WF})
         e.set_placement(P(x, y), align=__import__('ezdxf').enums.TextEntityAlignment.LEFT)
         return e
 
-    t = c.msp.add_text(title, height=H_TITLE * s, dxfattribs={'layer': 'S-ANNO-TITL', 'style': style, 'color': 4})
+    t = c.msp.add_text(title, height=H_TITLE * s, dxfattribs={'layer': f'{pre}-ANNO-TITL', 'style': style, 'color': 4})
     t.set_placement(P(*TITLE_AT), align=__import__('ezdxf').enums.TextEntityAlignment.BOTTOM_CENTER)
 
     # จัดบรรทัด: (ชนิด, x, ข้อความ, h, สี) — ไหลลงคอลัมน์ (ย้ายทั้งหัวข้อ+บรรทัดแรกไปด้วยกัน)
     lines = []
-    for i, (head, items) in enumerate(secs):
+    for i, sec in enumerate(secs):
+        head, items, mode = sec[0], sec[1], (sec[2] if len(sec) > 2 else 'num')
         if i: lines.append(('gap', 0, '', H_BODY, 0))
         lines.append(('head', 0, head, H_HEAD, 3))
         for j, it in enumerate(items, 1):
-            w = wrap(it, H_BODY * WF, COL_W - IND_X)
+            mark = f'{j}.' if mode == 'num' else ('-' if it.startswith('- ') else None)
+            if mark == '-': it = it[2:]
+            x = IND_X if mark else 0.0
+            w = wrap(it, H_BODY * WF, COL_W - x)
             for k, ln in enumerate(w):
-                if k == 0: lines.append(('num', NUM_X, f'{j}.', H_BODY, 1))
-                lines.append(('body', IND_X, ln, H_BODY, 1))
+                if k == 0 and mark: lines.append(('num', NUM_X, mark, H_BODY, 1))
+                lines.append(('body', x, ln, H_BODY, 1))
     col, y = 0, TOP_Y; boxes = []
     rows = []
     for kind, x, txt, h, color in lines:
@@ -149,7 +158,7 @@ def draw(c, sheet_no='S.1.01'):
         r = rows[i]
         if r[0] == 'num': i += 1; continue
         need = r[5] + (rows[i + 2][5] if r[0] == 'head' and i + 2 < len(rows) else 0)   # หัวข้อไม่ค้างท้ายคอลัมน์
-        if y - need < TOP_Y - COL_H and col == 0 and y < TOP_Y: col, y = 1, TOP_Y
+        if y - need < max(TOP_Y - COL_H, MIN_Y) and col == 0 and y < TOP_Y: col, y = 1, TOP_Y
         if r[0] == 'gap' and y == TOP_Y: i += 1; continue
         y -= (FIRST * r[3] if y == TOP_Y else r[5]); x0 = COL_X0 + col * (COL_W + GUTTER)
         if r[0] != 'gap':
@@ -157,5 +166,5 @@ def draw(c, sheet_no='S.1.01'):
             boxes.append((x0 + r[1], y, r[2], r[3]))
         if i > 0 and rows[i - 1][0] == 'num': put(rows[i - 1][2], x0 + rows[i - 1][1], y, rows[i - 1][3], rows[i - 1][4])
         i += 1
-    if y < TOP_Y - COL_H - 1e-6: warn.append('ข้อความเกินความสูงคอลัมน์ขวา — ล้นแถบชื่อแบบ')
+    if y < max(TOP_Y - COL_H, MIN_Y) - 1e-6: warn.append('ข้อความเกินความสูงคอลัมน์ขวา — ล้นแถบชื่อแบบ')
     return dict(sections=len(secs), lines=len(boxes), columns=col + 1, bottom=round(y, 3), warnings=warn)
