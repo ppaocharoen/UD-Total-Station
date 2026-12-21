@@ -530,4 +530,24 @@ _lw = {x['id'] for x in m['members']}
 check('ท12: ใต้อะเส RB-B ไม่มีคานเอ็นยอดผนัง (LW-B1 LW-B6) · ผนังอื่นที่ยอด +3.30 ไม่มีอะเสทับยังมี', not _lw & {'LW-B1', 'LW-B6'} and {'LW-B1R', 'LW-B6R', 'LW-DL', 'LW-DR', 'LW-DB', 'LW-MF'} <= _lw, '')
 check('S.3.03: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _wm), '')
 
+# ก้อน 3 ผังอ้างอิงรหัสชิ้น REF.01–04 (21 ธ.ค. 2569): รหัสครบตามรายการคำนวณปริมาณ · ไม่ฝืนวางทับ · ป้ายไม่ซ้อนกัน
+_need = {'REF.01': {s_['id'] for s_ in m['supports'] if s_.get('kind') == 'spread'} | {x['id'] for x in m['members'] if x['type'] == 'column'},
+         'REF.02': {x['id'] for x in m['members'] if x['type'] == 'tie_beam'},
+         'REF.03': {s_['id'] for s_ in m['slabs'] if s_.get('work') != 'septic'},
+         'REF.04': {w['id'] for w in m['walls'] if w.get('work') != 'septic'}}
+_calc = {k_ for it in m['quantities']['items'] for k_ in (it.get('calc') or {})}
+for _pg, _ids in _need.items():
+    _d = ezdxf.readfile(drawdxf.TEMPLATE); _i = drawdxf.PAGES[_pg](_d, m); _ms = _d.modelspace()
+    _tx = [e for e in _ms.query('TEXT') if e.dxf.layer == 'S-ANNO-TEXT']
+    _got = {t_.strip() for e in _tx for t_ in e.dxf.text.split(' / ')}
+    check(f'{_pg}: รหัสชิ้นครบ', _ids <= _got, sorted(_ids - _got))
+    check(f'{_pg}: รหัสชิ้นที่หน้าคำนวณปริมาณใช้ (หมวดนี้) อยู่ในผังครบ', (_ids & _calc) <= _got, sorted((_ids & _calc) - _got))
+    check(f'{_pg}: ไม่มีป้ายที่ฝืนวางทับ', _i['labels']['forced'] == 0, _i['labels'])
+    _rc = []
+    for e in _tx:
+        b_ = _bb.extents([e]); _rc.append((e.dxf.text, _b(b_.extmin.x + 0.005, b_.extmin.y + 0.005, b_.extmax.x - 0.005, b_.extmax.y - 0.005)))
+    _ov = [(a_[0], c_[0]) for i_, a_ in enumerate(_rc) for c_ in _rc[i_ + 1:] if a_[1].intersects(c_[1])]
+    check(f'{_pg}: ป้ายไม่ซ้อนกัน', not _ov, _ov[:6])
+    check(f'{_pg}: ไม่มีชั้น A- · กรอบ A3 1:50', not any(e.dxf.layer.startswith('A-') for e in _ms) and _i['scale'] == 50, '')
+
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)

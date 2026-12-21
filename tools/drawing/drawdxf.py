@@ -398,6 +398,30 @@ def draw_elecplan(doc, m, scale=None, sheet_no='E.2.01'):
 PAGES['E.2.01'] = draw_elecplan
 
 
+def draw_ref(doc, m, scale=None, sheet_no='REF.01'):
+    """ก้อน 3 ผังอ้างอิงรหัสชิ้น REF.01–REF.04 (refplan/ · รหัส = id ในโมเดล ชุดเดียวกับหน้าคำนวณปริมาณ)"""
+    from structural import common as s_common, sgrid as s_grid
+    from refplan import sheets as r_sheets
+    sym_lib(doc)
+    ext = r_sheets.extent(m)
+    if ext is None: raise SystemExit('โมเดลไม่มีพื้น/คาน/ฐานราก/ผนัง — เขียนผังอ้างอิงไม่ได้')
+    c = Ctx(doc, m, scale or pick_scale(Plan(m)), extent=ext)
+    s_common.setup(doc)
+    bb = s_grid.draw(c, ext)
+    P = r_sheets.placer(c, ext)
+    r_sheets.DRAW[sheet_no](c, P)
+    s_grid.dims(c)
+    s_common.layout(c, bb)
+    r_sheets.note(c, P, sheet_no)
+    s_common.title(c, sheet_no, r_sheets.SHEETS[sheet_no])
+    s_common.to_s(doc)
+    c.info.update(labels=P.stat)
+    return dict(scale=c.scale, frame=c.info.pop('frame'), **c.info)
+
+
+for _s in ('REF.01', 'REF.02', 'REF.03', 'REF.04'): PAGES[_s] = (lambda sh: (lambda doc, m, scale=None: draw_ref(doc, m, scale, sheet_no=sh)))(_s)
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('model'); ap.add_argument('out'); ap.add_argument('--scale', type=int); ap.add_argument('--page', default='A.2.01', choices=sorted(PAGES), help='แผ่นที่จะเขียน'); ap.add_argument('--sheet', help='ไฟล์ชื่อโครงการ/ผู้ลงนาม (.sheet.json) — แทน meta.sheet')
     ap.add_argument('--no-kb', action='store_true', help='ยอมใช้รูปสุขภัณฑ์สำรองเมื่อไม่มีคลังบล็อกต้นฉบับ (UD_KB_DRAWING)')
