@@ -69,7 +69,13 @@ def main(src_path, spec_path, out_path):
             return
         if t not in KEEP and t != 'ATTRIB': n['skip'] += 1; return
         c = color_of(e, parent_c); lt = ltype_of(e, parent_lt)
-        if t == 'ATTRIB':
+        if t == 'MTEXT' and '\n' not in e.plain_text().strip():   # ตัวเลขมิติ (MTEXT บรรทัดเดียว) → TEXT ให้ plotpdf วาดด้วย cordia.shx (ร่าง 3: เลขมิติออกฟอนต์สำรอง)
+            import math
+            ap = e.dxf.get('attachment_point', 1); ang = e.dxf.get('rotation', 0)
+            if e.dxf.hasattr('text_direction'): d_ = e.dxf.text_direction; ang = math.degrees(math.atan2(d_.y, d_.x))
+            v = blk.add_text(e.plain_text().strip(), dxfattribs={'height': e.dxf.char_height, 'rotation': ang % 360})
+            v.set_placement(e.dxf.insert, align=ezdxf.enums.TextEntityAlignment[('TOP', 'MIDDLE', 'BOTTOM')[(ap - 1) // 3] + '_' + ('LEFT', 'CENTER', 'RIGHT')[(ap - 1) % 3]])
+        elif t == 'ATTRIB':
             v = blk.add_text(e.dxf.text, dxfattribs={k: e.dxf.get(k) for k in ('insert', 'height', 'rotation', 'width', 'oblique', 'halign', 'valign', 'align_point', 'style', 'text_generation_flag') if e.dxf.hasattr(k)})
         else:
             v = e.copy(); blk.add_entity(v)
