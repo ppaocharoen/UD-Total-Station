@@ -494,6 +494,10 @@ _m2 = json.loads(json.dumps(m)); _m2['drawing']['a001'] = {'sections': [{'head':
 check('A.0.01: drawing.a001.sections แทนข้อความได้', _gn.sections(_m2)[0] == [('ทดสอบ', ['ก'], 'plain')], '')
 _m2['drawing']['struct']['s101'] = {'sections': [{'head': 'ทดสอบ', 'items': ['ก', 'ข']}]}
 check('S.1.01: drawing.struct.s101.sections แทนข้อความทั้งหมด', _nt.sections(_m2)[0] == [('ทดสอบ', ['ก', 'ข'])], '')
+check('S.1.01/A.0.01: โครงสร้างเหล็ก รองพื้น 1 ทับหน้า 2 ตรงกันทุกแผ่น (Earth 22 ธ.ค. 2569)',
+      all('รองพื้นกันสนิม 1 ครั้ง' in x_.replace('กันสนิม  1', 'กันสนิม 1') and 'ทับหน้า 2 ครั้ง' in x_ and 'อย่างน้อย 2 ครั้ง' not in x_ for x_ in (
+          ' '.join(sum((i_ for h_, i_ in _nt.sections(m)[0] if h_ == 'โครงสร้างเหล็กรูปพรรณ'), [])),
+          ' '.join(sum((x_[1] for x_ in _gn.sections(m)[0] if x_[0] == 'โครงสร้างเหล็กรูปพรรณ'), [])))), '')
 check('S.1.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _nm), '')
 
 # SN.2.01 SN.2.02 SN.3.01 แบบสุขาภิบาล (21 ธ.ค. 2569 · ท่อตามโมเดล · ต้นฉบับ ท12 PDF หน้า 31–33)
