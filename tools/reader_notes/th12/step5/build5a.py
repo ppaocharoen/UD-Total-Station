@@ -238,7 +238,5 @@ for i, t in TANKS.items():
     m['walls'].append({'id': f'W-ST{n}', 'kind': 'brick_mon', 't': 0.10, 'path': path, 'bottom': t['ztop'], 'top': 0.0, 'mark': 'อิฐมอญ', 'plaster': False, 'paint': False, 'exterior': True,
                        'src': 'SN.3.01 (ก่ออิฐมอญโดยรอบกรณีฝาถังต่ำกว่าระดับดิน)', 'status': 'user', 'task': 'mep_ext', 'work': 'septic',
                        'note': f'ก่ออิฐมอญรอบปากถัง {i} จากหลัง ค.ส.ล.รัดฝา {t["ztop"]:+.3f} ถึงระดับดิน ±0.00 สูง {-t["ztop"]:.3f} (ยึดระดับท่อเข้า — Earth 13 พ.ย.) · ไม่ฉาบ'})
-# 21 ธ.ค. 2569 (Earth): เพิ่ม ค.ส.ล.รัดปากบ่อ S-ST{n}T 0.10×0.10 บนอิฐ (⌀ใน 0.60 ⌀นอก 0.80 · RB9 วง 2 เส้น + ตามขวาง @0.20) และยอดอิฐ W-ST{n} = -0.10
-#   ใส่ตรงใน examples/t12/t12.bm.json (v8.40) — สร้างโมเดลใหม่จากสคริปต์นี้ต้องเพิ่มชิ้นเดียวกัน
 json.dump(m, open(os.path.join(H, 'stage5a.bm.json'), 'w'), ensure_ascii=False, indent=1)
 print(collections.Counter(f['type'] for f in fx), len(pipes), len(eq)); print({k: round(v, 3) for k, v in ZSINK.items()})
