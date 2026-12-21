@@ -470,20 +470,15 @@ _m2['drawing']['struct']['s101'] = {'sections': [{'head': 'ทดสอบ', 'it
 check('S.1.01: drawing.struct.s101.sections แทนข้อความทั้งหมด', _nt.sections(_m2)[0] == [('ทดสอบ', ['ก', 'ข'])], '')
 check('S.1.01: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _nm), '')
 
-# S.3.03 แบบมาตรฐานเสาเอ็น ทับหลัง คานเอ็น (21 ธ.ค. 2569 · มาตรฐาน A-19/A-20 · ไม่มีในต้นฉบับ)
+# S.3.03 แบบมาตรฐานการเสริมเสาเอ็น/คานทับหลัง 8 แบบ (Earth 21 ธ.ค. รอบ 2 · รูปแนบ · ค่าเหล็กตามโมเดล RB9)
 from structural import wallstd as _ws
 _d = ezdxf.readfile(drawdxf.TEMPLATE); _wi = drawdxf.PAGES['S.3.03'](_d, m); _wm = _d.modelspace()
-_wt = collections.Counter(e.dxf.text for e in _wm.query('TEXT'))
-check('S.3.03: 10 ชนิด ST SA SE SM LT LD LS LH LW LC · ตาราง 10 แถว · มีรูปคานใต้เคาน์เตอร์',
-      _wi['types'] == ['ST', 'SA', 'SE', 'SM', 'LT', 'LD', 'LS', 'LH', 'LW', 'LC'] and _wi['rows'] == 10 and _wi['counter'], _wi)
-check('S.3.03: หน้าตัด 4 แบบ (0.10x0.10 · 0.10x0.20 · ปลายผนังหนา 4 เส้น · ทับหลัง/คานเอ็น)',
-      _wi['sections'] == [['ST'], ['SA', 'SM'], ['SE'], ['LT', 'LD', 'LS', 'LH', 'LW', 'LC']], _wi['sections'])
-_g = {g['pre']: g for g in _ws.groups(m)}
-check('S.3.03: จำนวน/ยาวรวมตามโมเดล (ST 56 ชิ้น · LW 35 · เหล็ก RB9 ทุกชนิด · SE 4 เส้น)',
-      _g['ST']['n'] == 56 and _g['LW']['n'] == 35 and all(g['rb'] and g['rb'][1] == 9 for g in _g.values()) and _g['SE']['rb'][0] == 4
-      and abs(sum(g['L'] for g in _g.values()) - 279.05) < 0.01, {k: (g['n'], round(g['L'], 2)) for k, g in _g.items()})
-check('S.3.03: ป้ายเหล็ก RB 9mm.@0.20 m. ทุกหน้าตัด · ระดับเคาน์เตอร์ +0.79/+0.91 · ชื่อรูป 4', _wt['RB 9mm.@0.20 m.'] >= 4
-      and _wt['+0.79'] == 1 and _wt['+0.91'] == 1 and sum(1 for e in _wm.query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 4, '')
+_wt = [e.dxf.text for e in _wm.query('TEXT')]; _wa = ' '.join(_wt)
+check('S.3.03: 8 แบบ + หมายเหตุ 8 ข้อ', _wi['types'] == 8 and _wi['notes'] == 8 and sum(t.startswith('แบบที่ ') for t in _wt) == 8, _wi)
+check('S.3.03: เหล็กตามโมเดล (0.10x0.10 · 2-RB 9 มม. · ลูกโซ่ RB 9 มม. @0.20 · 4-RB 9) ไม่ใช้ RB6/0.07 ของรูปแนบ',
+      all(k in _wa for k in ('0.10x0.10 ม.', '2-RB 9 มม.', 'RB 9 มม. @0.20 ม.', '4-RB 9 มม.')) and '0.07x0.10' not in _wa and 'RB6 mm' not in _wa, '')
+check('S.3.03: ไม่มีหน้าตัด/คานใต้เคาน์เตอร์/ตาราง (Earth ให้เอาออก)', not any(k in _wa for k in ('ตารางเสาเอ็น', 'คานเอ็นใต้เคาน์เตอร์', '+0.79', 'แบบขยายหน้าตัด')), '')
+check('S.3.03: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in _wa for ch in '–×·'), '')
 check('S.3.03: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for e in _wm), '')
 
 print('test_drawdxf:', 'ผ่าน' if not fails else f'ไม่ผ่าน {fails}'); sys.exit(1 if fails else 0)
