@@ -1,0 +1,184 @@
+{
+ "format": "ud-survey-lib",
+ "items": [
+  {
+   "key": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง พร้อมเมน mcb 2p 40a 10ka|ชุด",
+   "name": "ตู้โหลดเซ็นเตอร์ 1 เฟส 6 ช่อง พร้อมเมน MCB 2P 40A 10kA",
+   "unit": "ชุด",
+   "ref": "k:panel",
+   "quotes": [
+    {
+     "id": "qlc25691",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/schneider-6-compartment-consumer-cabinet-s9hcl16-10279867",
+     "date": "2026-12-22",
+     "price": 3141,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "ชุด = ตู้ S9HCL16 2,042 + เมน QO240VSC10T 1,099 · ลิงก์เมน https://www.dohome.co.th/product/schneider-circuit-breaker-mcb-2p-40a-qo240vsc10t-10042681",
+     "imgs": []
+    },
+    {
+     "id": "qlc25692",
+     "channel": "web",
+     "shop": "HomePro",
+     "contact": "https://www.homepro.co.th/p/1097730",
+     "date": "2026-12-22",
+     "price": 4250,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "ชุด = ตู้ S9HCL16 2,760 + เมน QO240VSC10T 1,490 · ลิงก์เมน https://www.homepro.co.th/p/1124471",
+     "imgs": []
+    },
+    {
+     "id": "qlc25693",
+     "channel": "web",
+     "shop": "MegaHome",
+     "contact": "https://www.megahome.co.th/p/1097730",
+     "date": "2026-12-22",
+     "price": 4250,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "ชุด = ตู้ S9HCL16 2,760 + เมน QO240VSC10T 1,490 · ลิงก์เมน https://www.megahome.co.th/p/1124471",
+     "imgs": []
+    }
+   ],
+   "reason": "",
+   "imgs": {},
+   "updated": "2026-12-22T08:00:00.000Z",
+   "project": "ห้องน้ำ ท12",
+   "cat": "mat"
+  },
+  {
+   "key": "เบรกเกอร์ลูกย่อย mcb 1p 16a|ตัว",
+   "name": "เบรกเกอร์ลูกย่อย MCB 1P 16A",
+   "unit": "ตัว",
+   "ref": "k:breaker_MCB 1P 16A",
+   "quotes": [
+    {
+     "id": "qlc25694",
+     "channel": "web",
+     "shop": "ไทวัสดุ",
+     "contact": "https://www.thaiwatsadu.com/th/product/ลูกย่อยสวิตช์ตัดตอน-SQUARE-D-รุ่น-QO116VSC6T-1-Pole-16A-6KA-สีดำ-60015429",
+     "date": "2026-12-22",
+     "price": 133,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO116VSC6T 6kA",
+     "imgs": []
+    },
+    {
+     "id": "qlc25695",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/circuit-breaker-1p-16a-no-qo116vsc6t-10051235",
+     "date": "2026-12-22",
+     "price": 116,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO116VSC6T 6kA",
+     "imgs": []
+    },
+    {
+     "id": "qlc25696",
+     "channel": "web",
+     "shop": "HomePro",
+     "contact": "https://www.homepro.co.th/p/174304",
+     "date": "2026-12-22",
+     "price": 139,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO116VSC6T 6kA",
+     "imgs": []
+    },
+    {
+     "id": "qlc25697",
+     "channel": "web",
+     "shop": "MegaHome",
+     "contact": "https://www.megahome.co.th/p/174304",
+     "date": "2026-12-22",
+     "price": 139,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO116VSC6T 6kA",
+     "imgs": []
+    }
+   ],
+   "reason": "",
+   "imgs": {},
+   "updated": "2026-12-22T08:00:00.000Z",
+   "project": "ห้องน้ำ ท12",
+   "cat": "mat"
+  },
+  {
+   "key": "เบรกเกอร์ลูกย่อย rcbo 1p+n 20a 30ma|ตัว",
+   "name": "เบรกเกอร์ลูกย่อย RCBO 1P+N 20A 30mA",
+   "unit": "ตัว",
+   "ref": "k:breaker_RCBO 1P+N 20A 30mA",
+   "quotes": [
+    {
+     "id": "qlc25698",
+     "channel": "web",
+     "shop": "ไทวัสดุ",
+     "contact": "https://www.thaiwatsadu.com/th/product/ลูกย่อยเบรกเกอร์กันไฟดูด-SQUARE-D-รุ่น-QO120C06RCBO30-1-Pole-20A-6KA-30mA-60236487",
+     "date": "2026-12-22",
+     "price": 1870,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO120C06RCBO30 6kA 30mA (1 โพลเสียบบัส + สายนิวทรัลต่อออก)",
+     "imgs": []
+    },
+    {
+     "id": "qlc25699",
+     "channel": "web",
+     "shop": "HomePro",
+     "contact": "https://www.homepro.co.th/p/1023275",
+     "date": "2026-12-22",
+     "price": 2340,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO120C06RCBO30 6kA 30mA",
+     "imgs": []
+    },
+    {
+     "id": "qlc256910",
+     "channel": "web",
+     "shop": "MegaHome",
+     "contact": "https://www.megahome.co.th/p/1023275",
+     "date": "2026-12-22",
+     "price": 2340,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "Square D (Schneider)",
+     "note": "QO120C06RCBO30 6kA 30mA",
+     "imgs": []
+    }
+   ],
+   "reason": "",
+   "imgs": {},
+   "updated": "2026-12-22T08:00:00.000Z",
+   "project": "ห้องน้ำ ท12",
+   "cat": "mat"
+  }
+ ]
+}
