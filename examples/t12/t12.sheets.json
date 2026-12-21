@@ -1,0 +1,42 @@
+{
+  "_note": "รายการแผ่นของแบบต้นฉบับ ท12 เรียงตามหน้าใน PDF (33 หน้า) อ่านจากช่องแผ่นที่และชื่อรูปในแต่ละหน้า 22 ธ.ค. 2569 · ใช้เรียงและเช็กความครบใน tools/drawing/plotset.py · printed_no = ช่องแผ่นที่ในต้นฉบับ (null = เว้นว่าง)",
+  "sheets": [
+    {"pdf_page": 1, "page": "COVER", "printed_no": null, "title": "ปก"},
+    {"pdf_page": 2, "page": "A.0.01", "printed_no": "A.0.01", "title": "รายละเอียดประกอบแบบทั่วไป"},
+    {"pdf_page": 3, "page": "A.1.01", "printed_no": null, "title": "ผังบริเวณ"},
+    {"pdf_page": 4, "page": "A.2.01", "printed_no": "A.2.01", "title": "แปลนพื้น"},
+    {"pdf_page": 5, "page": "A.2.02", "printed_no": "A.2.02", "title": "แปลนหลังคา"},
+    {"pdf_page": 6, "page": "A.3.01", "printed_no": "A.3.01", "title": "รูปด้าน 1"},
+    {"pdf_page": 7, "page": "A.3.02", "printed_no": "A.3.02", "title": "รูปด้าน 2"},
+    {"pdf_page": 8, "page": "A.3.03", "printed_no": "A.3.03", "title": "รูปด้าน 3"},
+    {"pdf_page": 9, "page": "A.3.04", "printed_no": "A.3.04", "title": "รูปด้าน 4"},
+    {"pdf_page": 10, "page": "A.4.01", "printed_no": "A.4.01", "title": "รูปตัด A"},
+    {"pdf_page": 11, "page": "A.4.02", "printed_no": "A.4.02", "title": "รูปตัด B"},
+    {"pdf_page": 12, "page": "A.4.03", "printed_no": "A.4.03", "title": "รูปตัด C"},
+    {"pdf_page": 13, "page": "A.4.04", "printed_no": "A.4.04", "title": "รูปตัด D"},
+    {"pdf_page": 14, "page": "A.4.05", "printed_no": "A.4.05", "title": "รูปตัด E"},
+    {"pdf_page": 15, "page": "A.4.06", "printed_no": "A.4.06", "title": "รูปตัด F"},
+    {"pdf_page": 16, "page": "A.5.01", "printed_no": "A.5.01", "title": "แบบขยายทางลาด"},
+    {"pdf_page": 17, "page": "A.6.01", "printed_no": "A.6.01", "title": "รายการสุขภัณฑ์และมาตรฐานการติดตั้ง"},
+    {"pdf_page": 18, "page": "A.6.02", "printed_no": "A.6.02", "title": "แบบขยายห้องน้ำคนพิการ"},
+    {"pdf_page": 19, "page": "A.6.03", "printed_no": "A.6.03", "title": "แปลนตำแหน่งสุขภัณฑ์"},
+    {"pdf_page": 20, "page": "A.6.04", "printed_no": "A.6.04", "title": "แบบขยายเคาน์เตอร์ แปลนและรูปตัด"},
+    {"pdf_page": 21, "page": "A.6.05", "printed_no": "A.6.05", "title": "แบบขยายเคาน์เตอร์ รูปด้าน"},
+    {"pdf_page": 22, "page": "A.7.01", "printed_no": "A.7.01", "title": "แบบขยายประตูและป้าย"},
+    {"pdf_page": 23, "page": "S.2.01", "printed_no": "S.2.01", "title": "แปลนฐานราก เสาตอม่อ"},
+    {"pdf_page": 24, "page": "S.2.02", "printed_no": "S.2.02", "title": "แปลนคาน เสา พื้น"},
+    {"pdf_page": 25, "page": "S.2.03", "printed_no": "S.2.03", "title": "แปลนอะเส"},
+    {"pdf_page": 26, "page": "S.2.04", "printed_no": "S.2.04", "title": "แปลนอะเสรับโครงหลังคา"},
+    {"pdf_page": 27, "page": "S.2.05", "printed_no": "S.2.05", "title": "แปลนโครงสร้างหลังคา"},
+    {"pdf_page": 28, "page": "S.3.01", "printed_no": "S.3.01", "title": "แบบขยายฐานราก"},
+    {"pdf_page": 29, "page": "S.3.02", "printed_no": "S.3.02", "title": "แบบขยายเสา คาน ทางลาด พื้น"},
+    {"pdf_page": 30, "page": "E.2.01", "printed_no": "E.2.01", "title": "แปลนระบบไฟฟ้าและแสงสว่าง"},
+    {"pdf_page": 31, "page": "SN.2.01", "printed_no": "SN.2.01", "title": "แปลนระบบสุขาภิบาล (น้ำเสีย)"},
+    {"pdf_page": 32, "page": "SN.2.02", "printed_no": "SN.2.02", "title": "แปลนระบบสุขาภิบาล (น้ำดี)"},
+    {"pdf_page": 33, "page": "SN.3.01", "printed_no": "SN.3.01", "title": "แบบขยายถังบำบัดน้ำเสีย"}
+  ],
+  "extra": [
+    {"page": "S.1.01", "before": "S.2.01", "title": "รายการประกอบแบบโครงสร้าง"},
+    {"page": "S.3.03", "before": "E.2.01", "title": "แบบมาตรฐานเสาเอ็น ทับหลัง คานเอ็น"}
+  ]
+}
