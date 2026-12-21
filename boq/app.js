@@ -1703,7 +1703,7 @@ function rbOne(id) {
     const q = r.by_src[id], w = r.waste || 0, mesh = r.unit !== 'กก.', lbl = mesh ? r.name : r.key.replace('rebar_', '');
     if (!mesh) { net += q; gross += q * (1 + w); }
     tb += `<tr><td><b>${esc(lbl)}</b></td><td class="r">${fk(q)}</td><td class="r">${fk(q * (1 + w))}${w ? ` <small class="hint">+${Math.round(w * 100)}%</small>` : ''}</td><td>${esc(r.unit)}</td></tr>`;
-    const cnt = new Map(); ((r.calc || {})[id] || []).filter(l => !/^รวม /.test(l)).forEach(l => cnt.set(l, (cnt.get(l) || 0) + 1));   // บรรทัดซ้ำ (เช่น 4 ด้านของฐาน) รวมเป็น ×n
+    const cnt = new Map(); ((r.calc || {})[id] || []).filter(l => !/^รวม: /.test(l)).forEach(l => cnt.set(l, (cnt.get(l) || 0) + 1));   // บรรทัดซ้ำ (เช่น 4 ด้านของฐาน) รวมเป็น ×n
     cnt.forEach((n, l) => { tb += `<tr class="hint"><td colspan="4">· ${esc(l)}${n > 1 ? ` <b>(${n} ชุด)</b>` : ''}</td></tr>`; });
   });
   const box = $('#pick-info');

@@ -17,6 +17,7 @@ echo "== ท12 (ไฟล์ตัวอย่างหลัก)"
 run "validate ท12"            python3 tools/validate.py $T12
 run "golden ท12"              python3 tools/golden.py $T12
 run "matlib ท12"              python3 tools/test_matlib.py $T12
+run "สูตรคำนวณปริมาณ ท12"     python3 tools/test_qcalc.py $T12
 run "mepsel ท12"              python3 tools/test_mepsel.py $T12
 run "rebartk เว็บ=Python (ตัวอย่าง+ท12)" node tools/test_rebartk.js
 

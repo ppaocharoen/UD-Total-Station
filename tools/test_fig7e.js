@@ -11,7 +11,7 @@ const dowelId = model.supports[1].id;   // ฐาน 2 ต้น มีเดื
 model.design.supports[dowelId] = { status: 'computed', rebar: { bars_x: [7, 12], bars_y: [7, 12], dowel: [4, 16, 1.1] } };   // ผลเดิมที่มีเดือย (ไม่ใช่ตามแบบ)
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN, Promise };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/rebartk.js', 'boq/rcfig.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/qcalc.js', 'lib/rebartk.js', 'boq/rcfig.js'])
   vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = model;
 vm.runInContext(`var S = { model: __model, boq: { project: {} } }; function $(){return null} function $$(){return []} function esc(s){return String(s ?? '')} function toast(){} function autosave(){}
@@ -43,9 +43,9 @@ const w = model.design.supports[dowelId].rebar;
 check('เขียนลงโมเดล: คงเหล็กเดือยตามแบบ', JSON.stringify(w.dowel) === '[4,16,1.1]', w);
 check('เขียนลงโมเดล: rings + bend_up', JSON.stringify(w.rings) === '[1,9]' && w.bend_up > 0, w);
 const T = JSON.stringify(ctx.RebarTk.compute(model));
-check('BOQ: รัดรอบฐานเข็ม (ปลอกรอบ 1 วง)', (T.match(/ปลอกรอบ 1 วง/g) || []).length >= 7);
+check('BOQ: รัดรอบฐานเข็ม (ปลอกรอบ 1 วง)', (T.match(/ปลอกรอบ: 1 วง/g) || []).length >= 7);
 const tri = P.find(x => O(x.id).r.n === 3);
-check('BOQ: ฐาน 3 ต้นใช้ยาวต่อวงสามเหลี่ยม', T.includes(`ปลอกรอบ 1 วง × ${(Math.round(O(tri.id).rebar.rings[2] * 100) / 100)} ม.`));
+check('BOQ: ฐาน 3 ต้นใช้ยาวต่อวงสามเหลี่ยม', T.includes(`ปลอกรอบ: 1 วง × ${+O(tri.id).rebar.rings[2].toFixed(4)} = `));
 // ตั้ง "ไม่มี" / 2 วง DB12
 run(`dsg().crit.pcRingN = 0`); redo();
 check('ไม่มีรัดรอบ → ไม่เขียน rings (2–9 ต้น)', P.filter(x => O(x.id).r.n > 1).every(x => !O(x.id).rebar.rings));

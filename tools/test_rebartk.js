@@ -1,5 +1,5 @@
 // ทดสอบ lib/rebartk.js เทียบกับ tools/takeoff.py แถวต่อแถว — รัน: node tools/test_rebartk.js
-const T = require('../lib/rebartk.js');
+const T = require('../lib/rebartk.js'), Q = require('../lib/qcalc.js');
 const { execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const base = require('../examples/sample-building.bm.json');
@@ -24,6 +24,12 @@ async function cmp(label, m) {
     const a = canon(strip(r)), b = canon(strip(js[i] || {}));
     check(`${label}: ${r.key}`, a === b, '\n py ' + a.slice(0, 600) + '\n js ' + b.slice(0, 600));
   });
+  // สูตรทุกบรรทัดคำนวณซ้ำได้เท่ารายชิ้น (22 ธ.ค. 2569) — ทุกแถวของตัวถอดที่ไม่ใช่งานนับชิ้น
+  py.all.filter(r => !Q.COUNT_UNITS.includes(r.unit)).forEach(r => Object.entries(r.by_src || {}).forEach(([s, v]) => {
+    const l = (r.calc || {})[s]; if (!l) { if (!r.calc_sum) check(`${label}: ${r.key} ${s} ไม่มีสูตร`, false); return; }
+    let t = NaN; try { t = Q.total(l); } catch (e) { t = String(e); }
+    if (!(Math.abs(t - v) <= Math.max(0.004, 3e-4 * Math.abs(v)))) check(`${label}: สูตร ${r.key} ${s}`, false, `${t} ≠ ${v} · ${l.join(' | ').slice(0, 300)}`);
+  }));
   const jp = T.computePiles(m).concat(T.computePlates(m));
   const order = ['1.1.2', '1.1.4', '1.1.5', '1.1.7', '1.1.10', '1.1.12']; py.piles.sort((a, b) => order.indexOf(a.group_code) - order.indexOf(b.group_code)); jp.push(...T.computeExtras(m)); jp.sort((a, b) => order.indexOf(a.group_code) - order.indexOf(b.group_code));
   check(`${label}: จำนวนแถวเข็ม`, py.piles.length === jp.length, `py ${py.piles.length} js ${jp.length}`);
@@ -59,10 +65,10 @@ async function cmp(label, m) {
   m7i.design.members[cols7[0].id].rebar = { main: [12, 20], stirrup: [9, 0.15], inner_ties: [[9, 0.62], [9, 0.62]] };
   m7i.design.members[cols7[1].id].rebar = { main: [8, 16], stirrup: [9, 0.2, 0.1, 0.5], inner_ties: [[6, 0.744]] };
   await cmp('ปลอกปิดวงในเสา', m7i);
-  check('ปลอกใน: จำนวนวงเท่าปลอกนอก', /ปลอกใน \d+ วง × 0\.62 ม\./.test(JSON.stringify(T.compute(m7i))) && /ปลอกใน \d+ วง × 0\.74 ม\./.test(JSON.stringify(T.compute(m7i))));
+  check('ปลอกใน: จำนวนวงเท่าปลอกนอก', /ปลอกใน: \d+ วง × 0\.62 = /.test(JSON.stringify(T.compute(m7i))) && /ปลอกใน: \d+ วง × 0\.744 = /.test(JSON.stringify(T.compute(m7i))));
   // ก้อน 7e: เหล็กรัดรอบระบุยาวต่อวง (ฐานเข็ม 3 ต้นสามเหลี่ยม: rings[2])
   const m7r = clone(m), sid = Object.keys(m7r.design.supports)[0]; m7r.design.supports[sid].rebar.rings = [2, 9, 3.241]; await cmp('รัดรอบยาวต่อวงกำหนด', m7r);
-  check('rings[2] ใช้ยาวต่อวงตามที่ระบุ', JSON.stringify(T.compute(m7r)).includes('ปลอกรอบ 2 วง × 3.24 ม.'));
+  check('rings[2] ใช้ยาวต่อวงตามที่ระบุ', JSON.stringify(T.compute(m7r)).includes('ปลอกรอบ: 2 วง × 3.241 = '));
   {
     const js = T.compute(m6b), r9 = js.find(r => /9/.test(r.key)), base9 = T.compute(m4).find(r => /9/.test(r.key));
     check('คอม้าเพิ่มความยาวเหล็กแนว x', r9 && base9 && r9.qty > base9.qty, [r9 && r9.qty, base9 && base9.qty]);
@@ -125,9 +131,9 @@ async function cmp(label, m) {
     const bp = pl.find(r => /^pile_bored_0.35_12/.test(r.key));
     check('เข็มเจาะกำแพง: 2 × (6/2 + 1) = 8 ต้น · ไม่มีงานตอก', bp && bp.qty === 8 && !(pl.find(r => r.key === 'pile_drive').by_src['RW-B']), bp);
     const rk = (dia) => (T.compute(m9y).find(r => r.key === 'rebar_DB' + dia) || {}).calc || {};
-    check('เดือยหัวเข็มตอก 16 ต้น × 4 × 1.20', (rk(12)['RW-P'] || []).some(t => /เหล็กเดือยหัวเข็ม 16 ต้น × 4 เส้น × 1.20/.test(t)), rk(12)['RW-P']);
+    check('เดือยหัวเข็มตอก 16 ต้น × 4 × 1.20', (rk(12)['RW-P'] || []).some(t => /เหล็กเดือยหัวเข็ม: 16 ต้น × 4 เส้น × 1\.2 =/.test(t)), rk(12)['RW-P']);
     check('เข็มเจาะ: เดือยรวมในราคาต่อต้น (ไม่คิดในหมวดเหล็ก)', !(rk(12)['RW-B'] || []).some(t => /เดือย/.test(t)), rk(12)['RW-B']);
-    check('เหล็กด้านดินช่วงล่าง = n × (tb − c + ปลายบน)', (rk(16)['RW-P'] || []).some(t => /ช่วงล่าง\) @0.15 64 เส้น × \(0.4 − 0.025 \+ 1.90\)/.test(t)), rk(16)['RW-P']); }
+    check('เหล็กด้านดินช่วงล่าง = n × (tb − c + ปลายบน)', (rk(16)['RW-P'] || []).some(t => /ช่วงล่าง\) @0.15: 64 เส้น × \(0.4 − 0.025 \+ 1.9\)/.test(t)), rk(16)['RW-P']); }
   const m10 = clone(m9); m10.slabs.filter(s => s.kind !== 'cast').forEach(s => { s.pe_sheet = true; }); m10.stairs[0].material = m10.materials.find(x => x.kind === 'concrete').id;
   await cmp('แบบระบุพลาสติกรองพื้น + บันไดระบุคอนกรีต', m10);
   // ปลอกถี่หัว-โคนเสา · ปลอกคู่ช่วงหัวเสา · เหล็กเสริมรายการย่อย · ตะแกรง Topping พื้นสำเร็จรูป

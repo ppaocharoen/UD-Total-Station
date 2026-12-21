@@ -63,7 +63,7 @@ const strip = r => { const x = Object.assign({}, r); delete x.price_ref; return 
 check('เว็บ = Python จำนวนแถว', py.length === js.length, [py.length, js.length]);
 py.forEach((r, i) => check(`เว็บ = Python ${r.key}`, canon(strip(r)) === canon(strip(js[i] || {}))));
 const calc = js.flatMap(r => Object.values(r.calc || {}).flat()).join('\n');
-check('เหล็กตามขั้น 6 เส้น (⌊1.2/0.2⌋+1 แบบเดียวกับเหล็กหลัก) × (1.70 + 2.60) + มุมจมูก 10 ขั้น × 1.15', /TST เหล็กตามขั้น @0\.2 6 เส้น × \(H 1\.70 \+ ราบ 2\.60\) = 25\.80 ม\./.test(calc) && /TST เหล็กมุมจมูก 10 ขั้น × 1\.15 ม\./.test(calc), calc.match(/TST เหล็ก(ตามขั้น|มุมจมูก)[^\n]*/g));
+check('เหล็กตามขั้น 6 เส้น (⌊1.2/0.2⌋+1 แบบเดียวกับเหล็กหลัก) × (1.70 + 2.60) + มุมจมูก 10 ขั้น × 1.15', /TST เหล็กตามขั้น @0\.2: 6 เส้น × \(ตั้ง 1\.7 \+ ราบ 2\.6\) = 25\.8 ม\./.test(calc) && /TST เหล็กมุมจมูก: 10 ขั้น × 1\.15 = /.test(calc), calc.match(/TST เหล็ก(ตามขั้น|มุมจมูก)[^\n]*/g));
 check('รูปตัดบันไดมีเหล็กตามขั้น + จุดมุมจมูก 10 จุด', (h => /rc-stp"/.test(h) && (h.match(/rc-stpd/g) || []).length === 10)(run(`stairFigs(dsgStairList().find(x => x.stair === 'TST'), dsgStairRun(dsgStairList().find(x => x.stair === 'TST')))`)));
 check('มีแถวคอม้า เหล็กบนแยก และเหล็กบนบันได', /แนว x คอม้า/.test(calc) && /เหล็กบนแยกขอบ/.test(calc) && /TST เหล็กบนปลาย 1/.test(calc) && /กันร้าวใต้เหล็กบน/.test(calc), calc.slice(0, 300));
 console.log(`slabdetail: PASS ${pass} · FAIL ${fail}`);

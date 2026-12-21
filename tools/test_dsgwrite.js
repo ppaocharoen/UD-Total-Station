@@ -5,7 +5,7 @@ const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('F
 const model = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN, Promise };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/rebartk.js', 'boq/rcfig.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/qcalc.js', 'lib/rebartk.js', 'boq/rcfig.js'])
   vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = model;
 vm.runInContext(`var S = { model: __model, boq: { project: {} } }, __out = { innerHTML: '' }, __toast = [];
@@ -33,9 +33,9 @@ check('เขียนทุกฐาน: bend_up = t · rings [1, RB9] · ค�
 // BOQ: ฐานหนึ่งตัว คิดงอขึ้น + รัดรอบ + เดือย
 const id = ok[0].id, f = (model.supports || []).find(s => s.id === id), rb = model.design.supports[id].rebar, c = 0.075;
 const T = ctx.RebarTk.compute(model), rows = (T.calc || T.rows || []);
-const txt = JSON.stringify(T).match(new RegExp(`ปลอกรอบ 1 วง × [\\d.]+`, 'g')) || [];
+const txt = JSON.stringify(T).match(new RegExp(`ปลอกรอบ: 1 วง × [\\d.]+`, 'g')) || [];
 check('ถอดปริมาณคิดเหล็กรัดรอบ (ปลอกรอบ 1 วง × 2(B+D) − 8c)', txt.length >= ok.length, txt.length);
-check('ถอดปริมาณคิดหักขึ้น 2×t', new RegExp(`หักขึ้น 2×${rb.bend_up}`).test(JSON.stringify(T)));
+check('ถอดปริมาณคิดหักขึ้น 2×t', new RegExp(`หักขึ้น 2 × ${rb.bend_up}`).test(JSON.stringify(T)));
 // ไม่มีวง
 run(`dsg().crit.ftRingN = 0; S.dsgFoot = {}; __F.forEach(x => { S.dsgFoot[x.id] = dsgFootRun(x); }); dsgWrite([], [], [], __F, [], [], [], [])`);
 check('ตั้ง "ไม่มี" → ไม่เขียน rings', !model.design.supports[id].rebar.rings);
@@ -103,8 +103,8 @@ check('เขียน: ชิ้นอื่นยังตามแบบ', Ob
 }
 check('toast แจ้งเหล็กเลือกเอง', /เหล็กเลือกเอง \d+ ชิ้น/.test(ctx.__toast.join(' ')), ctx.__toast);
 const T2 = JSON.stringify(ctx.RebarTk.compute(model));
-check('BOQ ใช้เหล็กเลือกเอง (เหล็กยืน 8 เส้น)', /เหล็กยืน 8 เส้น/.test(T2));
-check('BOQ คิดปลอกใน', /ปลอกใน \d+ วง/.test(T2));
+check('BOQ ใช้เหล็กเลือกเอง (เหล็กยืน 8 เส้น)', /เหล็กยืน: 8 เส้น/.test(T2));
+check('BOQ คิดปลอกใน', /ปลอกใน: \d+ วง/.test(T2));
 check('การ์ดเสา: ชื่อปลอกตามขนาด (ไม่มี "RB 6" แบบเก่า)', !/ปลอก RB \d/.test(run('colCard(__C)')));
 // เปิดโมเดลซ้ำจากไฟล์ (ตามแบบ) → ใส่เหล็กเลือกเองกลับ พร้อมสำรองตามแบบ
 model.design = JSON.parse(JSON.stringify(drawing));

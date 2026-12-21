@@ -94,6 +94,13 @@
         "$ref": "#/$defs/roof"
       }
     },
+    "qty_calc": {
+      "type": "object",
+      "description": "ที่มาของปริมาณงานผิวที่ระบุเป็นตัวเลข (qty) และรูปในโมเดลบอกขนาดไม่ได้: {id งานผิว: นิพจน์ เช่น \"3.15 + 5.25\"} — ใช้แสดงในหน้าคำนวณปริมาณเท่านั้น ไม่เปลี่ยนปริมาณ (ผลต้องเท่า qty · tools/qcalc.py)",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "stairs": {
       "type": "array",
       "items": {

@@ -20,6 +20,10 @@ from validate import qty_hash, qty_base_hash, design_hash  # noqa: E402
 from roofgeom import roof_planes, plane_lines, poly_area3, v_len, v_sub, curved_len, curved_purlins, curved_arc  # noqa: E402
 
 
+import qcalc as Q  # noqa: E402  (บรรทัดวิธีคิดที่คำนวณซ้ำได้)
+from qcalc import n as N, line as LN  # noqa: E402
+
+
 def roof_edges(rf, planes):
     """ความยาว สัน / ตะเข้สัน / ตะเข้ราง จากขอบที่ระนาบสองแผ่นต่างทิศใช้ร่วมกัน (พิกัด [x, สูง, y])
     custom: ขอบภายในระนาบเดียวกัน (ชิ้นที่แตกเพื่อให้นูน) ไม่นับ · ตะเข้ราง = ขอบเว้า (ระนาบหนึ่งต่ำกว่าส่วนขยายของอีกระนาบ)"""
@@ -227,33 +231,39 @@ def poly_perim(poly):
     return sum(dist2(poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)))
 
 
-def steel_perimeter(sec):
-    """เส้นรอบรูปสำหรับทาสี (ม./ม.) จากชื่อหน้าตัด มอก. หรือ dims; เหล็กแผ่นบางนับ 2 ด้าน"""
-    import re
+def steel_perimeter(sec, text=False):
+    """เส้นรอบรูปสำหรับทาสี (ม./ม.) จากชื่อหน้าตัด มอก. หรือ dims; เหล็กแผ่นบางนับ 2 ด้าน · text = คืนนิพจน์ (วงเล็บครอบ)"""
+    e = _steel_perim(sec)
+    return e if text or e is None else e_val(e)
+
+
+def _steel_perim(sec):
     shape, name, d = sec.get("shape"), sec.get("name", ""), sec.get("dims") or {}
     head = name.split(" ")[0]
     pair = re.match(r"^\s*2\s*C\s*-?", head)   # 2C ประกบคู่ (ปลายชนปลาย เป็นกล่องปิด) → ทาเฉพาะด้านนอก = กล่อง h × 2b (Earth 22 พ.ย. 2569)
     if pair:
         head = head[pair.end():]
-    nums = [float(v) / 1000 for v in re.findall(r"[\d.]+", head)]
-    if pair and len(nums) >= 2:
-        return 2 * (nums[0] + 2 * nums[1])
-    if shape == "lipped_C" and len(nums) >= 3:
-        h, b, lip = nums[0], nums[1], nums[2]
-        return 2 * (h + 2 * b + 2 * lip)
-    if shape == "C" and len(nums) >= 2:
-        return 2 * (nums[0] + 2 * nums[1])
-    if shape in ("H", "I") and len(nums) >= 2:
-        return 2 * nums[0] + 4 * nums[1]
-    if shape == "box" and len(nums) >= 2:
-        return 2 * (nums[0] + nums[1])
-    if shape == "pipe" and nums:
-        return math.pi * nums[0]
-    if shape == "angle" and len(nums) >= 2:
-        return 2 * (nums[0] + nums[1])
+    v = [Q.n(float(x) / 1000, 6) for x in re.findall(r"[\d.]+", head)]
+    if pair and len(v) >= 2:
+        return f"2 × ({v[0]} + 2 × {v[1]})"
+    if shape == "lipped_C" and len(v) >= 3:
+        return f"2 × ({v[0]} + 2 × {v[1]} + 2 × {v[2]})"
+    if shape == "C" and len(v) >= 2:
+        return f"2 × ({v[0]} + 2 × {v[1]})"
+    if shape in ("H", "I") and len(v) >= 2:
+        return f"(2 × {v[0]} + 4 × {v[1]})"
+    if shape == "box" and len(v) >= 2:
+        return f"2 × ({v[0]} + {v[1]})"
+    if shape == "pipe" and v:
+        return f"π × {v[0]}"
+    if shape == "angle" and len(v) >= 2:
+        return f"2 × ({v[0]} + {v[1]})"
     if d.get("h") and d.get("b"):
-        return 2 * (d["h"] + d["b"])
+        return f"2 × ({Q.n(d['h'], 6)} + {Q.n(d['b'], 6)})"
     return None
+
+
+e_val = Q.value
 
 
 PIPE_DEFAULT = {   # ระบบ/ขนาดท่อตั้งต้นต่อสุขภัณฑ์ ตอนแบบไม่ได้เขียนแนวท่อ: [(system, dia)]
@@ -288,11 +298,16 @@ def open_area(t):
 
 
 
-def wire_runs(el):
+def open_expr(t):
+    e = f"{Q.n(t['w'])} × {Q.n(t['h'])}"
+    return f"({e} + π × {Q.n(t['w'] / 2)} × {Q.n(t['w'] / 2)} / 2)" if t.get("shape") == "arch" else e
+
+
+def wire_runs(el, sets=None):
     """ความยาวชุดสายวงจรย่อย (L N 1 ชุด) ตามแนวท่อในโมเดล — Earth 22 ธ.ค. 2569
     - ตู้ → สวิตช์/เต้ารับ/โคมที่ไม่มีสวิตช์: 1 ชุดต่อวงจร (ช่วงที่ใช้ร่วมกันนับครั้งเดียว) · คิดจากตู้จริงแม้ร้อยในท่อของวงจรอื่น
     - สวิตช์ → โคมที่คุม: สวิตช์ละ 1 ชุด ไม่หักแม้อยู่ท่อเดียวกัน · ช่วงที่มีชุดหลังสวิตช์แล้วไม่บวกสายจากตู้ซ้ำ
-    คืน ({(วงจร, id แนวท่อ): ม.}, [(วงจร, จุดที่ท่อต่อไม่ถึง)])"""
+    คืน ({(วงจร, id แนวท่อ): ม.}, [(วงจร, จุดที่ท่อต่อไม่ถึง)]) · sets (dict) = รายละเอียด {(วงจร, id แนวท่อ): {จำนวนชุดสาย: ม.}}"""
     import heapq
     nodes, segs, G = [], [], defaultdict(list)
     def nd(p):
@@ -364,6 +379,8 @@ def wire_runs(el):
         for i in sorted(feed.union(*legs)):
             n = sum(i in g for g in legs) or 1
             out[(c["id"], segs[i][3])] += n * segs[i][2]
+            if sets is not None:
+                d = sets.setdefault((c["id"], segs[i][3]), {}); d[n] = d.get(n, 0.0) + segs[i][2]
     return {k: round(v, 4) for k, v in out.items()}, broken
 
 
@@ -412,7 +429,7 @@ class Takeoff:
         if src:   # ปริมาณรายชิ้น (ไม่รวมเผื่อ) + วิธีคิด — ใช้ในกล่องข้อมูลชิ้นส่วนบนเว็บ
             bs = it.setdefault("by_src", {}); bs[src] = bs.get(src, 0.0) + qty
             if calc:
-                it.setdefault("calc", {}).setdefault(src, []).append(calc)
+                it.setdefault("calc", {}).setdefault(src, []).extend(calc if isinstance(calc, list) else [calc])
         # แยกปริมาณตามงานในแผน (ใช้กระจายต้นทุนลง Gantt/S-Curve และโยงชิ้นส่วนกับงาน)
         part = it.setdefault("parts", {}).setdefault(task or "other", {"q": 0.0, "from": []})
         part["q"] += qty
@@ -441,6 +458,10 @@ class Takeoff:
         if msg not in self.notes:
             self.notes.append(msg)
 
+    @staticmethod
+    def bar_ln(label, n, ln, bu=0):
+        return LN(label, f"{N(n)} เส้น × " + (f"({N(ln)} + หักขึ้น 2 × {N(bu)})" if bu else N(ln)), n * (ln + 2 * bu), "ม.")
+
     def rebar(self, mid, dia, length, calc=None, kind=None):
         """kind: 'RB' / 'DB' เมื่อแบบระบุชนิดต่างจากค่าตั้งต้น (Ø6/9 = RB · อื่น = DB) เช่น RB12 — เก็บแยกคีย์ 'RB12'"""
         if length > 0:
@@ -448,7 +469,8 @@ class Takeoff:
             key = d if not kind or kind == ("RB" if d in RB_SIZES else "DB") else f"{kind}{d}"
             self.rebar_len[key][mid] += length
             if calc:
-                self.rebar_calc[(key, mid)].append(calc)
+                self.rebar_calc[(key, mid)].extend(calc if isinstance(calc, list) else [calc])
+            return key
 
     # ------------------------------------------------------------ helpers
     def mem_geom(self, x):
@@ -495,9 +517,9 @@ class Takeoff:
         for d in self.m.get("demolition", []):
             if d.get("wage_code"):
                 self.add("1.1.0", f"demo_{d['wage_code']}", d.get("note") or f"งานรื้อถอน {d['wage_code']}", d["unit"],
-                         d["qty"], d["id"], task="prep").setdefault("wage_code", d["wage_code"])
+                         d["qty"], d["id"], task="prep", calc=LN("ปริมาณที่ระบุในโมเดล", N(d["qty"]), d["qty"], d["unit"])).setdefault("wage_code", d["wage_code"])
             else:
-                self.add("1.1.0", f"demo_{d['id']}", d["name"], d["unit"], d["qty"], d["id"], task="prep")
+                self.add("1.1.0", f"demo_{d['id']}", d["name"], d["unit"], d["qty"], d["id"], task="prep", calc=LN("ปริมาณที่ระบุในโมเดล", N(d["qty"]), d["qty"], d["unit"]))
 
     # ------------------------------------------------------------ ฐานราก เข็ม ขุด ถม
     def _footings(self):
@@ -516,53 +538,53 @@ class Takeoff:
             if depth <= s["excav_deep"]:
                 exc = b * d * depth
                 self.add("1.1.2", "excav", "งานขุดดินฐานรากและถมคืน (ลึกไม่เกิน 2.00 ม.)", "ลบ.ม.", exc, f["id"], waste=s["excav_waste"], task="footing",
-                         calc=f"กว้าง {b:g} × ยาว {d:g} × ลึก {depth:.2f} = {exc:.2f} ลบ.ม. (+ เผื่อ {s['excav_waste']*100:g}%)",
+                         calc=LN("", f"กว้าง {N(b)} × ยาว {N(d)} × ลึก {N(depth)}", exc, "ลบ.ม."),
                          note="ว480 ข้อ 1.3 ขุดหลุมแล้วถมกลับ รวมถมคืนในรายการเดียว")
                 exc_total = exc * (1 + s["excav_waste"])
             else:
                 mg = s["excav_deep_margin"]
                 exc = (b + 2 * mg) * (d + 2 * mg) * (depth + st + lt)
-                self.add("1.1.2", "excav_deep", "งานขุดดินฐานรากและถมคืน (ลึกเกิน 2.00 ม.)", "ลบ.ม.", exc, f["id"], task="footing")
+                self.add("1.1.2", "excav_deep", "งานขุดดินฐานรากและถมคืน (ลึกเกิน 2.00 ม.)", "ลบ.ม.", exc, f["id"], task="footing",
+                         calc=LN("", f"(กว้าง {N(b)} + 2 × {N(mg)}) × (ยาว {N(d)} + 2 × {N(mg)}) × ลึกรวมชั้นรอง {N(depth + st + lt)}", exc, "ลบ.ม."))
                 exc_total = exc
                 self.note(f"ฐานราก {f['id']} ขุดลึก {depth:.2f} ม. เกิน 2 ม. — พิจารณาค่าใช้จ่ายพิเศษระบบป้องกันดินพัง (ปร.3)")
             vol_f = b * d * h
             pier = self._pier_volume(f)
             self.backfill += max(exc_total - vol_f - pier, 0)   # ข้อมูลเท่านั้น — ค่าแรงรวมอยู่ในงานขุด (ว480 1.3)
             self.add("1.1.4", "sand_base", "ทรายรองใต้ฐานราก (บดอัดแรงคน)", "ลบ.ม.", b * d * st, f["id"],
-                     waste=s["sand_waste"], task="footing", calc=f"{b:g} × {d:g} × หนา {st:g} = {b * d * st:.3f} ลบ.ม.")
-            self.add("1.1.12", "lean_conc", "คอนกรีตหยาบรองใต้ฐานราก (1:3:5)", "ลบ.ม.", b * d * lt, f["id"], task="footing", calc=f"{b:g} × {d:g} × หนา {lt:g} = {b * d * lt:.3f} ลบ.ม.")
+                     waste=s["sand_waste"], task="footing", calc=LN("", f"{N(b)} × {N(d)} × หนา {N(st)}", b * d * st, "ลบ.ม."))
+            self.add("1.1.12", "lean_conc", "คอนกรีตหยาบรองใต้ฐานราก (1:3:5)", "ลบ.ม.", b * d * lt, f["id"], task="footing", calc=LN("", f"{N(b)} × {N(d)} × หนา {N(lt)}", b * d * lt, "ลบ.ม."))
             name, key = self.conc_name(f.get("material"))
-            self.add("1.1.12", key, name, "ลบ.ม.", vol_f, f["id"], task="footing", calc=f"{b:g} × {d:g} × หนา {h:g} = {vol_f:.3f} ลบ.ม.")
+            self.add("1.1.12", key, name, "ลบ.ม.", vol_f, f["id"], task="footing", calc=LN("", f"{N(b)} × {N(d)} × หนา {N(h)}", vol_f, "ลบ.ม."))
             self.add("1.1.7", "formwork", "ไม้แบบหล่อคอนกรีต", "ตร.ม.", 2 * (b + d) * h, f["id"], task="footing",
-                     calc=f"รอบรูป 2×({b:g}+{d:g}) × หนา {h:g} = {2*(b+d)*h:.2f} ตร.ม.")
+                     calc=LN("", f"รอบรูป 2 × ({N(b)} + {N(d)}) × หนา {N(h)}", 2 * (b + d) * h, "ตร.ม."))
             rb = self.rebar_of("supports", f["id"])
             c = s["cover"]
             bu = rb.get("bend_up", 0)   # ปลายเหล็กตะแกรงหักขึ้น (ม. ต่อปลาย) — หักขึ้นสองด้าน
-            bt = f" + หักขึ้น 2×{bu:g}" if bu else ""
             if rb.get("bars_x"):
-                n, dia = rb["bars_x"]; self.rebar(f["id"], dia, n * (b - 2 * c + 2 * bu), f"แนว x {n} เส้น × ({b - 2*c:.2f}{bt}) ม." if bu else f"แนว x {n} เส้น × {b - 2*c:.2f} ม.")
+                n, dia = rb["bars_x"]; self.rebar(f["id"], dia, n * (b - 2 * c + 2 * bu), self.bar_ln("แนว x", n, b - 2 * c, bu))
             if rb.get("bars_y"):
-                n, dia = rb["bars_y"]; self.rebar(f["id"], dia, n * (d - 2 * c + 2 * bu), f"แนว y {n} เส้น × ({d - 2*c:.2f}{bt}) ม." if bu else f"แนว y {n} เส้น × {d - 2*c:.2f} ม.")
+                n, dia = rb["bars_y"]; self.rebar(f["id"], dia, n * (d - 2 * c + 2 * bu), self.bar_ln("แนว y", n, d - 2 * c, bu))
             if rb.get("dowel"):   # เหล็กเดือย (Dowel) จากฐานรากต่อเข้าตอม่อ: [จำนวน, ขนาด, ยาวต่อเส้น ม.]
-                n, dia, ln = rb["dowel"]; self.rebar(f["id"], dia, n * ln, f"เหล็กเดือย {n:g} เส้น × {ln:.2f} ม.")
+                n, dia, ln = rb["dowel"]; self.rebar(f["id"], dia, n * ln, LN("เหล็กเดือย", f"{N(n)} เส้น × {N(ln)}", n * ln, "ม."))
             if rb.get("rings"):   # ฐานเข็ม 1 ต้น: ปลอกรอบ / ฐานแผ่ + ฐานเข็ม 2–9 ต้น: เหล็กรัดรอบ
                 k, dia = rb["rings"][:2]; per = rb["rings"][2] if len(rb["rings"]) > 2 and rb["rings"][2] > 0 else 2 * (b + d) - 8 * c   # [2] = ยาวต่อวง (ฐานเข็ม 3 ต้น)
-                self.rebar(f["id"], dia, int(k) * per, f"ปลอกรอบ {int(k)} วง × {per:.2f} ม.")
+                self.rebar(f["id"], dia, int(k) * per, LN("ปลอกรอบ", f"{int(k)} วง × {N(per)}", int(k) * per, "ม."))
             if rb.get("bands"):   # ฐานเข็ม 3 ต้น: แถบเหล็กเหนือหัวเข็มแต่ละคู่
                 k, n, dia, ln = rb["bands"]; k, n = int(k), int(n)
-                self.rebar(f["id"], dia, k * n * ln, f"{k} แถบ × {n} เส้น × {ln:.2f} ม.")
+                self.rebar(f["id"], dia, k * n * ln, LN("แถบเหล็กเหนือหัวเข็ม", f"{k} แถบ × {n} เส้น × {N(ln)}", k * n * ln, "ม."))
             if not rb:
                 self.note(f"ฐานราก {f['id']}: ยังไม่มีเหล็กเสริมใน design — ไม่ได้คิดเหล็ก")
             p = f.get("piles")
             if p:
                 if p.get("kind") == "bored":   # เข็มเจาะ: สืบราคาต่อต้น (รวมเจาะ คอนกรีต เหล็ก) — เหล็กเข็มไม่รวมในหมวด 1.1.9
                     key, pname = bored_pile_item(p)
-                    self.add("1.1.5", key, pname, "ต้น", p["n"], f["id"], count=True, task="footing")
+                    self.add("1.1.5", key, pname, "ต้น", p["n"], f["id"], count=True, task="footing", calc=LN("", f"{N(p['n'])}", p["n"], "ต้น"))
                 else:
                     pname = f"เสาเข็ม {p['type']} ยาว {p['length']:g} ม."
-                    self.add("1.1.5", f"pile_{p['type']}_{p['length']:g}", pname, "ต้น", p["n"], f["id"], count=True, task="footing")
-                    self.add("1.1.5", "pile_drive", "งานตอกเสาเข็มคอนกรีตอัดแรง", "ต้น", p["n"], f["id"], count=True, task="footing")
-                self.add("1.1.5", "pile_cut", "งานสกัดหัวเสาเข็ม", "ต้น", p["n"], f["id"], count=True, task="footing")
+                    self.add("1.1.5", f"pile_{p['type']}_{p['length']:g}", pname, "ต้น", p["n"], f["id"], count=True, task="footing", calc=LN("", f"{N(p['n'])}", p["n"], "ต้น"))
+                    self.add("1.1.5", "pile_drive", "งานตอกเสาเข็มคอนกรีตอัดแรง", "ต้น", p["n"], f["id"], count=True, task="footing", calc=LN("", f"{N(p['n'])}", p["n"], "ต้น"))
+                self.add("1.1.5", "pile_cut", "งานสกัดหัวเสาเข็ม", "ต้น", p["n"], f["id"], count=True, task="footing", calc=LN("", f"{N(p['n'])}", p["n"], "ต้น"))
         if not self.m.get("supports"):
             self.note("ไม่มีฐานราก (supports) ในโมเดล")
         elif self.backfill:
@@ -595,28 +617,28 @@ class Takeoff:
             H = abs(q[2] - p[2])
             b, h = sec["b"], sec["h"]
             name, key = self.conc_name(x.get("material"))
-            self.add("1.1.12", key, name, "ลบ.ม.", b * h * H, x["id"], task=self.lift(x), calc=f"{b:g} × {h:g} × สูง {H:.2f} = {b*h*H:.3f} ลบ.ม.")
+            self.add("1.1.12", key, name, "ลบ.ม.", b * h * H, x["id"], task=self.lift(x), calc=LN("", f"{N(b)} × {N(h)} × สูง {N(H)}", b * h * H, "ลบ.ม."))
             self.add("1.1.7", "formwork", "ไม้แบบหล่อคอนกรีต", "ตร.ม.", 2 * (b + h) * H, x["id"], task=self.lift(x),
-                     calc=f"2×({b:g}+{h:g}) × สูง {H:.2f} = {2*(b+h)*H:.2f} ตร.ม.")
+                     calc=LN("", f"2 × ({N(b)} + {N(h)}) × สูง {N(H)}", 2 * (b + h) * H, "ตร.ม."))
             rb = self.rebar_of("members", x["id"])
             if rb.get("main"):
-                n, dia = rb["main"]; self.rebar(x["id"], dia, n * H, f"เหล็กยืน {n} เส้น × {H:.2f} ม.")
+                n, dia = rb["main"]; self.rebar(x["id"], dia, n * H, LN("เหล็กยืน", f"{N(n)} เส้น × {N(H)}", n * H, "ม."))
             if rb.get("stirrup"):
                 st = rb["stirrup"]; dia, sp = st[0], st[1]
-                per = 2 * (b + h) - 8 * c
+                per = 2 * (b + h) - 8 * c; k2 = 2 if rb.get("double_stirrup") else 1; kt = "ปลอกคู่ 2 × " if k2 == 2 else ""
                 if len(st) > 3 and st[2]:   # ปลอกถี่ช่วงหัว-โคนเสา: [Ø, ระยะกลาง, ระยะถี่, lo] · lo = ตัวเลข (เท่ากันสองปลาย) หรือ [โคน, หัว] วัดจากปลายชิ้น
                     se = st[2]; lb, lt = (st[3], st[3]) if not isinstance(st[3], (list, tuple)) else st[3]
                     lb, lt = min(lb, H / 2), min(lt, H / 2)
                     ce = math.floor(lb / se) + math.floor(lt / se)
                     cm = max(math.ceil((H - lb - lt) / sp) - 1, 0) + 2
                     cnt = ce + cm
-                    self.rebar(x["id"], dia, cnt * per * (2 if rb.get("double_stirrup") else 1),
-                               f"ปลอก @{se:g} ช่วงโคน {lb:.2f} + หัว {lt:.2f} ม. · @{sp:g} ช่วงกลาง รวม {cnt} วง × {per:.2f} ม.")
+                    self.rebar(x["id"], dia, cnt * per * k2,
+                               LN(f"ปลอก @{N(se)} ช่วงโคน {N(lb)} + หัว {N(lt)} ม. @{N(sp)} ช่วงกลาง", f"{kt}{cnt} วง × {N(per)}", cnt * per * k2, "ม."))
                 else:
                     cnt = math.floor(H / sp) + 1
-                    self.rebar(x["id"], dia, cnt * per * (2 if rb.get("double_stirrup") else 1), f"ปลอก @{sp:g} {cnt} วง × {per:.2f} ม.")
+                    self.rebar(x["id"], dia, cnt * per * k2, LN(f"ปลอก @{N(sp)}", f"{kt}{cnt} วง × {N(per)}", cnt * per * k2, "ม."))
                 for d2, p2 in rb.get("inner_ties") or []:   # ปลอกปิดวงใน (ปลอกซ้อน) [ขนาด, ยาวรอบวง ม. ไม่รวมขอ] จำนวนวงเท่าปลอกนอก
-                    self.rebar(x["id"], d2, cnt * p2, f"ปลอกใน {cnt} วง × {p2:.2f} ม.")
+                    self.rebar(x["id"], d2, cnt * p2, LN("ปลอกใน", f"{cnt} วง × {N(p2)}", cnt * p2, "ม."))
             if not rb:
                 self.note(f"เสา {x['id']}: ยังไม่มีเหล็กเสริม")
 
@@ -674,40 +696,43 @@ class Takeoff:
             top = max(p[2], q[2])
             sl = self._slab_over(top, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
             hc = h - (sl["t"] if sl else 0)
+            he = f"({N(h)} − พื้น {N(sl['t'])})" if sl else N(h)
             name, key = self.conc_name(x.get("material"))
             self.add("1.1.12", key, name, "ลบ.ม.", b * hc * Ln, x["id"], task=self.lift(x),
-                     calc=f"{b:g} × {'(' + format(h, 'g') + ' − พื้น ' + format(sl['t'], 'g') + ')' if sl else format(h, 'g')} × ยาวสุทธิ {Ln:.2f} = {b*hc*Ln:.3f} ลบ.ม. (ศูนย์–ศูนย์ {Lc:.2f} หักครึ่งเสา)")
+                     calc=LN("", f"{N(b)} × {he} × ยาวสุทธิ {N(Ln)}", b * hc * Ln, "ลบ.ม.", f"ศูนย์–ศูนย์ {N(Lc)}" + (" หักครึ่งเสา" if Lc - Ln > 1e-6 else "")))
             sides = 2 * hc
             bottom = b if x["type"] != "tie_beam" else b   # คานคอดินหล่อบนแบบเช่นกัน
             self.add("1.1.7", "formwork", "ไม้แบบหล่อคอนกรีต", "ตร.ม.", (sides + bottom) * Ln, x["id"], task=self.lift(x),
-                     calc=f"(ข้าง 2×{hc:g} + ท้อง {bottom:g}) × {Ln:.2f} = {(sides+bottom)*Ln:.2f} ตร.ม.")
+                     calc=LN("", f"(ข้าง 2 × {he} + ท้อง {N(bottom)}) × ยาวสุทธิ {N(Ln)}", (sides + bottom) * Ln, "ตร.ม."))
             if x["type"] == "beam":
                 self.add("1.1.7", "props", "ไม้ค้ำยัน (ยูคาลิปตัส Ø3\" ยาว 3 ม.)", "ต้น", self.s["props_per_m_beam"] * Ln,
-                         x["id"], count=True, task=self.lift(x))
+                         x["id"], count=True, task=self.lift(x),
+                         calc=LN("", f"{N(self.s['props_per_m_beam'])} ต้น/ม. × ยาวสุทธิ {N(Ln)}", self.s["props_per_m_beam"] * Ln, "ต้น"))
             rb = self.rebar_of("members", x["id"])
             for k in ("top", "bot", "side"):
                 if rb.get(k):
-                    n, dia = rb[k]; self.rebar(x["id"], dia, n * Lc, f"{dict(top='บน', bot='ล่าง', side='ข้าง')[k]} {n} เส้น × {Lc:.2f} ม.")
+                    n, dia = rb[k]; self.rebar(x["id"], dia, n * Lc, LN("เหล็ก" + dict(top="บน", bot="ล่าง", side="ข้าง")[k], f"{N(n)} เส้น × {N(Lc)}", n * Lc, "ม."))
             ne_ = self._beam_free_ends(x, p, q)   # ปลายคานที่ไม่มีคานแนวเดียวกันต่อ: งอเหล็กบนลง/ล่างขึ้น มาชนกันกลางความลึก (Earth 4 พ.ย. 2569)
             if ne_:
                 hk = max(h - 2 * c, 0) / 2
                 for k in ("top", "bot"):
                     if rb.get(k):
-                        n, dia = rb[k]; self.rebar(x["id"], dia, n * ne_ * hk, f"งอปลาย{'บนลง' if k == 'top' else 'ล่างขึ้น'} {ne_} ปลาย × {n} เส้น × {hk:.3f} ม. (ชนกันกลางความลึก)")
+                        n, dia = rb[k]; self.rebar(x["id"], dia, n * ne_ * hk, LN(f"งอปลาย{'บนลง' if k == 'top' else 'ล่างขึ้น'}", f"{ne_} ปลาย × {N(n)} เส้น × {N(hk)}", n * ne_ * hk, "ม.", "ชนกันกลางความลึก"))
             if rb.get("extra_top"):
-                n, dia = rb["extra_top"]; self.rebar(x["id"], dia, n * 2 * Lc / 3, f"เสริมบน {n} เส้น × 2/3 ช่วง")
+                n, dia = rb["extra_top"]; self.rebar(x["id"], dia, n * 2 * Lc / 3, LN("เสริมบน 2/3 ช่วง", f"{N(n)} เส้น × 2 / 3 × {N(Lc)}", n * 2 * Lc / 3, "ม."))
             if rb.get("extra_bot"):
-                n, dia = rb["extra_bot"]; self.rebar(x["id"], dia, n * 0.75 * Lc, f"เสริมล่าง {n} เส้น × 0.75 ช่วง")
+                n, dia = rb["extra_bot"]; self.rebar(x["id"], dia, n * 0.75 * Lc, LN("เสริมล่าง 0.75 ช่วง", f"{N(n)} เส้น × 0.75 × {N(Lc)}", n * 0.75 * Lc, "ม."))
             if rb.get("stirrup"):
                 st = rb["stirrup"]; dia, s1 = st[0], st[1]; s2 = st[2] if len(st) > 2 else s1
                 cnt = math.ceil((Ln / 2) / s1) + math.ceil((Ln / 2) / s2) + 1
                 per = 2 * (b + h) - 8 * c
-                self.rebar(x["id"], dia, cnt * per * (2 if rb.get("double_stirrup") else 1), f"ปลอก @{s1:g}/{s2:g} {cnt} วง × {per:.2f} ม.")
+                k2 = 2 if rb.get("double_stirrup") else 1; kt = "ปลอกคู่ 2 × " if k2 == 2 else ""
+                self.rebar(x["id"], dia, cnt * per * k2, LN(f"ปลอก @{N(s1)}/{N(s2)}", f"{kt}{cnt} วง × {N(per)}", cnt * per * k2, "ม."))
                 de = rb.get("double_end")   # ปลอกคู่เฉพาะช่วงหัวเสา: ระยะจากศูนย์เสา (ม.) ทั้งสองปลาย
                 if de and not rb.get("double_stirrup"):
                     z = max(min(de - (Lc - Ln) / 2, Ln / 2), 0)
                     ne = 2 * (math.floor(z / s2) + 1)
-                    self.rebar(x["id"], dia, ne * per, f"ปลอกคู่ช่วงหัวเสา {de:g} ม. (ช่วงว่าง {z:.2f} ม.) 2 ปลาย {ne} วง × {per:.2f} ม.")
+                    self.rebar(x["id"], dia, ne * per, LN(f"ปลอกคู่ช่วงหัวเสา {N(de)} ม. (ช่วงว่าง {N(z)} ม.) 2 ปลาย", f"{ne} วง × {N(per)}", ne * per, "ม."))
             if not rb:
                 self.note(f"คาน {x['id']}: ยังไม่มีเหล็กเสริม")
         self.note("เหล็กยืนคานวัดศูนย์ถึงศูนย์ ไม่รวมระยะทาบและงอขอ; ปลอกวัดเส้นรอบรูป 2(b+h) − 8×ระยะหุ้ม ไม่รวมขอ")
@@ -716,41 +741,44 @@ class Takeoff:
     def _slabs(self):
         for s in self.m.get("slabs", []):
             A, P, t = poly_area(s["polygon"]), poly_perim(s["polygon"]), s["t"]
+            self._pe = Q.poly(s["polygon"])   # (นิพจน์พื้นที่, จำนวนพจน์)
             lt = s.get("task") or ("lift:" + s["level"] if s.get("level") else self.slab_lift(s["top"]))
             name, key = self.conc_name(s.get("material"))
             if s["kind"] == "precast":
-                self.add("1.1.16", "precast_slab", "พื้นคอนกรีตสำเร็จรูป", "ตร.ม.", A, s["id"], task=lt)
+                self.add("1.1.16", "precast_slab", "พื้นคอนกรีตสำเร็จรูป", "ตร.ม.", A, s["id"], task=lt, calc=LN("", self._pe[0], A, "ตร.ม."))
                 tp = s.get("topping", t)   # ความหนา Topping (t = หนารวมแผ่น+Topping ถ้าระบุ topping)
-                self.add("1.1.16", "topping", f"คอนกรีตทับหน้าพื้นสำเร็จรูป หนา {tp*100:g} ซม.", "ตร.ม.", A, s["id"], task=lt)
+                self.add("1.1.16", "topping", f"คอนกรีตทับหน้าพื้นสำเร็จรูป หนา {tp*100:g} ซม.", "ตร.ม.", A, s["id"], task=lt, calc=LN("", self._pe[0], A, "ตร.ม."))
             else:
                 self._slab_cast(s, A, P, t, lt, name, key)
             self._slab_rebar(s, A, lt)   # พื้นสำเร็จรูป: ตะแกรงใน Topping
 
     def _slab_cast(self, s, A, P, t, lt, name, key):
-        self.add("1.1.12", key, name, "ลบ.ม.", A * t, s["id"], task=lt, work=s.get("work"), calc=f"พื้นที่ {A:.2f} × หนา {t:g} = {A*t:.3f} ลบ.ม.")
+        ae_ = Q.par(*self._pe)
+        self.add("1.1.12", key, name, "ลบ.ม.", A * t, s["id"], task=lt, work=s.get("work"), calc=LN("", f"{ae_} × หนา {N(t)}", A * t, "ลบ.ม."))
         et = s.get("edge_thicken")
         if et and et.get("sides"):   # ขอบพื้นพับลง (คางหมู กว้างบน/ล่าง ลึกเพิ่ม d) ตามด้านของ polygon ที่ระบุ
             pg = s["polygon"]
             Le = sum(dist2(pg[i], pg[(i + 1) % len(pg)]) for i in et["sides"])
             ae = (et.get("w_top", 0) + et.get("w_bot", 0)) / 2 * et.get("d", 0)
             self.add("1.1.12", key, name, "ลบ.ม.", Le * ae, s["id"], task=lt,
-                     calc=f"ขอบพับลง ยาว {Le:.2f} × ({et.get('w_top', 0):g}+{et.get('w_bot', 0):g})/2 × ลึก {et.get('d', 0):g} = {Le*ae:.3f} ลบ.ม.")
+                     calc=LN("ขอบพับลง", f"(กว้างบน {N(et.get('w_top', 0))} + ล่าง {N(et.get('w_bot', 0))}) / 2 × ลึก {N(et.get('d', 0))} × ยาว {N(Le)}", Le * ae, "ลบ.ม."))
         if s["kind"] == "cast":
             self.add("1.1.7", "formwork", "ไม้แบบหล่อคอนกรีต", "ตร.ม.", A + P * t, s["id"], task=lt,
-                     calc=f"ท้องพื้น {A:.2f} + ขอบ {P:.2f}×{t:g} = {A+P*t:.2f} ตร.ม.")
+                     calc=LN("", f"ท้องพื้น {self._pe[0]} + ขอบ {Q.perim(s['polygon'])} × {N(t)}", A + P * t, "ตร.ม."))
             self.add("1.1.7", "props", "ไม้ค้ำยัน (ยูคาลิปตัส Ø3\" ยาว 3 ม.)", "ต้น", self.s["props_per_m2_slab"] * A,
-                     s["id"], count=True, task=lt, work=s.get("work"))
+                     s["id"], count=True, task=lt, work=s.get("work"),
+                     calc=LN("", f"{N(self.s['props_per_m2_slab'])} ต้น/ตร.ม. × {ae_}", self.s["props_per_m2_slab"] * A, "ต้น"))
         else:   # ground
             st = s.get("sand", self.s["sand_thk"])   # ระบุเองได้ต่อผืน (เช่น ทรายอัดในกล่องทางลาด) · 0 = ไม่คิด
             if st > 0:
                 self.add("1.1.4", "sand_slab", "ทรายรองพื้นวางบนดิน (บดอัดแรงคน)", "ลบ.ม.", A * st, s["id"],
-                         waste=self.s["sand_waste"], task=lt, work=s.get("work"), calc=f"พื้นที่ {A:.2f} × หนา {st:g} = {A*st:.3f} ลบ.ม.")
+                         waste=self.s["sand_waste"], task=lt, work=s.get("work"), calc=LN("", f"{ae_} × หนา {N(st)}", A * st, "ลบ.ม."))
             if s.get("lean"):
                 self.add("1.1.12", "lean_conc_slab", "คอนกรีตหยาบรองใต้พื้น (1:3:5)", "ลบ.ม.", A * s["lean"], s["id"], task=lt,
-                         calc=f"พื้นที่ {A:.2f} × หนา {s['lean']:g} = {A*s['lean']:.3f} ลบ.ม.")
+                         calc=LN("", f"{ae_} × หนา {N(s['lean'])}", A * s["lean"], "ลบ.ม."))
             if s.get("pe_sheet"):   # แผ่นพลาสติกรองใต้พื้น เฉพาะเมื่อแบบระบุ (Earth 22 พ.ย. 2569 · เดิมใส่ทุกพื้นบนดิน) ไม่คิดเผื่อทับซ้อน
                 self.add("1.1.4", "pe_sheet", "แผ่นพลาสติกรองใต้พื้น (Polyethylene)", "ตร.ม.", A, s["id"], task=lt,
-                         calc=f"พื้นที่ {A:.2f} ตร.ม. (ไม่คิดเผื่อทับซ้อน)")
+                         calc=LN("", self._pe[0], A, "ตร.ม.", "ไม่คิดเผื่อทับซ้อน"))
 
     def _slab_detail(self, s, dt, mx, Lx, Ly):
         """เหล็กพื้นตามรูปขยาย (= rebartk.js slabDetail · M6 ก้อน 7d · Earth 29 พ.ย. 2569)
@@ -760,7 +788,7 @@ class Takeoff:
             k = dt["dir"]; bar = mx.get(k)
             if bar:
                 dia, sp = bar; Lp = Ly if k == "x" else Lx; n = math.floor(Lp / sp) + 1; L1 = dt["anch"] + dt["down"]
-                self.rebar(s["id"], dia, n * L1, f"แนว {k} พื้นยื่น ยึดเข้าพื้นใน {dt['anch']:g} + งอปลาย {dt['down']:g} × {n} เส้น = {n * L1:.2f} ม.")
+                self.rebar(s["id"], dia, n * L1, LN(f"แนว {k} พื้นยื่น", f"{n} เส้น × (ยึดเข้าพื้นใน {N(dt['anch'])} + งอปลาย {N(dt['down'])})", n * L1, "ม."))
             return
         for k, Ls, Lp in (("x", Lx, Ly), ("y", Ly, Lx)):
             e, bar = dt.get(k), mx.get(k)
@@ -771,11 +799,18 @@ class Takeoff:
                 nb = n // 2; ex = 0
                 for q in e:
                     ex += dt["inc"] + (q["ext"] if q["c"] else q["hook"])
-                self.rebar(s["id"], dia, nb * ex, f"แนว {k} คอม้า {nb} เส้น × ส่วนเพิ่ม {ex:.3f} ม. (เอียง {dt['inc']:g}×2 + ยื่น/งอ) = {nb * ex:.2f} ม.")
+                xe = " + ".join(f"เอียง {N(dt['inc'])} + {'ยื่น ' + N(q['ext']) if q['c'] else 'งอ ' + N(q['hook'])}" for q in e)
+                self.rebar(s["id"], dia, nb * ex, LN(f"แนว {k} คอม้า (ส่วนเพิ่ม)", f"{nb} เส้น × ({xe})", nb * ex, "ม."))
             elif dt["style"] == "top":
                 for i, q in enumerate(e):
                     L1 = dt["k"] * Ls + (0 if q["c"] else q["hook"])
-                    self.rebar(s["id"], dia, n * L1, f"แนว {k} เหล็กบนแยกขอบ {i + 1} {n} เส้น × {L1:.2f} ม.")
+                    self.rebar(s["id"], dia, n * L1, LN(f"แนว {k} เหล็กบนแยกขอบ {i + 1}", f"{n} เส้น × ({N(dt['k'])} × {N(Ls)}" + ("" if q["c"] else f" + งอ {N(q['hook'])}") + ")", n * L1, "ม."))
+
+    @staticmethod
+    def fill_tx(s, layers, Lx, Ly, fill):
+        """ตัวคูณท้ายสูตรตะแกรง: จำนวนชั้น · สัดส่วนพื้นที่จริงต่อสี่เหลี่ยมล้อม (พื้นไม่เต็มสี่เหลี่ยม)"""
+        t = f" × {N(layers)} ชั้น" if layers != 1 else ""
+        return t + (f" × พื้นที่จริง {Q.par(*Q.poly(s['polygon']))} / ({N(Lx)} × {N(Ly)})" if abs(fill - 1) > 1e-9 else "")
 
     def _slab_rebar(self, s, A, lt):
         if s.get("work") in WORK_NAME: self.src_work[s["id"]] = s["work"]
@@ -786,15 +821,17 @@ class Takeoff:
             Lx, Ly = max(xs) - min(xs), max(ys) - min(ys)
             fill = A / (Lx * Ly) if Lx * Ly else 1
             L = ((math.floor(Ly / sp) + 1) * Lx + (math.floor(Lx / sp) + 1) * Ly) * layers * fill
-            self.rebar(s["id"], dia, L, f"ตะแกรง @{sp:g} {layers} ชั้น ยาวรวม {L:.2f} ม.")
+            self.rebar(s["id"], dia, L, [
+                LN(f"ตะแกรง @{N(sp)} แนว {k}", f"{q} เส้น × {N(ln)}" + self.fill_tx(s, layers, Lx, Ly, fill), q * ln * layers * fill, "ม.")
+                for k, q, ln in (("x", math.floor(Ly / sp) + 1, Lx), ("y", math.floor(Lx / sp) + 1, Ly))])
             bd = rb.get("bend")   # ปลายเหล็กงอลง (ขอบพับ/คานล้อม): {L: ม. ต่อปลาย, sides: ด้านของ polygon}
             if bd and bd.get("sides"):
                 pg = s["polygon"]
                 nb = sum(math.floor(dist2(pg[i], pg[(i + 1) % len(pg)]) / sp) + 1 for i in bd["sides"]) * layers
-                self.rebar(s["id"], dia, nb * bd["L"], f"ปลายงอ {nb} ปลาย × {bd['L']:g} ม.")
+                self.rebar(s["id"], dia, nb * bd["L"], LN("ปลายงอ", f"{nb} ปลาย × {N(bd['L'])}", nb * bd["L"], "ม."))
                 if bd.get("edge_bars"):   # เหล็กตามยาวขอบที่ปลายล่างขางอ (ต้นฉบับ ท12 S.3.02 พื้น GS ภายนอก — Earth 21 ธ.ค. 2569)
                     Le = sum(dist2(pg[i], pg[(i + 1) % len(pg)]) for i in bd["sides"]) * bd["edge_bars"] * layers
-                    self.rebar(s["id"], dia, Le, f"เหล็กตามยาวขอบพับ {bd['edge_bars']} เส้น × ยาวด้าน {Le / (bd['edge_bars'] * layers):.2f} ม.")
+                    self.rebar(s["id"], dia, Le, LN("เหล็กตามยาวขอบพับ", f"{N(bd['edge_bars'] * layers)} เส้น × ยาวด้าน {N(Le / (bd['edge_bars'] * layers))}", Le, "ม."))
         elif rb.get("mesh_xy"):   # เหล็กสองแนวต่างขนาด/ระยะ (ผลออกแบบพื้นจากเว็บ): x = เหล็กวางตามแนวแกน x
             mx = rb["mesh_xy"]; layers = mx.get("layers", 1)
             xs = [p[0] for p in s["polygon"]]; ys = [p[1] for p in s["polygon"]]
@@ -802,14 +839,14 @@ class Takeoff:
             fill = A / (Lx * Ly) if Lx * Ly else 1
             if mx.get("x"):
                 dia, sp = mx["x"]; L = (math.floor(Ly / sp) + 1) * Lx * layers * fill
-                self.rebar(s["id"], dia, L, f"แนว x @{sp:g} {math.floor(Ly / sp) + 1} เส้น × {Lx:.2f} ม. = {L:.2f} ม.")
+                self.rebar(s["id"], dia, L, LN(f"แนว x @{N(sp)}", f"{math.floor(Ly / sp) + 1} เส้น × {N(Lx)}" + self.fill_tx(s, layers, Lx, Ly, fill), L, "ม."))
             if mx.get("y"):
                 dia, sp = mx["y"]; L = (math.floor(Lx / sp) + 1) * Ly * layers * fill
-                self.rebar(s["id"], dia, L, f"แนว y @{sp:g} {math.floor(Lx / sp) + 1} เส้น × {Ly:.2f} ม. = {L:.2f} ม.")
+                self.rebar(s["id"], dia, L, LN(f"แนว y @{N(sp)}", f"{math.floor(Lx / sp) + 1} เส้น × {N(Ly)}" + self.fill_tx(s, layers, Lx, Ly, fill), L, "ม."))
             if rb.get("detail"):
                 self._slab_detail(s, rb["detail"], mx, Lx, Ly)
         elif rb.get("wire_mesh"):
-            self.add("1.1.9", f"wiremesh_{rb['wire_mesh']}", f"ตะแกรงเหล็กสำเร็จรูป {rb['wire_mesh']}", "ตร.ม.", A, s["id"], task=lt, work=s.get("work"))
+            self.add("1.1.9", f"wiremesh_{rb['wire_mesh']}", f"ตะแกรงเหล็กสำเร็จรูป {rb['wire_mesh']}", "ตร.ม.", A, s["id"], task=lt, work=s.get("work"), calc=LN("", Q.poly(s["polygon"])[0], A, "ตร.ม."))
         elif not rb.get("extra_bars"):
             self.note(f"พื้น {s['id']}: ยังไม่มีเหล็กเสริม")
 
@@ -828,6 +865,27 @@ class Takeoff:
         if rf["form"] == "custom":   # ระนาบตั้ง (หน้าจั่วปั้นหยา kind=gablet) ไม่ใช่ผิวมุง
             r["planes"] = [{"pts": [[p[0], p[2], p[1]] for p in pl["pts"]]} for pl in rf.get("planes", []) if pl.get("kind", "cover") == "cover"]
         return r
+
+    @staticmethod
+    def roof_lines(rf, r, planes):
+        """พื้นที่ผิวมุงรายระนาบ: รูปในแนวราบ × ตัวคูณความลาด (1 / cos มุม) · หลังคาโค้ง = พื้นที่รวม"""
+        if rf["form"] == "curved":
+            a = sum(poly_area3(p) for p in planes)
+            return [LN("พื้นที่ตามแนวโค้ง", N(a), a, "ตร.ม.")]
+        out = []
+        for i, p in enumerate(planes):
+            a, flat = poly_area3(p), [[q[0], q[2]] for q in p]
+            h = poly_area(flat)
+            lb = f"ระนาบ {i + 1}" if len(planes) > 1 else ""
+            k = a / h if h > 1e-9 else 0
+            e, m = Q.poly(flat)
+            if not k:
+                out.append(LN(lb, N(a), a, "ตร.ม."))
+            elif abs(k - 1) < 1e-9:
+                out.append(LN(lb, e, a, "ตร.ม."))
+            else:
+                out.append(LN(lb, f"{Q.par(e, m)} × ตัวคูณความลาด {N(k, 6)}", a, "ตร.ม.", f"ลาด {N(math.degrees(math.acos(min(1, 1 / k))), 2)}°"))
+        return out
 
     def _steel_and_roofs(self):
         steel_len = defaultdict(float)    # section -> m
@@ -849,10 +907,11 @@ class Takeoff:
             area = sum(poly_area3(p) for p in planes)
             roof_area += area
             w = 0.05 if rf["form"] == "hip" else 0.03
+            rcal = self.roof_lines(rf, r, planes)
             if rf["cover"] != "concrete_deck":
                 cs = (rf.get("cover_spec") or "").strip()   # ข้อความรายการตามแบบ (เช่น หนา/สี) — แยกแถวตามข้อความ · ราคาผูกตามชนิด cover (M2b 6c)
                 it = self.add("1.2.1", f"cover_{rf['cover']}" + (f"_{cs}" if cs else ""), cs or f"วัสดุมุงหลังคา {COVER_NAME.get(rf['cover'], rf['cover'])}",
-                              "ตร.ม.", area, rf["id"], waste=w, task="roof_cover",
+                              "ตร.ม.", area, rf["id"], waste=w, task="roof_cover", calc=rcal,
                               note="พื้นที่ตามแนวลาด; ถ้าคิดเป็นแผ่นให้แปลงตามคู่มือผู้ผลิตแล้วเผื่อ 3%/5%")
                 it["spec"] = {"t": "cover", "cover": rf["cover"], "form": rf["form"]}
                 if cs:
@@ -869,16 +928,16 @@ class Takeoff:
                                   + " + ".join("%d แผ่น × %.2f ม.%s" % (l[0], l[1] / l[2], (" × %d ช่วง (ยาวเกิน %.0f ม. ต่อทาบ)" % (l[2], sh["max_len"])) if l[2] > 1 else "") for l in lay))
                 ridge, hip, valley = (0, 0, 0) if rf["form"] == "curved" else roof_edges(rf, planes)   # หลังคาโค้ง: รอยต่อแถบไม่ใช่สัน
                 if ridge:
-                    it = self.add("1.2.1", "ridge_cap", "ครอบสันหลังคา", "ม.", ridge, rf["id"], waste=0.03, task="roof_cover")
+                    it = self.add("1.2.1", "ridge_cap", "ครอบสันหลังคา", "ม.", ridge, rf["id"], waste=0.03, task="roof_cover", calc=LN("", f"ยาวรวมตามแนว {N(ridge)}", ridge, "ม."))
                     it["spec"] = {"t": "ridge", "cover": rf["cover"]}
                 if hip:
-                    it = self.add("1.2.1", "hip_cap", "ครอบตะเข้สัน", "ม.", hip, rf["id"], waste=0.03, task="roof_cover")
+                    it = self.add("1.2.1", "hip_cap", "ครอบตะเข้สัน", "ม.", hip, rf["id"], waste=0.03, task="roof_cover", calc=LN("", f"ยาวรวมตามแนว {N(hip)}", hip, "ม."))
                     it["spec"] = {"t": "hip", "cover": rf["cover"]}
                 if valley:
-                    it = self.add("1.2.1", "valley", "ตะเข้ราง", "ม.", valley, rf["id"], waste=0.03, task="roof_cover")
+                    it = self.add("1.2.1", "valley", "ตะเข้ราง", "ม.", valley, rf["id"], waste=0.03, task="roof_cover", calc=LN("", f"ยาวรวมตามแนว {N(valley)}", valley, "ม."))
                     it["spec"] = {"t": "valley", "cover": rf["cover"]}
                 if rf.get("insulation"):
-                    it = self.add("1.2.1", f"insulation_{rf['insulation']}", f"ฉนวนใต้หลังคา {rf['insulation']}", "ตร.ม.", area, rf["id"], task="roof_cover")   # แยกแถวตามชนิดฉนวน (6c)
+                    it = self.add("1.2.1", f"insulation_{rf['insulation']}", f"ฉนวนใต้หลังคา {rf['insulation']}", "ตร.ม.", area, rf["id"], task="roof_cover", calc=rcal)   # แยกแถวตามชนิดฉนวน (6c)
                     it["spec"] = {"t": "insulation", "desc": rf["insulation"], "cover": rf["cover"]}
                 for part, along, typ in (("purlin", "u", "purlin"), ("rafter", "v", "rafter")):
                     spec = rf.get(part)
@@ -905,9 +964,11 @@ class Takeoff:
             it["parts"] = {"roof_frame": {"q": kg, "from": steel_src[sec_id]}}
             it["pieces"] = pieces
             it["by_src"] = {m: ln * sec["kg_m"] for m, ln in steel_mem[sec_id].items()}
-            it["calc"] = {m: [f"ยาว {ln:.2f} ม. × {sec['kg_m']:g} กก./ม. = {ln*sec['kg_m']:.2f} กก."] for m, ln in steel_mem[sec_id].items()}
+            it["calc"] = {m: [LN("", f"{N(sec['kg_m'])} กก./ม. × ยาว {N(ln)}", ln * sec["kg_m"], "กก.")] for m, ln in steel_mem[sec_id].items()}
+            pl_ = self.s["steel_piece_len"]
+            it["calc_sum"] = [LN("ปัดเป็นท่อนเต็ม", f"ปัดขึ้น(ยาวรวม {N(L)} × {N(1 + w)} / ท่อนละ {N(pl_)}) × {N(pl_)} × {N(sec['kg_m'])} กก./ม.", kg, "กก.", f"เผื่อ {w * 100:g}% = {pieces} ท่อน")]
         # ทาสีกันสนิม: เส้นรอบรูปหน้าตัด × ความยาวจริง (ไม่รวมเผื่อ) — เหล็กรีดเย็นคิด 2 ด้าน (ตกลงกับ Earth 18 ต.ค. 2569)
-        paint, srcs, unk, pbs = 0.0, [], [], {}
+        paint, srcs, unk, pbs, pcal = 0.0, [], [], {}, {}
         for sec_id, L in steel_len.items():
             per = steel_perimeter(self.secs[sec_id])
             if per is None:
@@ -917,13 +978,14 @@ class Takeoff:
             srcs += steel_src[sec_id]
             for m, ln in steel_mem[sec_id].items():
                 pbs[m] = pbs.get(m, 0) + per * ln
+                pcal.setdefault(m, []).append(LN("", f"รอบรูป {steel_perimeter(self.secs[sec_id], True)} × ยาว {N(ln)}", per * ln, "ตร.ม."))
         if paint:
             sp = ((self.m.get("steel_paint") or {}).get("spec") or "").strip()   # 6f: ข้อความรายการทาสีเหล็กตามแบบ (ผูกราคาเดิม)
             it = self.add("1.1.19", "paint_rust", sp or "ทาสีกันสนิมโครงเหล็ก", "ตร.ม.", paint, None, task="roof_frame",
                           note="เส้นรอบรูปหน้าตัด × ความยาวจริง; เหล็กรีดเย็นนับผิว 2 ด้าน")
             it["from"] = srcs
             it["parts"] = {"roof_frame": {"q": paint, "from": srcs}}
-            it["by_src"] = pbs
+            it["by_src"] = pbs; it["calc"] = pcal
         if unk:
             self.note("ทาสีกันสนิม: ยังไม่รู้เส้นรอบรูปหน้าตัด " + ", ".join(unk))
 
@@ -961,15 +1023,20 @@ class Takeoff:
             gross = max(L - ded, 0) * H
             opens = sum(open_area(ot[o["type"]]) for o in open_by_wall[w["id"]] if o["type"] in ot)
             net = max(gross - opens, 0)
+            ope = "".join(f" − ช่องเปิด {open_expr(ot[o['type']])}" for o in open_by_wall[w["id"]] if o["type"] in ot)
+            le = lambda v: f"(ยาว {N(v)} − หักเสา {N(ded)})" if ded else f"ยาว {N(v)}"
+            nete = (f"{le(L)} × สูง {N(H)}{ope}" if L > ded and gross > opens else "0")
+            netp = f"({nete})" if ope else nete
             if w["kind"] == "rc":   # ผนัง คสล. หล่อในที่: คอนกรีต + ไม้แบบ 2 ด้าน (ไม่ใช่งานก่อ) — ยาวตามแนวราบ (ผนังเอียงเป็นสี่เหลี่ยมด้านขนาน)
                 Lh = sum(dist2(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
                 net = max(max(Lh - ded, 0) * H - opens, 0)
                 lt = self.slab_lift(w["bottom"])
+                rce = f"({le(Lh)} × สูง {N(H)}{ope})" if net > 0 else "0"
                 name, key = self.conc_name(w.get("material"))
                 self.add("1.1.12", key, name, "ลบ.ม.", net * w["t"], w["id"], task=lt,
-                         calc=f"ยาว {Lh:.2f}{f' − หักเสา {ded:.2f}' if ded else ''} × สูง {H:.2f}" + (f" − ช่องเปิด {opens:.2f}" if opens else "") + f" × หนา {w['t']:g} = {net * w['t']:.3f} ลบ.ม.")
+                         calc=LN("", f"{rce} × หนา {N(w['t'])}", net * w["t"], "ลบ.ม."))
                 self.add("1.1.7", "formwork", "ไม้แบบหล่อคอนกรีต", "ตร.ม.", 2 * net, w["id"], task=lt,
-                         calc=f"ผิวผนัง {net:.2f} × 2 ด้าน = {2 * net:.2f} ตร.ม.")
+                         calc=LN("", f"{rce} × 2 ด้าน", 2 * net, "ตร.ม."))
                 wd = (self.design.get("walls") or {}).get(w["id"])   # มีรายการ = กำหนดเหล็กแล้ว (เช่น อยู่ในเหล็กปลอกของกล่องทางลาดที่ผูกกับพื้น)
                 if not wd:
                     self.note(f"ผนัง คสล. {w['id']}: ยังไม่มีเหล็กเสริม")
@@ -980,7 +1047,7 @@ class Takeoff:
             wk, wn = (f"wall_{patt}", WALL_PATT_NAME[patt]) if patt in WALL_PATT_NAME else (f"wall_{w['kind']}", WALL_NAME.get(w["kind"], "ผนัง"))
             self.add("1.2.3", wk, wn + f" หนา {w['t']*100:g} ซม.", "ตร.ม.",
                      net, w["id"], task=w.get("task") or "wall", work=w.get("work"),
-                     calc=f"ยาว {L:.2f}{f' − หักเสา {ded:.2f}' if ded else ''} × สูง {H:.2f} = {gross:.2f} ตร.ม." + (f" หักช่องเปิด {opens:.2f} → สุทธิ {net:.2f} ตร.ม." if opens else ""))
+                     calc=LN("", nete, net, "ตร.ม."))
             sides = w.get("finish_sides", 2)
             pa = w.get("plaster_area")   # พื้นที่ฉาบที่ระบุไว้ (เช่น ฉาบเฉพาะด้านทาสี ด้านกรุกระเบื้องไม่ฉาบ) — ใช้แทน สุทธิ × จำนวนด้าน
             if w.get("plaster") and pa:
@@ -988,36 +1055,37 @@ class Takeoff:
                 for sd, nm in (("int", "ภายใน"), ("ext", "ภายนอก")):
                     if pa.get(sd, 0) > 0:
                         it = self.add("1.2.4", f"plaster_{sd}_{pk}", f"ฉาบปูนเรียบผนัง{nm}" + (" (อิฐมวลเบา)" if pk == "aac" else ""), "ตร.ม.", pa[sd], w["id"],
-                                      task="plaster", calc=f"ตามพื้นที่ฉาบที่ระบุ {pa[sd]:.2f} ตร.ม.")
+                                      task="plaster", calc=Q.wall_side_lines(w, sd, pa[sd], self.m))
                         it["spec"] = {"t": "plaster", "side": sd, "wall": w["kind"]}
             elif w.get("plaster") and sides:
                 ext = 1 if (w.get("exterior") and sides >= 1) else 0
                 pk = "aac" if w["kind"] == "aac" else "brick"
                 if sides - ext:
                     it = self.add("1.2.4", f"plaster_int_{pk}", "ฉาบปูนเรียบผนังภายใน" + (" (อิฐมวลเบา)" if pk == "aac" else ""), "ตร.ม.", net * (sides - ext), w["id"], task="plaster",
-                                  calc=f"สุทธิ {net:.2f} × {sides - ext} ด้าน")
+                                  calc=LN("", f"{netp} × {sides - ext} ด้าน", net * (sides - ext), "ตร.ม."))
                     it["spec"] = {"t": "plaster", "side": "int", "wall": w["kind"]}
                 if ext:
                     it = self.add("1.2.4", f"plaster_ext_{pk}", "ฉาบปูนเรียบผนังภายนอก" + (" (อิฐมวลเบา)" if pk == "aac" else ""), "ตร.ม.", net, w["id"], task="plaster",
-                                  calc=f"สุทธิ {net:.2f} × 1 ด้าน")
+                                  calc=LN("", nete, net, "ตร.ม."))
                     it["spec"] = {"t": "plaster", "side": "ext", "wall": w["kind"]}
             pna = w.get("paint_area")   # พื้นที่ทาสีที่ระบุไว้ (เช่น ด้านบุกระเบื้องบางส่วน/ทาสีชนิดอื่น) — ใช้แทน สุทธิ × จำนวนด้าน
             if w.get("paint") and pna:
                 for sd, key, nm in (("int", "paint_int", "ทาสีน้ำอะคริลิกภายใน"), ("ext", "paint_ext", "ทาสีน้ำอะคริลิกภายนอก")):
                     if pna.get(sd, 0) > 0:
-                        self.add("1.2.7", key, nm, "ตร.ม.", pna[sd], w["id"], task="paint", calc=f"ตามพื้นที่ทาสีที่ระบุ {pna[sd]:.2f} ตร.ม.")
+                        self.add("1.2.7", key, nm, "ตร.ม.", pna[sd], w["id"], task="paint", calc=Q.wall_side_lines(w, sd, pna[sd], self.m, what="ทาสี"))
             elif w.get("paint") and sides:
                 if w.get("exterior") and sides == 2:
-                    self.add("1.2.7", "paint_ext", "ทาสีน้ำอะคริลิกภายนอก", "ตร.ม.", net, w["id"], task="paint")
-                    self.add("1.2.7", "paint_int", "ทาสีน้ำอะคริลิกภายใน", "ตร.ม.", net, w["id"], task="paint")
+                    self.add("1.2.7", "paint_ext", "ทาสีน้ำอะคริลิกภายนอก", "ตร.ม.", net, w["id"], task="paint", calc=LN("", nete, net, "ตร.ม."))
+                    self.add("1.2.7", "paint_int", "ทาสีน้ำอะคริลิกภายใน", "ตร.ม.", net, w["id"], task="paint", calc=LN("", nete, net, "ตร.ม."))
                 else:
-                    self.add("1.2.7", "paint_int", "ทาสีน้ำอะคริลิกภายใน", "ตร.ม.", net * sides, w["id"], task="paint")
+                    self.add("1.2.7", "paint_int", "ทาสีน้ำอะคริลิกภายใน", "ตร.ม.", net * sides, w["id"], task="paint", calc=LN("", f"{netp} × {sides} ด้าน", net * sides, "ตร.ม."))
             for o in open_by_wall[w["id"]]:
                 t = ot.get(o["type"])
                 if t and not self.explicit_lintel and w["kind"] in ("brick_mon", "brick_mon_full", "aac", "block", "block_07"):
                     ext = self.s["lintel_extra"]
                     run = (t["w"] + 2 * ext) * (2 if t.get("sill", 0) > 0 else 1) + 2 * t["h"]   # ทับหลัง (+ธรณี) + เสาเอ็น 2 ข้าง
-                    it = self.add("1.2.3", "lintel", "เสาเอ็น-ทับหลัง คสล. รอบช่องเปิด", "ม.", run, o["id"], task="wall")
+                    it = self.add("1.2.3", "lintel", "เสาเอ็น-ทับหลัง คสล. รอบช่องเปิด", "ม.", run, o["id"], task="wall",
+                                  calc=LN("", f"ทับหลัง{'และธรณี 2 ×' if t.get('sill', 0) > 0 else ''} ({N(t['w'])} + 2 × {N(ext)}) + เสาเอ็น 2 × {N(t['h'])}", run, "ม."))
                     it.setdefault("spec", {"t": "lintel", "wall": w["kind"], "wt": w["t"]})
         for o in self.m.get("openings", []):
             t = ot.get(o["type"])
@@ -1030,7 +1098,7 @@ class Takeoff:
                 if x["type"] in ("stiffener", "lintel"):
                     p, q = self.mem_geom(x); L = math.dist(p, q)
                     it = self.add("1.2.3", "lintel", "เสาเอ็น-ทับหลัง คสล.", "ม.", L, x["id"], task="wall",
-                                  calc=f"{'เสาเอ็น' if x['type'] == 'stiffener' else 'ทับหลัง/คานเอ็น'} ยาว {L:.2f} ม.")
+                                  calc=LN("เสาเอ็น" if x["type"] == "stiffener" else "ทับหลัง/คานเอ็น", f"ยาว {N(L)}", L, "ม."))
                     it.setdefault("spec", {"t": "lintel"})
             self.note("เสาเอ็น-ทับหลัง: คิดจากชิ้นเสาเอ็น/ทับหลังในโมเดล (ความยาวจริง)")
         else:
@@ -1049,7 +1117,7 @@ class Takeoff:
                     if a < 1e-4:
                         continue
                     sd = "ext" if fc.get("ext") else "int"; nm = "ภายนอก" if sd == "ext" else "ภายใน"
-                    calc = f"กว้าง {math.dist(fc['p'][0], fc['p'][1]):.2f} × สูง {fc['z'][1] - fc['z'][0]:.2f}"
+                    calc = LN("", f"กว้าง {N(math.dist(fc['p'][0], fc['p'][1]))} × สูง {N(fc['z'][1] - fc['z'][0])}", a, "ตร.ม.")
                     if str(fc.get("tag", "1")) == "1":
                         it = self.add("1.2.4", f"plaster_struct_{sd}", f"ฉาบปูนโครงสร้าง (เสา คาน) {nm}", "ตร.ม.", a, f["id"], task="plaster", calc=calc)
                         it["spec"] = {"t": "plaster", "side": sd, "struct": True}
@@ -1074,12 +1142,13 @@ class Takeoff:
                 continue
             if f["kind"] in ("skirting", "railing", "counter") and not f.get("unit"):
                 unit = "ม."
+            fcal = Q.fin_lines(f, q, unit, self.m) if unit not in Q.COUNT_UNITS else None
             it = self.add(code[f["kind"]], f"fin_{f['kind']}_{f['spec']}", f["spec"], unit, q, f["id"],
-                          task=self.finish_task(f, f["spec"], unit))
+                          task=self.finish_task(f, f["spec"], unit), calc=fcal)
             it["spec"] = {"t": "finish", "kind": f["kind"], "desc": f["spec"]}
             if f["kind"] == "ceiling" and unit == "ตร.ม." and "ทาสี" in f["spec"]:   # ฝ้าที่สเปกให้ทาสี → แถวทาสีฝ้า พื้นที่เท่าฝ้า (Earth 22 พ.ย. 2569)
                 it = self.add("1.2.7", "paint_ceiling", "ทาสีน้ำอะคริลิกฝ้าเพดาน", "ตร.ม.", q, f["id"], task="paint",
-                              calc=f"เท่าพื้นที่ฝ้า {q:.2f} ตร.ม.")
+                              calc=fcal)
                 it["spec"] = {"t": "paint", "ceiling": True}
 
     def finish_task(self, f, spec, unit):
@@ -1156,12 +1225,12 @@ class Takeoff:
         if depth <= s["excav_deep"]:
             exc = a * b * depth
             self.add("1.1.2", "excav", "งานขุดดินฐานรากและถมคืน (ลึกไม่เกิน 2.00 ม.)", "ลบ.ม.", exc, e["id"], waste=s["excav_waste"], task=tk, work=wk,
-                     calc=f"บ่อ {a:g} × {b:g} × ลึก {depth:.2f} = {exc:.2f} ลบ.ม. (+ เผื่อ {s['excav_waste']*100:g}%)", note="ว480 ข้อ 1.3 ขุดหลุมแล้วถมกลับ รวมถมคืนในรายการเดียว")
+                     calc=LN("", f"บ่อ {N(a)} × {N(b)} × ลึก {N(depth)}", exc, "ลบ.ม."), note="ว480 ข้อ 1.3 ขุดหลุมแล้วถมกลับ รวมถมคืนในรายการเดียว")
         else:
             mg = s["excav_deep_margin"]
             exc = (a + 2 * mg) * (b + 2 * mg) * depth
             self.add("1.1.2", "excav_deep", "งานขุดดินฐานรากและถมคืน (ลึกเกิน 2.00 ม.)", "ลบ.ม.", exc, e["id"], task=tk, work=wk,
-                     calc=f"({a:g}+{2 * mg:g}) × ({b:g}+{2 * mg:g}) × ลึก {depth:.2f} = {exc:.2f} ลบ.ม.")
+                     calc=LN("", f"(บ่อ {N(a)} + 2 × {N(mg)}) × ({N(b)} + 2 × {N(mg)}) × ลึก {N(depth)}", exc, "ลบ.ม."))
             self.note(f"บ่อ {e['id']} ขุดลึก {depth:.2f} ม. เกิน 2 ม. — พิจารณาค่าใช้จ่ายพิเศษระบบป้องกันดินพัง")
         fl = pt.get("fill")
         if fl:
@@ -1170,7 +1239,7 @@ class Takeoff:
             v_eq = math.pi * (dims[0] / 2) * (dims[1] / 2) * min(h, dims[2])   # ถังทรงกลม (ประมาณเป็นทรงกระบอก)
             v = max(a * b * h - v_eq, 0)
             it = self.add("1.1.4", "sand_fill", fl.get("name", "ทรายหยาบถมรอบถัง (บดอัดแรงคน)"), "ลบ.ม.", v, e["id"], waste=s["sand_waste"], task=tk, work=wk,
-                          calc=f"บ่อ {a:g} × {b:g} × สูง {h:.2f} − ถัง π × {dims[0] / 2:.2f} × {dims[1] / 2:.2f} × {min(h, dims[2]):.2f} = {v:.2f} ลบ.ม.")
+                          calc=LN("", f"บ่อ {N(a)} × {N(b)} × สูง {N(h)} − ถัง π × {N(dims[0] / 2)} × {N(dims[1] / 2)} × {N(min(h, dims[2]))}" if v > 0 else "0", v, "ลบ.ม."))
 
     def _branch_circuits(self, el):
         """ท่อร้อยสาย/สายวงจรย่อย: เดินระดับ route_height แบบมุมฉาก แผง → จุดใกล้สุด → จุดถัดไป (เพื่อนบ้านใกล้สุด) + ดิ่งลงจุด"""
@@ -1190,11 +1259,11 @@ class Takeoff:
         if svc.get("length"):   # สายเมน มิเตอร์ → แผง (ระยะที่ผู้ใช้ใส่)
             Ls, pid = float(svc["length"]), (el.get("panels") or [{}])[0].get("id")
             sc = svc.get("conduit") or conduit
-            it = self.add("1.4", f"conduit_{sc}", f"ท่อร้อยสายเมน {sc}", "ม.", Ls, pid, waste=self.s["branch_conduit_waste"], task="mep_rough",
+            it = self.add("1.4", f"conduit_{sc}", f"ท่อร้อยสายเมน {sc}", "ม.", Ls, pid, waste=self.s["branch_conduit_waste"], task="mep_rough", calc=LN("สายเมน", f"ระยะ {N(Ls)}", Ls, "ม."),
                           note="สายเมน มิเตอร์ → แผง ตามระยะที่ระบุ")
             it["spec"] = {"t": "conduit", "conduit": sc}
             ws, wt, n = svc.get("wire_size"), svc.get("wire_type") or wire_t, svc.get("conductors") or 2
-            self._wire(wt, ws, n, Ls, pid, f"สายเมน {n} เส้น × {Ls:g} ม." if not CABLE_RE.search(wt or "") else f"สายเมน {n} แกน × {Ls:g} ม.")
+            self._wire(wt, ws, n, Ls, pid, f"สายเมน {n} เส้น × {Ls:g} ม." if not CABLE_RE.search(wt or "") else f"สายเมน {n} แกน × {Ls:g} ม.", "สายเมน")
         if svc:   # จุดรับไฟเข้าอาคาร: แท่งกราวด์ + แร็ค 1 ชุดต่อจุด (Earth 22 พ.ย. 2569) · แร็ค 2 ช่อง (1 เฟส) / 4 ช่อง (3 เฟส)
             pid = (el.get("panels") or [{}])[0].get("id")
             rod = svc.get("ground_rod") or 'แท่งกราวด์ 1/2" ยาว 1.00 ม. พร้อมหัวต่อ'
@@ -1211,12 +1280,14 @@ class Takeoff:
                     self.note(f"ไฟฟ้า: แนวท่อวงจร {cid} ไม่มีวงจร/แผงที่อ้างถึง — ไม่ได้คิด")
                     continue
                 it = self.add("1.4", f"conduit_{conduit}", f"ท่อร้อยสายวงจรย่อย {conduit}", "ม.", L, r["id"],
-                              waste=self.s["branch_conduit_waste"], task="mep_rough", note="ตามแนวท่อร้อยสายในโมเดล; เผื่อยาว 15%")
+                              waste=self.s["branch_conduit_waste"], task="mep_rough", note="ตามแนวท่อร้อยสายในโมเดล; เผื่อยาว 15%", calc=LN("", Q.path(r["pts"]), L, "ม."))
                 it["spec"] = {"t": "conduit", "conduit": conduit}
-            runs, broken = wire_runs(el)
+            sets = {}
+            runs, broken = wire_runs(el, sets)
             for (cid, src), L in runs.items():
                 c = circuits[cid]
-                self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, src, "เดินจากตู้ตามแนวท่อ; หลังสวิตช์แยก L N ของแต่ละสวิตช์ (ท่อร่วมกันก็คิดแยก); เผื่อยาว 15%")
+                self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, src, "เดินจากตู้ตามแนวท่อ; หลังสวิตช์แยก L N ของแต่ละสวิตช์ (ท่อร่วมกันก็คิดแยก); เผื่อยาว 15%", f"วงจร {cid}",
+                           " + ".join((f"{q} ชุดหลังสวิตช์ × " if q > 1 else "") + N(v) for q, v in sorted(sets[(cid, src)].items())))
                 self._ground(c, wire_t, L, src)
             for cid, why in broken:      # ท่อไม่ต่อถึงกัน → วงจรนั้นคิดแบบเดิม (ท่อของวงจร × จำนวนสาย)
                 self.note(f"ไฟฟ้า: วงจร {cid} แนวท่อไม่ต่อถึง {why} — คิดสาย = ความยาวท่อของวงจร × จำนวนสาย (อาจขาด)")
@@ -1224,7 +1295,7 @@ class Takeoff:
                 for r in el["conduits"]:
                     if r.get("circuit") != cid: continue
                     L = sum(math.dist(u, v) for u, v in zip(r["pts"], r["pts"][1:]))
-                    self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, r["id"], "ความยาวท่อ × จำนวนสายในวงจร; เผื่อยาว 15%")
+                    self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, r["id"], "ความยาวท่อ × จำนวนสายในวงจร; เผื่อยาว 15%", f"วงจร {cid}", Q.path(r["pts"]))
                     self._ground(c, wire_t, L, r["id"])
             if not svc.get("length"):
                 self.note("ไฟฟ้า: ยังไม่ได้ใส่ระยะสายเมน มิเตอร์ → แผง (mep.electrical.service.length)")
@@ -1254,9 +1325,9 @@ class Takeoff:
             size = c.get("wire_size")
             it = self.add("1.4", f"conduit_{conduit}", f"ท่อร้อยสายวงจรย่อย {conduit}", "ม.", L, c["panel"],
                           waste=self.s["branch_conduit_waste"], task="mep_rough",
-                          note="ประมาณจากตำแหน่งจุดในโมเดล เดินระดับฝ้าแบบมุมฉาก; เผื่อยาว 15%")
+                          note="ประมาณจากตำแหน่งจุดในโมเดล เดินระดับฝ้าแบบมุมฉาก; เผื่อยาว 15%", calc=LN(f"วงจร {cid} ประมาณแนวท่อ", N(L), L, "ม."))
             it["spec"] = {"t": "conduit", "conduit": conduit}
-            self._wire(wire_t, size, n, L, c["panel"], "ความยาวท่อ × จำนวนสายในวงจร; เผื่อยาว 15%")
+            self._wire(wire_t, size, n, L, c["panel"], "ความยาวท่อ × จำนวนสายในวงจร; เผื่อยาว 15%", f"วงจร {cid}")
             self._ground(c, wire_t, L, c["panel"])
         self.note("ไฟฟ้า: คิดเฉพาะวงจรย่อย (แผง → จุด) ยังไม่รวมสายเมน/สายป้อน และค่าธรรมเนียมการไฟฟ้า")
 
@@ -1268,7 +1339,8 @@ class Takeoff:
         size = c.get("ground_size") or c.get("wire_size")
         wt = wt if not CABLE_RE.search(wt or "") else "IEC 01 (THW)"   # สายหลายแกนไม่มีแกนดินแยก → สายดินแกนเดียว
         it = self.add("1.4", f"wire_ground_{wt}_{size}", f"สายดิน {wt} {size or ''} ตร.มม. (สีเขียว)".replace("  ", " "), "ม.", L * g, src,
-                      waste=self.s["branch_wire_waste"], task="mep_rough", note="ความยาวท่อ × จำนวนสายดิน; เผื่อยาว 15%")
+                      waste=self.s["branch_wire_waste"], task="mep_rough", note="ความยาวท่อ × จำนวนสายดิน; เผื่อยาว 15%",
+                      calc=LN(f"วงจร {c['id']}", f"ยาว {N(L)} × {N(g)} เส้น", L * g, "ม."))
         it["spec"] = {"t": "wire", "wire": wt, "size": size, "ground": True}
 
     def _misc_elec(self):
@@ -1282,15 +1354,18 @@ class Takeoff:
                           count=True, task="mep_rough", note="หลักเกณฑ์งานอาคาร 2569 ข้อ 4.4 (ใช้ค่าต่ำสุด)")
             it["pct"] = {"of": keys, "mat": pc, "lab_of_mat": 0.0, "of_label": "ค่าท่อร้อยสาย" if t == "conduit" else "ค่าสายไฟ"}
 
-    def _wire(self, wt, size, n, L, src, note):
+    def _wire(self, wt, size, n, L, src, note, label="", expr=None):
         """สายไฟ: แกนเดียว = ยาว × จำนวนสาย · สายหลายแกน (VCT/NYY) = 1 เส้น n แกน ยาวเท่าท่อ — เก็บ runs {แหล่ง: {n: ยาว}} ให้เว็บสลับชนิดสายได้"""
+        e = expr or N(L)
         if CABLE_RE.search(wt or ""):
             it = self.add("1.4", f"wire_{wt}_{n}C_{size}", (f"สายไฟฟ้า {wt} {n}x{size} ตร.มม." if size else f"สายไฟฟ้า {wt} {n} แกน"), "ม.", L, src,
-                          waste=self.s["branch_wire_waste"], task="mep_rough", note=note.replace("ความยาวท่อ × จำนวนสายในวงจร", "สายหลายแกน 1 เส้นต่อวงจร ยาวเท่าท่อ"))
+                          waste=self.s["branch_wire_waste"], task="mep_rough", note=note.replace("ความยาวท่อ × จำนวนสายในวงจร", "สายหลายแกน 1 เส้นต่อวงจร ยาวเท่าท่อ"),
+                          calc=LN(label, e, L, "ม."))
             it["spec"] = {"t": "wire", "wire": wt, "size": size, "cores": n}
         else:
             it = self.add("1.4", f"wire_{wt}_{size}", f"สายไฟฟ้า {wt} {size or ''} ตร.มม.".replace("  ", " "), "ม.", L * n, src,
-                          waste=self.s["branch_wire_waste"], task="mep_rough", note=note)
+                          waste=self.s["branch_wire_waste"], task="mep_rough", note=note,
+                          calc=LN(label, f"{Q.par(e, 2 if ' ' in e else 1)} × {N(n)} เส้น", L * n, "ม."))
             it["spec"] = {"t": "wire", "wire": wt, "size": size}
         rs = it.setdefault("runs", {}).setdefault(src, {})
         rs[str(n)] = rs.get(str(n), 0.0) + L
@@ -1304,7 +1379,7 @@ class Takeoff:
         mat = {"cw": pl.get("cw_material", "PVC ชั้น 13.5"), "hw": pl.get("hw_material", "PP-R"),
                "soil": pl.get("soil_material", dm), "waste": pl.get("waste_material", dm),
                "vent": pl.get("vent_material", dm), "rain": pl.get("rain_material", dm), "drain": dm}
-        runs = defaultdict(float); src = defaultdict(list); est_note = defaultdict(list); plen = defaultdict(dict)
+        runs = defaultdict(float); src = defaultdict(list); est_note = defaultdict(list); plen = defaultdict(dict); pcal = defaultdict(dict)
         drawn = defaultdict(list)    # system -> จุดปลายท่อที่เขียนไว้
         served = defaultdict(set)    # system -> สุขภัณฑ์ที่ท่อในโมเดลระบุว่าต่อแล้ว (pipe.serves)
         for p in pl.get("pipes", []):
@@ -1314,6 +1389,7 @@ class Takeoff:
             Lp = sum(math.dist(p["pts"][i], p["pts"][i + 1]) for i in range(len(p["pts"]) - 1))
             k = (p["system"], p.get("material") or mat[p["system"]], p["dia"])
             runs[k] += Lp; src[k].append(p["id"]); plen[k][p["id"]] = Lp
+            pcal[k][p["id"]] = [LN("", Q.path(p["pts"]), Lp, "ม.")]
             drawn[p["system"]] += [p["pts"][0], p["pts"][-1]]
         # ประมาณแนวท่อสุขภัณฑ์ที่ไม่มีท่อของระบบนั้นมาถึง
         need = defaultdict(list)     # (system, dia) -> fixtures
@@ -1348,6 +1424,7 @@ class Takeoff:
                 self.routes.append({"id": f"PP-{sysn}-{f.get('id') or f['type']}", "kind": "pipe", "system": sysn, "dia": dia,
                                     "estimated": True, "from": f.get("id"), "pts": rp})
                 runs[k] += Lr; src[k].append(f.get("id") or f["type"]); plen[k][f.get("id") or f["type"]] = plen[k].get(f.get("id") or f["type"], 0) + Lr
+                pcal[k].setdefault(f.get("id") or f["type"], []).append(LN("ประมาณแนวท่อ", N(Lr), Lr, "ม."))
                 est_note[k].append(f.get("id") or f["type"])
                 done.append([f["xyz"][0], f["xyz"][1], zr]); left.remove((f, dia))
         if not runs:
@@ -1363,7 +1440,7 @@ class Takeoff:
                   ("SN-3.10" if re.search(r"PP-?R|PB|HDPE", m_, re.I) and sysn in ("cw", "hw") else None)
             it = self.add("1.3", key, f"ท่อ{SYS_NAME.get(sysn, sysn)} {m_} ⌀ {pipe_dia_label(m_, dia)}", "ม.", Lp, None,
                           waste=self.s["pipe_waste"], task="mep_rough", note=note)
-            it["from"] = src[k]; it["parts"] = {"mep_rough": {"q": Lp, "from": src[k]}}; it["by_src"] = dict(plen[k])
+            it["from"] = src[k]; it["parts"] = {"mep_rough": {"q": Lp, "from": src[k]}}; it["by_src"] = dict(plen[k]); it["calc"] = dict(pcal[k])
             it["spec"] = {"t": "pipe", "sys": sysn, "mat": m_, "dia": dia}
             if est_note[k]:
                 it["estimated"] = True
@@ -1405,32 +1482,33 @@ class Takeoff:
                 lt = "lift:" + self.level_of(f["top"])
                 self.src_task.setdefault(st["id"], lt)
                 side = Li * t + Lh * H / (2 * f["risers"])   # ท้องบันได + ฟันเลื่อย (สามเหลี่ยมขั้นละ ลูกตั้ง×ลูกนอน/2)
+                sde = f"ท้อง {N(Li)} × {N(t)} + ขั้น {N(Lh)} × {N(H)} / (2 × {f['risers']})"
                 vol, fw = W * side, W * Li + H * W + 2 * side
                 self.add("1.1.12", key + "_stair", name + " (บันได)", "ลบ.ม.", vol, st["id"], task=lt,
-                         calc=f"{fid} กว้าง {W:g} × (ท้อง {Li:.2f}×{t:g} + ขั้น {Lh:.2f}×{H:.2f}/(2×{f['risers']})) = {vol:.3f} ลบ.ม.")
+                         calc=LN(fid, f"กว้าง {N(W)} × ({sde})", vol, "ลบ.ม."))
                 self.add("1.1.7", "formwork_stair", "ไม้แบบหล่อคอนกรีต (บันได)", "ตร.ม.", fw, st["id"], task=lt,
-                         calc=f"{fid} ท้อง {W:g}×{Li:.2f} + ลูกตั้ง {H:.2f}×{W:g} + ข้าง 2×{side:.3f} = {fw:.2f} ตร.ม.")
+                         calc=LN(fid, f"ท้อง {N(W)} × {N(Li)} + ลูกตั้ง {N(H)} × {N(W)} + ข้าง 2 × ({sde})", fw, "ตร.ม."))
                 if d.get("main_bar"):
                     dia, sp = d["main_bar"]; n = math.floor(W / sp) + 1
-                    self.rebar(st["id"], dia, n * Li, f"{fid} เหล็กหลัก @{sp:g} {n} เส้น × {Li:.2f} ม.")
+                    self.rebar(st["id"], dia, n * Li, self.bar_ln(f"{fid} เหล็กหลัก @{N(sp)}", n, Li))
                 if d.get("dist_bar"):
                     dia, sp = d["dist_bar"]; n = math.floor(Li / sp) + 1
-                    self.rebar(st["id"], dia, n * (W - 2 * c), f"{fid} เหล็กกันร้าว @{sp:g} {n} เส้น × {W - 2 * c:.2f} ม.")
+                    self.rebar(st["id"], dia, n * (W - 2 * c), self.bar_ln(f"{fid} เหล็กกันร้าว @{N(sp)}", n, W - 2 * c))
                 if d.get("step_bar"):   # 29 พ.ย. 2569 (ชีต Stair1): เหล็กดัดตามลูกตั้ง/ลูกนอน ยาว H + Lh ไม่คิดขอ
                     dia, sp = d["step_bar"]; n = math.floor(W / sp) + 1; L1 = H + Lh
-                    self.rebar(st["id"], dia, n * L1, f"{fid} เหล็กตามขั้น @{sp:g} {n} เส้น × (H {H:.2f} + ราบ {Lh:.2f}) = {n * L1:.2f} ม.")
+                    self.rebar(st["id"], dia, n * L1, LN(f"{fid} เหล็กตามขั้น @{N(sp)}", f"{n} เส้น × (ตั้ง {N(H)} + ราบ {N(Lh)})", n * L1, "ม."))
                 if d.get("nose_bar"):   # เหล็กมุมจมูก 1 เส้นต่อขั้น
                     dia = d["nose_bar"][0]; L1 = W - 2 * c
-                    self.rebar(st["id"], dia, f["risers"] * L1, f"{fid} เหล็กมุมจมูก {f['risers']} ขั้น × {L1:.2f} ม.")
+                    self.rebar(st["id"], dia, f["risers"] * L1, LN(f"{fid} เหล็กมุมจมูก", f"{f['risers']} ขั้น × {N(L1)}", f["risers"] * L1, "ม."))
                 tb = d.get("top_bar")   # ก้อน 7d: เหล็กบนสองปลาย k·Li + งอลง · กันร้าวใต้เหล็กบน
                 if tb and d.get("main_bar"):
                     dia, sp = d["main_bar"]; n = math.floor(W / sp) + 1
                     for i, hk in enumerate(tb["hook"]):
                         L1 = tb["k"] * Li + hk
-                        self.rebar(st["id"], dia, n * L1, f"{fid} เหล็กบนปลาย {i + 1} {n} เส้น × ({tb['k']:g}×{Li:.2f} + งอ {hk:g}) = {n * L1:.2f} ม.")
+                        self.rebar(st["id"], dia, n * L1, LN(f"{fid} เหล็กบนปลาย {i + 1}", f"{n} เส้น × ({N(tb['k'])} × {N(Li)} + งอ {N(hk)})", n * L1, "ม."))
                     if d.get("dist_bar"):
                         dia2, sp2 = d["dist_bar"]; n2 = math.floor(tb["k"] * Li / sp2) + 1
-                        self.rebar(st["id"], dia2, 2 * n2 * (W - 2 * c), f"{fid} กันร้าวใต้เหล็กบน 2 ปลาย × {n2} เส้น × {W - 2 * c:.2f} ม.")
+                        self.rebar(st["id"], dia2, 2 * n2 * (W - 2 * c), LN(f"{fid} กันร้าวใต้เหล็กบน", f"2 ปลาย × {n2} เส้น × {N(W - 2 * c)}", 2 * n2 * (W - 2 * c), "ม."))
             # ชานพัก: จากโมเดล (landings) หรือจากแท็บออกแบบ (design.stairs[ช่วง].landing = [ยาวตามแนวบันได, กว้าง, หนา]) — เหล็กต่อเนื่องจากช่วงที่ชานพักอยู่บน
             lands = []
             for j, ld in enumerate(st.get("landings") or []):
@@ -1449,16 +1527,16 @@ class Takeoff:
                 A, P = al * wd, 2 * (al + wd)
                 lt = "lift:" + self.level_of(top)
                 self.add("1.1.12", key + "_stair", name + " (บันได)", "ลบ.ม.", A * t, st["id"], task=lt,
-                         calc=f"{lbl} {al:g}×{wd:g} × หนา {t:g} = {A * t:.3f} ลบ.ม.")
+                         calc=LN(lbl, f"{N(al)} × {N(wd)} × หนา {N(t)}", A * t, "ลบ.ม."))
                 self.add("1.1.7", "formwork_stair", "ไม้แบบหล่อคอนกรีต (บันได)", "ตร.ม.", A + P * t, st["id"], task=lt,
-                         calc=f"{lbl} ท้อง {A:.2f} + ขอบ {P:.2f}×{t:g} = {A + P * t:.2f} ตร.ม.")
+                         calc=LN(lbl, f"ท้อง {N(al)} × {N(wd)} + ขอบ 2 × ({N(al)} + {N(wd)}) × {N(t)}", A + P * t, "ตร.ม."))
                 d = (dz.get(fids[k]) or {}) if k is not None else {}
                 if d.get("main_bar"):
                     dia, sp = d["main_bar"]; n = math.floor(wd / sp) + 1
-                    self.rebar(st["id"], dia, n * al, f"{lbl} เหล็กหลัก @{sp:g} {n} เส้น × {al:.2f} ม.")
+                    self.rebar(st["id"], dia, n * al, self.bar_ln(f"{lbl} เหล็กหลัก @{N(sp)}", n, al))
                 if d.get("dist_bar"):
                     dia, sp = d["dist_bar"]; n = math.floor(al / sp) + 1
-                    self.rebar(st["id"], dia, n * (wd - 2 * c), f"{lbl} เหล็กกันร้าว @{sp:g} {n} เส้น × {wd - 2 * c:.2f} ม.")
+                    self.rebar(st["id"], dia, n * (wd - 2 * c), self.bar_ln(f"{lbl} เหล็กกันร้าว @{N(sp)}", n, wd - 2 * c))
 
     # ------------------------------------------------------------ กำแพงกันดิน (เพิ่มจากแท็บออกแบบ)
     def _retaining_walls(self):
@@ -1473,75 +1551,79 @@ class Takeoff:
                     exc = B * L * depth
                     self.add("1.1.2", "excav_retain", "งานขุดดินฐานรากและถมคืน (ลึกไม่เกิน 2.00 ม.) (กำแพงกันดิน)", "ลบ.ม.", exc, w["id"],
                              waste=self.s["excav_waste"], task="footing",
-                             calc=f"ฐาน {B:g} × ยาว {L:g} × ลึก {depth:.2f} = {exc:.2f} ลบ.ม. (+ เผื่อ {self.s['excav_waste'] * 100:g}%)")
+                             calc=LN("", f"ฐาน {N(B)} × ยาว {N(L)} × ลึก {N(depth)}", exc, "ลบ.ม."))
                 else:
                     mg = self.s["excav_deep_margin"]
                     exc = (B + 2 * mg) * (L + 2 * mg) * (depth + self.s["sand_thk"] + self.s["lean_thk"])
                     self.add("1.1.2", "excav_deep_retain", "งานขุดดินฐานรากและถมคืน (ลึกเกิน 2.00 ม.) (กำแพงกันดิน)", "ลบ.ม.", exc, w["id"], task="footing",
-                             calc=f"({B:g}+{2 * mg:g}) × ({L:g}+{2 * mg:g}) × ลึก {depth + self.s['sand_thk'] + self.s['lean_thk']:.2f} = {exc:.2f} ลบ.ม.")
+                             calc=LN("", f"(ฐาน {N(B)} + 2 × {N(mg)}) × (ยาว {N(L)} + 2 × {N(mg)}) × ลึก {N(depth + self.s['sand_thk'] + self.s['lean_thk'])}", exc, "ลบ.ม."))
                     self.note(f"กำแพงกันดิน {w['id']} ขุดลึก {depth:.2f} ม. เกิน 2 ม. — พิจารณาค่าใช้จ่ายพิเศษระบบป้องกันดินพัง (ปร.3)")
             self.add("1.1.4", "sand_base_retain", "ทรายรองใต้ฐานราก (บดอัดแรงคน) (กำแพงกันดิน)", "ลบ.ม.", B * L * self.s["sand_thk"], w["id"],
-                     waste=self.s["sand_waste"], task="footing")
-            self.add("1.1.12", "lean_conc_retain", "คอนกรีตหยาบรองใต้ฐานราก (1:3:5) (กำแพงกันดิน)", "ลบ.ม.", B * L * self.s["lean_thk"], w["id"], task="footing")
+                     waste=self.s["sand_waste"], task="footing", calc=LN("", f"ฐาน {N(B)} × ยาว {N(L)} × หนา {N(self.s['sand_thk'])}", B * L * self.s["sand_thk"], "ลบ.ม."))
+            self.add("1.1.12", "lean_conc_retain", "คอนกรีตหยาบรองใต้ฐานราก (1:3:5) (กำแพงกันดิน)", "ลบ.ม.", B * L * self.s["lean_thk"], w["id"], task="footing",
+                     calc=LN("", f"ฐาน {N(B)} × ยาว {N(L)} × หนา {N(self.s['lean_thk'])}", B * L * self.s["lean_thk"], "ลบ.ม."))
             name, key = self.conc_name(w.get("material"))
             typ = w.get("type") or "cant"
             t1 = min(w.get("t1") or tw, tw) if typ in ("L", "pile") else tw   # ผนังสอบ (เฉพาะแบบชิดเขต/บนเข็ม · Earth 2 ธ.ค. 2569)
             if t1 < tw:
+                sce = f"ผนังสอบ {N(hw)} × ({N(t1)} + {N(tw)}) / 2 + ฐาน {N(B)} × {N(tb)}"
                 vol = L * (hw * (t1 + tw) / 2 + B * tb)
                 self.add("1.1.12", key + "_retain", name + " (กำแพงกันดิน)", "ลบ.ม.", vol, w["id"], task="footing",
-                         calc=f"ยาว {L:g} × (ผนังสอบ {hw:.2f}×({t1:g}+{tw:g})/2 + ฐาน {B:g}×{tb:g}) = {vol:.3f} ลบ.ม.")
+                         calc=LN("", f"ยาว {N(L)} × ({sce})", vol, "ลบ.ม."))
                 sl = math.hypot(hw, tw - t1)
                 fw = L * (hw + sl + 2 * tb) + 2 * (hw * (t1 + tw) / 2 + B * tb)
                 self.add("1.1.7", "formwork_retain", "ไม้แบบหล่อคอนกรีต (กำแพงกันดิน)", "ตร.ม.", fw, w["id"], task="footing",
-                         calc=f"ผนังด้านนอก {hw:.2f} + ด้านดินเอียง {sl:.2f} + ขอบฐาน {2 * tb:g} × ยาว {L:g} + หัวท้าย = {fw:.2f} ตร.ม.")
+                         calc=LN("", f"ยาว {N(L)} × (ด้านนอก {N(hw)} + ด้านดินเอียง {N(sl)} + ขอบฐาน 2 × {N(tb)}) + หัวท้าย 2 × ({sce})", fw, "ตร.ม."))
             else:
+                sce = f"ผนัง {N(hw)} × {N(tw)} + ฐาน {N(B)} × {N(tb)}"
                 vol = L * (hw * tw + B * tb)
                 self.add("1.1.12", key + "_retain", name + " (กำแพงกันดิน)", "ลบ.ม.", vol, w["id"], task="footing",
-                         calc=f"ยาว {L:g} × (ผนัง {hw:.2f}×{tw:g} + ฐาน {B:g}×{tb:g}) = {vol:.3f} ลบ.ม.")
+                         calc=LN("", f"ยาว {N(L)} × ({sce})", vol, "ลบ.ม."))
                 fw = L * (2 * hw + 2 * tb) + 2 * (hw * tw + B * tb)
                 self.add("1.1.7", "formwork_retain", "ไม้แบบหล่อคอนกรีต (กำแพงกันดิน)", "ตร.ม.", fw, w["id"], task="footing",
-                         calc=f"ผนัง 2 ด้าน {2 * hw:.2f} + ขอบฐาน {2 * tb:g} × ยาว {L:g} + หัวท้าย = {fw:.2f} ตร.ม.")
+                         calc=LN("", f"ยาว {N(L)} × (ผนัง 2 × {N(hw)} + ขอบฐาน 2 × {N(tb)}) + หัวท้าย 2 × ({sce})", fw, "ตร.ม."))
             gv = w.get("gravel")   # 7e (Earth 29 พ.ย. 2569): หินกรองหลังผนัง หนา t สูง h (จากหลังส้นถึงใต้ผิวดินหลังกำแพง) ตลอดความยาว
             if gv and gv.get("t", 0) > 0 and gv.get("h", 0) > 0:
                 v = gv["t"] * gv["h"] * L
                 self.add("1.1.4", "gravel_retain", f"{gv.get('name') or 'หินย่อย'} กรองน้ำหลังผนัง (กำแพงกันดิน)", "ลบ.ม.", v, w["id"], task="footing",
-                         calc=f"หนา {gv['t']:g} × สูง {gv['h']:.2f} × ยาว {L:g} = {v:.3f} ลบ.ม.")
+                         calc=LN("", f"หนา {N(gv['t'])} × สูง {N(gv['h'])} × ยาว {N(L)}", v, "ลบ.ม."))
             wp = w.get("weep")   # รูระบายน้ำ: ท่อยาวเท่าความหนาผนัง × จำนวนรู
             if wp and wp.get("n", 0) > 0:
                 Lp = wp["n"] * tw; mt, dd = wp.get("mat") or "PVC ชั้น 8.5", wp.get("dia") or '2"'
                 it = self.add("1.1.4", "weep_retain", f"ท่อ{mt} ⌀ {dd} รูระบายน้ำ (กำแพงกันดิน)", "ม.", Lp, w["id"], waste=self.s["pipe_waste"], task="footing",
-                              calc=f"{wp['n']} รู × ผนังหนา {tw:g} = {Lp:.2f} ม. (+ เผื่อ {self.s['pipe_waste'] * 100:g}%)")
+                              calc=LN("", f"{N(wp['n'])} รู × ผนังหนา {N(tw)}", Lp, "ม."))
                 it["spec"] = {"t": "pipe", "sys": "drain", "mat": mt, "dia": dd}
             rb = w.get("rebar") or {}
             p = w.get("piles") if typ == "pile" else None
             if p:   # กำแพงบนเข็ม: จำนวน = แถว × (ปัดขึ้น(ยาว/@) + 1) (Earth 2 ธ.ค. 2569)
                 rows = int(p.get("rows") or 2); na = math.ceil(L / p["at"] - 1e-9) + 1; npl = rows * na
+                nple = LN("", f"{rows} แถว × (ปัดขึ้น(ยาว {N(L)} / ระยะ {N(p['at'])}) + 1)", npl, "ต้น")
                 if p.get("kind") == "bored":
                     pk, pname = bored_pile_item(p)
-                    self.add("1.1.5", pk, pname, "ต้น", npl, w["id"], count=True, task="footing")
+                    self.add("1.1.5", pk, pname, "ต้น", npl, w["id"], count=True, task="footing", calc=nple)
                 else:
-                    self.add("1.1.5", f"pile_{p['type']}_{p['length']:g}", f"เสาเข็ม {p['type']} ยาว {p['length']:g} ม.", "ต้น", npl, w["id"], count=True, task="footing")
-                    self.add("1.1.5", "pile_drive", "งานตอกเสาเข็มคอนกรีตอัดแรง", "ต้น", npl, w["id"], count=True, task="footing")
+                    self.add("1.1.5", f"pile_{p['type']}_{p['length']:g}", f"เสาเข็ม {p['type']} ยาว {p['length']:g} ม.", "ต้น", npl, w["id"], count=True, task="footing", calc=nple)
+                    self.add("1.1.5", "pile_drive", "งานตอกเสาเข็มคอนกรีตอัดแรง", "ต้น", npl, w["id"], count=True, task="footing", calc=nple)
                     if p.get("dowel"):   # เข็มตอก: เหล็กเดือยหัวเข็ม (เข็มเจาะรวมในราคาต่อต้น)
                         nd, dd, ld = p["dowel"]
-                        self.rebar(w["id"], dd, npl * nd * ld, f"เหล็กเดือยหัวเข็ม {npl} ต้น × {int(nd)} เส้น × {ld:.2f} ม.")
-                self.add("1.1.5", "pile_cut", "งานสกัดหัวเสาเข็ม", "ต้น", npl, w["id"], count=True, task="footing")
+                        self.rebar(w["id"], dd, npl * nd * ld, LN("เหล็กเดือยหัวเข็ม", f"{npl} ต้น × {int(nd)} เส้น × {N(ld)}", npl * nd * ld, "ม."))
+                self.add("1.1.5", "pile_cut", "งานสกัดหัวเสาเข็ม", "ต้น", npl, w["id"], count=True, task="footing", calc=nple)
             if typ in ("L", "pile"):
                 self._retain_new_rebar(w, rb, L, H, tb, hw, B, c)
                 self.src_task.setdefault(w["id"], "footing")
                 continue
             if rb.get("wall"):
                 dia, sp = rb["wall"]; n = math.floor(L / sp) + 1
-                self.rebar(w["id"], dia, n * (H - 2 * c), f"เหล็กยืนผนัง @{sp:g} {n} เส้น × {H - 2 * c:.2f} ม.")
+                self.rebar(w["id"], dia, n * (H - 2 * c), self.bar_ln(f"เหล็กยืนผนัง @{N(sp)}", n, H - 2 * c))
             if rb.get("base"):
                 dia, sp = rb["base"]; n = math.floor(L / sp) + 1
-                self.rebar(w["id"], dia, n * (B - 2 * c), f"เหล็กฐาน @{sp:g} {n} เส้น × {B - 2 * c:.2f} ม.")
+                self.rebar(w["id"], dia, n * (B - 2 * c), self.bar_ln(f"เหล็กฐาน @{N(sp)}", n, B - 2 * c))
             if rb.get("heel"):
                 dia, sp = rb["heel"]; n = math.floor(L / sp) + 1
-                self.rebar(w["id"], dia, n * (B - 2 * c), f"เหล็กบนส้นฐาน @{sp:g} {n} เส้น × {B - 2 * c:.2f} ม.")
+                self.rebar(w["id"], dia, n * (B - 2 * c), self.bar_ln(f"เหล็กบนส้นฐาน @{N(sp)}", n, B - 2 * c))
             if rb.get("temp"):
                 dia, sp = rb["temp"]; na = math.floor(hw / sp) + 1; nb = (math.floor(B / sp) + 1) * (2 if rb.get("heel") else 1)
-                self.rebar(w["id"], dia, (na + nb) * (L - 2 * c), f"เหล็กกันร้าวตามยาว @{sp:g} ผนัง {na} + ฐาน{' (บน+ล่าง)' if rb.get('heel') else ''} {nb} เส้น × {L - 2 * c:.2f} ม.")
+                self.rebar(w["id"], dia, (na + nb) * (L - 2 * c), LN(f"เหล็กกันร้าวตามยาว @{N(sp)} ผนัง + ฐาน{' (บน+ล่าง)' if rb.get('heel') else ''}", f"({na} + {nb}) เส้น × {N(L - 2 * c)}", (na + nb) * (L - 2 * c), "ม."))
             self.src_task.setdefault(w["id"], "footing")
 
     def _retain_new_rebar(self, w, rb, L, H, tb, hw, B, c):
@@ -1551,25 +1633,25 @@ class Takeoff:
             dia, sp = rb["wall"][:2]; n = nL(sp)
             if len(rb["wall"]) > 2:
                 ln = tb - c + rb["wall"][2]
-                self.rebar(w["id"], dia, n * ln, f"เหล็กยืนผนังด้านดิน (ช่วงล่าง) @{sp:g} {n} เส้น × ({tb:g} − {c:g} + {rb['wall'][2]:.2f}) = {n * ln:.2f} ม.")
+                self.rebar(w["id"], dia, n * ln, LN(f"เหล็กยืนผนังด้านดิน (ช่วงล่าง) @{N(sp)}", f"{n} เส้น × ({N(tb)} − {N(c)} + {N(rb['wall'][2])})", n * ln, "ม."))
             else:
-                self.rebar(w["id"], dia, n * (H - 2 * c), f"เหล็กยืนผนังด้านดิน @{sp:g} {n} เส้น × {H - 2 * c:.2f} ม.")
+                self.rebar(w["id"], dia, n * (H - 2 * c), self.bar_ln(f"เหล็กยืนผนังด้านดิน @{N(sp)}", n, H - 2 * c))
         if rb.get("mid"):
             dia, sp, fr = rb["mid"]; n = nL(sp); ln = hw - c - fr
-            self.rebar(w["id"], dia, n * ln, f"เหล็กยืนผนังด้านดินช่วงบน @{sp:g} {n} เส้น × ({hw:.2f} − {c:g} − {fr:.2f}) = {n * ln:.2f} ม.")
+            self.rebar(w["id"], dia, n * ln, LN(f"เหล็กยืนผนังด้านดินช่วงบน @{N(sp)}", f"{n} เส้น × ({N(hw)} − {N(c)} − {N(fr)})", n * ln, "ม."))
         if rb.get("out"):
             dia, sp = rb["out"]; n = nL(sp)
-            self.rebar(w["id"], dia, n * (H - 2 * c), f"เหล็กยืนผนังด้านนอก @{sp:g} {n} เส้น × {H - 2 * c:.2f} ม.")
+            self.rebar(w["id"], dia, n * (H - 2 * c), self.bar_ln(f"เหล็กยืนผนังด้านนอก @{N(sp)}", n, H - 2 * c))
         if rb.get("horiz"):
             dia, sp = rb["horiz"]; n = math.floor(hw / sp) + 1
-            self.rebar(w["id"], dia, n * (L - 2 * c), f"เหล็กนอนผนัง @{sp:g} {n} เส้น × {L - 2 * c:.2f} ม.")
+            self.rebar(w["id"], dia, n * (L - 2 * c), self.bar_ln(f"เหล็กนอนผนัง @{N(sp)}", n, L - 2 * c))
         for k, lbl in (("heel", "เหล็กบนฐาน"), ("base", "เหล็กล่างฐาน")):
             if rb.get(k):
                 dia, sp = rb[k]; n = nL(sp)
-                self.rebar(w["id"], dia, n * (B - 2 * c), f"{lbl} @{sp:g} {n} เส้น × {B - 2 * c:.2f} ม.")
+                self.rebar(w["id"], dia, n * (B - 2 * c), self.bar_ln(f"{lbl} @{N(sp)}", n, B - 2 * c))
         if rb.get("temp"):
             dia, sp = rb["temp"]; n = math.floor(B / sp) + 1
-            self.rebar(w["id"], dia, n * (L - 2 * c), f"เหล็กกันร้าวฐานตามยาว @{sp:g} {n} เส้น × {L - 2 * c:.2f} ม.")
+            self.rebar(w["id"], dia, n * (L - 2 * c), self.bar_ln(f"เหล็กกันร้าวฐานตามยาว @{N(sp)}", n, L - 2 * c))
 
     # ------------------------------------------------------------ เพลทหัวเสาและสลักยึด (ผลออกแบบ)
     def _plates(self):
@@ -1577,7 +1659,7 @@ class Takeoff:
             if e.get("plate"):
                 B, L, t = e["plate"]; kg = B * L * t * 7.85e-6
                 self.add("1.1.10", f"plate_{t:g}", f"เหล็กแผ่น หนา {t:g} มม.", "กก.", kg, pid, task="roof_frame",
-                         calc=f"{B:g}×{L:g}×{t:g} มม. × 7,850 กก./ลบ.ม. = {kg:.2f} กก.")
+                         calc=LN("", f"{N(B / 1000)} × {N(L / 1000)} × หนา {N(t / 1000, 6)} × 7850 กก./ลบ.ม.", kg, "กก."))
             if e.get("bolts"):
                 n, dia, La = e["bolts"]
                 self.add("1.1.10", f"abolt_{dia:g}_{La:g}", f"สลักเกลียวยึด (Anchor bolt) Ø {dia:g} มม. ฝังลึก {La:g} ซม.", "ตัว",
@@ -1594,10 +1676,15 @@ class Takeoff:
                     continue
                 lst = e.get("extra_bars") or (e.get("rebar") or {}).get("extra_bars") or []
                 sid = key.split("#")[0] if sec == "stairs" else key
+                grp = OrderedDict()   # (คีย์เหล็ก, ป้าย, ยาว) → [จำนวนเส้น, ยาวรวม]
                 for it in lst:
                     a, b = it["a"], it["b"]; n = int(it.get("n", 1))
                     L = math.dist(a, b)
-                    self.rebar(sid, it["dia"], n * L, f"{it.get('label', 'เหล็กเสริมเพิ่ม')} {n} เส้น × {L:.2f} ม.", kind=it.get("kind"))
+                    k = self.rebar(sid, it["dia"], n * L, kind=it.get("kind"))
+                    if k is not None:
+                        g = grp.setdefault((k, it.get("label") or "เหล็กเสริมเพิ่ม", N(L)), [0, 0.0]); g[0] += n; g[1] += n * L
+                for (k, lb, ln), (n, tot) in grp.items():
+                    self.rebar_calc[(k, sid)].append(LN(lb, f"{n} เส้น × {ln}", tot, "ม."))
 
     def _rebar_items(self):
         works = sorted({self.src_work.get(mid) for per in self.rebar_len.values() for mid in per} - {None})
@@ -1606,6 +1693,7 @@ class Takeoff:
 
     def _rebar_items_of(self, wk):
         total_kg = 0.0
+        tw_calc = []
         all_parts = {}
         sel = lambda per: {mid: ln for mid, ln in per.items() if self.src_work.get(mid) == wk}
         for rk in sorted(self.rebar_len, key=lambda k: (rkey_dia(k), str(k))):
@@ -1622,7 +1710,7 @@ class Takeoff:
                           waste=w, task="rebar", note=f"ยาวรวม {L:.2f} ม. × {kg_per_m(dia):.3f} กก./ม.", work=wk)
             it["from"] = list(per.keys())
             it["by_src"] = {mid: ln * kg_per_m(dia) for mid, ln in per.items()}
-            it["calc"] = {mid: list(self.rebar_calc.get((rk, mid), [])) + [f"รวม {ln:.2f} ม. × {kg_per_m(dia):.3f} = {ln*kg_per_m(dia):.2f} กก."]
+            it["calc"] = {mid: list(self.rebar_calc.get((rk, mid), [])) + [LN("รวม", f"ยาว {N(ln)} × ({dia} × {dia} / 162) กก./ม.", ln * kg_per_m(dia), "กก.")]
                           for mid, ln in per.items()}
             it["parts"] = {}
             for mid, ln in per.items():
@@ -1633,6 +1721,7 @@ class Takeoff:
                 pt_all = all_parts.setdefault(t, {"q": 0.0, "from": []})
                 pt_all["q"] += ln * kg_per_m(dia) * (1 + w)
             total_kg += kg * (1 + w)
+            tw_calc.append((f"{kind}{dia}", kg, w))
         if total_kg:
             it = self.add("1.1.9", "tie_wire", "ลวดผูกเหล็ก", "กก.", total_kg * self.s["tie_wire_per_ton"] / 1000.0, None,
                           task="rebar", note="30 กก. ต่อเหล็กเสริม 1,000 กก. (คิดจากน้ำหนักรวมเผื่อ)", work=wk)
@@ -1644,6 +1733,7 @@ class Takeoff:
                 for mid, ln in sel(per0).items():
                     wsum[mid] = wsum.get(mid, 0) + ln * kg_per_m(dia) * (1 + REBAR_WASTE.get(dia, 0.15)) * f
             it["by_src"] = wsum; it["from"] = list(wsum)
+            it["calc_sum"] = [LN(lb, f"เหล็ก {N(kg)} × รวมเผื่อ {N(1 + w)} × {N(self.s['tie_wire_per_ton'])} / 1000", kg * (1 + w) * f, "กก.") for lb, kg, w in tw_calc]
 
     # ------------------------------------------------------------ output
     def result(self, price_map=None):
@@ -1667,6 +1757,8 @@ class Takeoff:
                 row["by_src"] = {k: round(v, 4) for k, v in it["by_src"].items() if v}
             if it.get("calc"):
                 row["calc"] = it["calc"]
+            if it.get("calc_sum"):   # สูตรระดับแถว (ปริมาณแถวไม่ใช่ผลรวมรายชิ้น)
+                row["calc_sum"] = it["calc_sum"]
             if it.get("runs"):      # สายไฟ: {แหล่ง: {จำนวนสาย: ยาว}} — เว็บสลับแกนเดียว ↔ หลายแกน (6e)
                 row["runs"] = {k: {n: round(v, 4) for n, v in d.items()} for k, d in it["runs"].items()}
             if it.get("spec"):      # ชนิด/ขนาด ให้เว็บ (lib/pricemap.js) ผูกราคาตอนเปิด
