@@ -1,0 +1,197 @@
+{
+ "format": "ud-survey-lib",
+ "items": [
+  {
+   "key": "แท่งกราวด์ 5/8\" ยาว 2.40 ม. หุ้มทองแดงหนาไม่น้อยกว่า 0.25 มม. พร้อมหัวต่อ|ชุด",
+   "name": "แท่งกราวด์ 5/8\" ยาว 2.40 ม. หุ้มทองแดงหนาไม่น้อยกว่า 0.25 มม. พร้อมหัวต่อ",
+   "unit": "ชุด",
+   "ref": "k:ground_rod",
+   "quotes": [
+    {
+     "id": "qgr1",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/ground-rod-5-8x8-ft-10024029",
+     "date": "2026-12-22",
+     "price": 858,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "",
+     "note": "ชุด = แท่ง 5/8\" x 8 ฟุต หุ้มทองแดง 0.25 มม. 817 + หัวต่อแพ็ก 2 ตัว 41 · ลิงก์หัวต่อ https://www.dohome.co.th/product/clamp-5-8-10006627",
+     "imgs": []
+    },
+    {
+     "id": "qgr2",
+     "channel": "web",
+     "shop": "HomePro",
+     "contact": "https://www.homepro.co.th/p/1138722",
+     "date": "2026-12-22",
+     "price": 915,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "",
+     "note": "ชุด = แท่งหุ้มทองแดง 890 + หัวต่อ 25 · ร้านไม่บอกความหนาทองแดง · ลิงก์หัวต่อ https://www.homepro.co.th/p/1279379",
+     "imgs": []
+    },
+    {
+     "id": "qgr3",
+     "channel": "web",
+     "shop": "MegaHome",
+     "contact": "https://www.megahome.co.th/p/1138722",
+     "date": "2026-12-22",
+     "price": 915,
+     "qunit": "",
+     "factor": 1,
+     "vat": true,
+     "brand": "",
+     "note": "ชุด = แท่งหุ้มทองแดง 890 + หัวต่อ 25 · ร้านไม่บอกความหนาทองแดง · ลิงก์หัวต่อ https://www.megahome.co.th/p/1279379",
+     "imgs": []
+    }
+   ],
+   "reason": "",
+   "imgs": {},
+   "updated": "2026-12-22T09:55:00.000Z",
+   "project": "",
+   "cat": "mat"
+  },
+  {
+   "key": "ท่อร้อยสายวงจรย่อย pvc สีขาว 1/2\"|ม.",
+   "name": "ท่อร้อยสายวงจรย่อย PVC สีขาว 1/2\"",
+   "unit": "ม.",
+   "ref": "k:conduit_PVC สีขาว 1/2\"",
+   "quotes": [
+    {
+     "id": "qpc121",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/zeberg-pvc-conduit-1-2-inch-length-3-m-white-10393100",
+     "date": "2026-12-22",
+     "price": 38,
+     "qunit": "เส้น",
+     "factor": 3,
+     "vat": true,
+     "brand": "ZEBERG",
+     "note": "เส้นยาว 3 ม.",
+     "imgs": []
+    },
+    {
+     "id": "qpc122",
+     "channel": "web",
+     "shop": "Global House",
+     "contact": "https://globalhouse.co.th/product/สามบ้าน-ท่อร้อยสายไฟ-JIS-12-นิ้ว-18-ยาว-2.92-เมตร-สีขาว-i.8859740404089",
+     "date": "2026-12-22",
+     "price": 38,
+     "qunit": "เส้น",
+     "factor": 2.92,
+     "vat": true,
+     "brand": "สามบ้าน",
+     "note": "เส้นยาว 2.92 ม. · ราคาสาขาปทุมธานี",
+     "imgs": []
+    }
+   ],
+   "reason": "HomePro/MegaHome มีขนาดเป็น มม. (มาตรฐาน BS) ไม่ระบุเป็นนิ้ว จึงไม่นับ · ไทวัสดุไม่พบสีขาว",
+   "imgs": {},
+   "updated": "2026-12-22T09:55:00.000Z",
+   "project": "",
+   "cat": "mat"
+  },
+  {
+   "key": "ท่อร้อยสายวงจรย่อย pvc สีขาว 3/4\"|ม.",
+   "name": "ท่อร้อยสายวงจรย่อย PVC สีขาว 3/4\"",
+   "unit": "ม.",
+   "ref": "k:conduit_PVC สีขาว 3/4\"",
+   "quotes": [
+    {
+     "id": "qpc341",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/zeberg-pvc-conduit-3-4-inch-length-3-m-white-10393101",
+     "date": "2026-12-22",
+     "price": 46,
+     "qunit": "เส้น",
+     "factor": 3,
+     "vat": true,
+     "brand": "ZEBERG",
+     "note": "เส้นยาว 3 ม.",
+     "imgs": []
+    },
+    {
+     "id": "qpc342",
+     "channel": "web",
+     "shop": "Global House",
+     "contact": "https://globalhouse.co.th/product/สามบ้าน-ท่อร้อยสายไฟ-JIS-34-นิ้ว-20-ยาว-2.92-เมตร-สีขาว-i.8859740404096",
+     "date": "2026-11-12",
+     "price": 58,
+     "qunit": "เส้น",
+     "factor": 2.92,
+     "vat": true,
+     "brand": "สามบ้าน",
+     "note": "เส้นยาว 2.92 ม. · ราคาจากการสืบเดิม 12 พ.ย. 2569",
+     "imgs": []
+    },
+    {
+     "id": "qpc343",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/scg-conduit-pvc-3-4-inches-x-2-92m-10366151",
+     "date": "2026-11-12",
+     "price": 60,
+     "qunit": "เส้น",
+     "factor": 2.92,
+     "vat": true,
+     "brand": "SCG",
+     "note": "เส้นยาว 2.92 ม. · ราคาจากการสืบเดิม 12 พ.ย. 2569",
+     "imgs": []
+    }
+   ],
+   "reason": "",
+   "imgs": {},
+   "updated": "2026-12-22T09:55:00.000Z",
+   "project": "",
+   "cat": "mat"
+  },
+  {
+   "key": "ท่อร้อยสายเมน pvc สีขาว 1\"|ม.",
+   "name": "ท่อร้อยสายเมน PVC สีขาว 1\"",
+   "unit": "ม.",
+   "ref": "k:conduit_PVC สีขาว 1\"",
+   "quotes": [
+    {
+     "id": "qpc11",
+     "channel": "web",
+     "shop": "Global House",
+     "contact": "https://globalhouse.co.th/product/Elival-ท่อร้อยสายไฟ-JIS-1นิ้ว25-รุ่น-ELVWJ25-ยาว-4-เมตร-สีขาว-i.8858996824078",
+     "date": "2026-12-22",
+     "price": 129,
+     "qunit": "เส้น",
+     "factor": 4,
+     "vat": true,
+     "brand": "Elival",
+     "note": "เส้นยาว 4 ม. · ราคาสาขาปทุมธานี (ทั่วประเทศ 126–147)",
+     "imgs": []
+    },
+    {
+     "id": "qpc12",
+     "channel": "web",
+     "shop": "DoHome",
+     "contact": "https://www.dohome.co.th/product/scg-conduit-pvc-1-inch-x-2-92m-10366152",
+     "date": "2026-12-22",
+     "price": 101,
+     "qunit": "เส้น",
+     "factor": 2.92,
+     "vat": true,
+     "brand": "SCG",
+     "note": "เส้นยาว 2.92 ม.",
+     "imgs": []
+    }
+   ],
+   "reason": "HomePro/MegaHome มีขนาดเป็น มม. (มาตรฐาน BS) ไม่ระบุเป็นนิ้ว จึงไม่นับ · ไทวัสดุไม่พบสีขาว",
+   "imgs": {},
+   "updated": "2026-12-22T09:55:00.000Z",
+   "project": "",
+   "cat": "mat"
+  }
+ ]
+}
