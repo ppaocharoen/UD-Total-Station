@@ -1272,6 +1272,16 @@ class Takeoff:
             ways = 4 if svc.get("phase") == 3 else 2
             it = self.add("1.4", f"rack_{ways}", f"แร็คไฟฟ้า {ways} ช่อง พร้อมลูกถ้วย", "ชุด", 1, pid, count=True, task="mep_fix", note="1 ชุดต่อจุดรับไฟเข้าอาคาร")
             it["spec"] = {"t": "elec_acc", "kind": "rack", "ways": ways}
+            gw = svc.get("ground_wire")   # สายต่อหลักดิน ตู้ → หลักดิน ในท่อของตัวเอง (Earth 22 ธ.ค. 2569)
+            if gw:
+                Lg = sum(math.dist(a, b) for a, b in zip(gw["pts"], gw["pts"][1:]))
+                gt = wire_t if not CABLE_RE.search(wire_t) else "IEC 01 (THW)"
+                it = self.add("1.4", f"wire_ground_{gt}_{gw['size']}", f"สายดิน {gt} {gw['size']} ตร.มม. (สีเขียว)", "ม.", Lg, pid, waste=self.s["branch_wire_waste"], task="mep_rough",
+                              note="สายต่อหลักดิน ตู้ → หลักดิน; เผื่อยาว 15%", calc=LN("สายต่อหลักดิน", Q.path(gw["pts"]), Lg, "ม."))
+                it["spec"] = {"t": "wire", "wire": gt, "size": gw["size"], "ground": True}
+                it = self.add("1.4", f"conduit_{conduit}", f"ท่อร้อยสายวงจรย่อย {conduit}", "ม.", Lg, pid, waste=self.s["branch_conduit_waste"], task="mep_rough",
+                              note="ตามแนวท่อร้อยสายในโมเดล; เผื่อยาว 15%", calc=LN("สายต่อหลักดิน", Q.path(gw["pts"]), Lg, "ม."))
+                it["spec"] = {"t": "conduit", "conduit": conduit}
         if el.get("conduits"):   # แนวท่อร้อยสายที่เก็บไว้ในโมเดล → ความยาวจริงของแนว (แถว % เบ็ดเตล็ด เพิ่มใน _mep หลังคิดท่อ/สายครบ) → ใช้ความยาวจริงของแนว ไม่ประมาณใหม่
             for r in el["conduits"]:   # คิดรายเส้น (แหล่งที่มา = id แนวท่อ) — แผนงาน/3D รู้ว่าแนวไหนอยู่งานไหน
                 L = sum(math.dist(r["pts"][i], r["pts"][i + 1]) for i in range(len(r["pts"]) - 1))

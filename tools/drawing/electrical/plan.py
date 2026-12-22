@@ -79,6 +79,10 @@ def symbols(c):
         q = (x + o * u[0], y + o * u[1]); w, h = ec.LC_W / 2 * f, ec.LC_H / 2 * f; g = box(q[0] - w, q[1] - h, q[0] + w, q[1] + h)
         wipeout(msp, list(g.exterior.coords)[:-1], 'E-PANL'); msp.add_blockref('UD-E-LC', q, dxfattribs={'layer': 'E-PANL', 'xscale': f, 'yscale': f})
         c.T(p['id'], (q[0] - w * .52, q[1] + h * .38), h=0.11 * f, layer='E-PANL'); S[p['id']] = dict(p=p, kind='panel', geo=g, c=q, u=u)
+    gw = (E(m).get('service') or {}).get('ground_wire')
+    if gw:                                                      # หลักดิน = ปลายสายต่อหลักดิน
+        x, y = gw['pts'][-1][:2]; msp.add_blockref('UD-E-GND', (x, y), dxfattribs={'layer': 'E-PANL', 'xscale': f, 'yscale': f})
+        S['GND'] = dict(p=gw, kind='ground', geo=box(x - .09 * f, y - .19 * f, x + .09 * f, y + .045 * f), c=(x, y), u=(0, 1))
     return S
 
 
@@ -249,6 +253,16 @@ def labels(c, S, X, mode):
             X.put(t, [(x, y - .27 * f, 0), (x, y - .32 * f, .5), (x + .2 * f + w / 2, y, 1), (x - .2 * f - w / 2, y, 1), (x + .2 * f + w / 2, y - .12 * f, 1.2), (x - .2 * f - w / 2, y - .12 * f, 1.2), (x, y + .3 * f, 3)])
 
 
+def ground_label(c, S, X):
+    """ป้ายหลักดิน + สายต่อหลักดิน (ไม่วาดแนว เหมือนสายเมน)"""
+    s = S.get('GND')
+    if not s: return
+    k = c.k; e = E(c.m); (x, y), g = s['c'], s['p']; rod = re.sub(r'\s*พร้อมหัวต่อ', '', e['service'].get('ground_rod') or '').replace('แท่งกราวด์ ', 'หลักดิน Ø')
+    for i, t in enumerate([rod, f'สายต่อหลักดิน {e["wire_type"]} {g["size"]:g} ตร.มม. จากตู้ {e["panels"][0]["id"]}']):
+        w = text_w(t, TH * k) * .9; dy = -.07 * c.scale / 50 + (.5 - i) * LINE_PITCH * TH * k
+        X.put(t, [(x + a * ((2.4 + d) * k + w / 2), y + dy, d + (0 if a > 0 else 3)) for a in (1, -1) for d in (0, 2, 5)])
+
+
 def panel_label(c, S, X, wires):
     """ป้ายสายเมนที่แผง (ไม่วาดแนว)"""
     sv = E(c.m).get('service')
@@ -409,6 +423,6 @@ def draw(c):
     for e in list(c.msp.query('*[layer=="A-DRAN"]')): c.msp.delete_entity(e)      # รางตื้นไม่อยู่ในแบบไฟฟ้า (ต้นฉบับ)
     S = symbols(c); sym = unary_union([s['geo'] for s in S.values()])
     wires = conduits(c, S) if mode == 'conduit' else controls(c, S)
-    X = Texts(c, wires, sym); labels(c, S, X, mode); panel_label(c, S, X, wires)
-    c.info.update(wiring=mode, points=sum(s['kind'] != 'panel' for s in S.values()))
+    X = Texts(c, wires, sym); labels(c, S, X, mode); ground_label(c, S, X); panel_label(c, S, X, wires)
+    c.info.update(wiring=mode, points=sum(s['kind'] not in ('panel', 'ground') for s in S.values()))
     return mode, unary_union([box(c.x0, c.y0, c.x1, c.y1), sym, wires] + X.out).bounds

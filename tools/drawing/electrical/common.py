@@ -38,6 +38,10 @@ def setup(doc):
         b.add_lwpolyline([(-0.1, -0.025), (0.1, -0.025), (0.1, 0), (-0.1, 0)], close=True, dxfattribs=A)
         b.add_line((0, -0.025), (0, -0.153), dxfattribs=A); b.add_circle((0, -0.153), 0.087, dxfattribs=A)
         for x in (0.141, -0.141): b.add_line((0, -0.153), (x, -0.295), dxfattribs=A)
+    b = blk('UD-E-GND')                # หลักดิน: วงกลม + ขีดลงดิน 3 เส้น (0,0 = ศูนย์แท่ง)
+    if b is not None:
+        b.add_circle((0, 0), 0.045, dxfattribs=A); b.add_line((0, -0.045), (0, -0.12), dxfattribs=A)
+        for y, w in ((-0.12, 0.09), (-0.155, 0.055), (-0.19, 0.02)): b.add_line((-w, y), (w, y), dxfattribs=A)
     b = blk('UD-E-LC')                 # แผงควบคุม (0,0 = กลางแผง)
     if b is not None:
         w, h = LC_W / 2, LC_H / 2
