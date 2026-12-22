@@ -322,10 +322,29 @@ def legend(c, ytop, mode):
     return y
 
 
-COLS = [(10.0, 'วงจร'), (23.5, 'รายการ'), (30.0, 'เบรกเกอร์'), (20.5, 'สาย (ตร.มม.)')]   # มม.
+OUTLET_W, LAMP_W = 180, 10              # โหลดสมมติเมื่อโมเดลไม่มีค่า: เต้ารับต่อจุด · โคมกิ่งต่อชุด (แทนได้ที่ drawing.electrical.loads {outlet, lamp})
+def loads(m):
+    """โหลดต่อวงจร (วัตต์) → ({id วงจร: วัตต์ | None ถ้าไม่รู้}, ชนิดที่ใช้ค่าสมมติ {outlet|lamp: วัตต์})"""
+    asm = {'outlet': OUTLET_W, 'lamp': LAMP_W, **(cfg(m).get('loads') or {})}; used = {}; out = {}
+    pump = [re.search(r'([\d,]+)\s*วัตต์', q.get('size') or '') for q in (m['mep'].get('plumbing') or {}).get('equipment', []) if q['kind'] == 'pump']
+    pump = sum(float(q[1].replace(',', '')) for q in pump) if pump and all(pump) else None
+    for q in E(m).get('circuits', []):
+        w = 0
+        for p in E(m)['points']:
+            if p['circuit'] != q['id'] or kind(m, p) == 'switch': continue
+            k_ = kind(m, p); v = watt(m, p)
+            if v is None and 'PUMP' in p['id'].upper(): v = pump
+            elif v is None and k_ in asm: v = used[k_] = asm[k_]
+            w = None if w is None or v is None else w + v
+        out[q['id']] = w
+    return out, used
+
+
+COLS = [(7.4, 'วงจร'), (17.0, 'รายการ'), (28.6, 'เบรกเกอร์'), (12.5, 'โหลด (W)'), (18.5, 'สาย (ตร.มม.)')]   # มม.
+MAIN_W = 51.0                          # ช่องเมนเบรกเกอร์ (ที่เหลือ = โหลดรวม)
 def circuits(c, ytop):
     """ตารางวงจรย่อ (Earth 21 ธ.ค. 2569): วงจรในโมเดล + ช่องว่าง + เมนเบรกเกอร์ (ไม่มีค่าในโมเดล → ให้วิศวกรไฟฟ้ากำหนด)"""
-    m = c.m; e = E(m); k = c.k; x1 = c.lay['fr']; x0 = x1 - TW * k; A = 'SN-ANNO-TABL'; y = ytop; H, HL = 7.0, 8.4
+    m = c.m; e = E(m); k = c.k; x1 = c.lay['fr']; x0 = x1 - TW * k; A = 'SN-ANNO-TABL'; y = ytop; H, HL = 7.0, 8.4; W, _ = loads(m)
     if not e.get('circuits') or cfg(m).get('circuits') is False: return ytop
     for pn in e.get('panels', []):
         cs = [q for q in e['circuits'] if q['panel'] == pn['id']]; top = y
@@ -339,15 +358,18 @@ def circuits(c, ytop):
         for q in cs:
             pts = [p for p in e['points'] if p['circuit'] == q['id']]; ty = [kind(m, p) for p in pts]
             nl = sum(t in ('light', 'lamp') for t in ty); no = ty.count('outlet')
-            d = f'แสงสว่าง {nl} ชุด' if nl else ('เต้ารับปั๊มน้ำ' if any('PUMP' in p['id'].upper() for p in pts) else 'เต้ารับ') + (f' {no} จุด' if no > 1 else '')
+            d = f'โคม {nl} ชุด' if nl else ('เต้ารับปั๊มน้ำ' if any('PUMP' in p['id'].upper() for p in pts) else 'เต้ารับ') + (f' {no} จุด' if no > 1 else '')
             w = f'{q["conductors"]}x{q["wire_size"]:g}' + (f' + G {q["ground_size"]:g}' if q.get('ground') else '')
-            row([q['id'], d, q['breaker'], w])
+            row([q['id'], d, q['breaker'], '-' if W[q['id']] is None else f'{W[q["id"]]:,.0f}', w])
         fr = pn['ways'] - len(cs)
-        if fr > 0: row(['-', 'ช่องว่าง' if any('RCBO' in (q.get('breaker') or '').upper() for q in cs) else f'ช่องว่าง {fr} ช่อง', '-', '-'])   # RCBO บางรุ่นกิน 2 ช่อง → ไม่ระบุจำนวน
+        if fr > 0: row(['-', 'ช่องว่าง' if any('RCBO' in (q.get('breaker') or '').upper() for q in cs) else f'ช่องว่าง {fr} ช่อง', '-', '-', '-'])   # RCBO บางรุ่นกิน 2 ช่อง → ไม่ระบุจำนวน
         if fr < 0: c.info['panel_over'] = -fr
         x = x0
         for w, _ in COLS[:-1]: x += w * k; c.L([(x, ytab), (x, y)], A)
-        c.L([(x0, y), (x1, y)], A); cell(c, 'เมนเบรกเกอร์ : ' + (cfg(m).get('main_breaker') or pn.get('main') or 'ให้วิศวกรไฟฟ้ากำหนด'), x0, x1, y - H / 2 * k); y -= H * k
+        tot = [W[q['id']] for q in cs]; c.info['load_w'] = None if None in tot else sum(tot)
+        xm = x0 + MAIN_W * k; c.L([(x0, y), (x1, y)], A); c.L([(xm, y), (xm, y - H * k)], A)
+        cell(c, 'เมนเบรกเกอร์ : ' + (cfg(m).get('main_breaker') or pn.get('main') or 'ให้วิศวกรไฟฟ้ากำหนด'), x0, xm, y - H / 2 * k)
+        cell(c, 'โหลดรวม ' + ('ข้อมูลไม่ครบ' if None in tot else f'{sum(tot):,.0f} วัตต์'), xm, x1, y - H / 2 * k); y -= H * k
         c.L([(x0, y), (x1, y), (x1, top), (x0, top)], A, close=True, color=2)
     c.info['circuits'] = len(e['circuits'])
     return y
@@ -355,9 +377,12 @@ def circuits(c, ytop):
 
 def notes(c, ytop, mode):
     cd = re.sub(r'\s+(?=[\d/]+")', ' Ø', E(c.m)['conduit'])
+    used = loads(c.m)[1] if E(c.m).get('circuits') and cfg(c.m).get('circuits') is not False else {}
+    est = [t for q, t in (('outlet', 'เต้ารับ {:g} W/จุด'), ('lamp', 'โคมกิ่ง {:g} W/ชุด')) if q in used for t in [t.format(used[q])]]
     N = cfg(c.m).get('notes') or [
         [f'งานไฟฟ้าเดินสายร้อยท่อ {cd}', 'แสงสว่างเดินเหนือฝ้าเพดาน สวิตช์และเต้ารับ', 'ฝังท่อและบล็อกในผนัง โดยเลือกชนิดภายหลัง'],
-        ['ระดับและตำแหน่งการติดตั้งเป็นเพียงแนวทางเบื้องต้น', 'สามารถปรับระยะได้ตามความเหมาะสม', 'หรือตามสภาพหน้างานจริง']] + (
+        ['ระดับและตำแหน่งการติดตั้งเป็นเพียงแนวทางเบื้องต้น', 'สามารถปรับระยะได้ตามความเหมาะสม', 'หรือตามสภาพหน้างานจริง'],
+        ['วัสดุและอุปกรณ์ที่มีมาตรฐานผลิตภัณฑ์อุตสาหกรรม (มอก.)', 'กำหนดแล้ว ให้เป็นไปตาม มอก. นั้น']] + ([['โหลดประมาณ : ' + ' '.join(est)]] if est else []) + (
         [['อักษร a, b, c ที่สวิตช์และโคม หมายถึง สวิตช์ควบคุมโคม', 'ที่มีอักษรเดียวกัน']] if mode == 'conduit' else [])
     k = c.k; x = c.lay['fr'] - TW * k + 1.0 * k; y = ytop - 4.5 * k; P = LINE_PITCH * TH * k
     c.T('หมายเหตุ :', (x, y), layer='SN-ANNO-TEXT', align='MIDDLE_LEFT').dxf.color = 2
