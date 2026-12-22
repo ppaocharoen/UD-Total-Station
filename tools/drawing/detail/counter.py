@@ -190,7 +190,8 @@ def callout_syms(c, det, cts):
 
 
 def draw_plan_title(c, det, sheet_no, nums):
-    """ชื่อแปลน + สัญลักษณ์รูปด้านเรียงต่อท้าย (ต้นฉบับ: T.1 T.2 เลขแผ่นนี้)"""
+    """ชื่อแปลน + สัญลักษณ์รหัสต่อท้าย — details[].plan_id (รหัสแปลนต่างจากรูปด้าน T.1/T.2 ใน A.6.05 · ผลตรวจแบบ A-05)
+    ไม่ระบุ = สัญลักษณ์รูปด้านเรียงกัน (ต้นฉบับ: T.1 T.2 เลขแผ่นนี้ ซ้ำกับ A.6.05)"""
     k = c.k; ux = c.lay['ox'] + TITLE_AT_MM['plan'][0] * k; uy = c.lay['oy'] + TITLE_AT_MM['plan'][1] * k
     text = (det.get('title') or 'เคาน์เตอร์').replace('–', '-')   # cordia.shx ไม่มี en dash
     tw = text_w(text, 3.1 * k)
@@ -220,7 +221,7 @@ def counter_notes(m, cts):
         out['mirror'] = [t, '(ขนาดตามแบบ)']
     for d, s in spec_bars(sp): out.setdefault('bars', []).append(f'RB {d} มม. @ {s:.2f}ม.')
     fin = re.search(r'(กรุ[^()]+)', sp)
-    if fin: out['finish'] = 'เคาน์เตอร์' + fin.group(1).strip()
+    if fin: out['finish'] = 'เคาน์เตอร์' + fin.group(1).strip() + (f' หนา {cts[0]["tile_t"]:.2f} ม.' if cts[0].get('tile_t') else '')   # ผิว 0.02 = ส่วนต่างระหว่างหลังแผ่น คสล. กับความสูงรวมในมิติ (ผลตรวจแบบ A-06)
     lt = next((t for t in ((m.get('mep') or {}).get('plumbing') or {}).get('fixture_types', {}).values() if t.get('kind') == 'lavatory' and t.get('mount') == 'counter'), None)
     mm = re.search(r'ท่อน้ำทิ้ง\s*(PVC)\s*([\d/]+")', (lt or {}).get('desc', ''))
     if mm: out['waste'] = f'ท่อ {mm.group(1)} ขนาด {mm.group(2)}'
@@ -615,7 +616,7 @@ def draw(doc, m, scale=25, sheet_no='A.6.04'):
     secs = det.get('sections') or []
     for sec in secs: draw_jog_section(c, det, sec, win)
     nums = callout_syms(c, det, cts)
-    draw_plan_title(c, det, sheet_no, sorted(nums))
+    draw_plan_title(c, det, sheet_no, [det['plan_id']] if det.get('plan_id') else sorted(nums))
     its = D.room_items(m, sbox(*win).bounds)
     fixplan.table(c, its, fxy[0] + TABLE_MM[0] * c.k, fxy[1] + TABLE_MM[1] * c.k, head=True, blank=1)
     for sec in secs:
