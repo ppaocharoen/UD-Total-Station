@@ -222,6 +222,12 @@ def plan_204(c):
     n = 0
     for mm in merge(high):
         at = anchor(c, mm, 0.44); tag(c, mm['mark'], at, *tag_dir(c, at)); n += 1
+    # อะเสชิ้นล่าง = ชิ้นเดียวกับ S.2.03 (ผลตรวจรอบ 1.1 S-06) · ข้าม truss และชิ้นที่ถูกชิ้นบนทับในแปลน
+    over = unary_union([foot(mm['p'], mm['q'], mm['o']['s'].get('b', 0.05)) for mm in merge(high)])
+    for mm in merge(low):
+        f = foot(mm['p'], mm['q'], mm['o']['s'].get('b', 0.05))
+        if mm['o']['t'] != 'steel_beam' or f.intersection(over).area > 0.5 * f.area: continue
+        at = anchor(c, mm); tag(c, mm['mark'], at, *tag_dir(c, at)); n += 1
     c.info['tags'] = n
 
 
@@ -307,24 +313,32 @@ def truss_elev(c, y_top):
         txt = f'{n}EQ = {b - a:.2f}' if a in gx and b in gx and n > 1 else None
         d = c.msp.add_linear_dim(base=(a, base), p1=(a, yt), p2=(b, yt), dimstyle=c.dimname, text=txt or '<>', dxfattribs={'layer': 'S-ANNO-DIMS'}); d.render()
     d = c.msp.add_linear_dim(base=(x0 - 7 * k, yb), p1=(x0, yb), p2=(x0, yt), angle=90, dimstyle=c.dimname, dxfattribs={'layer': 'S-ANNO-DIMS'}); d.render()
-    # ป้ายหน้าตัด: คอร์ด (บน+ล่าง ปลายซ้าย) · เว็บ (กลางช่วงแรก)
+    # ป้ายหน้าตัดครบทุกส่วน (ผลตรวจรอบ 1.1 S-05): คอร์ดบน · คอร์ดล่าง+ตั้งริมซ้าย · ตั้งและค้ำที่เหลือ · ตั้งริมขวา
     def name(o):
         r_ = re.match(r'^BOX(\d+)x(\d+)x([\d.]+)$', o['s'].get('id', '') or o['x']['section'])
         return f'เหล็กกล่อง {r_.group(1)}x{r_.group(2)}x{r_.group(3)} มม.' if r_ else (o['s'].get('name') or o['x']['section'])
-    h = 2.0 * k; n = 0
-    secs = {}
-    for o in ch + wb: secs.setdefault(o['x']['section'], []).append(o)
-    tx = x0 + 0.3 * (x1 - x0) / 13 * 4
-    for i, (sec, lst) in enumerate(secs.items()):
-        o = lst[0]
-        if o['t'] == 'truss_chord':
-            pts = [(gx[0] + 0.5, yt - o['s'].get('h', 0.075) / 2)]
-            tp = (gx[0] + 1.2, yt + 4.5 * k); sd = 1
-        else:
-            d = next((w for w in lst if abs(w['p'][0] - w['q'][0]) > 1e-3), lst[0])
-            mx, mz = (d['p'][0] + d['q'][0]) / 2, (d['p'][2] + d['q'][2]) / 2
-            pts = [(mx, Y(mz))]; tp = (mx + 0.9, yb - 6 * k); sd = 1
-        for p in pts: leader(c, [p, (tp[0] - 1.0 * k, tp[1])])
-        c.T(name(o), tp, h=h, layer='S-ANNO-TEXT', align='MIDDLE_LEFT', style=f'1-{c.scale}').dxf.color = 2; n += 1
+    h = 2.0 * k; n = 0; g1 = 1.0 * k; ylab = yb - 6 * k
+    mid = lambda o: ((o['p'][0] + o['q'][0]) / 2, Y((o['p'][2] + o['q'][2]) / 2))
+    is_low = lambda o: abs(o['p'][2] - o['q'][2]) < 1e-3 and min(o['p'][2], o['q'][2]) < zt - 0.1
+    top = [o for o in ch if not is_low(o)]; low = [o for o in ch if is_low(o)]
+    ends = sorted((o for o in wb if post(o)), key=lambda o: o['p'][0]); rest = [o for o in wb if not post(o)]
+
+    def label(txt, x, y, tips, right=False):
+        for t in tips: leader(c, [t, (x + (g1 if right else -g1), y)])
+        e = c.T(txt, (x, y), h=h, layer='S-ANNO-TEXT', align='MIDDLE_RIGHT' if right else 'MIDDLE_LEFT', style=f'1-{c.scale}'); e.dxf.color = 2
+        return 1
+
+    if top: n += label('คอร์ดบน ' + name(top[0]), gx[0] + 1.2, yt + 4.5 * k, [(gx[0] + 0.5, yt - top[0]['s'].get('h', 0.075) / 2)])
+    if low:
+        same = bool(ends) and ends[0]['x']['section'] == low[0]['x']['section']
+        x = bx0 + 9.0 * k
+        n += label(('คอร์ดล่างและตั้งริม ' if same else 'คอร์ดล่าง ') + name(low[0]), x, ylab,
+                   [(x + 3.0 * k, yb + low[0]['s'].get('h', 0.075) / 2)] + ([mid(ends[0])] if same else []))
+    if rest:
+        sec = max({o['x']['section'] for o in rest}, key=lambda q: sum(o['x']['section'] == q for o in rest))
+        lst = [o for o in rest if o['x']['section'] == sec]; x = bx0 + 0.41 * (bx1 - bx0) if bx else gx[0] + 1.2
+        tips = [min(q, key=lambda o: abs(mid(o)[0] - x + 6 * k)) for q in ([o for o in lst if abs(o['p'][0] - o['q'][0]) < 1e-3], [o for o in lst if abs(o['p'][0] - o['q'][0]) >= 1e-3]) if q]
+        n += label('ตั้งและค้ำที่เหลือ ' + name(lst[0]), x, ylab, [mid(o) for o in tips])
+    if ends: n += label('ตั้งริม ' + name(ends[-1]), bx1 - 5.0 * k, ylab, [mid(ends[-1])], right=True)
     c.info['truss'] = dict(members=len(ms), labels=n)
     return (x0 - 12 * k, yb - 10 * k, x1, base + 4 * k)
