@@ -2,7 +2,7 @@
 
 รายละเอียดข้อ: `docs/drawing_check/t12_ud_round1_1.md` · คำตอบ Earth: [earth_review_round1_1.md](earth_review_round1_1.md)
 
-**สถานะเมื่อหยุด 22 ธ.ค. 2569: กลุ่ม A เสร็จ (v8.54) · กลุ่ม S, E, ยี่ห้อ ยังไม่ได้แก้** ดู [docs/STATUS.md](../STATUS.md)
+**สถานะ 22 ธ.ค. 2569: แก้ครบทุกกลุ่มแล้ว (v8.54–v8.57)** ดู [docs/STATUS.md](../STATUS.md)
 
 กติการ่วม
 - branch ของตัวเอง · commit+push ทุกช่วงย่อย · รวม main ทีละเธรดเมื่อ test_all.sh ผ่านครบ · หยุด 15:00 เวลาไทย (08:00 UTC) push งานค้าง
