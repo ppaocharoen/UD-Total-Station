@@ -258,8 +258,10 @@ def ground_label(c, S, X):
     s = S.get('GND')
     if not s: return
     k = c.k; e = E(c.m); (x, y), g = s['c'], s['p']; rod = re.sub(r'\s*พร้อมหัวต่อ', '', e['service'].get('ground_rod') or '').replace('แท่งกราวด์ ', 'หลักดิน Ø')
-    for i, t in enumerate([rod, f'สายต่อหลักดิน {e["wire_type"]} {g["size"]:g} ตร.มม. จากตู้ {e["panels"][0]["id"]}']):
-        w = text_w(t, TH * k) * .9; dy = -.07 * c.scale / 50 + (.5 - i) * LINE_PITCH * TH * k
+    rod = [q.strip() for q in re.split(r'\s(?=หุ้มทองแดง|ชุบทองแดง)', rod)]   # ชนิดผิวแท่ง (Earth 22 ธ.ค. 2569: หุ้มทองแดง) แยกบรรทัด
+    L = [*rod, f'สายต่อหลักดิน {e["wire_type"]} {g["size"]:g} ตร.มม. จากตู้ {e["panels"][0]["id"]}']
+    for i, t in enumerate(L):
+        w = text_w(t, TH * k) * .9; dy = -.07 * c.scale / 50 + (len(L) - 1.5 - i) * LINE_PITCH * TH * k
         X.put(t, [(x + a * ((2.4 + d) * k + w / 2), y + dy, d + (0 if a > 0 else 3)) for a in (1, -1) for d in (0, 2, 5)])
 
 
