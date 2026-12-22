@@ -416,7 +416,7 @@ _si = {}
 for _p in ('S.2.03', 'S.2.04', 'S.2.05'):
     _d = ezdxf.readfile(drawdxf.TEMPLATE); _si[_p] = (drawdxf.PAGES[_p](_d, m), _d.modelspace())
 check('S.2.03: ป้าย 9 (อะเส 4 + T1 + ดั้ง 4) · + เสา 10 · ตาราง 6 แถว', _si['S.2.03'][0]['tags'] == 9 and _si['S.2.03'][0]['col_marks'] == 10 and _si['S.2.03'][0]['legend'] == ['CX', 'T1', '1', '2', '3', '4'], _si['S.2.03'][0])
-check('S.2.04: ป้าย 5 (อะเสบน 1 + T1 + อะเสล่าง C 1 4) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 5 and _si['S.2.04'][0]['truss']['members'] == 32
+check('S.2.04: ป้ายเบอร์ 2 (อะเสบน 1 + T1) + อ้าง S.2.03 3 จุด (อะเสล่าง C 1 4) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 2 and _si['S.2.04'][0]['ref_notes'] == 3 and _si['S.2.04'][0]['truss']['members'] == 32
       and sum(1 for e in _si['S.2.04'][1].query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 2, _si['S.2.04'][0])
 _td = collections.Counter(d.dxf.text for d in _si['S.2.04'][1].query('DIMENSION'))
 check('S.2.04: มิติ truss 4EQ = 4.20 / 2EQ = 2.30 / 4EQ = 4.30', all(_td[t_] == 1 for t_ in ('4EQ = 4.20', '2EQ = 2.30', '4EQ = 4.30')), dict(_td))
