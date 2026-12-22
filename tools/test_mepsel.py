@@ -38,6 +38,8 @@ def modify(model, sel):
         el["conduit"] = (sel["conduit"] + " " + size_of(el.get("conduit") or "")).strip()
         if el.get("service") and el["service"].get("conduit"):
             el["service"]["conduit"] = (sel["conduit"] + " " + size_of(el["service"]["conduit"])).strip()
+        for r in el.get("conduits") or []:      # ท่อที่ระบุขนาดเอง: เปลี่ยนชนิด คงขนาด
+            if r.get("conduit"): r["conduit"] = (sel["conduit"] + " " + size_of(r["conduit"])).strip()
     if sel.get("wire"):
         el["wire_type"] = sel["wire"]
         if el.get("service") and el["service"].get("wire_type"):

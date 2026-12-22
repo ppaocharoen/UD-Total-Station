@@ -1289,16 +1289,17 @@ class Takeoff:
                 if not c or c.get("panel") not in panels:
                     self.note(f"ไฟฟ้า: แนวท่อวงจร {cid} ไม่มีวงจร/แผงที่อ้างถึง — ไม่ได้คิด")
                     continue
-                it = self.add("1.4", f"conduit_{conduit}", f"ท่อร้อยสายวงจรย่อย {conduit}", "ม.", L, r["id"],
+                rc = r.get("conduit") or conduit   # ท่อบางเส้นใหญ่กว่าปกติเพราะสายมาก (conduits[].conduit)
+                it = self.add("1.4", f"conduit_{rc}", f"ท่อร้อยสายวงจรย่อย {rc}", "ม.", L, r["id"],
                               waste=self.s["branch_conduit_waste"], task="mep_rough", note="ตามแนวท่อร้อยสายในโมเดล; เผื่อยาว 15%", calc=LN("", Q.path(r["pts"]), L, "ม."))
-                it["spec"] = {"t": "conduit", "conduit": conduit}
+                it["spec"] = {"t": "conduit", "conduit": rc}
             sets = {}
             runs, broken = wire_runs(el, sets)
             for (cid, src), L in runs.items():
                 c = circuits[cid]
                 self._wire(wire_t, c.get("wire_size"), c.get("conductors") or 2, L, src, "เดินจากตู้ตามแนวท่อ; หลังสวิตช์แยก L N ของแต่ละสวิตช์ (ท่อร่วมกันก็คิดแยก); เผื่อยาว 15%", f"วงจร {cid}",
                            " + ".join((f"{q} ชุดหลังสวิตช์ × " if q > 1 else "") + N(v) for q, v in sorted(sets[(cid, src)].items())))
-                self._ground(c, wire_t, L, src)
+                self._ground(c, wire_t, sum(sets[(cid, src)].values()), src)   # สายดินเส้นเดียวต่อท่อ ไม่แยกตามสวิตช์
             for cid, why in broken:      # ท่อไม่ต่อถึงกัน → วงจรนั้นคิดแบบเดิม (ท่อของวงจร × จำนวนสาย)
                 self.note(f"ไฟฟ้า: วงจร {cid} แนวท่อไม่ต่อถึง {why} — คิดสาย = ความยาวท่อของวงจร × จำนวนสาย (อาจขาด)")
                 c = circuits[cid]
