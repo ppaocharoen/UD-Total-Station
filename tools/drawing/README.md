@@ -348,7 +348,7 @@ python3 tools/drawing/plotpdf.py out.dxf out.pdf --png out_     # หน้า�
 - info ที่ต้องว่าง: `no_room` `no_wire` `cell_over` `tight_mm` `over_top_mm` `panel_over` · `column_room_mm` > 0
 - เก็บทั้งสองแบบไว้ให้เลือกตอนเขียน (Earth 22 ธ.ค. 2569): `--wiring conduit|control` แทนค่าในโมเดล · ท12 ใช้ control
 
-## ผังอ้างอิงรหัสชิ้น REF.01–REF.04 (`refplan/` · 21 ธ.ค. 2569 · งาน B ใน docs/STATUS.md · ร่างแรก รอ Earth ดู)
+## ผังอ้างอิงรหัสชิ้น REF.01–REF.04 (`refplan/` · 21 ธ.ค. 2569 · Earth ตรวจแล้ว 22 ธ.ค. 2569 · v8.50)
 
 จุดประสงค์: รู้ว่ารหัสชิ้นในหน้าคำนวณปริมาณ (`quantities.items[].calc` {รหัสชิ้น: สูตร}) อยู่ตรงไหน · รหัส = `id` ในโมเดลตรงตัว (ไม่ใช่ชื่อแบบ F1 B1)
 
