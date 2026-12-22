@@ -130,12 +130,28 @@ def finish(c, sheet_no, title):
 ORIG_MM_FIX = (3.936, 0.667)
 
 
+HIDE_LABEL = {'elec_engineer': 'วิศวกรไฟฟ้า'}   # ช่องผู้ลงนามที่เอาหัวช่องออกจากกรอบได้ (sheet.hide)
+
+
+def sheet_cfg(m): return (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}
+
+
+def hide_labels(doc, roles):
+    """sheet.hide = [ช่อง] → เอาหัวช่องออกจากกรอบ (โครงการที่ไม่มีผู้ลงนามช่องนั้น · Earth 22 ธ.ค. 2569)"""
+    bad = [r for r in roles or [] if r not in HIDE_LABEL]
+    if bad: raise SystemExit(f'drawing.sheet.hide: เอาออกได้เฉพาะ {sorted(HIDE_LABEL)} (ได้ {bad})')
+    names = {HIDE_LABEL[r] for r in roles or []}
+    fr = doc.blocks.get('UD-A3-FRAME')
+    for e in [e for e in fr if e.dxftype() == 'TEXT' and e.dxf.text.strip() in names]: fr.delete_entity(e)
+
+
 def frame_block(c, sheet_no, shift_mm=(0.0, 0.0)):
     """กรอบ A3 (UD-A3-FRAME) + ชื่อโครงการ/ผู้ลงนาม/เลขแผ่น ที่ c.lay ox oy (ใช้ทุกแผ่น) · shift_mm = เลื่อนกรอบ (มม. กระดาษ)"""
     msp, T, m, L = c.msp, c.T, c.m, c.lay; s, ox, oy = L['s'], L['ox'] + shift_mm[0] * c.k, L['oy'] + shift_mm[1] * c.k
+    hide_labels(msp.doc, sheet_cfg(m).get('hide'))
     msp.add_blockref('UD-A3-FRAME', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'FLAME3'})
     msp.add_blockref('UD-A3-PLOT', (ox, oy), dxfattribs={'xscale': s, 'yscale': s, 'layer': 'DEFPOINTS'})
-    sh = (m.get('drawing') or {}).get('sheet') or m.get('meta', {}).get('sheet') or {}
+    sh = sheet_cfg(m)
     FT = lambda txt, at, h, style='HEAD', align='LEFT': T(txt, (ox + at[0] * s, oy + at[1] * s), h=h * s, layer='FLAME3', style=style, align=align)
     cs = f'1-{c.scale}'                            # cordia.shx ตัวบาง ตามต้นฉบับ ท12 (ก้อนตาราง 7 ธ.ค. 2569)
     for line, y in zip(sh.get('project') or [], PROJECT_CENTER[1]):   # ชื่อโครงการตัวหนาตามต้นฉบับ (ข้อ 6 ผู้ตรวจแยก) → ความหนาเส้น 0.50

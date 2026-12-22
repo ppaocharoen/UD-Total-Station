@@ -310,7 +310,7 @@ for _sh, _look, _gap, _grids in (('A.3.01', [0, 1], 22.0, ['1', '2', '3', '4']),
     check(f'{_sh}: มิติย่อย {len(_dw)} เส้นตามต้นฉบับ', sorted(_ed.get('vals') or []) == _dw and _ed.get('auto', 0) > 0, _ed.get('vals'))
     check(f'{_sh}: ป้ายวัสดุ {dict(_wtw)} (อัตโนมัติ {_wta})', dict(_wt) == _wtw and (einfo.get('elev_tags') or {}).get('auto') == _wta, (dict(_wt), einfo.get('elev_tags')))
 
-# ก้อน 5c-5 รูปตัด (11 ธ.ค. 2569): สัญลักษณ์ชื่อรูปตัด สามเหลี่ยม+วงกลม · callout T.1/T.2 (A.6.04) · ดูแบบขยายรางตื้น · แบบขยายชายคา/รางตื้น 1:10
+# ก้อน 5c-5 รูปตัด (11 ธ.ค. 2569): สัญลักษณ์ชื่อรูปตัด สามเหลี่ยม+วงกลม · callout T.1/T.2 (A.6.05 แผ่นเดียวกับรูปด้าน · Earth 22 ธ.ค. 2569) · ดูแบบขยายรางตื้น · แบบขยายชายคา/รางตื้น 1:10
 _cow = {'A.4.01': [], 'A.4.02': ['T.1', 'T.2'], 'A.4.03': [], 'A.4.04': [], 'A.4.05': ['T.1'], 'A.4.06': []}
 _dtw = {'A.4.01': ['eave', 'gutter'], 'A.4.02': ['eave'], 'A.4.03': [], 'A.4.04': [], 'A.4.05': [], 'A.4.06': []}
 for _sh in sorted(_cow):
@@ -319,7 +319,12 @@ for _sh in sorted(_cow):
     _tt = sorted(t.dxf.text for t in smsp.query('TEXT[layer=="A-ANNO-TITL"]') if t.dxf.color in (2, 5) and t.dxf.text.startswith(('A', 'B', 'C', 'D', 'E', 'F')))
     check(f'{_sh}: สัญลักษณ์รูปตัด วงกลม 1 + แรเงา 1 + {_tt}', len(_tc) == 1 and len(_th) == 1 and _sh in _tt, (len(_tc), len(_th), _tt))
     _co = sorted((a.dxf.text for i_ in smsp.query('INSERT[name=="UD-CALLOUT"]') for a in i_.attribs if a.dxf.tag in ('NO', 'SH')))
-    check(f'{_sh}: callout {_cow[_sh]} อ้าง A.6.04', _co == sorted(_cow[_sh] + ['A.6.04'] * len(_cow[_sh])), _co)
+    check(f'{_sh}: callout {_cow[_sh]} อ้าง A.6.05', _co == sorted(_cow[_sh] + ['A.6.05'] * len(_cow[_sh])), _co)
+    if _sh == 'A.4.03':                                  # โซ่มิติกริด 1–2 รวมได้ 4.20 (ผลตรวจแบบ A-07)
+        _r = sorted((round(min(d.dxf.defpoint2.x, d.dxf.defpoint3.x), 3), round(d.get_measurement(), 3)) for d in smsp.query('DIMENSION') if abs(d.dxf.angle) < 1)
+        check('A.4.03: มิติผนังกั้น 0.10 ในโซ่มิติล่าง', any(abs(v - 0.10) < 1e-3 for _, v in _r), _r)
+        _fl = [e.dxf.text for e in sdoc.blocks['UD-A3-FRAME'] if e.dxftype() == 'TEXT']
+        check('กรอบ: sheet.hide เอาช่องวิศวกรไฟฟ้าออก (Earth 22 ธ.ค. 2569)', 'วิศวกรไฟฟ้า' not in _fl and 'วิศวกร' in _fl, _fl)
     _gr = [x for x in sinfo.get('sect_notes') or [] if x.startswith('gutter:')]
     check(f'{_sh}: ดูแบบขยายรางตื้น', _gr == (['gutter:S-GUT-F'] if _sh in ('A.4.01', 'A.4.02') else []), sinfo.get('sect_notes'))
     check(f'{_sh}: แบบขยาย {_dtw[_sh]}', sorted(sinfo.get('details') or {}) == _dtw[_sh], sinfo.get('details'))
@@ -337,7 +342,9 @@ check('A.6.03: ไม่มีเลขประตู/ป้ายห้อง/
 # ก้อน 6c แบบขยาย A.6.04 เคาน์เตอร์ แปลน+รูปตัด 1:25 (14–17 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 20)
 cdoc = ezdxf.readfile(drawdxf.TEMPLATE); cinfo = drawdxf.PAGES['A.6.04'](cdoc, m); cmsp = cdoc.modelspace(); _cx = cinfo['sect_X']
 _cd = collections.Counter(round(d.get_measurement(), 2) for d in cmsp.query('DIMENSION'))
-check('A.6.04: 1:25 · ตาราง 5 แถว · แนวตัดหักมุม 4 จุด · T.1/T.2', cinfo['scale'] == 25 and cinfo['table_rows'] == 5 and len(cinfo['sect_line']) == 4 and sum(1 for e in cmsp.query('TEXT') if e.dxf.text in ('T.1', 'T.2')) >= 4, (cinfo['table_rows'], cinfo['sect_line']))
+_ct = collections.Counter(e.dxf.text for e in cmsp.query('TEXT'))
+check('A.6.04: แปลนใช้รหัส T.3 ไม่ซ้ำรูปด้าน T.1/T.2 · ผิวเคาน์เตอร์หนา 0.02 (ผลตรวจแบบ A-05 A-06)', _ct['T.3'] == 1 and any('แกรนิตโต้ หนา 0.02 ม.' in t for t in _ct), '')
+check('A.6.04: 1:25 · ตาราง 5 แถว · แนวตัดหักมุม 4 จุด · T.1/T.2', cinfo['scale'] == 25 and cinfo['table_rows'] == 5 and len(cinfo['sect_line']) == 4 and (_ct['T.1'], _ct['T.2']) == (1, 1), (cinfo['table_rows'], cinfo['sect_line']))
 check('A.6.04: มิติแปลน 2.70/1.80/1.20/0.60/0.35/0.15 · รูปตัดช่องอ่าง 0.07/0.41/0.12 · 0.71 · 3.10', all(_cd[v] >= 1 for v in (2.7, 1.8, 1.2, 0.6, 0.35, 0.15, 0.07, 0.41, 0.12, 0.71, 3.1)), dict(_cd))
 check('A.6.04: รูปตัดเหล็ก (คานใต้แผ่น · ชิ้นแผ่นฝั่งในแบ่งด้วยช่องอ่าง) · ป้ายชี้ ≥ 5 (ไม่มี KB: ท่อน้ำทิ้งไม่มีอ่างให้ชี้) · ย้ายครบ', _cx['bars']['lintel'] and len(_cx['bars']['pieces'][0]) == 2 and _cx['notes'] >= (5 if os.environ.get('UD_KB_DRAWING') else 4) and _cx['translate_fail'] == 0, _cx['bars'])
 
@@ -486,6 +493,7 @@ check('A.0.01: ค่าจากโมเดล (240 กก./ตร.ซม. · 
 check('A.0.01: ตามที่ Earth เลือก (เดินลอย · มอก. · อะคริลิก · รองพื้นกันสนิม 1 ทับหน้า 2 · คณะกรรมการตรวจรับพัสดุ · A.6.01) ไม่มีข้อความเดิมที่ตัด',
       all(x in _ga for x in ('เดินลอย', 'E.2.01', 'มาตรฐาน มอก.', 'สีน้ำอะคริลิก', 'รองพื้นกันสนิม 1 ครั้ง', 'ทับหน้า 2 ครั้ง', 'ตรวจรับพัสดุ', 'A.6.01', 'ถังบำบัดน้ำเสีย , หลังคา'))
       and not any(x in _ga for x in ('ฝังดิน', 'PANASONIC', 'พลาสติก', 'ตรวจการจ้าง', 'ตร.ม. (หรือ', 'RB 6 มม. 2 เส้น', '6 นิ้ว', '3/4')), '')
+check('A.0.01: ข้อ มอก. คลุมทุกหมวด · สุขาภิบาลอ้างแผ่น SN ไม่อ้างวน (ผลตรวจแบบ S-02 SN-03)', any('มาตรฐานผลิตภัณฑ์อุตสาหกรรมนั้น' in i for s in _gn.sections(m)[0] for i in s[1]) and any('ดูตามแบบ SN.2.01 SN.2.02 และ SN.3.01' in i for s in _gn.sections(m)[0] for i in s[1]), '')
 check('A.0.01: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in _ga for ch in '–×·'), '')
 _over = [e.dxf.text[:20] for e in _gt if e.dxf.insert.x + _tw(e.dxf.text, e.dxf.height * e.dxf.width) > _nt.COL_X0 + 2 * _nt.COL_W + _nt.GUTTER + 1e-6
          or e.dxf.insert.y < _nt.MIN_Y - 1e-6]
