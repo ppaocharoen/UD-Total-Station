@@ -25,7 +25,7 @@
 | แผ่น S: S-02 S-05 S-06 S-08 | ยังไม่แก้ เริ่มได้ · S-02 ต้องให้ Earth ยืนยัน มอก. 107-2566 ชั้น STKR400 | `docs/drawing_check/s_sheets_handoff.md` |
 | แผ่น E: E-02 ช่องโหลด | ยังไม่แก้ เริ่มได้ · บอก Earth ว่าค่าใดสมมติ | `docs/drawing_check/e_sheet_findings.md` |
 | แผ่น E: E-03 หลักดิน · E-04 สายวงจร L1 | **รอ Earth เลือก** · โมเดล ราคา golden เปลี่ยน | ไฟล์เดียวกัน |
-| ยี่ห้อเทียบเท่า A-01 A-04 SN-01 SN-02 | ตารางร่าง ยังหาไม่ครบ (ราวจับ หลังคา) · **รอ Earth เลือก** | `docs/drawing_check/brands_draft.md` |
+| ยี่ห้อเทียบเท่า A-01 A-04 SN-01 SN-02 | ตารางร่าง ยังหาไม่ครบ (ราวจับ หลังคา) · **รอ Earth เลือก** | `docs/drawing_check/brands.md` |
 
 ## ส่งต่อไปโปรเจคเดิม — ทำตามลำดับนี้
 1. อ่านไฟล์นี้ และ `docs/drawing_check/earth_review_round1_1.md` (คำตอบ Earth รายข้อ) · `fix_plan_round1_1.md` (แบ่งงาน)

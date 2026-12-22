@@ -114,6 +114,18 @@ def anchor(c, mm, f=0.45):
     return (x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
 
 
+def ref_note(c, mm, txt):
+    """ป้ายชี้ข้อความ (ไม่มีวงกลมเบอร์) — เลื่อนจุดชี้ให้ข้อความไม่พาดเส้นกริด"""
+    k = c.k; a, b, l = LEAD; h = 2.0 * k; w = text_w(txt, h); gx = [g['coord'] for g in c.P.gx]
+    for f in (0.45, 0.35, 0.25, 0.2, 0.6, 0.7):
+        at = anchor(c, mm, f); dx, dy = tag_dir(c, at)
+        e = (at[0] + dx * a * k, at[1] + dy * b * k); q = (e[0] + dx * l * k, e[1]); tx = q[0] + dx * 1.0 * k
+        lo, hi = sorted((at[0], tx + dx * w))
+        if not any(lo - k < g < hi + k for g in gx if abs(g - at[0]) > 0.15): break
+    leader(c, [at, e, q])
+    c.T(txt, (tx, q[1]), h=h, layer='S-ANNO-TEXT', align='MIDDLE_LEFT' if dx > 0 else 'MIDDLE_RIGHT', style=f'1-{c.scale}').dxf.color = 2
+
+
 def tag_dir(c, at):
     gx = [g['coord'] for g in c.P.gx]; gy = [g['coord'] for g in c.P.gy]
     return (-1 if at[0] > max(gx) - 0.5 else 1), (-1 if at[1] <= min(gy) + 0.01 else 1)
@@ -222,12 +234,14 @@ def plan_204(c):
     n = 0
     for mm in merge(high):
         at = anchor(c, mm, 0.44); tag(c, mm['mark'], at, *tag_dir(c, at)); n += 1
-    # อะเสชิ้นล่าง = ชิ้นเดียวกับ S.2.03 (ผลตรวจรอบ 1.1 S-06) · ข้าม truss และชิ้นที่ถูกชิ้นบนทับในแปลน
-    over = unary_union([foot(mm['p'], mm['q'], mm['o']['s'].get('b', 0.05)) for mm in merge(high)])
+    # อะเสชิ้นล่างในแผ่นนี้เป็นเส้นอ้างอิง (ชิ้นเดียวกับ S.2.03) → เขียนอ้างแผ่น ไม่ติดเบอร์ซ้ำ กันนับเป็นอะเสอีกชั้น (Earth 22 ธ.ค. 2569)
+    # ข้าม truss และชิ้นที่ถูกชิ้นบนทับในแปลน
+    over = unary_union([foot(mm['p'], mm['q'], mm['o']['s'].get('b', 0.05)) for mm in merge(high)]); nr = 0
     for mm in merge(low):
         f = foot(mm['p'], mm['q'], mm['o']['s'].get('b', 0.05))
         if mm['o']['t'] != 'steel_beam' or f.intersection(over).area > 0.5 * f.area: continue
-        at = anchor(c, mm); tag(c, mm['mark'], at, *tag_dir(c, at)); n += 1
+        ref_note(c, mm, 'อะเสตาม S.2.03'); nr += 1
+    c.info['ref_notes'] = nr
     c.info['tags'] = n
 
 

@@ -359,7 +359,7 @@ check('A.6.05: ป้ายผิว T.1 (7 · 4×2 · 1×4) · T.2 ผนัง
 
 # ก้อน 6e A.6.01 รายการสุขภัณฑ์ + มาตรฐานการติดตั้ง + รูปด้านห้องน้ำคนพิการ (20 ธ.ค. 2569 · ต้นฉบับ ท12 PDF หน้า 17)
 adoc = ezdxf.readfile(drawdxf.TEMPLATE); ainfo = drawdxf.PAGES['A.6.01'](adoc, m); amsp = adoc.modelspace()
-check('A.6.01: ตาราง 15 รายการ (LAV.1 2 · LAV.2 2 · UR. 3 · FD. 2 บรรทัด) · ขอบล่าง 134.8 มม. (ต้นฉบับ 140.4 · FD ยี่ห้อครบ 3 ยาวขึ้น 1 บรรทัด Earth 22 ธ.ค. 2569)', len(ainfo['table']) == 15 and {'LAV.1:2', 'LAV.2:2', 'UR.:3', 'FD.:2'} <= set(ainfo['table']) and abs(ainfo['table_bottom_mm'] - 134.8) < 0.05, (ainfo['table'], ainfo['table_bottom_mm']))
+check('A.6.01: ตาราง 15 รายการ (LAV.1 2 · LAV.2 2 · UR. 3 · FD. RAL. บีบให้จบ 1 บรรทัด) · ขอบล่าง 140.4 มม. ตามต้นฉบับ ไม่ทับรูปมาตรฐานการติดตั้ง', len(ainfo['table']) == 15 and {'LAV.1:2', 'LAV.2:2', 'UR.:3', 'FD.:1', 'RAL.1:1', 'RAL.2:1', 'RAL.3:1', 'RAL.4:1'} <= set(ainfo['table']) and abs(ainfo['table_bottom_mm'] - 140.35) < 0.05, (ainfo['table'], ainfo['table_bottom_mm']))
 check('A.6.01: มาตรฐานติดตั้งตรงโมเดล (ไม่มีคำเตือน)', ainfo['standard']['warn'] == [], ainfo['standard'])
 _ad = collections.Counter(round(d.get_measurement(), 2) for d in amsp.query('DIMENSION'))
 check('A.6.01: รูปด้านคนพิการ 3 รูป · มิติ 0.50/0.55/0.95/0.45/0.90/0.15/1.10', isinstance(ainfo['views'], dict) and len(ainfo['views']) == 3
@@ -416,7 +416,7 @@ _si = {}
 for _p in ('S.2.03', 'S.2.04', 'S.2.05'):
     _d = ezdxf.readfile(drawdxf.TEMPLATE); _si[_p] = (drawdxf.PAGES[_p](_d, m), _d.modelspace())
 check('S.2.03: ป้าย 9 (อะเส 4 + T1 + ดั้ง 4) · + เสา 10 · ตาราง 6 แถว', _si['S.2.03'][0]['tags'] == 9 and _si['S.2.03'][0]['col_marks'] == 10 and _si['S.2.03'][0]['legend'] == ['CX', 'T1', '1', '2', '3', '4'], _si['S.2.03'][0])
-check('S.2.04: ป้าย 5 (อะเสบน 1 + T1 + อะเสล่าง C 1 4) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 5 and _si['S.2.04'][0]['truss']['members'] == 32
+check('S.2.04: ป้ายเบอร์ 2 (อะเสบน 1 + T1) + อ้าง S.2.03 3 จุด (อะเสล่าง C 1 4) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 2 and _si['S.2.04'][0]['ref_notes'] == 3 and _si['S.2.04'][0]['truss']['members'] == 32
       and sum(1 for e in _si['S.2.04'][1].query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 2, _si['S.2.04'][0])
 _td = collections.Counter(d.dxf.text for d in _si['S.2.04'][1].query('DIMENSION'))
 check('S.2.04: มิติ truss 4EQ = 4.20 / 2EQ = 2.30 / 4EQ = 4.30', all(_td[t_] == 1 for t_ in ('4EQ = 4.20', '2EQ = 2.30', '4EQ = 4.30')), dict(_td))
@@ -493,7 +493,7 @@ check('A.0.01: 1:50 · 14 หัวข้อ · 2 คอลัมน์ · ไ�
       and not any(e.dxf.layer.startswith('S-') for e in _gm), _gi)
 check('A.0.01: ค่าจากโมเดล (240 กก./ตร.ซม. · เสาเอ็น 2-RB 9 @0.20 · หนวดกุ้ง ยาว 0.30 @0.50/@0.40 · ท่อ 4" 2" 1" 1/2" · ถัง 2,000 ลิตร · ปั๊ม 300 วัตต์)',
       all(x in _ga for x in ('240 กก./ตร.ซม.', '2-RB 9 มม.', '@0.20 ม.', 'S.3.03', 'ยาว 0.30 ม. @0.50 ม. (ผนังอิฐ) @0.40 ม. (ผนังบล็อก)', 'โสโครก (ส้วม) PVC 4 นิ้ว',
-                              'น้ำทิ้ง PVC 2 นิ้ว', 'สุขภัณฑ์ PVC 1 นิ้ว', 'สุขภัณฑ์ PVC 1/2 นิ้ว', '2,000 ลิตร', '300 วัตต์', 'WAVE, DOS', 'AQUA, WAVE, COTTO, DOS')), '')
+                              'น้ำทิ้ง PVC 2 นิ้ว', 'สุขภัณฑ์ PVC 1 นิ้ว', 'สุขภัณฑ์ PVC 1/2 นิ้ว', '2,000 ลิตร', '300 วัตต์', 'WAVE, DOS, ADVANCED', 'MAZUMA', 'BLUESCOPE, COOLMATE, BSI', 'AQUA, WAVE, COTTO, DOS')), '')
 check('A.0.01: ตามที่ Earth เลือก (เดินลอย · มอก. · อะคริลิก · รองพื้นกันสนิม 1 ทับหน้า 2 · คณะกรรมการตรวจรับพัสดุ · A.6.01) ไม่มีข้อความเดิมที่ตัด',
       all(x in _ga for x in ('เดินลอย', 'E.2.01', 'มาตรฐาน มอก.', 'สีน้ำอะคริลิก', 'รองพื้นกันสนิม 1 ครั้ง', 'ทับหน้า 2 ครั้ง', 'ตรวจรับพัสดุ', 'A.6.01', 'ถังบำบัดน้ำเสีย , หลังคา'))
       and not any(x in _ga for x in ('ฝังดิน', 'PANASONIC', 'พลาสติก', 'ตรวจการจ้าง', 'ตร.ม. (หรือ', 'RB 6 มม. 2 เส้น', '6 นิ้ว', '3/4')), '')

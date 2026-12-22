@@ -22,6 +22,7 @@ ROLES = ('detail_table',)
 # ตาราง (ต้นฉบับ ท12 A.6.01 บล็อก A$C9946fea0 สเกล 0.5 · มม. จากจุดตั้งกรอบ)
 TB = dict(x0=14.5, x1=203.8, top=259.0, head=7.65, row=5.55, num=8.56, code=17.86, pad=3.4,
           title_at=(50.2, 264.0), title_h=4.0)
+SQUEEZE = 0.85          # บีบความกว้างตัวอักษรได้ถึงเท่านี้ก่อนตัดบรรทัด
 NOTE = 'ตำแหน่ง FLOOR DRAIN สามารถปรับเปลี่ยนตำแหน่งได้ตามความเหมาะสมดูรายละเอียดตามแบบวิศวกรรมสุขาภิบาลและงานระบบ'
 
 
@@ -63,22 +64,26 @@ def table(c, its, fxy, note):
     ytop = Y(TB['top']); yh = ytop - TB['head'] * k; R = TB['row'] * k
     A = {'layer': 'A-ANNO-TABL'}
 
-    def T(txt, at, h, col, align='LEFT'):
-        c.T(txt, at, h=h * k, layer='A-ANNO-TABL', align=align).dxf.color = col
+    def T(txt, at, h, col, align='LEFT', width=1.0):
+        e = c.T(txt, at, h=h * k, layer='A-ANNO-TABL', align=align); e.dxf.color = col
+        if width < 1.0: e.dxf.width = e.dxf.get('width', 1.0) * width
 
     T('รายการสุขภัณฑ์และอุปกรณ์ในห้องน้ำ', (X(TB['title_at'][0]), Y(TB['title_at'][1])), TB['title_h'], 4)
     T('สัญลักษณ์', ((x0 + xb) / 2, (ytop + yh) / 2), 2.6, 4, 'MIDDLE_CENTER')
     T('รายการ', ((xb + x1) / 2, (ytop + yh) / 2), 2.6, 4, 'MIDDLE_CENTER')
-    y = yh; tw = (x1 - xb) - 1.0 * k; rows = []      # ต้นฉบับข้อความยาวเกือบชนขอบขวา (ไม่ตัดบรรทัด)
+    y = yh; tw = (x1 - xb) - 1.0 * k; avail = tw - TB['pad'] * k; rows = []      # ต้นฉบับข้อความยาวเกือบชนขอบขวา (ไม่ตัดบรรทัด)
     for i, it in enumerate(its, 1):
         ls = []
-        for ln in lines_of(it, ov): ls += wrap(ln.replace('เทียบเท่า รุ่น', 'เทียบเท่ารุ่น').replace('⌀ ', '%%C').replace('⌀', '%%C'), 2.0 * k, tw - TB['pad'] * k) or ['']   # ⌀ → %%C (ต้นฉบับ · ฟอนต์ไม่มี ⌀)
+        for ln in lines_of(it, ov):
+            ln = ln.replace('เทียบเท่า รุ่น', 'เทียบเท่ารุ่น').replace('⌀ ', '%%C').replace('⌀', '%%C')
+            # เกินช่องไม่มาก → บีบตัวอักษรให้จบในบรรทัดเดียว (ตารางไม่ยาวลงไปทับรูปมาตรฐานการติดตั้ง)
+            ls += [ln] if text_w(ln, 2.0 * k) * SQUEEZE <= avail else wrap(ln, 2.0 * k, avail) or ['']   # ⌀ → %%C (ต้นฉบับ · ฟอนต์ไม่มี ⌀)
         for j, ln in enumerate(ls):
             yb = y - R
             if j == 0:
                 T(f'{i}.', (x0 + 3.2 * k, yb + 1.7 * k), 2.0, 2)
                 T(it['code'], ((xa + xb) / 2, yb + 1.7 * k), 2.0, 2, 'CENTER')
-            T(ln, (xb + TB['pad'] * k, yb + 1.7 * k), 2.0, 2)
+            T(ln, (xb + TB['pad'] * k, yb + 1.7 * k), 2.0, 2, width=min(1.0, avail / max(text_w(ln, 2.0 * k), 1e-6)))
             msp.add_line((x0 if j == len(ls) - 1 else xb, yb), (x1, yb), dxfattribs=dict(A, color=8))   # บรรทัดย่อย: เส้นเฉพาะช่องรายการ
             y = yb
         rows.append((it['code'], ls))
