@@ -135,7 +135,7 @@ def panel(p, t, ox, oy):
     # ป้าย (ขวา)
     _lead(p, [((xl + xr) / 2 - 4, yb1 - 1.0), (lab_x - 4, oy - 2.0)], lab_x, oy - 2.0, 'คาน ค.ส.ล. หรือ อะเส')
     _lead(p, [((xl + xr) / 2 + 2, yt + BAND / 2), (lab_x - 4, oy - 7.2)], lab_x, oy - 7.2, 'แนวก่ออิฐยัด 45 องศา')
-    _T(p, 'พื้นชั้นบน , อะเสเหล็ก', (lab_x, yb1 + 0.6))
+    _T(p, 'ระดับบนคาน หรือ อะเส', (lab_x, yb1 + 0.6))
     _lead(p, [(xr + COLW, yt - 4), (lab_x - 1.5, yt - 4)], lab_x, yt - 4, 'เสา ค.ส.ล.')
     vs = [q for q in t['parts'] if q[0] == 'v']; hs = [q for q in t['parts'] if q[0] == 'h']
     ly = yt - 11.0
@@ -145,7 +145,7 @@ def panel(p, t, ox, oy):
     for tp in tips: p.L([tp, (lab_x - 5, ly)], 'S-ANNO-TEXT', color=LEAD)
     p.L([(lab_x - 5, ly), (lab_x - 0.8, ly)], 'S-ANNO-TEXT', color=LEAD)
     _T(p, 'เสาเอ็นทับหลัง', (lab_x, ly + 0.5))
-    _T(p, 'พื้นชั้นล่าง , พื้นชั้นบน', (lab_x, yf + 0.6))
+    _T(p, 'ระดับพื้น', (lab_x, yf + 0.6))
     # มิติ: สูง (ซ้าย) · ระยะระหว่างศูนย์เสา (ล่าง) + หัวกริด
     p.dim((xl - COLW, yf), (xl - COLW, yt), (ox + 6.0, (yf + yt) / 2), angle=90, text='3.10-3.20 m.')
     xa, xb = xl - COLW / 2, xr + COLW / 2

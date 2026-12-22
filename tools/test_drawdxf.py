@@ -416,10 +416,13 @@ _si = {}
 for _p in ('S.2.03', 'S.2.04', 'S.2.05'):
     _d = ezdxf.readfile(drawdxf.TEMPLATE); _si[_p] = (drawdxf.PAGES[_p](_d, m), _d.modelspace())
 check('S.2.03: ป้าย 9 (อะเส 4 + T1 + ดั้ง 4) · + เสา 10 · ตาราง 6 แถว', _si['S.2.03'][0]['tags'] == 9 and _si['S.2.03'][0]['col_marks'] == 10 and _si['S.2.03'][0]['legend'] == ['CX', 'T1', '1', '2', '3', '4'], _si['S.2.03'][0])
-check('S.2.04: ป้าย 2 (อะเสบน 1 + T1) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 2 and _si['S.2.04'][0]['truss']['members'] == 32
+check('S.2.04: ป้าย 5 (อะเสบน 1 + T1 + อะเสล่าง C 1 4) · truss 32 ชิ้น · ชื่อรูป 2', _si['S.2.04'][0]['tags'] == 5 and _si['S.2.04'][0]['truss']['members'] == 32
       and sum(1 for e in _si['S.2.04'][1].query('TEXT[layer=="S-ANNO-TITL"]') if e.dxf.color == 4) == 2, _si['S.2.04'][0])
 _td = collections.Counter(d.dxf.text for d in _si['S.2.04'][1].query('DIMENSION'))
 check('S.2.04: มิติ truss 4EQ = 4.20 / 2EQ = 2.30 / 4EQ = 4.30', all(_td[t_] == 1 for t_ in ('4EQ = 4.20', '2EQ = 2.30', '4EQ = 4.30')), dict(_td))
+_tl = [e.dxf.text for e in _si['S.2.04'][1].query('TEXT[layer=="S-ANNO-TEXT"]') if 'เหล็กกล่อง' in e.dxf.text and 'แป' not in e.dxf.text]
+check('S.2.04: ป้ายขนาด truss ครบ (คอร์ดบน/ล่าง ตั้งริม 75x75x3.2 · ที่เหลือ 38x38x1.6)', sorted(_tl) == sorted([
+    'คอร์ดบน เหล็กกล่อง 75x75x3.2 มม.', 'คอร์ดล่างและตั้งริม เหล็กกล่อง 75x75x3.2 มม.', 'ตั้งริม เหล็กกล่อง 75x75x3.2 มม.', 'ตั้งและค้ำที่เหลือ เหล็กกล่อง 38x38x1.6 มม.']), _tl)
 check('S.2.05: ป้าย 3 (จันทัน 1 + แป 2 กลุ่ม)', _si['S.2.05'][0]['tags'] == 3, _si['S.2.05'][0])
 check('S.2.03–05: ไม่มีชั้น A-', not any(e.dxf.layer.startswith('A-') for _, ms_ in _si.values() for e in ms_), '')
 
@@ -474,6 +477,7 @@ check('S.1.01: ค่าจากโมเดล (240 ลูกบาศก์ �
       all(s in _nt_all for s in ('240 กก./ตร.ซม.', 'ลูกบาศก์ 0.15x0.15x0.15', '10 ตัน/ตร.ม.', 'หนา 0.10 ม.', 'หนา 0.05 ม.', 'ทาบ 0.65 ม.', '2-RB 9 มม.', '@0.20 ม.', 'S.3.03')), '')
 check('S.1.01: ค่าที่ Earth กำหนด (SR24 SD40 SSC400 · หุ้ม 0.075/0.05/0.05/0.025 · ทาบ 40/48)',
       all(s in _nt_all for s in ('SR24', 'SD40', 'SSC400', '0.075 ม.', 'รวมคานคอดิน 0.025 ม.', '40 เท่า', '48 เท่า')), '')
+check('S.1.01: เหล็กกล่อง STKR400 มอก. 107-2566 + ข้อคลุม มอก. (ผลตรวจรอบ 1.1 S-02)', 'STKR400 ตาม มอก. 107-2566' in _nt_all and 'ให้เป็นไปตามมาตรฐานผลิตภัณฑ์อุตสาหกรรมนั้น' in _nt_all, '')
 check('S.1.01: ไม่มีอักขระที่ cordia.shx ไม่มี (× ·)', '×' not in _nt_all and '·' not in _nt_all, '')
 _over = [e.dxf.text[:20] for e in _nm.query('TEXT[layer=="S-ANNO-TEXT"]')
          if e.dxf.insert.x + _tw(e.dxf.text, e.dxf.height * e.dxf.width) > _nt.COL_X0 + _nt.COL_W + 1e-6]
@@ -555,6 +559,7 @@ check('S.3.03: 8 แบบ + หมายเหตุ 9 ข้อ (รวมค�
 check('S.3.03: เหล็กตามโมเดล (0.10x0.10 · 2-RB 9 มม. · ลูกโซ่ RB 9 มม. @0.20 · 4-RB 9) ไม่ใช้ RB6/0.07 ของรูปแนบ',
       all(k in _wa for k in ('0.10x0.10 ม.', '2-RB 9 มม.', 'RB 9 มม. @0.20 ม.', '4-RB 9 มม.')) and '0.07x0.10' not in _wa and 'RB6 mm' not in _wa, '')
 check('S.3.03: ไม่มีหน้าตัด/คานใต้เคาน์เตอร์/ตาราง (Earth ให้เอาออก)', not any(k in _wa for k in ('ตารางเสาเอ็น', 'คานเอ็นใต้เคาน์เตอร์', '+0.79', 'แบบขยายหน้าตัด')), '')
+check('S.3.03: ป้ายระดับใช้ได้ทุกอาคาร ไม่อ้างพื้นชั้นบน/ล่าง (S-08)', _wt.count('ระดับพื้น') == 8 and _wt.count('ระดับบนคาน หรือ อะเส') == 8 and 'พื้นชั้น' not in _wa, '')
 check('S.3.03: ไม่มีอักขระที่ cordia.shx ไม่มี (– × ·)', not any(ch in _wa for ch in '–×·'), '')
 check('S.3.03: ไม่มีบรรทัด "ม.)" เดี่ยว', not any(t.strip() in ('ม.)', '3.00-6.00 ม.)') for t in _wt), '')
 _lw = {x['id'] for x in m['members']}
