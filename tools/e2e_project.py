@@ -95,7 +95,9 @@ def main(br):
     # ไม่ล็อกอิน
     n = PC(br, None); n.new('ในเครื่อง'); n.uid = 'u3'; n.pg.reload(); n.wait(); n.pg.wait_for_timeout(500)
     chk(not CLOUD.get('u3', {}).get('tsprojects'), 'โครงการที่ทำก่อนล็อกอิน ไม่ขึ้นบัญชีเอง'); n.pg.click('[data-tp-claim]'); n.pg.wait_for_timeout(800); chk(len(CLOUD['u3']['tsprojects']) == 1, 'กดเก็บขึ้นบัญชีแล้วขึ้น')
-    # ราคาในหน้าต่างเปลี่ยนวัสดุ
+    # ราคาในหน้าต่างเปลี่ยนวัสดุ (เปิดโมเดลก่อน แล้วเก็บเป็นโครงการ)
+    n.nav('[data-tp-close]'); n.pg.evaluate('m => loadModel(m, "t12.bm.json")', T12); n.pg.wait_for_timeout(200); n.pg.fill('#tp-name', 'จากโมเดล'); n.nav('#tp-keep')
+    chk(n.pg.evaluate("TSProj.active().name + '|' + S.modelName") == 'จากโมเดล|t12.bm.json', 'เปิดโมเดลแล้วกดเก็บเป็นโครงการได้ทันที')
     load(n, 't12.bm.json'); n.pg.evaluate("""() => { const mk = (id, t) => ({ id, name: t, cls: 'roof', kinds: [], cover: 'metal_sheet', spec: t, look: { pat: 'plain', color: '#a33' }, ins: { mode: 'keep' } });
       S.boq.mats = { 'P-1': mk('P-1', 'แผ่นมุง ก'), 'P-2': mk('P-2', 'แผ่นมุง ข') }; mtOpen('R1'); }""")
     pick = lambda i: f'#mt-list .mt-item:has([data-id="{i}"])'
