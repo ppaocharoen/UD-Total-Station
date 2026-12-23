@@ -68,7 +68,7 @@ const TSProj = (() => {
   // ---------------------------------------------------------------- โมเดล (เรียกจาก loadModel)
   /** เปิดโมเดล: ในโครงการ → คืนงาน BOQ ของโครงการให้ใช้ต่อ · นอกโครงการ → null (ใช้ที่จำไว้ตามชื่อไฟล์แบบเดิม) */
   function onModel(json, name) {
-    if (!cur) return null;
+    if (!cur) { setTimeout(render, 0); return null; }   // ปุ่ม "เก็บงานที่เปิดอยู่เป็นโครงการ" ขึ้นทันที
     if (booting) return cur.boq;
     if (cur.modelName && cur.modelName !== name && !confirm(`เปลี่ยนโมเดลของโครงการ "${cur.name}"\nจาก ${cur.modelName}\nเป็น ${name}\n\nตกลง = ใช้โมเดลนี้ในโครงการ (งาน BOQ เดิมอยู่ต่อ)\nยกเลิก = เปิดดูนอกโครงการ`)) { leave(); return null; }
     cur.modelName = name; cur.modelRev = Date.now();
