@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""ทดสอบโครงการ + เทียบวัสดุ ในเบราว์เซอร์จริง (ล็อกอินและที่เก็บบัญชีจำลอง ใช้ร่วมกันได้หลายเครื่อง)
+ใช้:  python3 tools/e2e_project.py [--shots <โฟลเดอร์ภาพ>] [--project <ไฟล์ .ts-project.json>]"""
+import argparse, json, os, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+REPO = Path(__file__).resolve().parent.parent
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_project'); ap.add_argument('--project', default=''); A = ap.parse_args()
+SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
+CT = {'.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg'}
+CLOUD = {}   # uid → kind → id → {json, meta} (แทน Firestore)
+AUTH = """(function(){ const st = {ready:true, user:__UID__ ? {uid:__UID__, email:'t@test'} : null, profile:{name:'ผู้ทดสอบ'}, access:{status:'approved', role:'admin'}, error:''};
+window.UDAuth = { on(fn){ fn(Object.assign({}, st)); }, state(){ return st; }, signIn(){}, signOut(){}, token: async () => '',
+ store(kind){ const c = (op, id, v) => window.__cloud(JSON.stringify([__UID__, kind, op, id, v])).then(s => JSON.parse(s)); return {
+  list: () => c('list'), get: id => c('get', id), put: (id, o) => c('put', id, o), del: id => c('del', id) }; } };
+window.dispatchEvent(new Event('udauth-loaded')); })();"""
+fails = []
+def chk(ok, msg):
+    print(('PASS ' if ok else 'FAIL ') + msg)
+    if not ok: fails.append(msg)
+def cloud(s):
+    u, kind, op, i, v = (json.loads(s) + [None] * 5)[:5]; m = CLOUD.setdefault(u, {}).setdefault(kind, {})
+    if op == 'list': r = [dict(x['meta'], id=k) for k, x in m.items()]
+    elif op == 'get': r = json.loads(m[i]['json']) if i in m else None
+    elif op == 'put': m[i] = {'json': json.dumps(v), 'meta': {'name': v.get('name', ''), 'updatedAt': v['updatedAt'], 'n': 1}}; r = 1
+    else: m.pop(i, None); r = None
+    return json.dumps(r)
+class PC:
+    """เครื่องหนึ่งเครื่อง (context แยก = IndexedDB แยก)"""
+    def __init__(s, br, uid='u1', w=1440, h=900):
+        s.uid = uid; s.ctx = br.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2); s.errs = []; s.dlg = []; s.accept = True
+        s.ctx.expose_function('__cloud', cloud)
+        def local(route):
+            rel = route.request.url.split('http://ts.test/', 1)[1].split('?')[0]
+            if rel == 'lib/auth.js': return route.fulfill(status=200, body=AUTH.replace('__UID__', json.dumps(s.uid)), headers={'content-type': CT['.js']})
+            f = REPO / rel
+            if rel == 'lib/matfs.js' or not f.is_file(): return route.fulfill(status=404, body='')
+            route.fulfill(status=200, body=f.read_bytes(), headers={'content-type': CT.get(f.suffix, 'application/octet-stream')})
+        s.ctx.route('http://ts.test/**', local)
+        for u in ('https://ppaocharoen.github.io/**', 'https://script.google.com/**', 'https://docs.google.com/**'): s.ctx.route(u, lambda r: r.abort())
+        s.pg = s.tab()
+    def tab(s):
+        pg = s.ctx.new_page(); pg.on('pageerror', lambda e: s.errs.append(str(e)))
+        def dlg(d): s.dlg.append(d.message); d.accept() if s.accept else d.dismiss()
+        pg.on('dialog', dlg); pg.goto('http://ts.test/boq/index.html', wait_until='domcontentloaded'); s.wait(pg); return pg
+    def wait(s, pg=None): (pg or s.pg).wait_for_selector('#tp-new', timeout=60000); (pg or s.pg).wait_for_timeout(300)
+    def nav(s, sel, pg=None):   # กดแล้วหน้าโหลดใหม่
+        pg = pg or s.pg
+        with pg.expect_navigation(wait_until='domcontentloaded'): pg.click(sel)
+        s.wait(pg)
+    def new(s, name): s.pg.fill('#tp-name', name); s.nav('#tp-new')
+    def sync(s): s.pg.evaluate('TSProj.sync()'); s.pg.wait_for_timeout(500); s.wait()
+    def names(s): return s.pg.evaluate("[...document.querySelectorAll('.tp-list tbody tr td:first-child b')].map(x => x.textContent).sort()")
+    def go(s, t): s.pg.click(f'.nav-tab[data-tab={t}]'); s.pg.wait_for_timeout(200)
+    def set_loc(s, v, pg=None): (pg or s.pg).evaluate("async v => { S.boq.project.location = v; autosave(); await TSProj.flush(); }", v)
+    def loc(s, pg=None): return (pg or s.pg).evaluate('S.boq.project.location || ""')
+
+T12 = (REPO / 'examples/t12/t12.bm.json').read_text(encoding='utf-8')
+def load(pc, name, pg=None): (pg or pc.pg).evaluate('async ([m, n]) => { loadModel(m, n); await new Promise(r => setTimeout(r, 50)); await TSProj.flush(); }', [T12, name])
+
+def main(br):
+    a = PC(br)
+    a.new('โครงการ ก'); chk(a.pg.evaluate("TSProj.active().name") == 'โครงการ ก', 'สร้างแล้วเปิดโครงการให้ทันที')
+    load(a, 't12.bm.json'); a.set_loc('ที่ ก')
+    a.new('โครงการ ข'); chk(a.pg.evaluate('S.model === null && !S.boq.project.location'), 'โครงการใหม่ว่าง ไม่มีของโครงการเดิมค้าง')
+    row = lambda n: f'.tp-list tr:has(b:text-is("{n}"))'
+    a.nav(row('โครงการ ก') + ' [data-tp-open]'); chk(a.loc() == 'ที่ ก' and a.pg.evaluate('S.modelName') == 't12.bm.json' and a.pg.evaluate('S.priced.length > 50'), 'สลับกลับ ได้โมเดลและงาน BOQ คืน')
+    t0 = a.pg.evaluate('TSProj.active().updatedAt'); 
+    for t in ('model', 'design', 'boq', 'qcalc', 'matcmp', 'survey', 'plan', 'project'): a.go(t)
+    a.pg.wait_for_timeout(2500); a.pg.evaluate('TSProj.flush()')
+    chk(a.pg.evaluate('TSProj.active().updatedAt') == t0, 'แค่เปิดดูทุกแท็บ ไม่นับเป็นการแก้')
+    # โมเดลอื่นในโครงการ
+    a.accept = False; load(a, 'other.bm.json'); chk(a.dlg and a.pg.evaluate('TSProj.active() === null'), 'เปิดโมเดลอื่น กดยกเลิก = ดูนอกโครงการ')
+    a.pg.evaluate("S.boq.project.location = 'นอก'; autosave()"); a.pg.wait_for_timeout(700)
+    a.nav(row('โครงการ ก') + ' [data-tp-open]'); chk(a.loc() == 'ที่ ก' and a.pg.evaluate('S.modelName') == 't12.bm.json', 'งานนอกโครงการไม่ทับโครงการ')
+    a.accept = True; load(a, 't12-r2.bm.json'); a.pg.reload(); a.wait(); chk(a.loc() == 'ที่ ก' and a.pg.evaluate('S.modelName') == 't12-r2.bm.json', 'เปลี่ยนรุ่นโมเดลในโครงการ งาน BOQ อยู่ต่อ')
+    # สองแท็บ
+    b = a.tab(); a.set_loc('แท็บ 1'); a.set_loc('แท็บ 2', b); b.wait_for_timeout(300)
+    chk('สำเนาจากแท็บนี้' in b.evaluate('TSProj.active().name') and b.evaluate('!!TSProj.active().modelRev'), 'สองแท็บแก้โครงการเดียวกัน ไม่ทับกัน'); b.close()
+    # ซิงก์ข้ามเครื่อง
+    a.sync(); c = PC(br); c.sync(); chk(c.names() == a.names() and len(c.names()) == 3, 'เครื่องที่สองเห็นโครงการครบ')
+    c.nav(row('โครงการ ก') + ' [data-tp-open]'); chk(c.loc() == 'แท็บ 1' and c.pg.evaluate('S.model.members.length > 0'), 'เครื่องที่สองเปิดได้พร้อมโมเดล')
+    c.set_loc('จาก ค'); c.sync(); a.pg.evaluate('TSProj.sync()'); a.pg.wait_for_timeout(1500); a.wait(); chk(a.loc() == 'จาก ค', 'แก้เครื่องหนึ่ง อีกเครื่องได้ฉบับใหม่')
+    c.set_loc('ชน ค'); a.pg.wait_for_timeout(20); a.set_loc('ชน ก'); c.sync(); a.sync(); a.sync(); chk(a.loc() == 'ชน ก' and any('สำรองจากเครื่องอื่น' in n for n in a.names()), 'แก้พร้อมกันสองเครื่อง เก็บไว้ทั้งสองฉบับ')
+    a.pg.click(row('โครงการ ข') + ' [data-tp-del]'); a.pg.click('[data-tp-del2]'); a.pg.wait_for_timeout(1000); c.sync(); c.pg.wait_for_timeout(800); c.wait()
+    chk('โครงการ ข' not in a.names() and 'โครงการ ข' not in c.names(), 'ลบแล้วหายทั้งสองเครื่อง')
+    a.pg.click(row('โครงการ ก') + ' [data-tp-ren]'); a.pg.fill('[data-tp-rn]', 'ก ใหม่'); a.pg.click('[data-tp-rnok]'); a.pg.wait_for_timeout(500); chk('ก ใหม่' in a.names(), 'เปลี่ยนชื่อ')
+    # ส่งออก / นำเข้า
+    with a.pg.expect_download() as d: a.pg.click(row('ก ใหม่') + ' [data-tp-exp]')
+    f = SHOTS / 'x.ts-project.json'; d.value.save_as(f)
+    # บัญชีอื่นบนเครื่องเดิม
+    a.uid = 'u2'; a.pg.reload(); a.pg.wait_for_timeout(1500); a.wait(); chk(a.names() == [] and a.pg.evaluate('TSProj.active() === null && S.model === null'), 'สลับบัญชี ไม่เห็นโครงการของคนก่อน')
+    with a.pg.expect_navigation(wait_until='domcontentloaded'): a.pg.set_input_files('#tp-imp', str(f))
+    a.wait(); chk(a.loc() == 'ชน ก' and a.pg.evaluate('!!S.model'), 'นำเข้าไฟล์โครงการได้โมเดลและงานครบ')
+    # ไม่ล็อกอิน
+    n = PC(br, None); n.new('ในเครื่อง'); n.uid = 'u3'; n.pg.reload(); n.wait(); n.pg.wait_for_timeout(500)
+    chk(not CLOUD.get('u3', {}).get('tsprojects'), 'โครงการที่ทำก่อนล็อกอิน ไม่ขึ้นบัญชีเอง'); n.pg.click('[data-tp-claim]'); n.pg.wait_for_timeout(800); chk(len(CLOUD['u3']['tsprojects']) == 1, 'กดเก็บขึ้นบัญชีแล้วขึ้น')
+    # เทียบวัสดุ (ไม่มีโมเดล)
+    n.go('matcmp'); n.pg.fill('#mc-gn', 'หลังคา'); n.pg.click('#mc-gadd'); n.pg.click('[data-mc-oadd]')
+    n.pg.fill('[data-mc-f$="items.0.price"]', '107'); n.pg.press('[data-mc-f$="items.0.price"]', 'Tab'); n.pg.fill('[data-mc-f$="items.0.use"]', '2'); n.pg.press('[data-mc-f$="items.0.use"]', 'Tab')
+    n.pg.fill('[data-mc-f$="|labor"]', '50'); n.pg.press('[data-mc-f$="|labor"]', 'Tab'); n.pg.click('[data-mc-pick]'); n.pg.fill('[data-mc-qty]', '10'); n.pg.press('[data-mc-qty]', 'Tab')
+    n.pg.evaluate('TSProj.flush()'); n.pg.wait_for_timeout(300); n.pg.reload(); n.wait(); n.go('matcmp'); chk('2,500' in n.pg.inner_text('#mc-sum'), 'เทียบวัสดุคิดถูก (100×2+50)×10 = 2,500 และบันทึกในโครงการ')
+    if A.project:
+        n.go('project')
+        with n.pg.expect_navigation(wait_until='domcontentloaded'): n.pg.set_input_files('#tp-imp', A.project)
+        n.wait(); n.pg.wait_for_timeout(1500); n.pg.screenshot(path=str(SHOTS / 'project.png')); n.go('matcmp'); n.pg.screenshot(path=str(SHOTS / 'matcmp.png'))
+        n.pg.locator('[data-mc-open]').first.click(); n.pg.wait_for_timeout(200); n.pg.screenshot(path=str(SHOTS / 'matcmp-edit.png'), full_page=True)
+        n.pg.set_viewport_size({'width': 390, 'height': 844}); n.pg.wait_for_timeout(300); n.pg.screenshot(path=str(SHOTS / 'mobile.png'))
+        print(n.pg.evaluate("S.boq.matcmp.groups.map(g => g.name + ': ' + g.opts.map(o => { const c = MatCmp.calc(o); return Math.round(c.lo) + (c.range ? '-' + Math.round(c.hi) : ''); }).join(' ')).join('\\n')"))
+    chk(not (a.errs + c.errs + n.errs), 'ไม่มี error ในหน้า ' + ' | '.join((a.errs + c.errs + n.errs)[:3]))
+
+with sync_playwright() as p:
+    br = p.chromium.launch(**({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {})); main(br); br.close()
+print(f'\nรวม: {"ผ่านทั้งหมด" if not fails else "ไม่ผ่าน " + str(len(fails))}'); sys.exit(1 if fails else 0)
