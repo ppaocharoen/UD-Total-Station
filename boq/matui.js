@@ -327,12 +327,13 @@ function mtModal() {
     else if (a === 'copy') { const c = Object.assign({}, all[mid]); delete c.id; delete c.by; delete c.byName; delete c.at; c.name = c.name + ' (สำเนา)'; mtEdit(c, MT.pick); }
     else if (a === 'del') mtDel(all[mid]);
     else if (a === 'up') mtUpload(all[mid]);
+    else if (a === 'cost') mcToggle(mid);
     else if (a === 'reload') mtLoad(true);
   });
   return m;
 }
 function mtOpen(id) {
-  MT.pick = id; MT.q = ''; MT.scope = 'piece';
+  MC.open = ''; MT.pick = id; MT.q = ''; MT.scope = 'piece';
   const m = mtModal(); m.classList.add('on'); mtRender();
   if (!MT.loaded) mtLoad();
 }
@@ -350,7 +351,7 @@ function mtRender() {
   $('#mt-title', m).textContent = g ? 'เปลี่ยนวัสดุผิวดิน' : (MatLib.isUnit(f) ? 'เปลี่ยนรุ่น/วัสดุ — ' + (MatLib.ITEM_KINDS[f.ik] || '') + ' ' + f.type + ' · ' : 'เปลี่ยนวัสดุ — ') + (f ? [f.room, f.level].filter(Boolean).join(' · ') || f.id : id);
   const same = f ? mtSameType(f) : [];
   let h = `<div class="mt-head"><div class="hint">${g ? 'ผิวดินรอบอาคาร (ระดับ GL)' : `ชิ้น <b class="mono">${esc(id)}</b> · ตามแบบ: ${esc(MatLib.specOf(f))}`}</div>
-    <div class="hint">ตอนนี้: <b>${esc(cur ? cur.name : g ? 'ดิน (ค่าเริ่ม)' : 'ตามแบบ')}</b></div>`;
+    <div class="hint">ตอนนี้: <b>${esc(cur ? cur.name : g ? 'ดิน (ค่าเริ่ม)' : 'ตามแบบ')}</b><span id="mt-now"></span></div>`;
   if (!g && same.length > 1) h += `<div class="mt-scope"><label><input type="radio" name="mt-scope" value="piece" ${MT.scope === 'piece' ? 'checked' : ''}> ชิ้นนี้</label>
     <label><input type="radio" name="mt-scope" value="type" ${MT.scope === 'type' ? 'checked' : ''}> ${MatLib.isUnit(f) ? `ทุกชิ้นแบบ ${esc(f.type)}${f.unit === 'eq' && f.size ? ' ' + esc(f.size) : ''}` : 'ทุกชิ้นชนิดเดียวกัน'} (${same.length} ชิ้น)</label></div>`;
   h += `<div class="mt-stat">${mtStatus()}</div>
@@ -367,16 +368,20 @@ function mtRenderList() {
     .sort((a, b) => (b.builtin ? 1 : 0) - (a.builtin ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'th'));
   const SRC = { lib: '', proj: '<span class="pill warn">เฉพาะโครงการนี้</span>', gone: '<span class="pill warn">ถูกลบจากคลังแล้ว (ใช้สำเนาในโครงการ)</span>' };
   if (!list.length) { box.innerHTML = `<div class="hint" style="margin-top:8px">ยังไม่มีวัสดุที่ใช้กับ${g ? 'ผิวดิน' : MatLib.isUnit(f) ? (MatLib.ITEM_KINDS[f.ik] || 'ชิ้นนี้') : 'ผิวนี้'}ได้ — กด "+ สร้างวัสดุใหม่"</div>`; return; }
-  box.innerHTML = list.map(m => `<div class="mt-item ${cur && cur.id === m.id ? 'on' : ''}">${mtSwatchHtml(m.look, 72, 48)}
+  const paint = !g && MatLib.pieceClass(f) === 'paint', price = {}; if (!g) list.forEach(m => { price[m.id] = mcPrice(id, m); });
+  const base = g ? null : cur ? price[cur.id] || mcPrice(id, cur) : mcPrice(id, null), pl = $('#mt-now'), noBoq = m => paint && m.cls === 'paint';
+  if (pl) pl.innerHTML = base ? ' · ' + mcTxt(base) : '';
+  if (!g) list.sort((a, b) => (price[a.id] ? price[a.id].lo : Infinity) - (price[b.id] ? price[b.id].lo : Infinity) || 0);   // มีราคาก่อน ถูกไปแพง
+  box.innerHTML = (g ? '' : '<div class="hint" style="margin-top:8px">ราคาต่อหน่วยก่อน VAT · เรียงจากถูกไปแพง</div>') + list.map(m => `<div class="mt-item ${cur && cur.id === m.id ? 'on' : ''}">${mtSwatchHtml(m.look, 72, 48)}
     <div class="mt-iname"><b>${esc(m.name)}</b> ${m.builtin ? '<span class="pill">ค่าเริ่ม</span>' : ''}${SRC[m.src] || ''}
       <div class="hint">${esc(m.cls === 'item' ? (m.kinds || []).map(k => MatLib.ITEM_KINDS[k]).join(', ') + (m.style ? ' · ' + MatLib.STYLE_TH[m.style] : '') : MatLib.CLS_TH[m.cls] || '')}${m.cls === 'roof' ? ' · ' + (m.kinds && m.kinds.length ? esc(MatLib.RPART_TH[m.kinds[0]] || '') + ' · ' + esc(m.cover === 'any' ? 'ทุกชนิดหลังคา' : MatLib.COVER_TH[m.cover] || '') : esc(MatLib.COVER_TH[m.cover] || '') + ' · ' + esc(mtInsTxt(m, null).replace(' (ไม่มี)', ''))) : ''}${m.cls !== 'item' && m.cls !== 'roof' && m.kinds && m.kinds.length ? ' · ' + m.kinds.map(k => MatLib.KIND_TH[k]).join(', ') : ''}${m.byName ? ' · โดย ' + esc(m.byName) : ''}</div>
-      ${m.spec ? `<div class="hint">รายการ BOQ: ${esc(m.spec)}</div>` : ''}${m.sug ? `<div class="hint">ราคาแนะนำ: ${esc([m.sug.mat && m.sug.mat.label, m.sug.lab && m.sug.lab.label].filter(Boolean).join(' · '))}</div>` : ''}</div>
+      ${m.spec ? `<div class="hint">รายการ BOQ: ${esc(m.spec)}</div>` : ''}${m.sug ? `<div class="hint">ราคาแนะนำ: ${esc([m.sug.mat && m.sug.mat.label, m.sug.lab && m.sug.lab.label].filter(Boolean).join(' · '))}</div>` : ''}${g ? '' : mcLine(m, price[m.id], base)}${noBoq(m) && price[m.id] ? '<div class="hint">สีทาผนังคิดในแถวทาสีเดิม ราคานี้ดูเทียบอย่างเดียว</div>' : ''}</div>
     <div class="mt-ibtn"><button class="btn small primary" data-mta="use" data-id="${esc(m.id)}">${cur && cur.id === m.id ? 'ใช้อยู่' : 'ใช้'}</button>
       ${m.builtin ? '' : `<button class="btn small" data-mta="copy" data-id="${esc(m.id)}">คัดลอก</button>`}
       ${mtCanEdit(m) ? `<button class="btn small" data-mta="edit" data-id="${esc(m.id)}">แก้</button>` : ''}
       ${m.src === 'proj' && mtApproved() ? `<button class="btn small" data-mta="up" data-id="${esc(m.id)}" title="ส่งวัสดุนี้ขึ้นคลังกลางให้ทั้งทีมใช้">ขึ้นคลัง</button>` : ''}
-      ${m.src === 'lib' && mtCanEdit(m) ? `<button class="btn small danger" data-mta="del" data-id="${esc(m.id)}">ลบ</button>` : ''}</div></div>`).join('');
-  mtPaintSwatches(box);
+      ${m.src === 'lib' && mtCanEdit(m) ? `<button class="btn small danger" data-mta="del" data-id="${esc(m.id)}">ลบ</button>` : ''}${g ? '' : `<button class="btn small" data-mta="cost" data-id="${esc(m.id)}">${MC.open === m.id ? 'ปิดราคา' : 'ราคา…'}</button>`}</div></div>${mcEditor(m)}`).join('');
+  mtPaintSwatches(box); mcBindList(box);
 }
 /** ใช้วัสดุ mid ('' = ตามแบบ) กับชิ้นที่เลือก/ทั้งชนิด */
 function mtUse(mid) {
@@ -444,7 +449,9 @@ async function mtUpload(m) {
 function mtReplaceId(oldId, nm) {
   const sel = mtSel(), sn = mtSnaps();
   ['piece', 'type'].forEach(k => Object.keys(sel[k]).forEach(x => { if (sel[k][x] === oldId) sel[k][x] = nm.id; }));
-  delete sn[oldId]; sn[nm.id] = nm; mtRefresh();
+  delete sn[oldId]; sn[nm.id] = nm;
+  const mc = mcAll(); if (mc[oldId]) { mc[nm.id] = mc[oldId]; delete mc[oldId]; }
+  mtRefresh();
 }
 
 // ------------------------------------------------------------------ หน้าแก้วัสดุ
