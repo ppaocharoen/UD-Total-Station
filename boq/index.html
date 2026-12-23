@@ -24,7 +24,6 @@
     <div class="nav-tab" data-tab="design">ออกแบบ</div>
     <div class="nav-tab" data-tab="boq">BOQ</div>
     <div class="nav-tab" data-tab="qcalc">คำนวณปริมาณ</div>
-    <div class="nav-tab" data-tab="matcmp">เทียบวัสดุ</div>
     <div class="nav-tab" data-tab="survey">ราคาสืบ <span id="sv-badge"></span></div>
     <div class="nav-tab" data-tab="plan">แผนงาน / งวดงาน</div>
     <div class="nav-tab" data-tab="diff">เทียบรุ่น</div>
@@ -41,7 +40,6 @@
   <button data-go="more"><i>··</i>อื่นๆ</button>
 </nav>
 <div class="bmore glass" id="bmore">
-  <button data-go="matcmp">เทียบวัสดุ</button>
   <button data-go="qcalc">รายการคำนวณปริมาณงาน</button>
   <button data-go="design">ออกแบบโครงสร้าง (WSD)</button>
   <button data-go="diff">เทียบรุ่น</button>
@@ -76,16 +74,6 @@
       <div id="model-check" class="hint">ยังไม่ได้เปิดโมเดล</div>
     </div>
   </div>
-</section>
-
-<!-- ================================================================ เทียบวัสดุ (boq/matcmpui.js) -->
-<section class="page" id="page-matcmp">
-  <div class="card">
-    <h2>เทียบวัสดุ <span class="hint">ราคาต่อหน่วยก่อน VAT รวมค่าแรง</span></h2>
-    <div class="btn-row"><input id="mc-gn" placeholder="หมวดใหม่ เช่น หลังคา" autocomplete="off"><input id="mc-gu" placeholder="หน่วย (ตร.ม.)" autocomplete="off" style="width:110px"><button class="btn" id="mc-gadd">+ เพิ่มหมวด</button></div>
-    <div class="hint" id="mc-sum"></div>
-  </div>
-  <div id="mc-body"></div>
 </section>
 
 <!-- ================================================================ ราคาสืบ -->
@@ -345,7 +333,7 @@
 <script src="../lib/survey.js"></script>
 <script src="../lib/diff.js"></script>
 <script src="../lib/clash.js"></script>
-<script src="../lib/matcmp.js"></script>
+<script src="../lib/matcost.js"></script>
 <script src="../lib/projsync.js"></script>
 <script>
   // โค้ดคิดราคาใช้ร่วมกับ UD-Cost Hub; ทดสอบในเครื่องใส่ ?pricing=<url> — รับเฉพาะ URL ของเราเอง/localhost (กันลิงก์แฝงสคริปต์)
@@ -384,7 +372,7 @@
 <script src="help.js"></script>
 <script src="simple.js"></script>
 <script src="account.js"></script>
-<script src="matcmpui.js"></script>
+<script src="matcostui.js"></script>
 <script src="project.js"></script>
 <script type="module" src="../lib/auth.js" onerror="acctFail()"></script>
 <script type="module" src="../lib/matfs.js"></script>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ทดสอบโครงการ + เทียบวัสดุ ในเบราว์เซอร์จริง (ล็อกอินและที่เก็บบัญชีจำลอง ใช้ร่วมกันได้หลายเครื่อง)
+"""ทดสอบโครงการ + ราคาในหน้าต่างเปลี่ยนวัสดุ ในเบราว์เซอร์จริง (ล็อกอินและที่เก็บบัญชีจำลอง ใช้ร่วมกันได้หลายเครื่อง)
 ใช้:  python3 tools/e2e_project.py [--shots <โฟลเดอร์ภาพ>] [--project <ไฟล์ .ts-project.json>]"""
 import argparse, json, os, sys
 from pathlib import Path
@@ -66,7 +66,7 @@ def main(br):
     row = lambda n: f'.tp-list tr:has(b:text-is("{n}"))'
     a.nav(row('โครงการ ก') + ' [data-tp-open]'); chk(a.loc() == 'ที่ ก' and a.pg.evaluate('S.modelName') == 't12.bm.json' and a.pg.evaluate('S.priced.length > 50'), 'สลับกลับ ได้โมเดลและงาน BOQ คืน')
     t0 = a.pg.evaluate('TSProj.active().updatedAt'); 
-    for t in ('model', 'design', 'boq', 'qcalc', 'matcmp', 'survey', 'plan', 'project'): a.go(t)
+    for t in ('model', 'design', 'boq', 'qcalc', 'survey', 'plan', 'project'): a.go(t)
     a.pg.wait_for_timeout(2500); a.pg.evaluate('TSProj.flush()')
     chk(a.pg.evaluate('TSProj.active().updatedAt') == t0, 'แค่เปิดดูทุกแท็บ ไม่นับเป็นการแก้')
     # โมเดลอื่นในโครงการ
@@ -95,18 +95,36 @@ def main(br):
     # ไม่ล็อกอิน
     n = PC(br, None); n.new('ในเครื่อง'); n.uid = 'u3'; n.pg.reload(); n.wait(); n.pg.wait_for_timeout(500)
     chk(not CLOUD.get('u3', {}).get('tsprojects'), 'โครงการที่ทำก่อนล็อกอิน ไม่ขึ้นบัญชีเอง'); n.pg.click('[data-tp-claim]'); n.pg.wait_for_timeout(800); chk(len(CLOUD['u3']['tsprojects']) == 1, 'กดเก็บขึ้นบัญชีแล้วขึ้น')
-    # เทียบวัสดุ (ไม่มีโมเดล)
-    n.go('matcmp'); n.pg.fill('#mc-gn', 'หลังคา'); n.pg.click('#mc-gadd'); n.pg.click('[data-mc-oadd]')
-    n.pg.fill('[data-mc-f$="items.0.price"]', '107'); n.pg.press('[data-mc-f$="items.0.price"]', 'Tab'); n.pg.fill('[data-mc-f$="items.0.use"]', '2'); n.pg.press('[data-mc-f$="items.0.use"]', 'Tab')
-    n.pg.fill('[data-mc-f$="|labor"]', '50'); n.pg.press('[data-mc-f$="|labor"]', 'Tab'); n.pg.click('[data-mc-pick]'); n.pg.fill('[data-mc-qty]', '10'); n.pg.press('[data-mc-qty]', 'Tab')
-    n.pg.evaluate('TSProj.flush()'); n.pg.wait_for_timeout(300); n.pg.reload(); n.wait(); n.go('matcmp'); chk('2,500' in n.pg.inner_text('#mc-sum'), 'เทียบวัสดุคิดถูก (100×2+50)×10 = 2,500 และบันทึกในโครงการ')
+    # ราคาในหน้าต่างเปลี่ยนวัสดุ
+    load(n, 't12.bm.json'); n.pg.evaluate("""() => { const mk = (id, t) => ({ id, name: t, cls: 'roof', kinds: [], cover: 'metal_sheet', spec: t, look: { pat: 'plain', color: '#a33' }, ins: { mode: 'keep' } });
+      S.boq.mats = { 'P-1': mk('P-1', 'แผ่นมุง ก'), 'P-2': mk('P-2', 'แผ่นมุง ข') }; mtOpen('R1'); }""")
+    pick = lambda i: f'#mt-list .mt-item:has([data-id="{i}"])'
+    def fill(i, price, labor):
+        n.pg.click(f'[data-mta=cost][data-id="{i}"]'); n.pg.click('[data-mc-a=iadd]')
+        for k, v in (('items.0.price', price), ('items.0.use', '2'), ('labor', labor)): n.pg.fill(f'[data-mc-f="{k}"]', v); n.pg.press(f'[data-mc-f="{k}"]', 'Tab')
+    fill('P-2', '107', '50'); fill('P-1', '214', '50')
+    chk(n.pg.evaluate("[...document.querySelectorAll('#mt-list [data-mta=use]')].map(x => x.dataset.id)") == ['P-2', 'P-1'], 'เรียงตัวเลือกจากถูกไปแพง')
+    chk('250.00' in n.pg.inner_text(pick('P-2')) and '450.00' in n.pg.inner_text(pick('P-1')), 'ราคาต่อหน่วยคิดถูก (ถอด VAT + ค่าแรง)')
+    roof = "(() => { const r = S.priced.find(x => x.name === 'แผ่นมุง ข'); return r ? [r.mat_unit, r.lab_unit, r.total === BoqCalc.r2(BoqCalc.r2(r.qty * 200) + BoqCalc.r2(r.qty * 50))] : null; })()"
+    chk(n.pg.evaluate(roof) is None, 'แค่ดูราคา BOQ ไม่เปลี่ยน')
+    n.pg.click('[data-mta=use][data-id="P-2"]'); n.pg.wait_for_timeout(300); chk(n.pg.evaluate(roof) == [200, 50, True] and n.pg.evaluate("S.boq.matsel.piece.R1") == 'P-2', 'เลือกแล้วโมเดลและราคา BOQ เปลี่ยนทันที')
+    n.pg.evaluate("mtOpen('R1')"); chk('แพงกว่าที่ใช้อยู่ 200.00' in n.pg.inner_text(pick('P-1')), 'บอกส่วนต่างจากที่ใช้อยู่')
+    n.pg.evaluate("(() => { const r = S.priced.find(x => x.name === 'แผ่นมุง ข'); bindSide(r.key, 'lab', { kind: 'manual', price: 70, note: '' }); priceAll(); })()"); chk(n.pg.evaluate(roof)[:2] == [200, 70], 'ผูกราคาเองในแถวทับราคาวัสดุ')
+    n.pg.evaluate("TSProj.flush()"); n.pg.wait_for_timeout(300); n.pg.reload(); n.wait(); n.pg.wait_for_timeout(800); chk(n.pg.evaluate(roof)[:2] == [200, 70], 'ราคาวัสดุบันทึกในโครงการ')
+    n.pg.evaluate("mtOpen('R1')"); print('เวลาแสดงรายการ (ms):', n.pg.evaluate("(() => { const t = performance.now(); mtRenderList(); return Math.round(performance.now() - t); })()")); n.pg.click('[data-mta=plan]'); n.pg.wait_for_timeout(200); chk(n.pg.evaluate(roof) is None, 'คืนตามแบบ ราคาวัสดุหายจาก BOQ')
+    # ภาพหลักฐาน: ไม่มีในเครื่อง → ดึงจากคลังกลาง
+    px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    chk(n.pg.evaluate("""async px => { S.boq.surveys = { t: { id: 't', target: 't', name: 'ก', unit: 'ม.', lib: 'k', quotes: [{ id: 'q', price: 1, imgs: ['im1'] }] } };
+      Survey.libAll = async () => [{ key: 'k', name: 'ก', unit: 'ม.', imgs: { im1: 'drive1' }, quotes: [] }]; Survey.libImg = async v => v === 'drive1' ? px : null; await restoreImgs(); return S.img.im1 === px && await Survey.imgGet('im1') === px; }""", px), 'ภาพหลักฐานดึงจากคลังกลางเมื่อไม่มีในเครื่อง')
     if A.project:
         n.go('project')
         with n.pg.expect_navigation(wait_until='domcontentloaded'): n.pg.set_input_files('#tp-imp', A.project)
-        n.wait(); n.pg.wait_for_timeout(1500); n.pg.screenshot(path=str(SHOTS / 'project.png')); n.go('matcmp'); n.pg.screenshot(path=str(SHOTS / 'matcmp.png'))
-        n.pg.locator('[data-mc-open]').first.click(); n.pg.wait_for_timeout(200); n.pg.screenshot(path=str(SHOTS / 'matcmp-edit.png'), full_page=True)
+        n.wait(); n.pg.wait_for_timeout(2500); n.pg.screenshot(path=str(SHOTS / 'project.png'))
+        print(n.pg.evaluate("""() => { const o = {}; MatLib.pieces(S.model).forEach(f => { const a = Object.values(mtAll()).filter(m => MatLib.accepts(f, m, S.model)); if (a.length) o[f.type || f.cover || f.kind] = f.id; }); return o; }"""))
+        pid = n.pg.evaluate("(MatLib.pieces(S.model).find(f => MatLib.pieceClass(f) === 'roof') || {}).id"); n.pg.evaluate('i => mtOpen(i)', pid); n.pg.wait_for_timeout(300)
+        n.pg.screenshot(path=str(SHOTS / 'matcost.png')); n.pg.locator('[data-mta=cost]').first.click(); n.pg.wait_for_timeout(200); n.pg.screenshot(path=str(SHOTS / 'matcost-edit.png')); n.pg.locator('[data-mta=cost]').first.click()
+        n.pg.locator('[name=mt-scope][value=type]').check(); n.pg.locator('#mt-list [data-mta=use]').first.click(); n.pg.wait_for_timeout(400); print(n.pg.evaluate("S.priced.filter(r => r.mat_swap).map(r => [r.name, r.qty, r.unit, r.mat_unit, r.lab_unit, r.total])")); n.pg.evaluate('i => mtOpen(i)', pid)
         n.pg.set_viewport_size({'width': 390, 'height': 844}); n.pg.wait_for_timeout(300); n.pg.screenshot(path=str(SHOTS / 'mobile.png'))
-        print(n.pg.evaluate("S.boq.matcmp.groups.map(g => g.name + ': ' + g.opts.map(o => { const c = MatCmp.calc(o); return Math.round(c.lo) + (c.range ? '-' + Math.round(c.hi) : ''); }).join(' ')).join('\\n')"))
     chk(not (a.errs + c.errs + n.errs), 'ไม่มี error ในหน้า ' + ' | '.join((a.errs + c.errs + n.errs)[:3]))
 
 with sync_playwright() as p:

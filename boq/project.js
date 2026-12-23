@@ -2,7 +2,7 @@
  * โครงการ = { id, owner, name, createdAt, updatedAt, modelName, modelRev, modelN, boq } · ไฟล์โมเดลเก็บแยก (ใหญ่ เปลี่ยนไม่บ่อย)
  *   ในเครื่อง: IndexedDB `udts-projects` (proj, model) · ในบัญชี: users/{uid}/tsprojects และ users/{uid}/tsmodels (UDAuth.store)
  *   owner = uid เจ้าของ ('' = สร้างตอนไม่ได้ล็อกอิน อยู่ในเครื่องอย่างเดียวจนกดเก็บขึ้นบัญชี) — เครื่องที่ใช้ร่วมกันไม่เห็นโครงการของกันและกัน
- * สลับโครงการ = บันทึก แล้วโหลดหน้าใหม่ (ไม่มีข้อมูลโครงการเดิมค้าง) · ภาพหลักฐานราคาสืบอยู่ในเครื่องเท่านั้น
+ * สลับโครงการ = บันทึก แล้วโหลดหน้าใหม่ (ไม่มีข้อมูลโครงการเดิมค้าง) · ภาพหลักฐานราคาสืบอยู่ในคลังกลาง (Google Drive) ไม่อยู่ในโครงการ — เครื่องอื่นดึงจากคลัง (restoreImgs)
  */
 'use strict';
 const TSProj = (() => {
@@ -175,8 +175,8 @@ const TSProj = (() => {
   function render() {
     const el = $('#tp-body'); if (!el || !ready) return;
     const typed = $('#tp-name') ? $('#tp-name').value : '', focus = document.activeElement && document.activeElement.id === 'tp-name', on = online();
-    let h = `<p class="hint">หนึ่งโครงการเก็บโมเดล งาน BOQ ราคาสืบ แผนงาน และเทียบวัสดุไว้ด้วยกัน บันทึกเอง ${on ? 'และซิงก์ขึ้นบัญชี เปิดได้จากทุกเครื่อง' : 'ในเครื่องนี้ · เข้าสู่ระบบ (ด้านล่าง) เพื่อเก็บขึ้นบัญชี'}</p>
-      <div class="btn-row" style="align-items:center"><input id="tp-name" placeholder="ชื่อโครงการใหม่" autocomplete="off" style="flex:1;min-width:160px"><button class="btn primary" id="tp-new">สร้างโครงการ</button>${!cur && (S.model || (S.boq.matcmp && S.boq.matcmp.groups.length)) ? '<button class="btn" id="tp-keep">เก็บงานที่เปิดอยู่เป็นโครงการ</button>' : ''}<label class="btn">นำเข้าโครงการ<input type="file" id="tp-imp" accept=".json" hidden></label></div>`;
+    let h = `<p class="hint">หนึ่งโครงการเก็บโมเดล งาน BOQ ราคาสืบ วัสดุที่เลือก และแผนงานไว้ด้วยกัน บันทึกเอง ${on ? 'และซิงก์ขึ้นบัญชี เปิดได้จากทุกเครื่อง' : 'ในเครื่องนี้ · เข้าสู่ระบบ (ด้านล่าง) เพื่อเก็บขึ้นบัญชี'}</p>
+      <div class="btn-row" style="align-items:center"><input id="tp-name" placeholder="ชื่อโครงการใหม่" autocomplete="off" style="flex:1;min-width:160px"><button class="btn primary" id="tp-new">สร้างโครงการ</button>${!cur && (S.model || Object.keys(S.boq.mats || {}).length) ? '<button class="btn" id="tp-keep">เก็บงานที่เปิดอยู่เป็นโครงการ</button>' : ''}<label class="btn">นำเข้าโครงการ<input type="file" id="tp-imp" accept=".json" hidden></label></div>`;
     h += rows.length ? `<div class="table-wrap"><table class="boq tp-list"><thead><tr><th style="text-align:left">โครงการ</th><th style="text-align:left">โมเดล</th><th>แก้ล่าสุด</th><th></th></tr></thead><tbody>` + rows.map(p => {
       const a = cur && cur.id === p.id, id = esc(p.id);
       const nm = ren === p.id ? `<input data-tp-rn="${id}" value="${esc(p.name)}" style="width:100%">` : `<b>${esc(p.name)}</b>${a ? ' <span class="pill ok">เปิดอยู่</span>' : ''}${p.owner ? '' : ' <span class="pill">เฉพาะเครื่องนี้</span>'}`;
@@ -209,7 +209,7 @@ const TSProj = (() => {
         head(); last = snap(); booting = false;
       }
     } catch (e) { booting = false; cur = null; st = { t: 'เปิดโครงการไม่สำเร็จ: ' + errTxt(e), err: true }; }
-    ready = true; await reload(); if (typeof renderMatcmp === 'function') renderMatcmp();
+    ready = true; await reload();
     const hook = () => UDAuth.on(s => {
       const was = uid(); auth = s;
       if (cur && s.ready && cur.owner && cur.owner !== uid()) { go(''); return; }   // ออกจากระบบ / สลับบัญชี → ปิดโครงการของบัญชีเดิม

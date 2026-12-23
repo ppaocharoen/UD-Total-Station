@@ -23,7 +23,7 @@ const S = {
 function newBoq() {
   return { format: 'ud-boq', version: 1, project: {}, factor: { advance: 0, retention: 0, loanPct: 0 },
     overrides: {}, bind: {}, cmpline: {}, survey: {}, surveys: {}, subSkip: {}, custom_rows: [], pr2: [], pr3: [], plan: newPlan(),
-    matsel: { piece: {}, type: {} }, mats: {}, mepsel: {}, matskip: [], matcmp: { asof: '', note: '', groups: [] }, model_file: '', saved_at: '' };   // mepsel = ชนิดท่อ/สายทั้งระบบ (boq/mepui.js)   // matsel/mats = วัสดุที่เปลี่ยนใน 3D + สำเนาวัสดุ (boq/matui.js)
+    matsel: { piece: {}, type: {} }, mats: {}, mepsel: {}, matskip: [], matcost: {}, model_file: '', saved_at: '' };   // mepsel = ชนิดท่อ/สายทั้งระบบ (boq/mepui.js)   // matsel/mats = วัสดุที่เปลี่ยนใน 3D + สำเนาวัสดุ (boq/matui.js)
 }
 /** คำเรียกตามประเภทงาน: กำหนดราคากลาง → ราคากลาง · ประมาณราคา → ราคาประมาณการ */
 const RG = () => (isCentral() ? 'ราคากลาง' : isRepair() ? 'ประมาณราคาค่าซ่อมแซม' : 'ราคาประมาณการ');
@@ -56,8 +56,11 @@ function autosave() { if (window.TSProj && TSProj.touch()) return; try { if (S.m
 S.img = {};
 async function restoreImgs() {
   const ids = Object.values(S.boq.surveys || {}).flatMap(it => (it.quotes || []).flatMap(q => q.imgs || [])).filter(id => !S.img[id]);
-  for (const id of ids) { const d = await Survey.imgGet(id); if (d) S.img[id] = d; }
+  let far = 0;
+  for (const id of ids) { const d = await Survey.imgGet(id).catch(() => null); if (d) S.img[id] = d; }
   if (ids.length) renderSurvey();
+  for (const it of Object.values(S.boq.surveys || {})) for (const id of (it.quotes || []).flatMap(q => q.imgs || [])) if (!S.img[id] && await svImgData(it, id)) far++;   // ไม่มีในเครื่องนี้ → คลังกลาง (Google Drive)
+  if (far) renderSurvey();
 }
 function migrateSurvey() {   // ราคาสืบรุ่นเดิม {รหัส: ราคา} → รายการราคาสืบ
   const old = S.boq.survey || {}; S.boq.surveys = S.boq.surveys || {};
@@ -197,7 +200,6 @@ function renderAll() {
   renderProject(); renderSurvey(); renderPR1(); renderPR23(); renderSummary(); renderPlan(); if (S.old) setTimeout(renderDiff, 0);
   if (typeof renderQcalc === 'function' && $('#page-qcalc.active')) renderQcalc();
   if (typeof renderDesign === 'function') renderDesign();
-  if (typeof renderMatcmp === 'function') renderMatcmp();
 }
 
 // ผู้ลงนาม: ประมาณราคา = ผู้ประมาณราคา 1 คน · กำหนดราคากลาง = คณะกรรมการ ≥ 3 คน มีประธาน 1 คนเสมอ (ตกลงกับ Earth 18 ต.ค. 2569)
@@ -636,8 +638,8 @@ function rowNums(rs) {
 /** การผูกเอง (S.boq.bind — หน้าต่างผูกราคา) ทับการผูกอัตโนมัติทีละฝั่ง แล้วคิดราคา · ป้ายที่มาของ "กรอกเอง" ใส่รายละเอียดที่ผู้ใช้เขียน */
 function priceBound(rs) {
   const nm = rowNums(rs), pctTxt = keys => { const a = keys.map(k => nm[k]).filter(x => x !== undefined).sort((x, y) => x - y); return a.length ? 'รายการที่ ' + a.join(', ') : ''; };
-  const x = BoqBind.apply(rs, S.boq.bind, { overrides: S.boq.overrides, survey: surveyState(), surveyOf: svPriceOf, cmp: S.boq.cmpline, db: S.db, U: window.UDPrice, pctTxt });
-  const pr = BoqCalc.priceRows(S.db, window.UDPrice, x.rows, { overrides: x.overrides, survey: x.survey }), B = S.boq.bind || {};
+  const B = typeof mcBinds === 'function' ? mcBinds(rs) : S.boq.bind || {}, x = BoqBind.apply(rs, B, { overrides: S.boq.overrides, survey: surveyState(), surveyOf: svPriceOf, cmp: S.boq.cmpline, db: S.db, U: window.UDPrice, pctTxt });
+  const pr = BoqCalc.priceRows(S.db, window.UDPrice, x.rows, { overrides: x.overrides, survey: x.survey });
   pr.forEach(r => { const b = B[r.key]; if (!b) return;
     if (b.mat && b.mat.kind === 'manual') r.mat_src = BoqBind.label(b.mat);
     if (b.lab && b.lab.kind === 'manual') r.lab_src = BoqBind.label(b.lab); });
@@ -930,7 +932,7 @@ function formData() {
 function sourcesData(pr) {
   if (!window.PriceSrc || !S.db) return null;
   let ev = null; try { ev = svEvidence(svReportItems()); } catch (e) { ev = null; }
-  return PriceSrc.build({ rows: pr, bind: S.boq.bind, cmp: S.boq.cmpline, surveys: S.boq.surveys, db: S.db, U: window.UDPrice,
+  return PriceSrc.build({ rows: pr, bind: mcBinds(pr), cmp: S.boq.cmpline, surveys: S.boq.surveys, db: S.db, U: window.UDPrice,
     surveyOf: svPriceOf, Survey: window.Survey, svKey, refTxt: ev ? ev.refTxt : null });
 }
 const JSZIP = { src: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', sri: 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG' };
@@ -1983,7 +1985,7 @@ function bind() {
       if (b.format !== 'ud-boq') throw new Error('ไม่ใช่ไฟล์ .boq.json');
       const svimg = b.svimg || {}; delete b.svimg;
       Object.entries(svimg).forEach(([id, d]) => { if (Survey.safeImg(d)) { S.img[id] = d; Survey.imgPut(id, d); } });   // รับเฉพาะภาพจริง
-      if (!b.matcmp && S.boq.matcmp) b.matcmp = S.boq.matcmp;   // ไฟล์รุ่นก่อนไม่มีเทียบวัสดุ → ไม่ล้างของโครงการ
+      if (!b.matcost && S.boq.matcost) b.matcost = S.boq.matcost;   // ไฟล์รุ่นก่อนไม่มีราคาวัสดุ → ไม่ล้างของโครงการ
       S.boq = Object.assign(newBoq(), b);
       S.boq.plan = Object.assign(newPlan(), S.boq.plan || {}); normProject();
       if (S.model && b.model_file && b.model_file !== S.modelName) toast(`หมายเหตุ: ไฟล์ BOQ นี้ทำกับ ${b.model_file}`);

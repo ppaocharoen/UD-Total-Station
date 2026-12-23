@@ -789,7 +789,7 @@ canvas.mt-sw{border:1px solid var(--text3);border-radius:3px;flex:none;image-ren
 .mte-kinds label{margin-right:10px;white-space:nowrap}
 .mte-prev canvas{width:100%;height:auto;border:1px solid var(--text3);border-radius:4px;display:block;margin-bottom:2px}
 .mte-prev #mte-cv2{margin-top:10px}
-@media (max-width:760px){.mte-grid{grid-template-columns:1fr}.mt-ibtn{max-width:none}}
+@media (max-width:760px){.mte-grid{grid-template-columns:1fr}.mt-item{flex-wrap:wrap}.mt-iname{flex:1 1 60%}.mt-ibtn{max-width:none;flex:1 1 100%}}
 
 /* M4b ชนิดเสา/ตอม่อ/ฐานราก */
 .grp-opt { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; margin: 6px 0 10px; }
@@ -827,7 +827,7 @@ html.hp-lock body{overflow:hidden}
 .bq-glnk{margin-left:10px;font-weight:400;font-size:12px}.bq-glnk a{cursor:pointer;margin-right:10px;color:var(--accent2,var(--text2));text-decoration:underline}
 @media print{.bq-racts,.bq-glnk{display:none!important}}
 .form-grid [hidden],.card[hidden]{display:none!important}
-/* โครงการของฉัน + เทียบวัสดุ (v9.0) */
-.tp-act{white-space:nowrap;text-align:right}.tp-act .btn.small{margin:0 0 0 4px}#tp-name,#mc-gn,#mc-gu,.mc-items input,#mc-body .form-grid input{font-family:var(--f-th)}
-.mc-items td{padding:4px}.mc-items td:first-child{min-width:170px}.mc-items input{padding:3px 6px;font-size:13px}#mc-body input.r{text-align:right;font-family:var(--f-mono)}#page-matcmp>.card{margin-bottom:16px}
+/* โครงการของฉัน + ราคาในหน้าต่างเปลี่ยนวัสดุ (v9.0) */
+.tp-act{white-space:nowrap;text-align:right}.tp-act .btn.small{margin:0 0 0 4px}#tp-name,.mc-ed input{font-family:var(--f-th)}
+.mc-items td{padding:4px}.mc-items td:first-child{min-width:140px}.mc-items input{padding:3px 6px;font-size:13px}.mc-ed input.r{text-align:right;font-family:var(--f-mono)}.mc-ed{padding:8px 6px 10px;border-bottom:1px solid var(--accent-dim)}
 @media(max-width:700px){.tp-act{white-space:normal}.tp-act .btn.small{margin:2px}}
