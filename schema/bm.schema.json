@@ -406,6 +406,31 @@
             }
           }
         },
+        "looks": {
+          "type": "array",
+          "description": "หน้าตาวัสดุที่กำหนดเอง (สี/ลาย/รูปทรงสุขภัณฑ์) ใช้วาด 3D และจับคู่คลังวัสดุ — อยู่นอกแฮช ไม่กระทบปริมาณ · spec = ข้อความรายการของงานผิว/หลังคา/แบบชิ้น หรือ type = รหัสแบบ (สุขภัณฑ์ ประตู โคม)",
+          "items": {
+            "type": "object",
+            "required": [
+              "look"
+            ],
+            "properties": {
+              "spec": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "look": {
+                "$ref": "#/$defs/look"
+              },
+              "src": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "sheet": {
           "type": "object"
         },
@@ -3547,6 +3572,7 @@
             "concrete",
             "tile",
             "granito",
+            "marble",
             "washed",
             "brick",
             "wood"
@@ -3566,6 +3592,11 @@
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$",
           "description": "สียาแนว/ปูนก่อ"
+        },
+        "shape": {
+          "type": "string",
+          "pattern": "^[a-z_]{1,24}$",
+          "description": "รูปทรง 3D ของสุขภัณฑ์ (lib/fixmesh.js SHAPES)"
         },
         "gw": {
           "type": "number",
