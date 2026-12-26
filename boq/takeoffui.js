@@ -19,6 +19,7 @@ function btHtml(go) {
   const L = [];
   if (t.foot) L.push([`ฐานราก ${t.foot} จุดยังไม่มีขนาด จึงยังไม่มีงานดิน งานฐานราก และเข็ม`, 'foot', 'หาขนาดฐานราก']);
   if (t.bars) L.push([`ชิ้นส่วนคอนกรีต ${t.bars} ชิ้นยังไม่มีเหล็กเสริม ปริมาณเหล็กจึงยังไม่ครบ`, 'design', 'ไปหน้าออกแบบ']);
+  if (t.stair) L.push([`บันได ${t.stair} ช่วงยังไม่มีเหล็กเสริม`, 'design', 'ไปหน้าออกแบบ']);
   const P = (m.slabs || []).filter(s => s.kind === 'precast'), tp = P.find(s => s.topping !== undefined);
   if (t.top) L.push([`พื้นสำเร็จรูป ${t.top} แผ่นยังไม่ระบุความหนาคอนกรีตทับหน้า ตอนนี้คิดหนาเท่าพื้นทั้งแผ่น`]);
   if (P.length) L.push(['เหล็กตะแกรงในคอนกรีตทับหน้าพื้นสำเร็จรูปยังไม่ได้ถอดปริมาณ']);
@@ -26,7 +27,7 @@ function btHtml(go) {
   if (t.wother) L.push([`ผนังชนิดอื่น ${t.wother} ผืนยังไม่มีรายการตัวผนังใน BOQ มีเฉพาะงานฉาบและทาสี`]);
   if (W.length && (m.roofs || []).length) L.push(['ผนังใต้จั่วเหนือคานบนสุดยังไม่ได้สร้าง จึงยังไม่มีในปริมาณ']);
   if (t.brace) L.push([`ค้ำยันคอนกรีต ${t.brace} ชิ้นยังไม่ได้ถอดปริมาณ`]);
-  return `<p>ปริมาณโครงสร้าง หลังคา${W.length ? ' ผนัง ประตูหน้าต่าง' : ''}คิดจากอาคารที่สร้างในเว็บ เปลี่ยนตามเมื่อแก้อาคาร · <b>ยังไม่รวม</b> ${W.length ? '' : 'ผนัง ประตูหน้าต่าง '}วัสดุปูพื้น ฝ้า กระเบื้องผนัง และงานระบบ</p>`
+  return `<p>ปริมาณโครงสร้าง${(m.stairs || []).length ? ' บันได' : ''} หลังคา${W.length ? ' ผนัง ประตูหน้าต่าง' : ''}คิดจากอาคารที่สร้างในเว็บ เปลี่ยนตามเมื่อแก้อาคาร · <b>ยังไม่รวม</b> ${W.length ? '' : 'ผนัง ประตูหน้าต่าง '}${(m.stairs || []).length ? 'ราวจับ วัสดุปูขั้นบันได ' : ''}วัสดุปูพื้น ฝ้า กระเบื้องผนัง และงานระบบ</p>`
     + L.map(([x, k, b]) => `<div class="bt-row"><span><span class="pill warn">ยังไม่ครบ</span> ${x}</span>${k ? `<button class="btn small" data-bt="${k}">${b}</button>` : ''}</div>`).join('')
     + (P.length ? `<label class="bt-row">ความหนาคอนกรีตทับหน้าพื้นสำเร็จรูป (ม.) <input data-bttop inputmode="decimal" style="width:90px" value="${tp ? esc(tp.topping) : ''}"></label>` : '')
     + (go ? '<div class="btn-row"><button class="btn small" data-bt="qcalc">ดูที่มาของปริมาณ</button><button class="btn small" data-bt="boq">เปิด BOQ</button></div>' : '');

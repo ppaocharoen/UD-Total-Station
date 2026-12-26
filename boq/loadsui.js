@@ -32,8 +32,8 @@ function alUndo() { if (!AL.past.length) return; LoadEdit.apply(S.model, AL.base
 const alLater = () => setTimeout(() => { if ($('#page-analysis.active')) anRedraw(); }, 0);
 
 // ------------------------------------------------------------------ แผงกำหนดค่า
-/** น้ำหนักที่ระบบคิดให้ (ลม และผนังของอาคารที่สร้างในเว็บ) แก้ที่ต้นทาง ไม่แก้รายบรรทัด */
-const alMade = x => x.id.startsWith('ML-WD-') || (geCan() && x.source === 'wall' && !x.wall && !!x.src);
+/** น้ำหนักที่ระบบคิดให้ (ลม ผนัง และบันไดของอาคารที่สร้างในเว็บ) แก้ที่ต้นทาง ไม่แก้รายบรรทัด */
+const alMade = x => x.id.startsWith('ML-WD-') || (geCan() && ((x.source === 'wall' && !x.wall && !!x.src) || BuildStair.OWN.test(x.id)));
 function alHtml() {
   const m = S.model, L = m.loads || {}, n = [(m.materials || []).length, alPats().length, (L.area_loads || []).length + (L.member_loads || []).length + (L.node_loads || []).length, (m.combos || []).length], T = { mat: 'วัสดุ', pat: 'กรณีน้ำหนัก', ...(geCan() ? { roof: 'หลังคาเหล็ก' } : {}), gen: geCan() ? 'ผนังและลม' : 'สร้างจากโมเดลและลม', load: 'น้ำหนักที่ใส่', combo: 'ชุดผสม' }; if (geCan()) T.foot = 'ฐานราก'; else if (AL.tab === 'foot' || AL.tab === 'roof') AL.tab = 'mat';
   return `<details class="card an-edit an-set" data-k="set" ${AL.open ? 'open' : ''}><summary><b>กำหนดวัสดุและน้ำหนัก</b><span class="hint">วัสดุ ${n[0]} · กรณีน้ำหนัก ${n[1]} · น้ำหนัก ${an0(n[2])} รายการ · ชุดผสม ${n[3]}</span>${alEdited() ? '<span class="pill warn">แก้จากไฟล์โมเดล</span>' : ''}</summary>
