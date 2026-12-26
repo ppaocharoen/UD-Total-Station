@@ -33,10 +33,10 @@ const alLater = () => setTimeout(() => { if ($('#page-analysis.active')) anRedra
 
 // ------------------------------------------------------------------ แผงกำหนดค่า
 function alHtml() {
-  const m = S.model, L = m.loads || {}, n = [(m.materials || []).length, alPats().length, (L.area_loads || []).length + (L.member_loads || []).length + (L.node_loads || []).length, (m.combos || []).length], T = { mat: 'วัสดุ', pat: 'กรณีน้ำหนัก', gen: geCan() ? 'ผนังและลม' : 'สร้างจากโมเดลและลม', load: 'น้ำหนักที่ใส่', combo: 'ชุดผสม' };
+  const m = S.model, L = m.loads || {}, n = [(m.materials || []).length, alPats().length, (L.area_loads || []).length + (L.member_loads || []).length + (L.node_loads || []).length, (m.combos || []).length], T = { mat: 'วัสดุ', pat: 'กรณีน้ำหนัก', gen: geCan() ? 'ผนังและลม' : 'สร้างจากโมเดลและลม', load: 'น้ำหนักที่ใส่', combo: 'ชุดผสม' }; if (geCan()) T.foot = 'ฐานราก'; else if (AL.tab === 'foot') AL.tab = 'mat';
   return `<details class="card an-edit an-set" data-k="set" ${AL.open ? 'open' : ''}><summary><b>กำหนดวัสดุและน้ำหนัก</b><span class="hint">วัสดุ ${n[0]} · กรณีน้ำหนัก ${n[1]} · น้ำหนัก ${an0(n[2])} รายการ · ชุดผสม ${n[3]}</span>${alEdited() ? '<span class="pill warn">แก้จากไฟล์โมเดล</span>' : ''}</summary>
     ${alEdited() || AL.past.length ? `<div class="btn-row"><button class="btn small" id="al-undo" ${AL.past.length ? '' : 'disabled'}>เลิกทำ</button><button class="btn small" id="al-reset" ${alEdited() ? '' : 'disabled'}>คืนค่าจากไฟล์โมเดล</button><button class="btn small" id="al-dl">ดาวน์โหลดโมเดลที่แก้แล้ว</button></div>${alEdited() ? `<p class="hint">ค่าที่แก้จำไว้กับงานนี้ ไฟล์โมเดลเดิมไม่เปลี่ยน${dsgHasSap(m) ? ' · ผล SAP ในโมเดลเป็นของค่าเดิม แท็บออกแบบจึงใช้แรงจากหน้านี้แทน' : ''}${m.quantities && m.quantities.stale ? ' · กำลังวัสดุเปลี่ยน ปริมาณและราคาใน BOQ ยังเป็นของวัสดุเดิม ต้องถอดปริมาณใหม่' : ''}</p>` : ''}` : ''}
-    <div class="an-tabs" role="group" aria-label="สิ่งที่กำหนด">${Object.entries(T).map(([k, t], i) => `<button class="btn small ${AL.tab === k ? 'on' : ''}" data-alt="${k}" aria-pressed="${AL.tab === k}">${i + 1} ${t}</button>`).join('')}</div><div id="al-body">${{ mat: alMatHtml, pat: alPatHtml, gen: geCan() ? blPanelHtml : alGenHtml, load: alLoadHtml, combo: alComboHtml }[AL.tab]()}</div></details>`;
+    <div class="an-tabs" role="group" aria-label="สิ่งที่กำหนด">${Object.entries(T).map(([k, t], i) => `<button class="btn small ${AL.tab === k ? 'on' : ''}" data-alt="${k}" aria-pressed="${AL.tab === k}">${i + 1} ${t}</button>`).join('')}</div><div id="al-body">${{ mat: alMatHtml, pat: alPatHtml, gen: geCan() ? blPanelHtml : alGenHtml, load: alLoadHtml, combo: alComboHtml, foot: ftPanelHtml }[AL.tab]()}</div></details>`;
 }
 const alIn = (key, v, ph, label, w) => `<input data-al="${esc(key)}" value="${esc(v === undefined || v === null ? '' : v)}" ${ph !== undefined && ph !== '' ? `placeholder="${esc(ph)}"` : ''} aria-label="${esc(label)}" ${w ? '' : 'inputmode="decimal"'}>`;
 const alDel = (key, label) => `<button class="btn small" data-ald="${esc(key)}" aria-label="ลบ ${esc(label)}">ลบ</button>`;
@@ -128,7 +128,7 @@ function alComboHtml() {
 
 // ------------------------------------------------------------------ รับค่าจากแผง
 function alBind() {
-  const box = $('.an-set'); if (!box) return; blPanelBind(); box.ontoggle = () => { AL.open = box.open; }; const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
+  const box = $('.an-set'); if (!box) return; blPanelBind(); ftPanelBind(); box.ontoggle = () => { AL.open = box.open; }; const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
   $$('.an-set [data-alt]').forEach(b => b.onclick = () => { AL.tab = b.dataset.alt; alPanel(); });
   on('al-undo', alUndo); on('al-dl', () => download(S.modelName.replace(/(\.bm)?\.json$/, '') + '.bm.json', JSON.stringify(S.model, null, 1)));
   on('al-reset', async () => { if (await uiAsk('คืนวัสดุ น้ำหนัก ชุดผสม' + (geCan() ? ' และโครงสร้าง' : '') + 'เป็นค่าจากไฟล์โมเดล?\nค่าที่แก้ในหน้านี้จะหายทั้งหมด', { ok: 'คืนค่า', danger: true })) { AL.past.push(JSON.stringify(S.boq.an.edit)); LoadEdit.apply(S.model, AL.base, null); alSave(); AL.gen = null; toastUndo('คืนค่าจากไฟล์โมเดลแล้ว', alUndo); alLater(); } });

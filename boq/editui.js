@@ -52,7 +52,7 @@ function geSideHtml() {
   if (GE.nodes.length === 1) {
     const n = N.get(GE.nodes[0]), s = m.supports.find(x => x.node === n.id), used = m.members.some(x => x.i === n.id || x.j === n.id), col = m.members.find(x => x.type === 'column' && [x.i, x.j].some(k => k === n.id) && Math.min(N.get(x.i).z, N.get(x.j).z) < n.z - 0.005);
     return `<h3>จุดที่เลือก</h3><p class="hint">${esc(anWhere([[n.x, n.y, n.z]]))} · X ${n.x.toFixed(2)} Y ${n.y.toFixed(2)}</p><p><b>แตะจุดที่สอง</b> เพื่อเพิ่มเสา คาน หรือพื้น</p>
-      ${used ? `<div class="al-form"><label>จุดรองรับ<select id="ge-sup">${alOpt({ '': 'ไม่มี', fixed: 'ยึดแน่น', pinned: 'จุดหมุน' }, s ? (s.fixity === 'pinned' ? 'pinned' : 'fixed') : '')}</select></label></div>` : ''}<div class="btn-row">${col ? geBtn('col|' + esc(col.id), 'เลือกเสาใต้จุดนี้') : ''}${used ? '' : geBtn('dropnode', 'ลบจุดนี้')}</div>${warn}`;
+      ${used ? `<div class="al-form"><label>จุดรองรับ<select id="ge-sup">${alOpt({ '': 'ไม่มี', fixed: 'ยึดแน่น', pinned: 'จุดหมุน' }, s ? (s.fixity === 'pinned' ? 'pinned' : 'fixed') : '')}</select></label></div>${ftSideHtml(s)}` : ''}<div class="btn-row">${col ? geBtn('col|' + esc(col.id), 'เลือกเสาใต้จุดนี้') : ''}${used ? '' : geBtn('dropnode', 'ลบจุดนี้')}</div>${warn}`;
   }
   if (GE.nodes.length === 2) {
     const [a, b] = GE.nodes.map(i => N.get(i)), flat = Math.abs(a.z - b.z) < 0.005, vert = Math.abs(a.x - b.x) < 0.005 && Math.abs(a.y - b.y) < 0.005, t = vert ? 'เสา' : flat ? 'คาน' : 'ค้ำยัน', diag = flat && Math.abs(a.x - b.x) > 0.005 && Math.abs(a.y - b.y) > 0.005, L = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), sl = m.slabs[0] || {};
@@ -77,7 +77,7 @@ function geSideHtml() {
 function geSide() {
   const box = $('#an-side'); if (!box) return; box.innerHTML = geSideHtml(); box.classList.toggle('has', !!(GE.nodes.length || GE.pick.size || GE.slabs.size)); box.scrollTop = 0; const m = S.model, v = k => { const x = $(`#an-side [data-ge="${k}"]`); return x ? x.value.trim() : ''; }, ids = () => [...GE.pick], P = () => [...GE.slabs];
   $$('#an-side [data-ge]').forEach(x => x.oninput = () => { GE.f[x.dataset.ge] = x.value; }); const al = $$('#an-side .ge-all'); al.forEach(x => x.onchange = () => { GE.all = x.checked; al.forEach(y => { y.checked = GE.all; }); }); const nw = $('.ge-new'); if (nw) nw.ontoggle = () => { GE.newOpen = nw.open; };
-  const sp = $('#ge-sup'); if (sp) sp.onchange = () => geEdit(q => GridEdit.setSupport(q, GE.nodes[0], sp.value), 'เปลี่ยนจุดรองรับแล้ว');
+  const sp = $('#ge-sup'); if (sp) sp.onchange = () => geEdit(q => GridEdit.setSupport(q, GE.nodes[0], sp.value), 'เปลี่ยนจุดรองรับแล้ว'); ftSideBind(GE.nodes[0]);
   const loads = (q, sl) => { const a = v('sdl'), b = v('ll'); for (const [t, k, n] of [[a, 'super_dead', 'วัสดุปูและฝ้า'], [b, 'live', 'น้ำหนักจร']]) { if (t === '') { if (GE.nodes.length) return `กรอก${n} ไม่มีให้ใส่ 0`; continue; } const x = alNum(t); if (!(x >= 0)) return `${n}: ใส่เป็นตัวเลขตั้งแต่ศูนย์ขึ้นไป`; LoadEdit.setSlab(q, sl, k, x, LoadGen.stdCombos); } return ''; };
   const act = {
     add: () => { const r = geEdit(q => GridEdit.addMember(q, GE.nodes[0], GE.nodes[1], alNum(v('b')), alNum(v('h')), { all: GE.all }), 'เพิ่มแล้ว'); if (r) { const b = GE.nodes[1]; geClear(); GE.nodes = [b]; if (r.base) toast('เพิ่มเสาพร้อมจุดรองรับที่โคนแล้ว'); } },
