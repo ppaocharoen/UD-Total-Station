@@ -21,7 +21,7 @@ function anOnLoad() {
   if (d) try { LoadEdit.apply(S.model, AL.base, d); } catch (e) { console.error(e); toast('ใส่น้ำหนักที่เคยแก้กลับไม่ได้ ใช้ค่าจากไฟล์โมเดล'); LoadEdit.apply(S.model, AL.base, null); }
 }
 const alEdited = () => !!(S.boq.an && S.boq.an.edit);
-function alSave() { const d = LoadEdit.diff(AL.base, S.model); LoadEdit.mark(S.model, AL.base); if (d) S.boq.an = Object.assign(S.boq.an || {}, { edit: d }); else if (S.boq.an) { delete S.boq.an.edit; if (!Object.keys(S.boq.an).length) delete S.boq.an; } AN.out.model = null; autosave(); }
+function alSave() { const d = LoadEdit.diff(AL.base, S.model); LoadEdit.mark(S.model, AL.base); if (d) S.boq.an = Object.assign(S.boq.an || {}, { edit: d }); else if (S.boq.an) { delete S.boq.an.edit; if (!Object.keys(S.boq.an).length) delete S.boq.an; } AN.out.model = null; if (S.model.meta && S.model.meta.built) S.vGeo = true; autosave(); }
 /** แก้โมเดลด้วย fn แล้วคำนวณและวาดใหม่ · fn คืนข้อความ = ไม่รับค่านั้น */
 function alEdit(fn, msg) {
   const old = JSON.stringify((S.boq.an || {}).edit || null), m = S.model; m.loads = m.loads || {}; for (const k of ['patterns', 'area_loads', 'member_loads']) m.loads[k] = m.loads[k] || []; m.combos = m.combos || []; m.materials = m.materials || [];
@@ -131,7 +131,7 @@ function alBind() {
   const box = $('.an-set'); if (!box) return; box.ontoggle = () => { AL.open = box.open; }; const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
   $$('.an-set [data-alt]').forEach(b => b.onclick = () => { AL.tab = b.dataset.alt; alPanel(); });
   on('al-undo', alUndo); on('al-dl', () => download(S.modelName.replace(/(\.bm)?\.json$/, '') + '.bm.json', JSON.stringify(S.model, null, 1)));
-  on('al-reset', async () => { if (await uiAsk('คืนวัสดุ น้ำหนัก และชุดผสมเป็นค่าจากไฟล์โมเดล?\nค่าที่แก้ในหน้านี้จะหายทั้งหมด', { ok: 'คืนค่า', danger: true })) { AL.past.push(JSON.stringify(S.boq.an.edit)); LoadEdit.apply(S.model, AL.base, null); alSave(); AL.gen = null; toastUndo('คืนค่าจากไฟล์โมเดลแล้ว', alUndo); alLater(); } });
+  on('al-reset', async () => { if (await uiAsk('คืนวัสดุ น้ำหนัก ชุดผสม' + (geCan() ? ' และโครงสร้าง' : '') + 'เป็นค่าจากไฟล์โมเดล?\nค่าที่แก้ในหน้านี้จะหายทั้งหมด', { ok: 'คืนค่า', danger: true })) { AL.past.push(JSON.stringify(S.boq.an.edit)); LoadEdit.apply(S.model, AL.base, null); alSave(); AL.gen = null; toastUndo('คืนค่าจากไฟล์โมเดลแล้ว', alUndo); alLater(); } });
   on('al-gen', alGenRun); on('al-all', () => { AL.all = true; alPanel(); }); on('al-std', () => { const n = (S.model.combos || []).length; alEdit(m => { const h = new Set(m.combos.map(c => c.id)); LoadGen.stdCombos(alPats()).forEach(c => { if (!h.has(c.id)) m.combos.push(c); }); }); toast(`เพิ่มชุดผสม ${S.model.combos.length - n} ชุด`); });
   const w = $('#al-won'); if (w) w.onchange = () => { alG().on = w.checked; alPanel(); }; const f = $('#al-filt'); if (f) f.onchange = () => { AL.filt = f.value; AL.all = false; alPanel(); }; $$('.an-set [name=al-old]').forEach(r => r.onchange = () => { alG().old = r.value; });
   $$('.an-set [data-algo]').forEach(b => b.onclick = () => { anPick(b.dataset.algo); const s = $('#an-side'); if (s) s.scrollIntoView({ block: 'center' }); });

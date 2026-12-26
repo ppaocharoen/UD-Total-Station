@@ -129,7 +129,7 @@ function loadModel(json, name) {
   const m = JSON.parse(json);
   if (!m.schema_version || !m.meta) throw new Error('ไม่ใช่ไฟล์ .bm.json');
   S.model = m; S.modelName = name; S.modelJson = json; if (window.acctRender) setTimeout(window.acctRender, 0);
-  if (!(m.quantities && m.quantities.items && m.quantities.items.length)) setTimeout(() => { toast('ไฟล์นี้ยังไม่มีผลถอดปริมาณ — BOQ / Gantt / งวดงานจะยังไม่ขึ้น (ใช้ไฟล์ที่ถอดปริมาณแล้ว)'); const t = $('#toast'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 9000); }, 600);
+  if (!m.meta.built && !(m.quantities && m.quantities.items && m.quantities.items.length)) setTimeout(() => { toast('ไฟล์นี้ยังไม่มีผลถอดปริมาณ — BOQ / Gantt / งวดงานจะยังไม่ขึ้น (ใช้ไฟล์ที่ถอดปริมาณแล้ว)'); const t = $('#toast'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 9000); }, 600);
   let saved = window.TSProj ? TSProj.onModel(json, name) : null;   // อยู่ในโครงการ → ใช้งาน BOQ ของโครงการ (boq/project.js)
   const inProj = !!saved;
   try { if (!saved) saved = JSON.parse(localStorage.getItem('udboq:' + name) || 'null'); } catch (e) { /* */ }
@@ -2031,7 +2031,7 @@ function bind() {
     if (t.dataset.tab !== 'model' && $('#page-model').classList.contains('active') && window.TSProj) TSProj.shot();
     $$('#tabs .nav-tab').forEach(x => { x.classList.toggle('active', x === t); if (x === t) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.tab));
-    if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); }
+    if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); if (S.vGeo && S.viewer && S.model) buildLayers(S.viewer.load(S.model)); S.vGeo = false; }
     if (t.dataset.tab === 'survey') renderSurvey();
     if (t.dataset.tab === 'qcalc' && typeof renderQcalc === 'function') { qcIsoOff(); const b = $('#pick-info'); if (b && b.querySelector('[data-qc]')) { b.innerHTML = ''; b.classList.remove('on'); } renderQcalc(); }
     if (t.dataset.tab === 'analysis' && typeof renderAnalysis === 'function') renderAnalysis();
