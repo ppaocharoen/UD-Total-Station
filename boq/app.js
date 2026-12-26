@@ -1424,7 +1424,7 @@ function buildLayers(groups) {
     $$('.preset').forEach(b => b.classList.remove('on'));
     syncLayers();
   });
-  S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true; syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash();
+  S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true; syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash(); if (typeof sunModel === 'function') sunModel();
 }
 function catState() { try { return JSON.parse(localStorage.getItem('ud.layercat') || '{}') || {}; } catch (e) { return {}; } }
 function catOpen(cat) { return catState()[cat] === true; }   // ค่าตั้งต้น: ย่อทุกหมวด (จำที่ผู้ใช้เปิดไว้)
