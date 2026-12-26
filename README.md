@@ -34,6 +34,8 @@
 | `lib/loadedit.js` | แก้วัสดุ/น้ำหนัก/ชุดผสมของโมเดลในเว็บ เก็บเฉพาะส่วนต่างไว้ใน `S.boq.an.edit` ไม่เขียนทับไฟล์โมเดล · ทดสอบ `tools/test_loadedit.js` |
 | `boq/loadsui.js` | หน้าจอกำหนดวัสดุ กรณีน้ำหนัก ลม ชุดผสม และใส่น้ำหนักบนชิ้น (แท็บวิเคราะห์) |
 | `lib/framepreset.js` | แบบสำเร็จของทาง "กำหนดเอง" (คาน โครงเสาคาน โครงถัก 2 มิติ) และแปลงตารางเป็นโมเดลวิเคราะห์ · ทดสอบ `tools/test_framepreset.js` |
+| `lib/gridmodel.js` · `boq/gridui.js` | สร้าง `.bm.json` อาคาร 3 มิติจากกริด ชั้น หน้าตัด น้ำหนัก (กำหนดเอง · อาคาร 3 มิติ) · ไม่เดากำลังคอนกรีตและน้ำหนักบนพื้น (`tools/test_gridmodel.js`) |
+| `lib/gridedit.js` · `boq/editui.js` | แก้โครงสร้างบนภาพ (เพิ่ม ลบ เปลี่ยนขนาด จุดรองรับ พื้น) เฉพาะอาคารที่สร้างในเว็บ `meta.built` · เก็บเป็นส่วนต่างใน `lib/loadedit.js` (`tools/test_gridedit.js`) |
 | `boq/analysis.js` `boq/anview.js` `boq/analysis.css` | แท็บวิเคราะห์: หน้าจอ ภาพโครงสร้าง (canvas) รูปแบบ · ทดสอบ `tools/e2e_analysis.py [--only model,design,loads,custom,sizes]` |
 | `tools/sap_results.py` | อ่านผลจาก Excel ที่ SAP export กลับเข้า `results` (`--write`) |
 | `tools/test_sap.py` | ทดสอบส่งออก/อ่านผล เทียบแรงปฏิกิริยารวมกับน้ำหนักที่ใส่ |
