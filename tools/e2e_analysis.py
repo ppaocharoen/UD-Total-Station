@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,custom,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -143,6 +143,16 @@ def test_slab(br):
         chk(not errs, f'พื้น {n}: ไม่มี error {errs[:3]}'); ctx.close()
 
 
+def test_roof(br):   # ท12 เปลี่ยนเป็นหลังคากำหนดผืนเอง: สร้างน้ำหนักและลมในเว็บ แล้วเทียบแรงแนวดิ่งกับวิธีเดิม
+    ctx, pg, errs = open_page(br, 1180, 820); m = json.loads(T12); [m.pop(k, None) for k in ('loads', 'results', 'combos')]; pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(300); go(pg); lr = pg.evaluate("AN.out.model.R.balance.LR.applied[2]")
+    r = m['roofs'][0]; r['planes'] = pg.evaluate("RoofPlane.planes(S.model.roofs[0]).map(p=>({pts:p.poly.map(q=>[...q,p.z(...q)])}))"); r['form'] = 'custom'
+    pg.evaluate('([m, n]) => loadModel(m, n)', [json.dumps(m), 'planes.bm.json']); pg.wait_for_timeout(500); go(pg); tab(pg, 'gen'); pg.wait_for_timeout(500); pg.check('#al-won'); pg.wait_for_timeout(150)
+    for k, v in [('V50', '25'), ('Iw', '1'), ('cpi_case', '2')]: pg.select_option(f'[data-al="gen|{k}"]', v); pg.wait_for_timeout(120)
+    pg.click('#al-gen'); pg.wait_for_timeout(2000); q = pg.evaluate("(()=>{const o=AN.out.model;return {lr:o.R.balance.LR.applied[2],n:o.R.names.length,err:Math.max(...Object.values(o.R.balance).map(b=>b.err)),why:anResultsWhy()}})()"); chk(abs(q['lr'] - lr) < 0.01 * abs(lr) and q['n'] == 50 and q['err'] < 1 and not q['why'], f'หลังคาหลายผืน: น้ำหนักจรเท่าวิธีเดิม มีลม 16 กลุ่ม {q} {lr}'); pg.screenshot(path=str(SHOTS / 'roof_gen.png'))
+    pg.select_option('#an-comp', 'LD'); w = pg.evaluate("S.model.loads.patterns.find(p=>p.kind==='wind').id"); pg.select_option('#an-combo', '=' + w); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('.an-work').scrollIntoView()"); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / 'roof_wind.png'))
+    pg.evaluate(f"alEdit(m=>LoadEdit.dropPattern(m,'{w}'))"); pg.wait_for_timeout(900); chk(pg.evaluate("AN.out.model.R.names.length") == 47 and pg.evaluate("S.model.loads.wind.zones.length") == 15, 'หลังคาหลายผืน: ลบลมหนึ่งกลุ่ม กลุ่มอื่นยังอยู่'); chk(not errs, f'หลังคาหลายผืน: ไม่มี error {errs[:3]}'); ctx.close()
+
+
 def test_custom(br):
     ctx, pg, errs = open_page(br, 1440, 1100); go(pg)
     chk(pg.is_disabled('[data-am=model]'), 'ไม่มีโมเดล: เปิดที่กำหนดเอง')
@@ -176,5 +186,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, custom=test_custom, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)

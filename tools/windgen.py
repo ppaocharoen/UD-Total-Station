@@ -21,6 +21,8 @@
 """
 import json, math, os
 
+import roofplane
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KB = os.path.join(HERE, "..", "..", "_claude_kb")
 SLOPE_ROWS = {"0-5": (0, 5), "10": (10, 10), "15": (15, 15), "20": (20, 20), "25": (25, 25), "30-45": (30, 45), "90": (90, 90)}
@@ -67,14 +69,59 @@ class Wind:
         self.warn, self.notes = [], []
 
     # ---------- เรขาคณิต ----------
-    def footprint(self):
+    def run_planes(self, roofs):
+        """หลังคาหลายผืน: แจกค่ารูป ข.1 ตามทิศที่ผืนหัน (แรงลงชิ้นส่วนคิดใน roofplane.wind)"""
+        inp, T, PL = self.inp, self.T, []
+        for r in roofs:
+            p = roofplane.planes(r)
+            if not p:
+                raise SystemExit("ลม: หลังคา %s ไม่มีข้อมูลผืนหลังคา" % r["id"])
+            PL += p
+        x0, x1, y0, y1 = self.footprint([p["poly"] for p in PL])
+        Lx, Ly = x1 - x0, y1 - y0
+        Ds, At = min(Lx, Ly), sum(p["A"] for p in PL)
+        slope = sum(p["A"] * p["pitch"] for p in PL) / At
+        Z = [p["z"](*q) for p in PL for q in p["poly"]]
+        h, h_why = (min(Z), "ระดับชายคา (หลังคาชัน < 7°)") if slope < 7 else ((min(Z) + max(Z)) / 2, "กึ่งกลางหลังคา")
+        if h > 23 or h / Ds >= 1:
+            raise SystemExit("ลม: h %.2f ม. Ds %.2f ม. เกินขอบเขตอาคารเตี้ย (h ≤ 23 ม. และ h/Ds < 1)" % (h, Ds))
+        z = max(min(0.10 * Ds, 0.40 * h), max(0.04 * Ds, 1.0))
+        yE, c4 = max(6.0, 2 * z), T["appC_meta"]["C4_height_factor"]
+        ce = interp(max(h, c4["h_m"][0]), c4["h_m"], c4[inp["terrain"]])
+        k, q = ce * inp["Iw"], 0.5 * 1.25 / 9.81 * inp["V50"] * inp["V50"]
+        B1, I = T["B1"]["fig_B1_main_frame"], T["B1"]["internal"]
+        pB, c2, perp = B1["case1_wind_perpendicular_to_ridge"], B1["case2_wind_parallel_to_ridge_all_slopes"], {}
+        for i, zn in enumerate(pB["zones"]):
+            perp[zn] = sorted(([s, v[i]] for sl, v in pB["slope_deg"].items() for s in sorted(set(SLOPE_ROWS[sl]))), key=lambda a: a[0])
+        F, pats, zones = {"X": [x0, x1], "Y": [y0, y1]}, [], []
+
+        def gname(axis, c):
+            g = [g_ for g_ in self.m.get("grids", []) if g_["axis"] == axis and abs(g_["coord"] - c) < 0.01]
+            return g[0]["name"] if g else "%s%.2f" % (axis.lower(), c)
+        for i, suf in enumerate("NP"):
+            for wa in "XY":
+                for sgn in (1, -1):
+                    for c in (0, 1):
+                        ba = "Y" if wa == "X" else "X"
+                        cn = [gname(wa, F[wa][0 if sgn > 0 else 1]), gname(ba, F[ba][c])]
+                        pid = "W%s%s%s%s" % (wa, *cn, suf)
+                        pats.append({"id": pid, "kind": "wind", "axis": wa, "sign": sgn, "corner": cn, "internal": suf})
+                        zones.append({"id": "WZ-" + pid, "pattern": pid, "on": "planes", "axis": wa, "sign": sgn, "side": c, "cpi": I["case%s" % inp["cpi_case"]][i]})
+        derived = {"method": "planes", "Ds": round(Ds, 3), "Lx": round(Lx, 3), "Ly": round(Ly, 3), "h": round(h, 3), "h_rule": h_why, "z": round(z, 3),
+                   "y_E": round(yE, 3), "Ce_C4": round(ce, 4), "factor": round(k, 4), "q": round(q * k, 4), "Cgi": I["Cgi"], "slope": round(slope, 3), "faces": F,
+                   "cp": {"perp": perp, "par": dict(zip(c2["zones"], c2["values"]))}, "ref": "มยผ.1311-50 รูป ข.1 แจกค่าตามทิศที่ผืนหลังคาหัน"}
+        self.notes.append("ลม: h %.2f ม. (%s) · Ds %.2f · y %.2f ม. · Iw·q·Ce %.2f กก./ตร.ม." % (h, h_why, Ds, yE, q * k))
+        self.notes.append("ลม: %d กลุ่ม (4 มุมต้นลม × 2 แกน × Cpi) · หลังคา %d ผืน รูป ข.1 เป็นของหลังคาจั่ว จึงแจกค่าตามทิศที่แต่ละผืนหัน ให้วิศวกรตรวจ · ใต้ชายคาและส่วนไม่มีผนังล้อมคิดลมดันขึ้น · ฐานรากใช้ 70%% ของแรงลม (ข.1)" % (len(pats), len(PL)))
+        return pats, zones, derived
+
+    def footprint(self, polys=None):
         N = {n["id"]: n for n in self.m["nodes"]}
         xs, ys = [], []
         for x in self.m["members"]:
             if x["type"] not in ("column", "steel_column"):
                 continue
             a, b = N[x["i"]], N[x["j"]]
-            if max(a["z"], b["z"]) > 1.0 and abs(a["x"] - b["x"]) < 1e-6 and abs(a["y"] - b["y"]) < 1e-6:
+            if max(a["z"], b["z"]) > 1.0 and abs(a["x"] - b["x"]) < 1e-6 and abs(a["y"] - b["y"]) < 1e-6 and (polys is None or any(roofplane.near(p, a["x"], a["y"], 0.05) for p in polys)):
                 xs.append(a["x"]); ys.append(a["y"])
         return min(xs), max(xs), min(ys), max(ys)
 
@@ -87,14 +134,15 @@ class Wind:
     def run(self):
         inp = self.inp
         roofs = self.m.get("roofs", [])
-        if len(roofs) != 1:
-            raise SystemExit("ลม: รุ่นนี้รองรับอาคารหลังคาเดียว (พบ %d)" % len(roofs))
+        if not roofs:
+            raise SystemExit("ลม: โมเดลไม่มีหลังคา")
+        for r in roofs:
+            if r["form"] == "shed" and r["pitch"] > 5:
+                raise SystemExit("ลม: หลังคาเพิงชัน %.2f° (> 5°) — ยังไม่มีกติกา ต้องให้ Earth ตัดสินก่อน" % r["pitch"])
+        if len(roofs) > 1 or roofs[0]["form"] not in ("gable", "shed"):
+            return self.run_planes(roofs)
         r = roofs[0]
-        if r["form"] not in ("gable", "shed"):
-            raise SystemExit("ลม: หลังคาแบบ %s ยังไม่รองรับ" % r["form"])
         slope = r["pitch"]
-        if r["form"] == "shed" and slope > 5:
-            raise SystemExit("ลม: หลังคาเพิงชัน %.2f° (> 5°) — ยังไม่มีกติกา ต้องให้ Earth ตัดสินก่อน" % slope)
         x0, x1, y0, y1 = self.footprint()
         Lx, Ly = x1 - x0, y1 - y0
         Ds = min(Lx, Ly)

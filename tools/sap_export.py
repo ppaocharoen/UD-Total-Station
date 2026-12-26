@@ -30,6 +30,7 @@ import argparse, json, math, os, sys
 from datetime import datetime
 from collections import defaultdict
 
+import roofplane
 import slabload
 
 PATTERN_TYPE = {"dead": "Dead", "super_dead": "Super Dead", "live": "Live", "roof_live": "Roof Live",
@@ -706,6 +707,14 @@ class Exporter:
                 if not r:
                     self.warn.append("น้ำหนัก %s: ไม่พบเป้าหมาย %s" % (al["id"], tgt))
                     continue
+                if r["form"] in ("custom", "hip", "flat"):   # หลายผืน: roofplane.py
+                    g = roofplane.gravity(r, self._geo(), al["pattern"], al["value"], self.pattern_kind.get(al["pattern"]) == "roof_live" or al.get("per") == "plan", al.get("on"))
+                    out += [self._rd_item(q_, al["id"], i) for i, q_ in enumerate(g["items"])]
+                    if g["bare"]:
+                        self.warn.append("หลังคา %s: %d ผืนไม่พบแปหรือจันทันในโมเดล" % (tgt, g["bare"]))
+                    if g["far"] > 0.05:
+                        self.warn.append("หลังคา %s: พื้นที่ %.1f ตร.ม. อยู่ห่างจันทันเกิน 1.6 ม." % (tgt, g["far"]))
+                    continue
                 if r["form"] not in ("gable", "shed"):
                     self.warn.append("หลังคา %s แบบ %s: ยังไม่แปลงน้ำหนักลงแป/จันทันอัตโนมัติ" % (tgt, r["form"]))
                     continue
@@ -718,6 +727,17 @@ class Exporter:
                     self.warn.append("หลังคา %s: ไม่พบแปหรือจันทันในโมเดล" % tgt)
                 out += got
         return out
+
+    def _geo(self):
+        return [{"id": x["id"], "type": x["type"], "a": tuple(self.nodes[x["i"]][k] for k in "xyz"), "b": tuple(self.nodes[x["j"]][k] for k in "xyz")} for x in self.members.values()]
+
+    @staticmethod
+    def _rd_item(q_, pre, i):
+        v, o = q_["value"], dict(q_, id="%s#%d" % (pre, i))
+        o["value"] = [round(a, 4) for a in v] if isinstance(v, list) else round(v, 4)
+        if "at" in q_:
+            o["at"] = [round(a, 5) for a in q_["at"]] if isinstance(q_["at"], list) else round(q_["at"], 5)
+        return o
 
     def _in_outline(self, x, r):
         xs = [p[0] for p in r["outline"]]; ys = [p[1] for p in r["outline"]]
@@ -860,6 +880,11 @@ class Exporter:
         if "zones" not in W or "derived" not in W:
             self.warn.append("loads.wind รูปแบบเก่า (ไม่มี zones จาก windgen) — ไม่ส่งแรงลม: รัน loadgen ใหม่")
             return []
+        if W["derived"].get("method") == "planes":
+            r = roofplane.wind(self.m, self._geo(), W)
+            self.wind_sum = r["sum"]
+            self.warn += r["warn"]
+            return [self._rd_item(q_, q_["pattern"], i) for i, q_ in enumerate(r["items"])]
         roofs = {r["id"]: r for r in self.m.get("roofs", [])}
         faces = W["derived"]["faces"]
         out = []
