@@ -1399,10 +1399,12 @@ function renderDockBoq(T, plan) {
     if (S.viewer) S.viewer.highlight(r.from || []); toast(`${r.name}: ${(r.from || []).length} ชิ้นส่วน`);
   });
 }
+function dockMin(on) { $('#dock').classList.toggle('min', on); $('#dock-min').textContent = on ? '+ ขยาย' : '− ย่อ'; markShow(); }
+function markShow() { if (S.viewer) S.viewer.setOverlay('mark', $('#dk-clash').classList.contains('active') && !$('#dock').classList.contains('min')); }
 function setDock(name) {
   $$('.dock-tab[data-dock]').forEach(t => t.classList.toggle('active', t.dataset.dock === name));
   $$('.dock-pane').forEach(p => p.classList.toggle('active', p.id === 'dk-' + name));
-  $('#dock').classList.remove('min'); $('#dock-min').textContent = '− ย่อ';
+  dockMin(false);
 }
 // ------------------------------------------------------------------ บูต / CRT
 function bootRain() {
@@ -1440,7 +1442,7 @@ function setCrt(on) {
 function buildLayers(groups) {
   setTimeout(renderFitSum, 0);
   const v = S.viewer;
-  const ov = [['grid', 'เส้นกริด', '#18ffff', (S.model.grids || []).length], ['ground', 'พื้นดิน', '#00ff41', '']].filter(o => o[3] !== 0);
+  const ov = [['grid', 'เส้นกริด', (S.model.grids || []).length], ['ground', 'พื้นดิน', '']].filter(o => o[2] !== 0);
   const chip = g => {
     const kids = v.groups[g].children, rb = g === 'เหล็กเสริม', n = rb ? v.rebarIds().length : new Set(kids.map(m => m.userData.id || m.uuid)).size;
     const col = rb ? '#39ff14' : '#' + ((kids[0] && kids[0].userData.baseColor) || 0x888888).toString(16).padStart(6, '0');
@@ -1449,23 +1451,37 @@ function buildLayers(groups) {
   // ชั้นข้อมูลแบ่งหมวด: โครงสร้าง / สถาปัตย์ / สุขาภิบาล / ไฟฟ้า (กลุ่มที่ไม่อยู่ในหมวดไปท้ายสุด)
   const known = new Set(BmViewer.CATS.flatMap(c => c[1]));
   const cats = BmViewer.CATS.map(([cat, gs]) => [cat, gs.filter(g => groups.includes(g))]).concat([['อื่นๆ', groups.filter(g => !known.has(g))]]).filter(c => c[1].length);
-  $('#layer-list').innerHTML = ov.map(([k, t, col, n]) => `<span class="chip ${v[k + 'On'] === false ? '' : 'on'}" data-ov="${k}" style="color:${col}"><i style="background:${col}"></i><span style="color:var(--text)">${t}</span><em>${n}</em></span>`).join('') +
-    cats.map(([cat, gs]) => `<div class="layer-cat ${catOpen(cat) ? '' : 'shut'}" data-cat="${esc(cat)}"><span class="hint cat-head" title="กดเพื่อย่อ/แสดงรายการในหมวดนี้"><b class="tw"></b>${esc(cat)} <em class="cat-n"></em></span><div class="chips">${gs.map(chip).join('')}</div></div>`).join('');
-  $$('#layer-list .cat-head').forEach(h => h.onclick = () => { const d = h.parentNode, o = catState(); o[d.dataset.cat] = d.classList.contains('shut'); d.classList.toggle('shut');
+  $('#layer-list').innerHTML =
+    cats.map(([cat, gs]) => `<div class="layer-cat ${catOpen(cat) ? '' : 'shut'}" data-cat="${esc(cat)}"><div class="layer-row"><input type="checkbox" data-catck aria-label="แสดง${esc(cat)}"><button type="button" class="cat-head" title="กดเพื่อย่อ/แสดงรายการในหมวดนี้"><b class="tw"></b>${esc(cat)} <em class="cat-n"></em></button></div><div class="chips">${gs.map(chip).join('')}</div></div>`).join('') +
+    ov.map(([k, t, n]) => `<label class="layer-row"><input type="checkbox" data-ov="${k}"><span>${t}</span><em>${n ? n + ' แนว' : ''}</em></label>`).join('');
+  $$('#layer-list .cat-head').forEach(h => h.onclick = () => { const d = h.closest('.layer-cat'), o = catState(); o[d.dataset.cat] = d.classList.contains('shut'); d.classList.toggle('shut');
     try { localStorage.setItem('ud.layercat', JSON.stringify(o)); } catch (e) {} });
-  $$('#layer-list [data-ov]').forEach(ch => ch.onclick = () => { const k = ch.dataset.ov, on = v[k + 'On'] === false; v.setOverlay(k, on); ch.classList.toggle('on', on); });
+  $$('#layer-list [data-ov]').forEach(ck => ck.onchange = () => v.setOverlay(ck.dataset.ov, ck.checked));
+  $$('#layer-list [data-catck]').forEach(ck => ck.onchange = () => {   // ติ๊กทั้งหมวด (เหล็กเสริมเปิดเองทีละชั้น จึงไม่เปิดตาม แต่ปิดตาม)
+    const on = ck.checked, gs = [...ck.closest('.layer-cat').querySelectorAll('[data-layer]')].map(c => c.dataset.layer);
+    gs.forEach(g => { if (g !== 'เหล็กเสริม') v.setVisible(g, on); else if (!on && v.groups[g].visible) { rbOneExit(true); rbView(false); } });
+    $$('.preset').forEach(b => b.classList.remove('on')); syncLayers();
+  });
   $$('#layer-list [data-layer]').forEach(ch => ch.onclick = () => {
     const g = ch.dataset.layer, on = !v.groups[g].visible;
     if (g === 'เหล็กเสริม') { rbOneExit(true); rbView(on); } else v.setVisible(g, on);
     $$('.preset').forEach(b => b.classList.remove('on'));
     syncLayers();
   });
-  S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true; syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash(); if (typeof sunModel === 'function') sunModel();
+  S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true;
+  v.setOverlay('grid', false); markShow();   // เริ่มด้วยอาคารสะอาด: เส้นกริดขึ้นเมื่อเลือกชุดแสดงผลอื่น จุด Clash ขึ้นเมื่อเปิดแท็บ Clash
+  $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === 'all')); syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash(); if (typeof sunModel === 'function') sunModel();
 }
 function catState() { try { return JSON.parse(localStorage.getItem('ud.layercat') || '{}') || {}; } catch (e) { return {}; } }
 function catOpen(cat) { return catState()[cat] === true; }   // ค่าตั้งต้น: ย่อทุกหมวด (จำที่ผู้ใช้เปิดไว้)
 function syncLayers() { $$('#layer-list [data-layer]').forEach(ch => { const g = S.viewer.groups[ch.dataset.layer]; ch.classList.toggle('on', !!(g && g.visible)); });
-  $$('#layer-list .layer-cat').forEach(d => { const ch = [...d.querySelectorAll('[data-layer]')]; d.querySelector('.cat-n').textContent = `แสดง ${ch.filter(c => c.classList.contains('on')).length}/${ch.length}`; }); }
+  $$('#layer-list .layer-cat').forEach(d => {
+    const ch = [...d.querySelectorAll('[data-layer]')], n = ch.filter(c => c.classList.contains('on')).length, ck = d.querySelector('[data-catck]');
+    const all = ch.filter(c => c.dataset.layer !== 'เหล็กเสริม').length;
+    ck.checked = n > 0 && n >= all; ck.indeterminate = n > 0 && n < all; d.querySelector('.cat-n').textContent = n ? `${n} จาก ${ch.length}` : 'ซ่อน';
+  });
+  $$('#layer-list [data-ov]').forEach(ck => { ck.checked = S.viewer[ck.dataset.ov + 'On'] !== false; });
+}
 // ตัดดูโมเดล: แนวระดับ (Z) หรือแนวตั้งตามแกน X / Y ของแบบ · เลือกระดับ/แนวกริด หรือเลื่อนอิสระ · กลับด้านได้
 const CLIP = { ax: 'Z', c: null, flip: false };
 function clipOpts(ax) {
@@ -1565,6 +1581,7 @@ function applyPreset(name) {
     elec: g => cat('ไฟฟ้า').includes(g) || STRUCT.includes(g) }[name];
   if (name === 'rebar') rbView(true);
   else { rbView(false); Object.keys(v.groups).forEach(g => v.setVisible(g, show(g))); }
+  v.setOverlay('grid', name !== 'all');
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
   syncLayers();
 }
@@ -2070,7 +2087,7 @@ function bind() {
   $('#pl-hol').onchange = e => { S.boq.plan.holidays = e.target.value.split(/\s+/).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)); autosave(); renderPlan(); };
   $('#pl-reauto').onclick = () => { const ins = S.boq.plan.inst; ins.assign = {}; if (ins.mode === 'manual' && S.plan) ins.assign = Schedule.autoAssign(S.plan, +ins.n || 1); autosave(); renderPlan(); toast('แบ่งงวดอัตโนมัติใหม่แล้ว'); };
   $('#pl-resetdur').onclick = () => { S.boq.plan.durations = {}; autosave(); renderPlan(); };
-  $$('#side [data-view], .side [data-view], .btn-grid [data-view]').forEach(b => b.onclick = () => { if (S.viewer) S.viewer.setView(b.dataset.view); autoFold(); });
+  $$('[data-view]').forEach(b => b.onclick = () => { if (S.viewer) S.viewer.setView(b.dataset.view); autoFold(); });
   $$('#proj-seg [data-proj]').forEach(b => b.onclick = () => { const on = b.dataset.proj === 'para'; if (S.viewer) S.viewer.setParallel(on); $$('#proj-seg [data-proj]').forEach(x => x.classList.toggle('on', x === b)); try { localStorage.setItem('udboq:proj', on ? 'para' : 'persp'); } catch (e) { /* */ } });
   $$('[data-preset]').forEach(b => b.onclick = () => applyPreset(b.dataset.preset));
   $('#clip-level').onchange = e => setClip(e.target.value === '' ? null : +e.target.value);
@@ -2104,7 +2121,7 @@ function bind() {
   };
   $('#b-diff-3d').onclick = () => { if (!S.diffIds) return toast('เปิดรุ่นก่อนก่อน'); $$('#tabs .nav-tab').find(x => x.dataset.tab === 'model').click(); setTimeout(() => S.viewer && S.viewer.highlight(S.diffIds), 80); toast(`ไฮไลต์ชิ้นที่เพิ่ม/แก้ ${S.diffIds.length} ชิ้น`); };
   $('#b-diff-clear').onclick = () => { S.old = null; S.diffIds = null; $('#diff-status').textContent = ''; renderDiff(); };
-  $$('.dock-tab[data-dock]').forEach(t => t.onclick = () => setDock(t.dataset.dock));
+  $$('.dock-tab[data-dock]').forEach(t => t.onclick = () => { setDock(t.dataset.dock); dockSave(); });
   // เมนูข้างโมเดล: ทุกหัวข้อกดย่อ/แสดงได้ (จำไว้ในเบราว์เซอร์) — ค่าตั้งต้นย่อ "ชนิดชิ้นส่วน"
   (() => { const side = $('#model-side'); if (!side) return; let st = {}; try { st = JSON.parse(localStorage.getItem('ud.sidesec') || '{}') || {}; } catch (e) {}
     [...side.children].filter(h => h.tagName === 'H2').forEach(h => { const key = h.textContent.trim(), body = document.createElement('div'); body.className = 'sec-body';
@@ -2112,7 +2129,8 @@ function bind() {
       h.after(body); h.classList.add('sec-head'); h.title = 'กดเพื่อย่อ/แสดงหัวข้อนี้';
       const shut = key in st ? !st[key] : key === 'ชนิดชิ้นส่วน'; h.classList.toggle('shut', shut); body.hidden = shut;
       h.onclick = () => { const sh = !h.classList.contains('shut'); h.classList.toggle('shut', sh); body.hidden = sh; st[key] = !sh; try { localStorage.setItem('ud.sidesec', JSON.stringify(st)); } catch (e) {} }; }); })();
-  $('#dock-min').onclick = () => { const d = $('#dock'); d.classList.toggle('min'); $('#dock-min').textContent = d.classList.contains('min') ? '+ ขยาย' : '− ย่อ'; };
+  $('#dock-min').onclick = () => { dockMin(!$('#dock').classList.contains('min')); dockSave(); };
+  bindStageUi();
   $('#dk-q').oninput = () => renderPlan();
   $('#b-crt').onclick = () => setCrt(document.body.classList.contains('nocrt'));
   $$('[data-theme]').forEach(b => b.onclick = () => setTheme(b.dataset.theme));

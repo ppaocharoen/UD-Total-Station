@@ -155,6 +155,64 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   html.plain #pr1-table tr.row.miss{background:var(--warnbg)}html.plain #pr1-table tr.row td.c-tot{color:var(--text)}
   html.plain #pr1-table tr.sub td{background:none;color:var(--text2)}html.plain #pr1-table tr.grp td{background:none;font-size:18px;font-weight:700}
 }
+
+/* ---------- หน้าโมเดล 3D: แถบชุดแสดงผล · ภาพ · แผงข้าง · แผงล่าง (ไม่ทับกัน) ---------- */
+@media screen{
+  .stage{display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) 312px}
+  .stage.collapsed,.stage.walking{grid-template-columns:minmax(0,1fr) 0}
+  .stage-bar{grid-area:1/1/2/3;display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-width:0;z-index:7}
+  .stage-bar .btn,.view-bar .btn{margin:0;white-space:nowrap;justify-content:center}
+  .stage .side-open{position:static;flex:none}
+  .preset-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}.preset-row::-webkit-scrollbar{display:none}
+  .bar-end{display:flex;gap:6px;flex:none}
+  .preset.on,#stage .side-tabs .on{background:var(--accent-dim);border-color:var(--green);color:var(--green);font-weight:600}
+  .stage .viewer{position:relative;inset:auto;grid-area:2/1/3/2;min-width:0;min-height:0;overflow:hidden}
+  .stage .viewer canvas{position:absolute;inset:0}
+  .view-bar{position:absolute;grid-area:2/1/3/2;left:12px;top:12px;z-index:6;display:flex;gap:4px;padding:4px;max-width:calc(100% - 24px)}
+  .vb-grp{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0}.vb-grp::-webkit-scrollbar{display:none}
+  .view-bar .btn.small{border-color:transparent;background:none;box-shadow:none;padding:6px 10px}.view-bar .btn.small:hover{background:var(--accent-dim)}
+  .view-bar .seg .btn.small{border-color:var(--border2)}.view-bar .seg .btn.small.on{background:var(--green);color:var(--on,#000)}
+  #disp-menu{flex:none}#disp-menu .menu-pop{min-width:230px}#disp-menu #b-clear{border-color:var(--border2);justify-content:center}
+  .hud{grid-area:2/1/3/2;top:auto;bottom:12px;left:12px;transform:none;text-align:left;max-width:calc(100% - 24px);padding:6px 12px}
+  .side{position:relative;inset:auto;grid-area:2/2/3/3;width:auto;border-width:0 0 0 1px;border-radius:0!important;box-shadow:none!important;padding:0 16px 16px;transition:none}
+  .stage.collapsed .side,.stage.walking .side{display:none}
+  .side-top{position:sticky;top:0;z-index:2;background:var(--bg2);margin:0 -16px;padding:10px 16px;gap:8px}
+  .side-tabs{display:flex;gap:4px;flex:1}
+  .side-tabs button{flex:1;min-height:36px;padding:0 8px;cursor:pointer;font-family:var(--f-th);font-size:14px;background:none;border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text2);white-space:nowrap}
+  .side-tabs button:disabled{opacity:.5;cursor:default}
+  .side-top .btn{margin:0;flex:none}
+  .side-find{display:flex;gap:6px;margin:4px 0 0}.side-find input{flex:1;min-width:0}.side-find .btn{margin:0}
+  .side h2{font-size:16px;margin:16px 0 6px}
+  .layer-row{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer}
+  .layer-row input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--green);cursor:pointer}
+  .layer-row>span{flex:1}.layer-row em{font-style:normal;font-size:13px;color:var(--text3)}
+  .layer-row .cat-head{flex:1;display:flex;align-items:center;gap:4px;min-height:38px;padding:0;background:none;border:0;color:var(--text);font:inherit;text-align:left}
+  .layer-row .cat-n{margin-left:auto}.layer-cat{margin:0}.layer-cat .chips{padding:2px 0 8px 28px}
+  /* ชิ้นที่เลือก: อยู่ในแผงข้างแทนที่หน้า "แสดงผล" · พับแผงข้างไว้ = ลอยทางขวาของภาพ */
+  .pick{grid-area:2/1/3/3;border-radius:0!important;top:57px;right:0;bottom:0;width:311px;max-height:none;box-shadow:none!important;border-width:0!important;padding:4px 16px 16px;background:var(--bg2)}
+  .stage.collapsed .pick{top:12px;right:12px;bottom:auto;width:330px;max-height:calc(100% - 24px);border-radius:var(--radius)!important;border-width:1px!important;box-shadow:0 4px 14px rgba(0,0,0,.18)!important}
+  .stage.side-layers:not(.collapsed) .pick{display:none}
+  .stage.picked:not(.side-layers):not(.collapsed) .side{overflow:hidden}
+  .stage .dock{position:relative;inset:auto;grid-area:3/1/4/3;max-height:min(46vh,420px);border-width:1px 0 0;border-radius:0!important;box-shadow:none!important;transition:none;min-width:0}
+  .stage.collapsed .dock{left:auto}
+  .sun-comp{grid-area:2/1/3/2}.walk-ui{grid-area:2/1/3/3}.walk-joy{bottom:24px}
+  .stage.walking .view-bar{display:none}
+}
+@media screen and (min-width:801px){.hud .t{display:none}.hud .t .tag{display:none}}
+@media screen and (max-width:800px){
+  .stage,.stage.collapsed,.stage.walking{grid-template-columns:minmax(0,1fr)}
+  .stage-bar{grid-area:1/1/2/2;padding:6px 8px;gap:6px}.stage-bar .bar-end #b-sun{display:none}
+  .stage .side-open,.stage.collapsed .side-open{display:inline-flex}
+  .stage .viewer,.view-bar{grid-area:2/1/3/2}
+  .view-bar{left:8px;top:8px;max-width:calc(100% - 16px)}
+  .hud{left:8px;right:auto;top:auto;bottom:8px;max-width:calc(100% - 16px);text-align:left}.hud .t{font-size:14px;font-weight:600}
+  .stage .side{position:absolute;grid-area:1/1/4/2;left:0;right:0;top:auto;bottom:0;max-height:66%;border-width:1px 0 0;border-radius:14px 14px 0 0!important;box-shadow:0 -6px 22px rgba(0,0,0,.18)!important;z-index:9}
+  .side-tabs{display:none}.side-top{justify-content:flex-end}.side-top::before{content:'แสดงผล';font-weight:700;font-size:18px;margin-right:auto}
+  .stage .pick,.stage.collapsed .pick{grid-area:1/1/4/2;left:0;right:0;width:auto;top:auto;bottom:0;max-height:62%;border-width:1px 0 0!important;border-radius:14px 14px 0 0!important;box-shadow:0 -6px 22px rgba(0,0,0,.18)!important;z-index:10}
+  .stage.side-layers:not(.collapsed) .pick{display:block}
+  .stage .dock{grid-area:3/1/4/2;max-height:45vh}
+  .sun-comp{grid-area:2/1/3/2}.stage:not(.walking) .sun-comp{top:60px}.walk-ui{grid-area:2/1/3/2}
+}
 /* พิมพ์: ฟอนต์และสีเดิมทุกหน้า (แบบฟอร์ม ปร. ต้องคงรูป) ไม่ขึ้นกับธีมบนจอ */
 @media print{html.plain{
   --bg:#f4f5f7;--bg2:#fff;--bg3:#f1f3f6;--solid:#fff;--border:#dfe3e8;--border2:#c8ced6;
