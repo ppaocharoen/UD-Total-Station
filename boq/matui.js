@@ -90,25 +90,28 @@ window.addEventListener('udmatfs', () => mtLoad());
 const mtSkip = () => (S.boq.matskip = Array.isArray(S.boq.matskip) ? S.boq.matskip : []);
 /** ผลจับคู่ (จำไว้จนโมเดล/คลังเปลี่ยน) — ก่อนโหลดคลังกลาง: เทียบกับสำเนาในโครงการเท่านั้น (ไม่เตือนวัสดุใหม่) */
 function mtDraw() {
-  if (!S.model) return { looks: {}, matched: {}, fresh: [] };
+  if (!S.model) return { looks: {}, matched: {}, fresh: [], stale: [] };
   const lib = Object.values(mtAll()).filter(m => !m.builtin);
   const sig = MT.loaded + '|' + lib.map(m => m.id + ':' + (m.at || 0)).join(',');
   if (MT.drawFor && MT.drawFor.model === S.model && MT.drawFor.sig === sig) return MT.drawFor.r;
-  let r; try { r = MatLib.fromDrawing(S.model, lib); } catch (e) { console.warn('จับคู่วัสดุจากแบบไม่สำเร็จ', e); r = { looks: {}, matched: {}, fresh: [] }; }
+  let r; try { r = MatLib.fromDrawing(S.model, lib); } catch (e) { console.warn('จับคู่วัสดุจากแบบไม่สำเร็จ', e); r = { looks: {}, matched: {}, fresh: [], stale: [] }; }
   MT.drawFor = { model: S.model, sig, r }; return r;
 }
 /** วัสดุใหม่จากแบบที่ยังไม่เคยเลือกไม่บันทึก (เฉพาะเมื่อโหลดคลังกลางแล้ว) */
 const mtDrawNew = () => !MT.loaded || !S.boq ? [] : mtDraw().fresh.filter(g => !mtSkip().includes(g.key));
+/** วัสดุในคลังที่หน้าตา (สี/ลาย/รูปทรง) ไม่ตรงกับที่โมเดลกำหนด และยังไม่ได้เลือกคงคลังไว้ */
+const mtDrawStale = () => !MT.loaded || !S.boq ? [] : mtDraw().stale.filter(g => !mtSkip().includes(mtStaleKey(g)));
+const mtStaleKey = g => 'look|' + g.id + '|' + JSON.stringify(g.look);
 function mtDrawNotify() {
-  const n = mtDrawNew().length, k = S.model && (S.boq.model_file || '') + '|' + n;
+  const n = mtDrawNew().length + mtDrawStale().length, k = S.model && (S.boq.model_file || '') + '|' + n;
   if (!n || MT.drawToast === k) return; MT.drawToast = k;
-  toast(`วัสดุใหม่จากแบบ ${n} รายการยังไม่อยู่ในคลัง — ดูที่ปุ่ม "วัสดุจากแบบ…" หน้า ปร.1`);
+  toast(`วัสดุจากแบบ ${n} รายการยังไม่ตรงกับคลัง — ดูที่ปุ่ม "วัสดุจากแบบ…" หน้า ปร.1`);
   if (typeof renderAll === 'function') renderAll();
 }
 /** แถบเตือนใน ปร.1 (บนจอเท่านั้น) */
 function mtDrawAlertHtml() {
-  const n = mtDrawNew().length; if (!n) return '';
-  return ` <span class="warnline no-print">วัสดุใหม่จากแบบ ${n} รายการยังไม่อยู่ในคลังวัสดุ <button class="btn small" data-mtd-open="1">ดูรายการ…</button></span>`;
+  const n = mtDrawNew().length + mtDrawStale().length; if (!n) return '';
+  return ` <span class="warnline no-print">วัสดุจากแบบ ${n} รายการยังไม่ตรงกับคลังวัสดุ <button class="btn small" data-mtd-open="1">ดูรายการ…</button></span>`;
 }
 function mtDrawAlertBind(box) { const b = box && box.querySelector('[data-mtd-open]'); if (b) b.onclick = () => mtDrawOpen(); }
 function mtDrawModal() {
@@ -123,6 +126,8 @@ function mtDrawModal() {
     const b = e.target.closest('[data-mtda]'); if (!b) return;
     const a = b.dataset.mtda;
     if (a === 'save') mtDrawSave();
+    else if (a === 'relook') mtStaleSave();
+    else if (a === 'keeplook') mtDrawSkip(mtDraw().stale.map(mtStaleKey));
     else if (a === 'skipall') mtDrawSkip(mtDraw().fresh.map(g => g.key));
     else if (a === 'all' || a === 'none') { Object.values(MT.dsel).forEach(x => { x.on = a === 'all'; }); mtDrawRender(); }
     else if (a === 'reload') mtLoad(true);
@@ -145,7 +150,8 @@ function mtDrawRender() {
     <div class="btn-row"><button class="btn small" data-mtda="export" title="เขียนคลังวัสดุกลางทั้งหมดเป็นไฟล์ คลังวัสดุ.json ในโฟลเดอร์ _claude_kb ให้สกิลอ่านแบบใช้ชื่อ/ข้อความ/ลายตรงคลัง">ส่งออกคลัง → _claude_kb</button>${MT.kbName ? `<span class="hint">โฟลเดอร์: ${esc(MT.kbName)}</span> <button class="btn small ghost" data-mtda="repick">เปลี่ยนโฟลเดอร์</button>` : ''}</div></div>`;
   if (!MT.loaded) { body.innerHTML = h + '<div class="hint" style="margin-top:8px">ต้องโหลดคลังวัสดุกลางก่อนจึงจะบอกได้ว่าวัสดุใดยังไม่อยู่ในคลัง</div>'; return; }
   const fr = r.fresh.slice().sort((a, b) => (sk.includes(a.key) ? 1 : 0) - (sk.includes(b.key) ? 1 : 0) || a.mat.cls.localeCompare(b.mat.cls));
-  if (!fr.length) { body.innerHTML = h + '<div class="hint" style="margin-top:8px">วัสดุทุกรายการในแบบอยู่ในคลังแล้ว (หรือแบบไม่ได้ระบุข้อความรายการ)</div>'; return; }
+  h += mtStaleHtml();
+  if (!fr.length) { body.innerHTML = h + '<div class="hint" style="margin-top:8px">วัสดุทุกรายการในแบบอยู่ในคลังแล้ว (หรือแบบไม่ได้ระบุข้อความรายการ)</div>'; mtPaintSwatches(body); return; }
   if (!MT.dsel) { MT.dsel = {}; fr.forEach(g => { MT.dsel[g.key] = { on: !sk.includes(g.key), name: g.mat.name }; }); }
   fr.forEach(g => { if (!MT.dsel[g.key]) MT.dsel[g.key] = { on: !sk.includes(g.key), name: g.mat.name }; });
   h += `<div style="margin-top:8px"><b>วัสดุใหม่จากแบบ ${fr.length} รายการ</b> <span class="hint">ติ๊กรายการที่จะบันทึกเข้าคลังกลาง แก้ชื่อได้ — ที่ไม่ติ๊กจะจำไว้ว่าไม่บันทึก (ไม่เตือนซ้ำในโครงการนี้)</span></div>
@@ -158,6 +164,29 @@ function mtDrawRender() {
   h += `</div><div class="btn-row" style="margin-top:10px"><button class="btn small primary" data-mtda="save" ${mtApproved() ? '' : 'disabled'}>บันทึกที่ติ๊กเข้าคลังกลาง</button><button class="btn small" data-mtda="skipall">ไม่บันทึกทั้งหมด</button><span id="mtd-err" style="color:var(--red)"></span></div>
     <div class="hint">บันทึกแล้วแก้ลาย/สี/ราคาแนะนำได้ทีหลังที่ "เปลี่ยนวัสดุ…" ของชิ้นนั้น</div>`;
   body.innerHTML = h; mtPaintSwatches(body);
+}
+/** รายการวัสดุในคลังที่หน้าตาต่างจากโมเดล: เดิม → ใหม่ */
+function mtStaleHtml() {
+  const L = mtDrawStale(); if (!L.length) return '';
+  const can = L.filter(g => mtCanEdit(g.mat)).length;
+  return `<div style="margin-top:8px"><b>หน้าตาในคลังไม่ตรงกับโมเดลนี้ ${L.length} รายการ</b> <span class="hint">3D ของโครงการนี้ใช้ตามโมเดลอยู่แล้ว อัปเดตคลังเพื่อให้โครงการอื่นได้สี ลาย และรูปทรงเดียวกัน (ไม่กระทบ BOQ)</span></div>`
+    + L.map(g => `<div class="mt-item">${mtSwatchHtml(MatLib.viewLook(g.mat), 72, 48)}<span style="align-self:center">→</span>${mtSwatchHtml(g.look, 72, 48)}
+      <div class="mt-iname"><b>${esc(g.mat.name)}</b><div class="hint">${esc(mtGroupWhat(g.mat))} · ${g.ids.length} ชิ้น${mtShapeTh(g.look) ? ' · รูปทรง: ' + esc(mtShapeTh(g.look)) : ''}${mtCanEdit(g.mat) ? '' : ' · แก้ได้เฉพาะผู้สร้างหรือผู้ดูแล'}</div></div></div>`).join('')
+    + `<div class="btn-row" style="margin:10px 0"><button class="btn small primary" data-mtda="relook" ${can ? '' : 'disabled'}>อัปเดตหน้าตาในคลัง ${can} รายการ</button><button class="btn small" data-mtda="keeplook">คงคลังไว้ ไม่เตือนอีก</button><span id="mts-err" style="color:var(--red)"></span></div>`;
+}
+const mtShapeTh = lk => (lk && lk.shape && window.FixMesh && FixMesh.SHAPES[lk.shape] || {}).th || '';
+async function mtStaleSave() {
+  const L = mtDrawStale().filter(g => mtCanEdit(g.mat)), em = $('#mts-err'); let n = 0, err = '';
+  if (em) em.textContent = 'กำลังบันทึก…';
+  for (const g of L) {
+    try {
+      const d = await UDMatFS.put(Object.assign(MatLib.clean(Object.assign({}, g.mat, { look: g.look })), { id: g.id })), i = MT.lib.findIndex(m => m.id === g.id);
+      if (i >= 0) MT.lib[i] = Object.assign(MatLib.clean(d), { id: d.id }); n++;
+    } catch (e) { err = e.message; break; }
+  }
+  MT.drawFor = null; mtSyncSnaps(); mtRefresh(); mtDrawRender();
+  if (err) { const x = $('#mts-err'); if (x) x.textContent = `อัปเดตได้ ${n} รายการ แล้วไม่สำเร็จ: ${err}`; return; }
+  toast(`อัปเดตหน้าตาในคลัง ${n} รายการ`); if (n) mtKbExport(false);
 }
 function mtDrawSkip(keys) {
   const sk = mtSkip(); keys.forEach(k => { if (!sk.includes(k)) sk.push(k); });
@@ -488,7 +517,7 @@ function mtEdRender() {
   if (e.cls === 'item' && e.style === undefined) e.style = '';
   const L = e.look, P = MatLib.PAT, pats = MatLib.PAT_FOR[e.cls] || ['plain'];
   if (!pats.includes(L.pat)) { e.look = MatLib.lookOf({ pat: pats[0] }); return mtEdRender(); }
-  const need = { color2: ['concrete', 'granito', 'washed', 'wood', 'soil', 'grass'], grout: ['tile', 'granito', 'brick'], gw: ['tile', 'granito', 'brick', 'wood'], cell: ['concrete', 'tile', 'granito', 'brick', 'wood', 'washed'] };
+  const need = { color2: ['concrete', 'granito', 'marble', 'washed', 'wood', 'soil', 'grass'], grout: ['tile', 'granito', 'marble', 'brick'], gw: ['tile', 'granito', 'marble', 'brick', 'wood'], cell: ['concrete', 'tile', 'granito', 'marble', 'brick', 'wood', 'washed'] };
   const show = k => need[k].includes(L.pat);
   const CELL_TH = { brick: 'ขนาดก้อน (ยาว × สูง)', wood: 'ขนาดแผ่น (ยาว × กว้าง)', concrete: 'ขนาดแผงแบบหล่อ', washed: 'หน่วยลาย' };
   const isNew = !e.id;
