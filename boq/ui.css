@@ -28,7 +28,7 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   #boq-set-sum{display:flex;flex-wrap:wrap;gap:4px 24px;flex:1 1 300px}#boq-set-sum i{font-style:normal;color:var(--text3)}
   .boq-set-go{color:var(--green);font-weight:600}.boq-set-go::after{content:' ▾'}
   .boq-set[open]>summary{margin-bottom:12px}.boq-set[open]>summary .boq-set-go{font-size:0}.boq-set[open]>summary .boq-set-go::after{content:'พับเก็บ ▴';font-size:15px}
-  .boq-nav{position:sticky;top:48px;z-index:20;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 0;background:var(--bg)}
+  .boq-nav{position:sticky;top:var(--tb,48px);z-index:20;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:8px 0;background:var(--bg)}
   .boq-nav button{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-height:40px;max-width:270px;padding:0 12px;cursor:pointer;background:none;border:1px solid transparent;border-radius:var(--radius-sm);color:var(--text2);font-family:var(--f-th);font-size:14px}
   .boq-nav button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .boq-nav button em{font-style:normal;font-size:13px;color:var(--text3);white-space:nowrap}.boq-nav button em.miss{color:var(--amber)}
@@ -58,13 +58,15 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   .boq-total i{display:block;font-style:normal;font-size:13px;color:var(--text3)}.boq-total b{font-size:16px;white-space:nowrap}
   .bt-miss{color:var(--amber)}.bt-sum{margin-left:auto;text-align:right}.bt-sum b{font-size:24px;line-height:1.25;color:var(--green)}
 }
-@media screen and (min-width:1181px){
-  .boq-lay{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:16px;align-items:start}
+@media screen and (min-width:801px){
   .boq-lay .table-wrap{overflow:visible}
   #pr1-table{border-collapse:separate;border-spacing:0;border-left:1px solid var(--border);border-top:1px solid var(--border)}
   #pr1-table :is(th,td){border-left:0;border-top:0}
-  #pr1-table thead{position:sticky;top:104px;z-index:10}
-  .row-panel{position:sticky;top:112px;max-height:calc(100vh - 210px);overflow:auto}
+  #pr1-table thead{position:sticky;top:calc(var(--tb,48px) + var(--bn,56px));z-index:10}
+}
+@media screen and (min-width:1181px){
+  .boq-lay{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:16px;align-items:start}
+  .row-panel{position:sticky;top:calc(var(--tb,48px) + 64px);max-height:calc(100vh - 210px);overflow:auto}
   .rp-x,.rp-qty{display:none}
 }
 /* จอแคบกว่าโน้ตบุ๊ก: แผงเลื่อนเข้ามาเมื่อแตะรายการ (แท็บเล็ต = ขวา · มือถือ = ล่าง) */
@@ -77,7 +79,7 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
 @media screen and (max-width:800px){
   .bnav button svg.bi{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .theme-row{grid-template-columns:repeat(4,1fr)}.bmore .theme-row button{padding:8px 2px;text-align:center}
-  .boq-nav{top:44px;margin:0 -10px;padding:8px 10px}
+  .boq-nav{margin:0 -10px;padding:8px 10px}
   .boq-set>summary{padding:12px}
   .toolbar .btn-row{width:100%}.toolbar .btn-row>*{flex:1 1 auto}.toolbar .btn{justify-content:center;min-height:42px;width:100%}
   .toolbar .menu-pop{left:0;right:auto;width:min(300px,90vw)}
@@ -252,7 +254,7 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
 }
 @media screen and (min-width:1000px){
   #page-qcalc .table-wrap:has(#qc-table){overflow:visible}
-  #qc-table tr:first-child th{position:sticky;top:104px;z-index:5}
+  #qc-table tr:first-child th{position:sticky;top:calc(var(--tb,48px) + var(--bn,56px));z-index:5}
 }
 @media screen and (max-width:800px){#page-survey .menu-pop{right:auto;left:0}.dsg-nav,#qc-nav{margin:0 -10px 8px}.dui-crit{display:block}
   #qc-table{min-width:0;table-layout:fixed}#qc-table th{white-space:normal;padding:6px 4px;font-size:13px}#qc-table th:nth-child(1){width:23%}#qc-table th:nth-child(2){width:21%}#qc-table th:nth-child(3){width:23%}#qc-table th:nth-child(4){width:18%}#qc-table td{overflow-wrap:anywhere;padding-left:4px;padding-right:4px}#qc-table tr.grp td.r{white-space:nowrap}}
@@ -317,4 +319,25 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   .toast.act{left:12px;right:12px;transform:none;max-width:none;justify-content:space-between;bottom:calc(128px + env(safe-area-inset-bottom))}
   html #page-boq .toolbar .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   html #page-boq .toolbar .btn-row>*{width:auto;min-width:0}html #page-boq .toolbar .btn-row>.primary{grid-column:1/-1}
+}
+
+/* ================================================================ v9.9 แท็บเล็ต (iPad) — --tb = ความสูงแถบบนจริง (ตั้งใน bind) · --bn = ความสูงแถบหมวด */
+@media screen and (pointer:coarse){:root{--bn:60px}:root:root:root :is(.nav-tab,.side-tabs button,#theme-menu>summary){min-height:44px}:root:root:root .nav-tab{padding-left:9px;padding-right:9px}
+  html main summary:not(.btn,.boq-set>summary)::before{content:'▸';margin-right:8px;color:var(--text3)}html main details[open]>summary:not(.btn,.boq-set>summary)::before{content:'▾'}}
+/* แนวตั้ง: เมนูหลักลงแถวที่สอง เห็นครบทุกหน้า · เพิ่มแท็บแล้วไม่พอแถวเดียว ให้ขยายช่วงนี้ */
+@media screen and (min-width:801px) and (max-width:1100px){
+  html .topbar{flex-wrap:wrap;gap:0 12px;padding-top:4px;padding-bottom:2px}
+  html .topbar .nav-tabs{order:3;flex:1 0 100%;width:100%;justify-content:space-between}
+  html .topbar .nav-sep{margin:0 2px}
+  html .view-bar .btn.small{padding:6px 7px}
+}
+@media screen and (min-width:1101px) and (max-width:1365px){
+  html .topbar .nav-tabs{flex:none}html .topbar .meta-bar{flex:0 1 auto;min-width:0}html .topbar .meta-bar>div{min-width:0}html .topbar .meta-bar details.menu{flex:none}
+}
+@media screen and (min-width:801px) and (max-width:1180px){
+  /* แผงราคาไม่บังทั้งจอ: แตะรายการอื่นต่อได้โดยไม่ต้องปิดก่อน */
+  .row-panel{top:var(--tb,48px);bottom:68px;width:340px;z-index:40;box-shadow:-8px 0 24px rgba(0,0,0,.16);border-width:0 0 0 1px}
+  .rp-back:has(+.row-panel.on){display:none}
+  html #pr1-table :is(th,td){padding-left:5px;padding-right:5px}html #pr1-table input.price{width:82px}
+  html table.dsg-tab td.c-name{min-width:150px}
 }
