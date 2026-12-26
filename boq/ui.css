@@ -225,6 +225,7 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   .tp-list tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:4px 0}
   .tp-list tbody tr,.tp-list tbody tr:hover{display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden}
   .tp-list tbody tr.sub{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+  html .tp-list tbody tr td:not(:first-child):not(.tp-act){padding:0 14px 2px;font-weight:400;background:none}
   .tp-list tbody tr td{display:block;border:0;padding:0 14px;background:none!important;font-size:13px;color:var(--text2);text-align:left;font-weight:400}
   .tp-list tbody tr td:first-child{padding:0 14px 4px;color:var(--text);font-size:14px}
   .tp-list tbody td:first-child b{font-size:16px}
