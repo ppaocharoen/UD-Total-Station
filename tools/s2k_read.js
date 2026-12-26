@@ -4,6 +4,7 @@ function tables(txt) {
   const T = {}; let t = null;
   for (const l of txt.split(/\r?\n/)) {
     if (l.startsWith('TABLE')) { t = l.split('"')[1]; T[t] = []; continue; }
+    if (l.startsWith('END TABLE DATA')) break;
     if (!t || !l.trim()) continue;
     const o = {}; for (const g of l.matchAll(/(\S+?)=("[^"]*"|\S+)/g)) o[g[1]] = g[2].replace(/"/g, ''); T[t].push(o);
   }
