@@ -22,5 +22,5 @@
 @media (max-width:1100px){.an-work{grid-template-columns:minmax(0,1fr)}.an-stage canvas{height:min(54vh,560px)}.an-side{max-height:none}}
 @media (max-width:1000px){.an-kpis{grid-template-columns:1fr 1fr}}
 @media (max-width:800px){.an-kpis b{font-size:17px}.an-views{position:static;justify-content:flex-start;margin-bottom:6px}.an-stage canvas{height:52vh;min-height:280px}}
-@media screen and (pointer:coarse){#page-analysis .btn.small{min-height:40px}.an-edit input,.an-edit select{min-height:42px}}
+@media screen and (pointer:coarse){#page-analysis .btn.small{min-height:44px}.an-edit input,.an-edit select{min-height:44px}}
 @media print{.an-views,.an-top,.an-bar,.an-tabs,.an-edit{display:none!important}}

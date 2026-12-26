@@ -321,17 +321,18 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   html #page-boq .toolbar .btn-row>*{width:auto;min-width:0}html #page-boq .toolbar .btn-row>.primary{grid-column:1/-1}
 }
 
-/* ================================================================ v9.9 แท็บเล็ต (iPad) — --tb = ความสูงแถบบนจริง (ตั้งใน bind) · --bn = ความสูงแถบหมวด */
-@media screen and (pointer:coarse){:root{--bn:60px}:root:root:root :is(.nav-tab,.side-tabs button,#theme-menu>summary){min-height:44px}:root:root:root .nav-tab{padding-left:9px;padding-right:9px}
+/* ================================================================ v10.1 แท็บเล็ต (iPad) — --tb = ความสูงแถบบนจริง (ตั้งใน bind) · --bn = ความสูงแถบหมวด */
+@media screen and (pointer:coarse){:root{--bn:60px}:root:root:root :is(.nav-tab,.side-tabs button,.cat-head,#theme-menu>summary){min-height:44px}:root:root:root .nav-tab{padding-left:9px;padding-right:9px}
   html main summary:not(.btn,.boq-set>summary)::before{content:'▸';margin-right:8px;color:var(--text3)}html main details[open]>summary:not(.btn,.boq-set>summary)::before{content:'▾'}}
 /* แนวตั้ง: เมนูหลักลงแถวที่สอง เห็นครบทุกหน้า · เพิ่มแท็บแล้วไม่พอแถวเดียว ให้ขยายช่วงนี้ */
-@media screen and (min-width:801px) and (max-width:1100px){
+@media screen and (min-width:801px) and (max-width:1132px){
+  html .topbar .nav-tab{padding-left:8px;padding-right:8px}
   html .topbar{flex-wrap:wrap;gap:0 12px;padding-top:4px;padding-bottom:2px}
   html .topbar .nav-tabs{order:3;flex:1 0 100%;width:100%;justify-content:space-between}
   html .topbar .nav-sep{margin:0 2px}
   html .view-bar .btn.small{padding:6px 7px}
 }
-@media screen and (min-width:1101px) and (max-width:1365px){
+@media screen and (min-width:1133px) and (max-width:1500px){
   html .topbar .nav-tabs{flex:none}html .topbar .meta-bar{flex:0 1 auto;min-width:0}html .topbar .meta-bar>div{min-width:0}html .topbar .meta-bar details.menu{flex:none}
 }
 @media screen and (min-width:801px) and (max-width:1180px){

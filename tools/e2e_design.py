@@ -66,6 +66,13 @@ def tab(pg, k):
     pg.click(f'[data-dtab={k}]'); pg.wait_for_timeout(300)
 
 
+def open_sec(pg, sel):
+    """หมวดที่ผ่านหมดเริ่มต้นแบบพับ (v9.7) — กดหัวหมวดเปิดก่อนแตะแถว เหมือนผู้ใช้"""
+    h = pg.locator('#dsg-body .dui-sec.folded', has=pg.locator(sel.replace('#dsg-body ', ''))).locator(':scope > h2')
+    if h.count(): h.first.click(position={'x': 6, 'y': 8}); pg.wait_for_timeout(150)
+    chk(pg.locator(sel).first.is_visible(), f'กดหัวหมวดแล้วเห็นแถว {sel}')
+
+
 def test_drawer(br):
     model = (REPO / 'examples/t12/t12.bm.json').read_text(encoding='utf-8')
     ctx, pg, errs = open_page(br)
@@ -74,6 +81,7 @@ def test_drawer(br):
     go_design(pg)
     if pg.evaluate("!!document.querySelector('[data-dmode=model]')"): pg.click('[data-dmode=model]'); pg.wait_for_timeout(300)
     chk(pg.evaluate("!document.querySelector('#dsg-report')"), 'ยังไม่แตะแถว = ไม่มีแผง')
+    open_sec(pg, '#dsg-body tr[data-bm]')
     pg.click('#dsg-body tr[data-bm] td.c-name')
     pg.wait_for_timeout(300)
     st = pg.evaluate("""(() => { const d = document.querySelector('#dsg-report'); if (!d) return null; const r = d.getBoundingClientRect(), cs = getComputedStyle(d);
@@ -93,6 +101,7 @@ def test_drawer(br):
     tab(pg, 'steel')
     chk(pg.evaluate("!document.querySelector('#dsg-report') && !document.querySelector('#dsg-body tr[data-bm]') && !!document.querySelector('#dsg-body tr[data-sm]') && !!document.querySelector('[data-dc=plateFy]') && !document.querySelector('[data-dc=colCov]')"), 'สลับแท็บเหล็ก → ปิดแผงคาน · มีชิ้นเหล็ก+Fy เพลท ไม่มีเกณฑ์ คสล.')
     pg.screenshot(path=str(SHOTS / 'tab_steel.png'))
+    open_sec(pg, '#dsg-body tr[data-sm]')
     pg.click('#dsg-body tr[data-sm] td.c-name'); pg.wait_for_timeout(500)
     chk(pg.evaluate("!!document.querySelector('#dsg-report .stl-ov')"), 'แตะชิ้นเหล็ก → แผงแสดงรายการคำนวณเหล็ก')
     pg.screenshot(path=str(SHOTS / 'drawer_wide.png'))
