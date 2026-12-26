@@ -460,6 +460,8 @@ class Exporter:
             A, B, L = g[0], g[1], g[2]
             t = sum((Q[k] - A[k]) * (B[k] - A[k]) for k in range(3)) / L
             return -1e-3 <= t <= L + 1e-3 and math.dist(Q, [A[k] + (B[k] - A[k]) * t / L for k in range(3)]) < 2e-3
+        kinds = {s["id"]: str(s.get("kind", "")) for s in self.m.get("sections", [])}
+        rc = lambda x: kinds.get(x["section"], "").startswith("rc_")
         groups = defaultdict(set)    # จุดปลาย -> จุดบนแนวแกนที่ผูก
         made = {}
         def joint_at(p):
@@ -483,6 +485,8 @@ class Exporter:
                 for y in mem:
                     if y is x or y["id"] not in geo or end in (y["i"], y["j"]):
                         continue
+                    if (rc(y) if x.get("seat") == "steel" else y.get("seat") == "steel" and rc(x)):
+                        continue   # ต่อกับ คสล. เฉพาะที่จุดร่วม (lib/roofbuild.js)
                     A, B, L, vs, (hs, bs) = geo[y["id"]]
                     if vs:   # ชิ้นรองรับเป็นแนวตั้ง (เสา): ปลายชิ้นอื่นชนข้างเสา
                         if not (min(A[2], B[2]) - TOL <= E[2] <= max(A[2], B[2]) + TOL):
