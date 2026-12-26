@@ -1077,6 +1077,8 @@ class Takeoff:
                 if w.get("exterior") and sides == 2:
                     self.add("1.2.7", "paint_ext", "ทาสีน้ำอะคริลิกภายนอก", "ตร.ม.", net, w["id"], task="paint", calc=LN("", nete, net, "ตร.ม."))
                     self.add("1.2.7", "paint_int", "ทาสีน้ำอะคริลิกภายใน", "ตร.ม.", net, w["id"], task="paint", calc=LN("", nete, net, "ตร.ม."))
+                elif w.get("exterior"):   # ผนังนอกทาสีด้านเดียว = ด้านนอก (เหมือนฉาบ)
+                    self.add("1.2.7", "paint_ext", "ทาสีน้ำอะคริลิกภายนอก", "ตร.ม.", net, w["id"], task="paint", calc=LN("", nete, net, "ตร.ม."))
                 else:
                     self.add("1.2.7", "paint_int", "ทาสีน้ำอะคริลิกภายใน", "ตร.ม.", net * sides, w["id"], task="paint", calc=LN("", f"{netp} × {sides} ด้าน", net * sides, "ตร.ม."))
             for o in open_by_wall[w["id"]]:
