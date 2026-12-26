@@ -711,7 +711,7 @@ html.plain .dsg-sec .pc-pile{stroke:#c62828;fill:none}html.plain .dsg-sec .pc-pi
 
 #model-side>h2.sec-head{cursor:pointer;user-select:none}#model-side>h2.sec-head::before{content:'▾ ';font-size:.8em;opacity:.6}#model-side>h2.sec-head.shut::before{content:'▸ '}
 
-@media(min-width:801px){body.on-model main{max-width:none;padding:0}}
+@media(min-width:801px){body.on-model main{max-width:none;padding:0}#page-model.active{margin:0}}
 /* หน้าต่างผูกราคา (bind.js) */
 .bind-box{max-width:860px;max-height:88vh;display:flex;flex-direction:column;gap:8px;overflow:hidden}
 .bind-box #bq-q{width:100%}
@@ -831,3 +831,15 @@ html.hp-lock body{overflow:hidden}
 .tp-act{white-space:nowrap;text-align:right}.tp-act .btn.small{margin:0 0 0 4px}#tp-name,.mc-ed input{font-family:var(--f-th)}
 .mc-items td{padding:4px}.mc-items td:first-child{min-width:140px}.mc-items input{padding:3px 6px;font-size:13px}.mc-ed input.r{text-align:right;font-family:var(--f-mono)}.mc-ed{padding:8px 6px 10px;border-bottom:1px solid var(--accent-dim)}
 @media(max-width:700px){.tp-act{white-space:normal}.tp-act .btn.small{margin:2px}}
+/* ---------- แสงตามเวลา · เดินชม (v9.2) ---------- */
+#sun-label{margin-top:4px;line-height:1.55}#sun-time{min-width:3.4em;text-align:center;font-size:15px}#sun-opt{margin-top:4px}#sun-opt>summary{cursor:pointer}
+#sun-room{max-width:170px;font-size:13px;padding:4px 6px}#dk-sun .btn{white-space:nowrap}
+.sun-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:6px 10px;margin:6px 0;font-size:12px;color:var(--text2)}.sun-opts label{display:flex;flex-direction:column;gap:2px;min-width:0}.sun-opts select,.sun-opts input:not([type=checkbox]){width:100%;min-width:0;font-size:13px;padding:4px 6px}
+.sun-opts label>span{display:flex;gap:4px}.sun-opts #sun-deg{flex:0 0 74px;width:74px}.sun-opts .sun-ck{flex-direction:row;align-items:center;align-self:end;padding-bottom:6px;font-size:13px}
+.sun-comp{position:absolute;right:12px;top:12px;z-index:5;width:46px;height:46px;border-radius:50%!important;display:flex;align-items:center;justify-content:center;pointer-events:none}.sun-comp[hidden],.walk-ui[hidden],.walk-joy[hidden]{display:none}
+.sun-comp i{position:absolute;inset:0;font-style:normal;font-size:12px;line-height:14px;text-align:center;color:var(--red,#d33)}.sun-comp b{font-size:13px}
+.stage.walking .side,.stage.walking .side-open,.stage.walking .hud,.stage.walking #sun-off{display:none}
+.walk-ui{position:absolute;inset:0;z-index:5;pointer-events:none}.walk-ui>*{pointer-events:auto}.walk-exit{position:absolute;left:12px;top:12px;margin:0!important;font-size:14px;padding:7px 14px}
+.walk-tip{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 14px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none!important;max-width:calc(100% - 260px);text-align:center}.walk-tip.on{opacity:1}
+.walk-joy{position:absolute;left:18px;bottom:210px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(0,0,0,.25);touch-action:none}.walk-joy i{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 1px 5px rgba(0,0,0,.4)}
+@media(max-width:800px){.stage.walking .walk-tip{top:64px;max-width:calc(100% - 24px);width:max-content}#dk-sun .tl-row{gap:6px}#sun-room{flex:1 1 90px;max-width:none;min-width:0}#sun-hour{flex:1 1 100%!important;order:-1;height:30px}.stage:not(.walking) .sun-comp{top:60px}}

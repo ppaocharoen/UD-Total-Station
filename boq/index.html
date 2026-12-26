@@ -140,6 +140,7 @@
         <button class="btn small" data-view="top">ด้านบน</button><button class="btn small" data-view="front">ด้านหน้า</button>
         <button class="btn small" data-view="right">ด้านขวา</button><button class="btn small" data-view="left">ด้านซ้าย</button>
       </div>
+      <button class="btn small primary" id="b-walk" style="width:100%;justify-content:center;margin:6px 0 0">เดินชมในอาคาร</button>
       <div class="seg" id="proj-seg" style="margin-top:6px"><button class="btn small on" data-proj="persp">Perspective</button><button class="btn small" data-proj="para">Parallel</button></div>
       <div class="seg" id="solid-seg" style="margin-top:6px"><button class="btn small" data-disp="solid" title="ผนัง พื้น หลังคา งานผิวเป็นสีทึบ แสงขาว (กระจก/ฝ้าในอาคารยังโปร่ง)">ทึบ</button><button class="btn small" data-disp="edge" title="เส้นขอบชิ้นส่วนและงานจบ">เส้นขอบ</button></div>
       <h2>ชนิดชิ้นส่วน</h2>
@@ -159,10 +160,16 @@
       <h2>สรุปโครงการ</h2>
       <div id="side-sum" class="side-sum"></div>
     </aside>
+    <div class="walk-ui" id="walk-ui" hidden>
+      <button class="btn small walk-exit" id="walk-exit">× เลิกเดิน</button>
+      <div class="walk-joy" id="walk-joy"><i></i></div>
+      <div class="walk-tip glass" id="walk-tip"></div>
+    </div>
+    <div class="sun-comp glass" id="sun-comp" hidden title="ทิศเหนือ"><i>▲</i><b>N</b></div>
     <div class="pick glass" id="pick-info"></div>
     <div class="dock glass" id="dock">
       <div class="dock-tabs">
-        <div class="dock-tab active" data-dock="time">» <span class="lg">ลำดับก่อสร้าง</span><span class="sm">ลำดับ</span></div><div class="dock-tab" data-dock="gantt">Gantt</div>
+        <div class="dock-tab active" data-dock="time">» <span class="lg">ลำดับก่อสร้าง</span><span class="sm">ลำดับ</span></div><div class="dock-tab" data-dock="sun" id="dock-sun"><span class="lg">แสงตามเวลา · เดินชม</span><span class="sm">แสง/เดิน</span></div><div class="dock-tab" data-dock="gantt">Gantt</div>
         <div class="dock-tab" data-dock="scurve">S-Curve</div><div class="dock-tab" data-dock="inst">งวดงาน</div><div class="dock-tab" data-dock="boq">BOQ</div><div class="dock-tab" data-dock="clash">Clash <span id="clash-n"></span></div>
         <div class="sp"></div><div class="dock-tab" id="dock-min">−<span class="lg"> ย่อ</span></div>
       </div>
@@ -177,6 +184,26 @@
           </div>
           <div class="tl-bar"><i id="tl-fill" style="width:100%"></i></div>
           <div class="hint" id="tl-label">เปิดโมเดลและโหลดราคาก่อน แผนงานจึงจะพร้อม</div>
+        </div>
+        <div class="dock-pane" id="dk-sun">
+          <div class="tl-row">
+            <button class="btn small" id="sun-play">» เล่น</button>
+            <input type="range" id="sun-hour" min="0" max="24" step="0.0833333" value="9" aria-label="เวลาในวัน">
+            <b class="mono" id="sun-time">09:00</b>
+            <select id="sun-room" title="เริ่มเดินที่ห้องนี้"></select><button class="btn small primary" id="sun-walk">เดินชม</button>
+            <button class="btn small" id="sun-off">ปิดโหมดแสง</button>
+          </div>
+          <div class="hint" id="sun-label"></div>
+          <details id="sun-opt"><summary class="hint">วันที่ · สภาพฟ้า · เปิดไฟ · ทิศของอาคาร</summary>
+            <div class="sun-opts">
+              <label>วันที่<input type="date" id="sun-date"></label>
+              <label>วันสำคัญ<select id="sun-day"><option value="">เลือก…</option><option value="now">วันนี้</option><option value="03-20">20 มี.ค. กลางวันเท่ากลางคืน</option><option value="04-15">15 เม.ย. หน้าร้อน</option><option value="06-21">21 มิ.ย. แดดอ้อมเหนือ</option><option value="12-21">21 ธ.ค. แดดอ้อมใต้</option></select></label>
+              <label>สภาพฟ้า<select id="sun-sky"><option value="clear">ฟ้าใส</option><option value="partly">เมฆบางส่วน</option><option value="overcast">ครึ้ม</option></select></label>
+              <label title="มุมมอง &quot;ด้านหน้า&quot; ของโมเดล หันไปกี่องศาจากทิศเหนือ นับตามเข็มนาฬิกา">ด้านหน้าหันไปทาง (องศาจากเหนือ)<span><select id="sun-front"></select><input type="number" id="sun-deg" min="0" max="360" step="0.1"></span></label>
+              <label class="sun-ck"><input type="checkbox" id="sun-lamp"> เปิดไฟในอาคาร</label>
+            </div>
+            <div class="hint" id="sun-north"></div>
+          </details>
         </div>
         <div class="dock-pane" id="dk-gantt"><p class="hint">คลิกแถบงาน = ไฮไลต์ชิ้นส่วนของงานนั้น · เส้นประสีอำพัน = งวดงาน</p><div id="dk-gantt-svg"></div></div>
         <div class="dock-pane" id="dk-scurve"><p class="hint">เส้น = % ผลงานสะสมตามแผน · แท่ง = ค่างานรายสัปดาห์ · คลิกกราฟ = เลื่อนไปวันนั้น</p><div id="dk-scurve-svg"></div></div>
@@ -323,6 +350,8 @@
 <script src="../lib/matlib.js"></script>
 <script src="../lib/mepsel.js"></script>
 <script src="../lib/viewer3d.js"></script>
+<script src="../lib/sunpos.js"></script>
+<script src="../lib/daylight.js"></script>
 <script src="../lib/schedule.js"></script>
 <script src="../lib/version.js"></script>
 <script src="../lib/pricemap.js"></script>
@@ -364,6 +393,7 @@
 <script src="svlib.js"></script>
 <script src="svreport.js"></script>
 <script src="cucomp.js"></script>
+<script src="sunui.js"></script>
 <script src="matui.js"></script>
 <script src="mepui.js"></script>
 <script src="design.js"></script>

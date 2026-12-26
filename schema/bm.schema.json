@@ -389,6 +389,23 @@
       "type": "object",
       "description": "ข้อมูลสำหรับเขียนแบบ (M6) — ไม่อยู่ในแฮชโมเดล/ปริมาณ แก้ได้ไม่ทำให้ผลวิเคราะห์เก่า · sheet = ชื่อโครงการ/ผู้ลงนาม (ถาม Earth ทุกโครงการ) · openings[id] = {hinge: start|end ฝั่ง path ผนัง, side: 1 ซ้าย/−1 ขวาของทิศ path} ทิศเปิดบานในแปลน",
       "properties": {
+        "north": {
+          "type": "object",
+          "description": "ทิศเหนือของแบบ (แสงตามเวลาในหน้า 3D) · y_bearing = แกน +Y ชี้กี่องศาจากทิศเหนือ นับตามเข็ม",
+          "required": [
+            "y_bearing"
+          ],
+          "properties": {
+            "y_bearing": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "src": {
+              "type": "string"
+            }
+          }
+        },
         "sheet": {
           "type": "object"
         },
