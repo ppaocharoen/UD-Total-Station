@@ -356,8 +356,8 @@ function cmpAcceptable(pr) {
   const ctx = cmpCtx();
   return pr.filter(r => r.ref && r.ref.kind === 'comp' && r.mat_unit === null).filter(r => { const root = cmpRootR(r.key) || { code: r.ref.code }; const st = BoqBind.cmpState(ctx, root, root, 0); return st && !st.complete && !st.acc; }).map(r => r.key);
 }
-function cmpAcceptAll(keys) {
-  if (!confirm(`ยอมรับราคาไม่ครบ ${keys.length} รายการ?\nราคาจะรวมเฉพาะวัสดุย่อยที่มีราคาแล้ว (ที่ขาดคิดเป็น 0) และระบุในที่มาของราคา — ตรวจแต่ละแถวได้ภายหลัง`)) return;
+async function cmpAcceptAll(keys) {
+  if (!await uiAsk(`ยอมรับราคาไม่ครบ ${keys.length} รายการ?\nราคาจะรวมเฉพาะวัสดุย่อยที่มีราคาแล้ว (ที่ขาดคิดเป็น 0) และระบุในที่มาของราคา — ตรวจแต่ละแถวได้ภายหลัง`)) return;
   keys.forEach(k => { const root = cmpRootW(k); if (root) BoqBind.cmpAccept(cmpCtx(), root, root, 0); });
   cmpRefresh(); toast(`ยอมรับราคาไม่ครบ ${keys.length} รายการแล้ว`);
 }
@@ -580,7 +580,7 @@ async function sugApply(r, which) {
 function sugRows() { return (S.priced || []).filter(r => sugResolve(r)); }
 async function sugApplyAll() {
   const list = sugRows(); if (!list.length) return toast('ไม่มีคำแนะนำที่ใช้ได้');
-  if (!confirm(`ใช้คำแนะนำกับ ${list.length} รายการ (เฉพาะช่องที่ยังไม่มีราคาและยังไม่ได้ผูกเอง)?\nควรตรวจแต่ละแถวอีกครั้ง — ยกเลิกทีละแถวได้ด้วยปุ่ม ↺`)) return;
+  if (!await uiAsk(`ใช้คำแนะนำกับ ${list.length} รายการ (เฉพาะช่องที่ยังไม่มีราคาและยังไม่ได้ผูกเอง)?\nควรตรวจแต่ละแถวอีกครั้ง — ยกเลิกทีละแถวได้ด้วยปุ่ม ↺`)) return;
   let n = 0; for (const r of list) n += await sugApply(r, 'all');
   renderPR1(); renderSummary(); renderSurvey(); toast(`ใช้คำแนะนำแล้ว ${n} ช่อง`);
 }

@@ -66,11 +66,20 @@ const TSProj = (() => {
   async function go(id) { try { await flush(); } catch (e) { return; } setAct(id || ''); location.reload(); }
 
   // ---------------------------------------------------------------- โมเดล (เรียกจาก loadModel)
+  let askOk = '';
+  const SWAP = name => [`เปลี่ยนโมเดลของโครงการ "${cur.name}"\nจาก ${cur.modelName}\nเป็น ${name}`, 'ตกลง = ใช้โมเดลนี้ในโครงการ (งาน BOQ เดิมอยู่ต่อ)\nยกเลิก = เปิดดูนอกโครงการ'];
+  /** ถามก่อนเปลี่ยนโมเดลของโครงการ (กล่องของเว็บ) · true = ใช้ในโครงการ · false = เปิดดูนอกโครงการ */
+  async function askModel(name) {
+    if (!cur || !cur.modelName || cur.modelName === name) return true;
+    const ok = await uiAsk(SWAP(name)[0] + '\n\nงาน BOQ เดิมของโครงการอยู่ต่อ', { ok: 'ใช้ในโครงการนี้', no: 'เปิดดูนอกโครงการ' });
+    askOk = ok ? name : ''; return ok;
+  }
   /** เปิดโมเดล: ในโครงการ → คืนงาน BOQ ของโครงการให้ใช้ต่อ · นอกโครงการ → null (ใช้ที่จำไว้ตามชื่อไฟล์แบบเดิม) */
   function onModel(json, name) {
     if (!cur) { setTimeout(render, 0); return null; }   // ปุ่ม "เก็บงานที่เปิดอยู่เป็นโครงการ" ขึ้นทันที
     if (booting) return cur.boq;
-    if (cur.modelName && cur.modelName !== name && !confirm(`เปลี่ยนโมเดลของโครงการ "${cur.name}"\nจาก ${cur.modelName}\nเป็น ${name}\n\nตกลง = ใช้โมเดลนี้ในโครงการ (งาน BOQ เดิมอยู่ต่อ)\nยกเลิก = เปิดดูนอกโครงการ`)) { leave(); return null; }
+    if (cur.modelName && cur.modelName !== name && askOk !== name && !confirm(SWAP(name).join('\n\n'))) { leave(); return null; }   // เปิดจากปุ่ม ถามไว้แล้วใน askModel
+    askOk = '';
     cur.modelName = name; cur.modelRev = Date.now();
     const run = () => save(json);
     setTimeout(() => { pend = (pend || Promise.resolve()).then(run, run); pend.catch(() => {}); }, 0);   // หลัง loadModel ตั้ง S.boq เสร็จ
@@ -208,7 +217,7 @@ const TSProj = (() => {
     $('#tp-new').onclick = () => create(false); n.onkeydown = e => { if (e.key === 'Enter') create(false); };
     if ($('#tp-keep')) $('#tp-keep').onclick = () => create(true);
     if ($('#tp-sync')) $('#tp-sync').onclick = () => flush().then(sync).catch(() => {});
-    $('#tp-imp').onchange = async e => { try { const f = await readFile(e.target), p = await importText(f.text); await go(p.id); } catch (er) { if (er) alert('นำเข้าไม่ได้: ' + er.message); } };
+    $('#tp-imp').onchange = async e => { try { const f = await readFile(e.target), p = await importText(f.text); await go(p.id); } catch (er) { if (er) uiTell('นำเข้าไม่ได้\n' + er.message); } };
     const on1 = (k, fn) => el.querySelectorAll(`[data-tp-${k}]`).forEach(b => b.onclick = () => Promise.resolve(fn(b.getAttribute('data-tp-' + k))).catch(er => toast('ทำรายการไม่สำเร็จ: ' + errTxt(er))));
     on1('open', go); on1('close', () => go('')); on1('exp', exportFile); on1('claim', claim); on1('del2', id => { delAsk = ''; return remove(id); });
     on1('del', id => { delAsk = id; ren = ''; render(); }); on1('ren', id => { ren = id; delAsk = ''; render(); const i = el.querySelector('[data-tp-rn]'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') el.querySelector('[data-tp-rnok]').click(); }; });
@@ -226,6 +235,7 @@ const TSProj = (() => {
       }
     } catch (e) { booting = false; cur = null; st = { t: 'เปิดโครงการไม่สำเร็จ: ' + errTxt(e), err: true }; }
     ready = true; await reload();
+    if (document.documentElement.classList.contains('plain')) bootDone('ready');   // ใช้งานได้แล้ว ไม่ต้องรอราคา (แถบบนสุดบอกว่ากำลังโหลด)
     const hook = () => UDAuth.on(s => {
       const was = uid(); auth = s;
       if (cur && s.ready && cur.owner && cur.owner !== uid()) { go(''); return; }   // ออกจากระบบ / สลับบัญชี → ปิดโครงการของบัญชีเดิม
@@ -234,7 +244,7 @@ const TSProj = (() => {
     if (window.UDAuth) hook(); else window.addEventListener('udauth-loaded', hook);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) flush().catch(() => {}); });
-  return { touch, onModel, leave, flush, sync, importText, open: go, boot, active: () => cur, render, money, shot };
+  return { touch, onModel, askModel, leave, flush, sync, importText, open: go, boot, active: () => cur, render, money, shot };
 })();
 window.TSProj = TSProj;
 TSProj.boot();

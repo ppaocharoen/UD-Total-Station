@@ -157,7 +157,7 @@ function cuLinesFrom(compId) {
 /** เปิดหน้าแก้: id = แก้รายการเดิม · fromId = คัดลอกจากมวลรวมนี้ · ret = ผูกให้หลังบันทึก {key, side, line} */
 function cuOpen(id, fromId, ret) {
   if (!S.db) return toast('ราคายังโหลดไม่เสร็จ');
-  if (!cuCanWrite()) return alert('สร้างหรือแก้ไขวัสดุมวลรวมไม่ได้: ' + cuWhy());
+  if (!cuCanWrite()) return uiTell('สร้างหรือแก้ไขวัสดุมวลรวมไม่ได้\n' + cuWhy());
   const cur = id ? cuOf(id) : null, src = fromId ? S.db.findComp(fromId) : null;
   CU.ret = cur ? null : ret || null;
   CU.ed = cur ? { id: cur.id, base: cur.updated, name: cur.name, unit: cur.unit, lines: JSON.parse(JSON.stringify(cur.lines || [])) }
@@ -244,17 +244,17 @@ async function cuSave() {
   finally { btn.disabled = false; btn.textContent = 'บันทึกเข้าคลังกลาง'; }
 }
 async function cuDel(id) {
-  if (!cuCanDel()) return alert('ลบได้เฉพาะผู้ดูแลระบบ หรือเมื่อใช้รหัสทีม');
+  if (!cuCanDel()) return uiTell('ลบได้เฉพาะผู้ดูแลระบบ หรือเมื่อใช้รหัสทีม');
   const used = cuUsedBy(id), refBy = CU.comps.filter(c => c.id !== id && (c.lines || []).some(l => l.src === 'comp' && String(l.comp) === id)).map(c => c.id);
-  if (!confirm(`ลบวัสดุมวลรวม ${id} ออกจากคลังกลางใช่หรือไม่\nแถวที่ผูกไว้จะเลิกผูก (กลับไปใช้การผูกอัตโนมัติ หรือขึ้น "ยังไม่มีราคา" ให้ผูกใหม่) — กู้คืนได้จากชีต comps_deleted`
+  if (!await uiAsk(`ลบวัสดุมวลรวม ${id} ออกจากคลังกลางใช่หรือไม่\nแถวที่ผูกไว้จะเลิกผูก (กลับไปใช้การผูกอัตโนมัติ หรือขึ้น "ยังไม่มีราคา" ให้ผูกใหม่) — กู้คืนได้จากชีต comps_deleted`
     + (used.length ? `\nโครงการนี้ใช้อยู่ ${used.length} แถว: ${used.slice(0, 5).join(', ')}${used.length > 5 ? ' …' : ''}` : '')
-    + (refBy.length ? `\nมวลรวมที่มีบรรทัดอ้าง ${id} อยู่: ${refBy.join(', ')} (บรรทัดนั้นจะคิดราคาไม่ได้จนกว่าจะแก้)` : ''))) return;
+    + (refBy.length ? `\nมวลรวมที่มีบรรทัดอ้าง ${id} อยู่: ${refBy.join(', ')} (บรรทัดนั้นจะคิดราคาไม่ได้จนกว่าจะแก้)` : ''), { ok: 'ลบ', danger: true })) return;
   try {
     await Survey.compDel(id);
     CU.comps = CU.comps.filter(x => x.id !== id); cuApply();
     const n = cuPrune(new Set([id])); cuRefresh();
     toast(`ลบ ${id} แล้ว${n ? ` · เลิกผูก ${n} จุด` : ''}`);
-  } catch (x) { alert('ลบไม่สำเร็จ: ' + (x && x.message || x)); }
+  } catch (x) { uiTell('ลบไม่สำเร็จ\n' + (x && x.message || x)); }
 }
 
 // ------------------------------------------------------------------ ปุ่มในหน้าต่างผูกราคา (แท็บวัสดุมวลรวม)

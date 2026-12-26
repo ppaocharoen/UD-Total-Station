@@ -95,7 +95,7 @@ async function svEvidencePrint() {
     f.d = await svImgData(f.item, f.id);
     if (!f.d) { f.err = S.libMode === 'public' ? 'ต้องเข้าสู่ระบบก่อนจึงดูภาพในคลังกลางได้' : 'ไม่พบภาพในโครงการ เครื่องนี้ และคลังกลาง'; bad.push(f); }
   }
-  if (bad.length && !confirm(`โหลดภาพไม่ได้ ${bad.length} จาก ${ev.figs.length} ภาพ:\n` + bad.slice(0, 12).map(f => `- ภาพที่ ${f.n} ${f.name} (${f.q.shop || '-'}): ${f.err}`).join('\n') + (bad.length > 12 ? `\n…และอีก ${bad.length - 12} ภาพ` : '') + '\n\nพิมพ์ต่อโดยเว้นช่องภาพเหล่านี้ไว้หรือไม่?')) return;
+  if (bad.length && !await uiAsk(`โหลดภาพไม่ได้ ${bad.length} จาก ${ev.figs.length} ภาพ:\n` + bad.slice(0, 12).map(f => `- ภาพที่ ${f.n} ${f.name} (${f.q.shop || '-'}): ${f.err}`).join('\n') + (bad.length > 12 ? `\n…และอีก ${bad.length - 12} ภาพ` : '') + '\n\nพิมพ์ต่อโดยเว้นช่องภาพเหล่านี้ไว้หรือไม่?')) return;
   const fig = f => `<div class="svr-fig"><div class="svr-fhd">ภาพที่ ${f.n} — ${esc(f.name)} <span>[หน่วย ${esc(f.unit || '')}]</span></div>
     <div class="svr-fsub">${esc(f.q.shop || Survey.CHANNEL[f.q.channel] || '-')}${f.q.brand ? ' · ยี่ห้อ ' + esc(f.q.brand) : ''} · ราคาเสนอ ${fmt(+f.q.price)} บาท/${esc(f.q.qunit || f.unit || '')}${f.q.vat ? ' (รวม VAT)' : ''} · ${esc(f.q.date || '')}${f.up !== null && f.up !== undefined ? ' · คิดเป็น ' + fmt(f.up) + ' บาท/' + esc(f.unit || '') + ' ไม่รวม VAT' : ''}</div>
     ${f.d ? `<img src="${esc(f.d)}" alt="ภาพที่ ${f.n}">` : `<div class="svr-miss">โหลดภาพไม่ได้ — ${esc(f.err || '')}</div>`}</div>`;

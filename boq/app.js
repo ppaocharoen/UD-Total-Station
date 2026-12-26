@@ -49,7 +49,7 @@ function cleanNote(t) {
   return t.replace(re, (m, sep, colon) => colon && sep ? sep : ' ')
     .replace(/\(\s*(?:[·—]\s*)?/g, '(').replace(/\s*(?:[·—]\s*)?\)/g, ')').replace(/\s*\(\)/g, '').replace(/\s+([;,])/g, '$1').replace(/^\s*[·—]\s*|\s*[·—]\s*$/g, '').replace(/ {2,}/g, ' ').trim();
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('act'); t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
 function download(name, text) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -84,7 +84,7 @@ function migrateSurvey() {   // ราคาสืบรุ่นเดิม {�
 /** สถานะราคา: '' = พร้อม · loading · error — แถบเตือนด้านบนทุกหน้า (หน้า 3D บอกในป้ายชื่อโครงการแทน) */
 function priceState(st, msg) {
   S.priceSt = st; const b = $('#px-bar'); if (!b) return;
-  b.hidden = st !== 'error'; $('#px-msg').title = msg || '';
+  b.hidden = st !== 'error'; $('#load-bar').hidden = st !== 'loading'; $('#px-msg').title = msg || '';
 }
 async function retryPrices() {
   if (S.priceSt === 'loading') return;
@@ -198,13 +198,12 @@ function layoutMoveTo(key, dest) {
   if (L.order[dest]) L.order[dest].push(key);
   autosave(); renderPR1(); renderSummary(); toast(`ย้ายไปหมวด ${dest} แล้ว — ราคาที่ผูกติดไปด้วย`);
 }
-function layoutAddGroup() {
+async function layoutAddGroup() {
   const rs = S.priced || [], all = new Set(rs.map(r => r.group_code).concat(layoutOf().groups));
-  const code = (prompt('เลขหมวดใหม่ (อยู่ใต้หมวดหลัก 1.1–1.5 เช่น 1.1.20, 1.2.8, 1.3.1)', '') || '').trim();
-  if (!code) return;
-  if (!/^1\.[1-5](\.\d+)+$/.test(code)) return toast('เลขหมวดต้องอยู่ใต้หมวดหลัก 1.1–1.5 เช่น 1.2.8');
-  if (all.has(code)) return toast(`มีหมวด ${code} อยู่แล้ว`);
-  const name = (prompt(`ชื่อหมวด ${code}`, '') || '').trim(); if (!name) return;
+  const v = await uiDlg('เพิ่มหมวด', { ok: 'เพิ่มหมวด', fields: [
+    { label: 'เลขหมวด (อยู่ใต้หมวดหลัก 1.1–1.5)', ph: 'เช่น 1.1.20, 1.2.8, 1.3.1', bad: x => !/^1\.[1-5](\.\d+)+$/.test(x.trim()) ? 'เลขหมวดต้องอยู่ใต้หมวดหลัก 1.1–1.5 เช่น 1.2.8' : all.has(x.trim()) ? `มีหมวด ${x.trim()} อยู่แล้ว` : '' },
+    { label: 'ชื่อหมวด', bad: x => x.trim() ? '' : 'ใส่ชื่อหมวดก่อน' }] });
+  if (!v) return; const code = v[0].trim(), name = v[1].trim();
   const L = layoutOf(); L.groups.push(code); L.names[code] = name;
   autosave(); renderPR1(); toast(`เพิ่มหมวด ${code} ${name} แล้ว — กด "+ รายการ" ใต้หมวด หรือย้ายรายการเข้ามา`);
 }
@@ -220,7 +219,9 @@ function applyQtyOv(rs) {
 function renderAll() {
   renderProject(); renderSurvey(); renderPR1(); renderPR23(); renderSummary(); renderPlan(); if (S.old) setTimeout(renderDiff, 0);
   if (typeof renderQcalc === 'function' && $('#page-qcalc.active')) renderQcalc();
-  if (typeof renderDesign === 'function') renderDesign();
+  if (typeof renderDesign !== 'function') return;
+  if ($('#page-design.active')) renderDesign();   // คำนวณเหล็กทั้งอาคาร ~1.5 วิ: ทำตอนเปิดหน้าออกแบบ (openTab)
+  else if (S.model && S.dmode !== 'simple') { dsg(); dsgGrpOpt(); dsgStl(); }   // เติมค่าตั้งต้นไว้ก่อน เพื่อให้แค่เปิดดูหน้านั้นไม่นับเป็นการแก้งาน
 }
 
 // ผู้ลงนาม: ประมาณราคา = ผู้ประมาณราคา 1 คน · กำหนดราคากลาง = คณะกรรมการ ≥ 3 คน มีประธาน 1 คนเสมอ (ตกลงกับ Earth 18 ต.ค. 2569)
@@ -433,11 +434,11 @@ async function svLibHint(card, it) {   // คลังราคาสืบข�
   f.maybe.forEach(o => { if (!mine(o.x)) ent.push({ x: o.x, tag: 'อาจตรงกับ', sure: false }); });
   const line = (e, i) => { const a = Survey.ageDays(e.x.updated); return `${e.sure ? '' : '<span class="pill warn">อาจตรงกับ</span> '}<a class="pk-link" data-libuse="${i}" title="${esc(e.tag)}">${esc(e.x.name)} [${esc(e.x.unit)}] · ${(e.x.quotes || []).length} เจ้า · ${a} วันก่อน${e.x.project ? ' (' + esc(e.x.project) + ')' : ''}</a>${a > 90 ? ' <span class="pill warn">เกิน 90 วัน</span>' : ''}`; };
   el.innerHTML = lk + (ent.length ? 'คลังราคาสืบ: ' + ent.map(line).join(' · ') + ' · ' : '') + '<a class="pk-link" data-libsearch="1">ค้นในคลัง…</a><div data-libres="1"></div>';
-  el.querySelectorAll('[data-libuse]').forEach(a => a.onclick = () => { const e = ent[+a.dataset.libuse]; if (!e.sure && !confirm(`ใช้ราคาสืบของ "${e.x.name}" กับ "${it.name}"?\nระบบจะผูกกับรายการนี้ในคลัง และจำว่าเป็นวัสดุเดียวกันสำหรับโครงการต่อไป`)) return; libUse(it, e.x); });
+  el.querySelectorAll('[data-libuse]').forEach(a => a.onclick = async () => { const e = ent[+a.dataset.libuse]; if (!e.sure && !await uiAsk(`ใช้ราคาสืบของ "${e.x.name}" กับ "${it.name}"?\nระบบจะผูกกับรายการนี้ในคลัง และจำว่าเป็นวัสดุเดียวกันสำหรับโครงการต่อไป`)) return; libUse(it, e.x); });
   const rf = el.querySelector('[data-libref]'); if (rf) rf.onclick = () => libUse(it, linked);
-  const un = el.querySelector('[data-libun]'); if (un) un.onclick = () => { if (!confirm(`เลิกผูก "${it.name}" กับ "${it.libName}" ในคลัง?\nราคาที่มีอยู่ยังเก็บไว้ในโครงการ — ถ้าแก้ราคาภายหลัง ระบบจะบันทึกเป็นรายการใหม่ในคลังตามชื่อนี้`)) return; ['lib', 'libName', 'libUnit', 'libRef', 'libConv'].forEach(k => delete it[k]); autosave(); svLibHint(card, it); };
-  el.querySelector('[data-libsearch]').onclick = () => {
-    const q = prompt('ค้นในคลังราคาสืบ (พิมพ์บางส่วนของชื่อ)', it.name); if (!q) return;
+  const un = el.querySelector('[data-libun]'); if (un) un.onclick = async () => { if (!await uiAsk(`เลิกผูก "${it.name}" กับ "${it.libName}" ในคลัง?\nราคาที่มีอยู่ยังเก็บไว้ในโครงการ — ถ้าแก้ราคาภายหลัง ระบบจะบันทึกเป็นรายการใหม่ในคลังตามชื่อนี้`)) return; ['lib', 'libName', 'libUnit', 'libRef', 'libConv'].forEach(k => delete it[k]); autosave(); svLibHint(card, it); };
+  el.querySelector('[data-libsearch]').onclick = async () => {
+    const q = await uiText('ค้นในคลังราคาสืบ\nพิมพ์บางส่วนของชื่อ', it.name, { ok: 'ค้นหา' }); if (!q) return;
     const res = Survey.libSearch(all, q, it.unit), box = el.querySelector('[data-libres]');
     box.innerHTML = res.length ? res.map((x, i) => `<div><a class="pk-link" data-libpick="${i}">${esc(x.name)} [${esc(x.unit)}] · ${(x.quotes || []).length} เจ้า · ${Survey.ageDays(x.updated)} วันก่อน</a></div>`).join('') : '<span class="hint">ไม่พบในคลัง</span>';
     box.querySelectorAll('[data-libpick]').forEach(a => a.onclick = () => libUse(it, res[+a.dataset.libpick]));
@@ -597,7 +598,7 @@ function bindSurvey() {
   $('#sv-culist').onclick = () => cuListOpen();
   $('#sv-libst').addEventListener('click', e => { const a = e.target.dataset.libact; if (a === 'push') svPushPending(); else if (a === 'retry') svMode(true); });
   $('#sv-libcfg').onclick = libConfig;
-  $('#sv-list').addEventListener('click', e => {
+  $('#sv-list').addEventListener('click', async e => {
     const card = e.target.closest('[data-svi]'); if (!card) return;
     const tid = card.dataset.svi, t = { target: tid, name: card.querySelector('.sv-head b').textContent, unit: (card.querySelector('.sv-head .hint').textContent.match(/\[(.*)\]/) || [])[1] || '' };
     const it = S.boq.surveys[tid] || svItem(t);
@@ -606,8 +607,9 @@ function bindSurvey() {
     if (e.target.closest('[data-svtoggle]')) { S.svOpen = S.svOpen === tid ? null : tid; renderSurvey(); if (S.svOpen) setTimeout(() => { const c = $(`[data-svi="${CSS.escape(tid)}"]`); if (c) { svLibHint(c, it); c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 50); return; }
     if (e.target.dataset.qadd) { it.quotes.push({ id: Survey.uid('q'), channel: 'web', shop: '', contact: '', date: new Date().toISOString().slice(0, 10), price: '', qunit: it.unit, factor: 1, vat: true, note: '', imgs: [] }); svSave(it); renderSurvey(); return; }
     const qel = e.target.closest('[data-q]'), q = qel && it.quotes.find(x => x.id === qel.dataset.q);
-    if (q && e.target.dataset.qdel) { if (confirm('ลบเจ้านี้?')) { it.quotes = it.quotes.filter(x => x !== q); svSave(it); renderSurvey(); renderPR1(); } return; }
-    if (q && e.target.dataset.imgdel) { q.imgs = q.imgs.filter(x => x !== e.target.dataset.imgdel); svSave(it); renderSurvey(); return; }
+    if (q && e.target.dataset.qdel) { const i = it.quotes.indexOf(q), re = () => { svSave(it); renderSurvey(); renderPR1(); };
+      if (await uiAsk(`ลบราคาของ ${q.shop || 'เจ้าที่ ' + (i + 1)}?`, { ok: 'ลบ', danger: true }) && it.quotes.includes(q)) { it.quotes = it.quotes.filter(x => x !== q); re(); toastUndo('ลบราคาแล้ว', () => { putBack(it.quotes, i, q); re(); }); } return; }
+    if (q && e.target.dataset.imgdel) { const id = e.target.dataset.imgdel, i = q.imgs.indexOf(id); q.imgs = q.imgs.filter(x => x !== id); svSave(it); renderSurvey(); toastUndo('ลบภาพแล้ว', () => { putBack(q.imgs, i, id); svSave(it); renderSurvey(); }); return; }
     if (e.target.dataset.view) { const d = Survey.safeImg(S.img[e.target.dataset.view]); if (d) showImg(d); }
   });
   $('#sv-list').addEventListener('change', async e => {
@@ -639,7 +641,7 @@ function bindSurvey() {
   $('#sv-libi').onchange = async e => {
     try { const f = await readFile(e.target), d = JSON.parse(f.text); if (d.format !== 'ud-survey-lib') throw new Error('ไม่ใช่ไฟล์คลังราคาสืบ');
       for (const x of d.items) { const cur = await Survey.libGet(x.key); if (!cur || (x.updated || '') > (cur.updated || '')) await Survey.libPut(x.key, x); }
-      toast(`นำเข้าคลัง ${d.items.length} รายการ`); } catch (er) { alert('นำเข้าไม่ได้: ' + er.message); }
+      toast(`นำเข้าคลัง ${d.items.length} รายการ`); } catch (er) { uiTell('นำเข้าไม่ได้\n' + er.message); }
     e.target.value = '';
   };
 }
@@ -769,11 +771,12 @@ function _renderPR1() {
   const ab = $('#cmp-accall'); if (ab) ab.onclick = () => cmpAcceptAll(nAcc);
   if (typeof mepAlertHtml === 'function') { const mh = mepAlertHtml(); if (mh) { $('#pr1-alert').insertAdjacentHTML('beforeend', mh); mepAlertBind($('#pr1-alert')); } }
   if (typeof mtDrawAlertHtml === 'function') { const dh = mtDrawAlertHtml(); if (dh) { $('#pr1-alert').insertAdjacentHTML('beforeend', dh); mtDrawAlertBind($('#pr1-alert')); } }   // 6f วัสดุใหม่จากแบบ
-  tb.querySelectorAll('tr[data-grp] [data-gact]').forEach(a => a.onclick = e => {
+  tb.querySelectorAll('tr[data-grp] [data-gact]').forEach(a => a.onclick = async e => {
     e.stopPropagation(); const g = a.closest('tr').dataset.grp, L = layoutOf(), act = a.dataset.gact;
     if (act === 'add') return addCustomRow(g);
-    if (act === 'ren') { const nm = prompt(`ชื่อหมวด ${g}`, groupName(g, S.priced)); if (nm === null) return; if (nm.trim()) L.names[g] = nm.trim(); else if (!L.groups.includes(g)) delete L.names[g]; }
-    if (act === 'del') { L.groups = L.groups.filter(c => c !== g); delete L.names[g]; delete L.order[g]; }
+    if (act === 'ren') { const nm = await uiText(`ชื่อหมวด ${g}`, groupName(g, S.priced)); if (nm === null) return; if (nm.trim()) L.names[g] = nm.trim(); else if (!L.groups.includes(g)) delete L.names[g]; }
+    if (act === 'del') { const i = L.groups.indexOf(g), nm = L.names[g], od = L.order[g]; L.groups = L.groups.filter(c => c !== g); delete L.names[g]; delete L.order[g];
+      toastUndo(`ลบหมวด ${g} แล้ว`, () => { const M = layoutOf(); putBack(M.groups, i, g); if (nm !== undefined) M.names[g] = nm; if (od !== undefined) M.order[g] = od; autosave(); renderPR1(); renderSummary(); }); }
     autosave(); renderPR1(); renderSummary();
   });
   cmpBindEvents(tb); sugBindEvents(tb); linkLibWarm();
@@ -819,8 +822,9 @@ function _renderPR1() {
       if (v === '' || r2(+v) === take) delete S.boq.qty_ov[key];   // ว่าง หรือเท่าค่าที่ถอดได้ = คืนค่าเดิม
       else if (!isFinite(+v) || +v < 0) { toast('ปริมาณต้องเป็นตัวเลข ≥ 0'); qi.value = r.qty; return; }
       else { const old = S.boq.qty_ov[key] || {};
-        const note = prompt(`เหตุผลที่แก้ปริมาณ "${r.name}" (ไม่บังคับ)`, old.note || '');
-        S.boq.qty_ov[key] = { qty: r2(+v), orig: take, by: (S.me && S.me.name) || '', at: new Date().toISOString().slice(0, 10), note: note === null ? (old.note || '') : note.trim() }; }
+        S.boq.qty_ov[key] = { qty: r2(+v), orig: take, by: (S.me && S.me.name) || '', at: new Date().toISOString().slice(0, 10), note: old.note || '' };
+        const o = S.boq.qty_ov[key];   // บันทึกปริมาณก่อน แล้วค่อยถามเหตุผล
+        uiText(`เหตุผลที่แก้ปริมาณ "${r.name}"\nไม่บังคับ เว้นว่างได้`, o.note, { ok: 'บันทึกเหตุผล', no: 'ข้าม' }).then(n => { if (n === null || S.boq.qty_ov[key] !== o || n.trim() === o.note) return; o.note = n.trim(); autosave(); renderPR1(); renderSummary(); renderSurvey(); }); }
       autosave(); renderPR1(); renderSummary(); renderSurvey();
     };
     tr.querySelectorAll('[data-qrst]').forEach(b => b.onclick = e => { e.stopPropagation(); delete S.boq.qty_ov[key]; autosave(); renderPR1(); renderSummary(); renderSurvey(); toast('คืนปริมาณตามตัวถอดแล้ว'); });
@@ -833,14 +837,18 @@ function _renderPR1() {
     tr.querySelectorAll('[data-mv]').forEach(a => a.onclick = e => { e.stopPropagation(); layoutMove(key, +a.dataset.mv); });
     const mt = tr.querySelector('[data-mvto]'); if (mt) { mt.onclick = e => e.stopPropagation(); mt.onchange = () => layoutMoveTo(key, mt.value); }
     const del = tr.querySelector('[data-del]');
-    if (del) del.onclick = () => { S.boq.custom_rows = S.boq.custom_rows.filter(x => x.key !== key); delete S.boq.overrides[key]; if (S.boq.bind) delete S.boq.bind[key]; autosave(); renderPR1(); renderSummary(); };
+    if (del) del.onclick = () => {
+      const i = S.boq.custom_rows.findIndex(x => x.key === key), row = S.boq.custom_rows[i], ov = S.boq.overrides[key], bd = S.boq.bind && S.boq.bind[key];
+      S.boq.custom_rows = S.boq.custom_rows.filter(x => x.key !== key); delete S.boq.overrides[key]; if (S.boq.bind) delete S.boq.bind[key]; autosave(); renderPR1(); renderSummary();
+      if (row) toastUndo(`ลบ "${row.name}" แล้ว`, () => { if (S.boq.custom_rows.some(x => x.key === key)) row.key = 'custom_' + (Math.max(...S.boq.custom_rows.map(x => +x.key.split('_')[1] || 0)) + 1); putBack(S.boq.custom_rows, i, row); if (ov) S.boq.overrides[row.key] = ov; if (bd) (S.boq.bind = S.boq.bind || {})[row.key] = bd; autosave(); renderPR1(); renderSummary(); });
+    };
   });
   pr1Restore(keep); rowPanel();
 }
 
-function addCustomRow(code0) {
+async function addCustomRow(code0) {
   if (!S.model) return toast('เปิดโมเดลก่อน');
-  const code = code0 || prompt('หมวดของรายการใหม่ (เช่น 1.1.12, 1.2.5, 1.3, 1.4)', '1.2.5');
+  const code = code0 || await uiText('หมวดของรายการใหม่\nเช่น 1.1.12, 1.2.5, 1.3, 1.4', '1.2.5', { ok: 'เพิ่มรายการ' });
   if (!code) return;
   const n = (S.boq.custom_rows.length ? Math.max(...S.boq.custom_rows.map(r => +r.key.split('_')[1] || 0)) : 0) + 1;
   S.boq.custom_rows.push({ key: `custom_${n}`, group_code: code.trim(), group: 'รายการเพิ่มเติม', name: 'รายการใหม่', unit: 'หน่วย', qty: 1,
@@ -880,7 +888,7 @@ function _renderPR23() {
   });
   const goSv = b => b.onclick = () => { if (!b.dataset.svpr.split(':')[1]) { surveyTargets(); renderPR23(); return toast('ใส่ชื่อรายการก่อน'); } S.svOpen = b.dataset.svpr; S.svf = 'all'; $$('#tabs .nav-tab').find(x => x.dataset.tab === 'survey').click(); setTimeout(() => { const c = $(`[data-svi="${CSS.escape(S.svOpen)}"]`); if (c) c.scrollIntoView({ block: 'start' }); }, 120); };
   t2.querySelectorAll('[data-svpr]').forEach(goSv);
-  t2.querySelectorAll('[data-del2]').forEach(b => b.onclick = () => { S.boq.pr2.splice(+b.dataset.del2, 1); autosave(); renderPR23(); renderSummary(); });
+  t2.querySelectorAll('[data-del2]').forEach(b => b.onclick = () => { const i = +b.dataset.del2, [x] = S.boq.pr2.splice(i, 1), re = () => { autosave(); renderPR23(); renderSummary(); }; re(); toastUndo('ลบรายการ ปร.2 แล้ว', () => { putBack(S.boq.pr2, i, x); re(); }); });
 
   const t3 = $('#pr3-table');
   let k = `<tr><th>ลำดับ</th><th>รายการ</th><th>จำนวน</th><th>หน่วย</th><th>ค่าใช้จ่ายรวม (ค่าก่อสร้าง)</th><th>หมายเหตุ / เหตุผลความจำเป็น</th><th></th></tr>`;
@@ -897,7 +905,7 @@ function _renderPR23() {
     const r = S.boq.pr3[+el.dataset.i]; r[el.dataset.f] = ['qty', 'amount'].includes(el.dataset.f) ? r2(+el.value.replace(/,/g, '') || 0) : el.value; applyPr23Survey();
     autosave(); renderPR23(); renderSummary();
   });
-  t3.querySelectorAll('[data-del3]').forEach(b => b.onclick = () => { S.boq.pr3.splice(+b.dataset.del3, 1); autosave(); renderPR23(); renderSummary(); });
+  t3.querySelectorAll('[data-del3]').forEach(b => b.onclick = () => { const i = +b.dataset.del3, [x] = S.boq.pr3.splice(i, 1), re = () => { autosave(); renderPR23(); renderSummary(); }; re(); toastUndo('ลบรายการ ปร.3 แล้ว', () => { putBack(S.boq.pr3, i, x); re(); }); });
 }
 const pr3Total = () => r2(S.boq.pr3.reduce((a, r) => a + r2(+r.amount || 0), 0));
 
@@ -980,9 +988,9 @@ async function xlsxFinish(wb) {
 async function exportXlsx() {
   if (!S.model) { toast('เปิดโมเดลก่อน'); return; }
   const T = totals();
-  if (T.repair ? !(T.cost > 0) : !T.ff.F) { alert('ยังไม่มีค่างานต้นทุน (ปร.1) — ผูกราคาให้รายการก่อน' + (T.repair ? '' : ' จึงจะคิด Factor F') + ' แล้วจึงส่งออก'); return; }
+  if (T.repair ? !(T.cost > 0) : !T.ff.F) { uiTell('ยังส่งออกไม่ได้\nยังไม่มีค่างานต้นทุน (ปร.1) ผูกราคาให้รายการก่อน' + (T.repair ? '' : ' จึงจะคิด Factor F') + ' แล้วจึงส่งออก'); return; }
   const nNo = T.pr.filter(r => r.warns.includes('ยังไม่มีราคา')).length;
-  if (nNo && !confirm(`ยังมี ${nNo} รายการที่ไม่มีราคา (จะออกเป็นช่องว่าง) ส่งออกต่อหรือไม่?`)) return;
+  if (nNo && !await uiAsk(`ส่งออกทั้งที่ยังไม่มีราคา ${nNo} รายการ?\nช่องราคาของรายการเหล่านั้นจะออกเป็นช่องว่าง`, { ok: 'ส่งออก' })) return;
   toast('กำลังสร้างไฟล์ Excel…');
   try {
     if (!window.ExcelJS) await loadScript(EXCELJS.src, EXCELJS.sri);
@@ -1423,7 +1431,7 @@ function bootRain() {
 function bootDone(msg) {
   const el = $('#boot'); if (!el || el.classList.contains('off')) return;
   $('#boot-txt').innerHTML = `&gt; UD_TOTAL_STATION v${UD_VERSION.v}\n&gt; ${esc(msg)}\n&gt; ready<span class="cur">_</span>`;
-  setTimeout(() => { el.classList.add('off'); setTimeout(() => { S.stopRain && S.stopRain(); el.remove(); }, 700); }, Math.max(300, 1400 - (Date.now() - S.bootAt)));
+  setTimeout(() => { el.classList.add('off'); setTimeout(() => { S.stopRain && S.stopRain(); el.remove(); }, 700); }, document.documentElement.classList.contains('plain') ? 0 : Math.max(300, 1400 - (Date.now() - S.bootAt)));   // หน้าสว่าง/มืด: พร้อมแล้วเข้าเลย
 }
 /** ธีม: plain (สว่าง ค่าเริ่มต้น) / dark (มืด = plain + dark) / terminal (เมทริกซ์) / dos (แบบ MS-DOS Shell) — จำไว้ในเครื่อง */
 const THEMES = ['plain', 'dark', 'terminal', 'dos'], THEME_NAME = { plain: 'สว่าง', dark: 'มืด', terminal: 'เมทริกซ์', dos: 'DOS' };
@@ -2011,30 +2019,38 @@ function showLog() {
   m.classList.add('on');
 }
 function bind() {
-  bindSurvey(); bindBoqUi(); bindDrop(); diffUi();
+  bindKit(); bindSurvey(); bindBoqUi(); bindDrop(); diffUi();
   $('#credit').innerHTML = `UD Total Station v${UD_VERSION.v} · developed by <b>patcharapol_bot</b>`;
   $('#logo-ver').textContent = 'v' + UD_VERSION.v; $('#logo-ver').onclick = showLog;
   $('#boot-txt').innerHTML = `&gt; UD_TOTAL_STATION v${UD_VERSION.v}\n&gt; dev: patcharapol_bot\n&gt; connecting UD-Cost Hub ...<span class="cur">_</span>`;
-  $$('#tabs .nav-tab').forEach(t => t.onclick = () => {
+  const TOP = {};   // ตำแหน่งเลื่อนล่าสุดของแต่ละหน้า (ล้างเมื่อเปิดโมเดลอื่น)
+  const openTab = (t, user) => {
+    const was = ($('#tabs .nav-tab.active') || t).dataset.tab; if (TOP.m !== S.model) { Object.keys(TOP).forEach(k => delete TOP[k]); TOP.m = S.model; } TOP[was] = scrollY;
     if (t.dataset.tab !== 'model' && $('#page-model').classList.contains('active') && window.TSProj) TSProj.shot();
-    $$('#tabs .nav-tab').forEach(x => x.classList.toggle('active', x === t));
+    $$('#tabs .nav-tab').forEach(x => { x.classList.toggle('active', x === t); if (x === t) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.tab));
     if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); }
     if (t.dataset.tab === 'survey') renderSurvey();
     if (t.dataset.tab === 'qcalc' && typeof renderQcalc === 'function') { qcIsoOff(); const b = $('#pick-info'); if (b && b.querySelector('[data-qc]')) { b.innerHTML = ''; b.classList.remove('on'); } renderQcalc(); }
-    if (t.dataset.tab === 'design' && typeof renderDesign === 'function') renderDesign();
+    if (t.dataset.tab === 'design' && typeof renderDesign === 'function') { renderDesign(); S.dsgFor = S.model; }
     $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['diff', 'design', 'qcalc'].includes(t.dataset.tab))));
     document.body.classList.toggle('on-model', t.dataset.tab === 'model');
-    $('#bmore').classList.remove('on'); scrollTo(0, 0);
-  });
+    $('#bmore').classList.remove('on'); scrollTo(0, user && was !== t.dataset.tab ? TOP[t.dataset.tab] || 0 : 0); a11ySoon();
+  };
+  /** ผู้ใช้กดเปลี่ยนหน้า: กลับไปที่เดิมของหน้านั้น · หน้าที่ต้องคำนวณนานครั้งแรกมีแถบบอก (สั่งจากโค้ด = ขึ้นบนสุด ทำทันที) */
+  const goTab = t => {
+    const k = t.dataset.tab, msg = !S.model ? '' : k === 'model' && !S.viewer ? 'กำลังสร้างโมเดล 3D…' : k === 'design' && S.dsgFor !== S.model && S.dmode !== 'simple' ? 'กำลังตรวจโครงสร้าง…' : '';
+    return msg ? uiBusy(msg, () => openTab(t, true)) : openTab(t, true);
+  };
+  $$('#tabs .nav-tab').forEach(t => t.onclick = e => e.isTrusted ? goTab(t) : openTab(t));
   $$('#bnav [data-go], #bmore [data-go]').forEach(b => b.onclick = () => {
     const go = b.dataset.go;
     if (go === 'more') { $('#bmore-meta').innerHTML = $('#meta-proj').innerHTML + '<br>' + $('#meta-price').innerHTML; return $('#bmore').classList.toggle('on'); }
     if (go === 'log') { $('#bmore').classList.remove('on'); return showLog(); }
     if (go === 'crt') { $('#b-crt').click(); return $('#bmore').classList.remove('on'); }
-    $$('#tabs .nav-tab').find(x => x.dataset.tab === go).click();
+    goTab($$('#tabs .nav-tab').find(x => x.dataset.tab === go));
   });
-  $('#f-model').onchange = async e => { try { const f = await readFile(e.target); loadModel(f.text, f.name); toast('เปิดโมเดลแล้ว'); } catch (er) { if (er) alert('เปิดไฟล์ไม่ได้: ' + er.message); } e.target.value = ''; };
+  $('#f-model').onchange = async e => { try { const f = await readFile(e.target); await openModel(f.text, f.name); toast('เปิดโมเดลแล้ว'); } catch (er) { if (er) uiTell('เปิดไฟล์ไม่ได้\n' + er.message); } e.target.value = ''; };
   $('#f-boq').onchange = async e => {
     try {
       const f = await readFile(e.target); const b = JSON.parse(f.text);
@@ -2049,7 +2065,7 @@ function bind() {
       if (typeof matOnLoad === 'function') { matOnLoad(); if (S.viewer && S.viewer.setLooks) S.viewer.setLooks(mtLooks()); }
       if (S.viewer && S.viewer.setMepLooks && typeof mepLooks === 'function') S.viewer.setMepLooks(mepLooks());
       autosave(); renderAll(); toast('เปิดงาน BOQ แล้ว');
-    } catch (er) { if (er) alert('เปิดไฟล์ไม่ได้: ' + er.message); }
+    } catch (er) { if (er) uiTell('เปิดไฟล์ไม่ได้\n' + er.message); }
     e.target.value = '';
   };
   $('#b-save').onclick = () => {
@@ -2061,8 +2077,8 @@ function bind() {
     if (ids.size > Object.keys(svimg).length) toast(`คำเตือน: ภาพหลักฐาน ${ids.size - Object.keys(svimg).length} ภาพยังโหลดไม่เสร็จ — บันทึกอีกครั้ง`);
   };
   $('#b-sample').onclick = async () => {
-    try { const r = await fetch('../examples/t12/t12.bm.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status); const tx = await r.text(); if (window.TSProj) TSProj.leave(); loadModel(tx, 'ห้องน้ำ ท12 (ตัวอย่าง).bm.json'); toast('เปิดไฟล์ตัวอย่าง ห้องน้ำ ท12 แล้ว'); }
-    catch (er) { alert('โหลดตัวอย่างไม่ได้: ' + er.message); }
+    try { const r = await fetch('../examples/t12/t12.bm.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status); const tx = await r.text(); if (window.TSProj) TSProj.leave(); await uiBusy('กำลังเปิดโมเดล…', () => loadModel(tx, 'ห้องน้ำ ท12 (ตัวอย่าง).bm.json')); toast('เปิดไฟล์ตัวอย่าง ห้องน้ำ ท12 แล้ว'); }
+    catch (er) { uiTell('โหลดตัวอย่างไม่ได้\n' + er.message); }
   };
   $$('#proj-form [data-k]').forEach(el => el.onchange = () => {
     S.boq.project[el.dataset.k] = el.type === 'number' ? (+el.value || '') : el.value;
@@ -2077,7 +2093,7 @@ function bind() {
     if (window.UDAuth) meHook(); else window.addEventListener('udauth-loaded', meHook); }   // ชื่อ/ตำแหน่งจากข้อมูลผู้ใช้ (บัญชีเดียวกับ UD Cost Hub)
   $('#b-addrow').onclick = () => addCustomRow(); $('#b-addgrp').onclick = layoutAddGroup;
   $('#b-linkx').onclick = () => linkExport();
-  $('#b-linki').onchange = async e => { try { const f = await readFile(e.target), r = linkImport(JSON.parse(f.text)); toast(`นำเข้าความจำการผูก ${r.nA} รายการ (ใหม่ ${r.added})`); renderPR1(); } catch (er) { alert('นำเข้าไม่ได้: ' + er.message); } e.target.value = ''; };
+  $('#b-linki').onchange = async e => { try { const f = await readFile(e.target), r = linkImport(JSON.parse(f.text)); toast(`นำเข้าความจำการผูก ${r.nA} รายการ (ใหม่ ${r.added})`); renderPR1(); } catch (er) { uiTell('นำเข้าไม่ได้\n' + er.message); } e.target.value = ''; };
   $('#b-add-pr2').onclick = () => { S.boq.pr2.push({ id: Survey.uid('e'), name: '', qty: 1, unit: 'ชุด', price: 0, install: 0 }); autosave(); renderPR23(); };
   $$('[data-xlsx]').forEach(b => b.onclick = exportXlsx);
   $('#b-add-pr3').onclick = () => { S.boq.pr3.push({ id: Survey.uid('x'), name: '', qty: 1, unit: 'งาน', amount: 0, note: '' }); autosave(); renderPR23(); };
@@ -2120,7 +2136,7 @@ function bind() {
     try { const f = await readFile(e.target); const m = JSON.parse(f.text); if (!m.schema_version) throw new Error('ไม่ใช่ไฟล์ .bm.json');
       if (!(m.quantities && m.quantities.items)) throw new Error('โมเดลรุ่นก่อนยังไม่ได้ถอดปริมาณ');
       S.old = { model: m, name: f.name }; renderDiff(); toast('เทียบรุ่นแล้ว'); }
-    catch (er) { if (er) alert('เปิดไฟล์ไม่ได้: ' + er.message); }
+    catch (er) { if (er) uiTell('เปิดไฟล์ไม่ได้\n' + er.message); }
     e.target.value = '';
   };
   $('#b-diff-3d').onclick = () => { if (!S.diffIds) return toast('เปิดรุ่นก่อนก่อน'); $$('#tabs .nav-tab').find(x => x.dataset.tab === 'model').click(); setTimeout(() => S.viewer && S.viewer.highlight(S.diffIds), 80); toast(`ไฮไลต์ชิ้นที่เพิ่ม/แก้ ${S.diffIds.length} ชิ้น`); };
