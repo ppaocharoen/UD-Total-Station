@@ -17,8 +17,8 @@ class AnView {
     if (!this.w) this.size(); if (!this.w || !this.lines.length) return this.draw();
     const pts = this.lines.flatMap(l => [l.a, l.b]), mn = [0, 1, 2].map(i => Math.min(...pts.map(p => p[i]))), mx = [0, 1, 2].map(i => Math.max(...pts.map(p => p[i])));
     this.c = mn.map((v, i) => (v + mx[i]) / 2); this.dim = Math.hypot(...mx.map((v, i) => v - mn[i])) || 1; this.k = 1; this.ox = this.oy = 0; this._ax = this.axes();
-    const q = pts.map(p => this.pr(p)), x0 = Math.min(...q.map(p => p[0])), x1 = Math.max(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1])), m = this.flat ? 70 : 36;
-    this.k = Math.min((this.w - 2 * m) / Math.max(x1 - x0, 0.5), (this.h - 2 * m) / Math.max(y1 - y0, 0.5), 400); this.ox = this.w / 2 - this.k * (x0 + x1) / 2; this.oy = this.h / 2 - this.k * (y0 + y1) / 2; this.draw();
+    const q = pts.map(p => this.pr(p)), x0 = Math.min(...q.map(p => p[0])), x1 = Math.max(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1])), m = this.flat ? 48 : 36, pad = this.flat ? 0.24 * this.dim : 0;   // เผื่อที่ให้แผนภาพแรงของโครง 2 มิติ
+    this.k = Math.min((this.w - 2 * m) / Math.max(x1 - x0 + pad, 0.5), (this.h - 2 * m) / Math.max(y1 - y0 + pad, 0.5), 400); this.ox = this.w / 2 - this.k * (x0 + x1) / 2; this.oy = this.h / 2 - this.k * (y0 + y1) / 2; this.draw();
   }
   zoom(f, x, y) { const k = Math.min(Math.max(this.k * f, 2), 3000); f = k / this.k; this.k = k; this.ox = x + (this.ox - x) * f; this.oy = y + (this.oy - y) * f; this.draw(); }
   bind() {
