@@ -464,7 +464,7 @@ async function dsgRequantify() {
       q.stale = wasStale;
       msg = `ถอดเหล็กเสริมใหม่ ${r.rows.length} รายการใน ปร.1 แล้ว` + (wasStale ? ' (ปริมาณส่วนอื่นยังเก่า — รัน takeoff.py)' : '');
     } else msg = r.error;
-  } else msg = 'โมเดลยังไม่มีปริมาณ — รัน tools/takeoff.py --write';
+  } else msg = 'โมเดลยังไม่ได้ถอดปริมาณ';
   if (S.viewer) buildLayers(S.viewer.load(m)); else if (typeof renderClash === 'function') renderClash();
   renderAll();
   return msg;
