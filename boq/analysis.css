@@ -43,3 +43,7 @@ details.an-edit[open]>summary::before{content:'▾'}#page-analysis .an-set td:fi
 @media (max-width:800px){.an-kpis b{font-size:17px}.an-views{position:static;justify-content:flex-start;margin-bottom:6px}.an-stage canvas{height:52vh;min-height:280px}}
 @media screen and (pointer:coarse){#page-analysis .btn.small{min-height:44px}.an-edit input,.an-edit select,.al-form input,.al-form select{min-height:44px}.an-set .ck,.al-old .ck{min-height:44px}}
 @media print{.an-views,.an-top,.an-bar,.an-tabs,.an-edit{display:none!important}}
+/* ฐานรากของอาคารที่สร้างในเว็บ */
+.ft-size{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}#page-analysis .ft-size input{width:68px;min-width:0}.ft-note{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.6}.an-set details[data-k=ftnote]>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.ft-plan{margin:14px 0 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--stage,var(--bg3));padding:8px}.ft-plan svg{display:block;width:100%;height:min(420px,60vh)}.ft-plan figcaption{font-size:13px;color:var(--text2);text-align:center;margin-top:4px}
+.ft-plan line{stroke:var(--border2);stroke-width:1;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}.ft-plan rect,.ft-plan circle{fill:none;stroke:var(--text);stroke-width:1.6;vector-effect:non-scaling-stroke}.ft-plan circle{stroke:var(--cyan)}.ft-plan rect.bad{stroke:var(--red);stroke-width:2.5}.ft-plan text{fill:var(--text);text-anchor:middle}.ft-plan .g text{fill:var(--text2)}

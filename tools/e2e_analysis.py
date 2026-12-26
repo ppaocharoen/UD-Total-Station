@@ -285,6 +285,39 @@ def test_wall(br):
         pg.evaluate("AL.open=false;renderAnalysis();anPick('B-2F-B-1')"); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('.bl-side').scrollIntoView({block:'center'})"); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / f'{name}_wall_side.png')); chk(wide(pg) <= 1 and not errs, f'{name}: แผงข้าง ไม่ล้นจอ {errs[:3]}'); ctx.close()
 
 
+def ft(pg, k, v):
+    if pg.locator(f'select[data-ft={k}]').count(): pg.select_option(f'[data-ft={k}]', v)
+    else: pg.fill(f'[data-ft={k}]', v); pg.press(f'[data-ft={k}]', 'Tab')
+    pg.wait_for_timeout(150)
+
+
+def test_foot(br):
+    """ฐานรากของอาคารที่สร้างในเว็บ: ฐานแผ่ ฐานเข็ม แก้ขนาด เลือกแบบรายจุด เปิดซ้ำ และต่อไปหน้าออกแบบ"""
+    ctx, pg, errs = open_page(br, 1440, 1000); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(500)
+    for k, v in [('x', '3@5'), ('y', '2@5'), ('fc', '240'), ('sdl', '100'), ('ll', '200'), ('rsdl', '50'), ('rll', '100')]: gm(pg, k, v)
+    for k, v in [('wall', 'brick_half'), ('V50', '25'), ('Iw', '1'), ('cpi', '2')]: pg.select_option(f'[data-gm={k}]', v); pg.wait_for_timeout(150)
+    pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.wait_for_timeout(500)
+    pg.evaluate("AN.tab='react';document.querySelector('details[data-k=tables]')&&(document.querySelector('details[data-k=tables]').open=true);anTables()"); pg.wait_for_timeout(200); pg.evaluate("document.querySelector('#an-foot').click()"); pg.wait_for_timeout(400)
+    chk(pg.locator('#ft-go').count() == 1 and pg.input_value('[data-ft=qa]') == '', 'ฐาน: ไปจากตารางแรงลงฐาน และไม่เดากำลังดิน'); chk(pg.evaluate('S.boq.dsg===undefined || !S.boq.dsg.crit.qa'), 'ฐาน: แค่เปิดดูไม่ใส่ค่าให้งาน')
+    pg.click('#ft-go'); pg.wait_for_timeout(600); chk('กำลังรับน้ำหนักดิน' in pg.inner_text('body'), 'ฐาน: ไม่กรอกกำลังดินแจ้ง'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    NF = "S.model.supports.filter(s=>s.kind==='spread').length"; ft(pg, 'qa', '10000'); pg.click('#ft-go'); pg.wait_for_function(NF + '===12', timeout=20000); pg.wait_for_timeout(600); t = pg.inner_text('.an-set')
+    chk('ฐานราก 12 ฐาน' in t and 'F1' in t and 'ไม่ผ่าน' not in t and pg.locator('.ft-plan rect').count() == 12, 'ฐาน: ฐานแผ่ผ่านทุกฐาน เห็นผัง'); pg.evaluate("document.querySelector('.an-set').scrollIntoView()"); pg.wait_for_timeout(2500); pg.screenshot(path=str(SHOTS / 'foot_spread.png'))
+    pg.locator('.an-set').screenshot(path=str(SHOTS / 'foot_panel.png'))
+    pg.fill('[data-fz="F1|b"]', '0.6'); pg.press('[data-fz="F1|b"]', 'Tab'); pg.wait_for_timeout(700); chk('ไม่ผ่าน' in pg.inner_text('.an-set') and pg.locator('.ft-plan rect.bad').count() > 0, 'ฐาน: แก้เล็กไป บอกว่าไม่ผ่าน'); pg.click('#al-undo'); pg.wait_for_timeout(700); chk('ไม่ผ่าน' not in pg.inner_text('.an-set'), 'ฐาน: เลิกทำได้')
+    cur = pg.evaluate('JSON.stringify(S.model.supports)'); pg.evaluate('([j,n]) => loadModel(j,n)', pg.evaluate('[S.modelJson,S.modelName]')); pg.wait_for_timeout(500); go(pg); chk(pg.evaluate('JSON.stringify(S.model.supports)') == cur, 'ฐาน: เปิดโมเดลซ้ำ ฐานยังอยู่')
+    pg.evaluate("AL.open=false;renderAnalysis()"); pg.click('#ge-on'); pg.wait_for_timeout(300); pg.evaluate("GE.nodes=[S.model.supports[0].node];geShow();geSide()"); chk(pg.locator('#ft-mark').count() == 1, 'ฐาน: เลือกแบบฐานรายจุดได้'); pg.select_option('#ft-mark', 'F2'); pg.wait_for_timeout(600); chk(pg.evaluate('S.model.supports[0].mark') == 'F2', 'ฐาน: เปลี่ยนแบบรายจุด'); pg.click('#ge-on'); pg.wait_for_timeout(300)
+    pg.evaluate("AL.open=true;AL.tab='foot';renderAnalysis()"); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('#ft-dsg').click()"); pg.wait_for_timeout(2500); r = pg.evaluate("dsgFootList().map(x=>{const r=dsgFootRun(x);return [r.ok,r.need||r.error||'']})"); chk(len(r) == 12 and all(x[0] for x in r), f'ฐาน: หน้าออกแบบได้เหล็กครบ {r[:2]}')
+    go(pg); pg.evaluate("AL.open=true;AL.tab='foot';renderAnalysis()"); pg.wait_for_timeout(300); ft(pg, 'kind', 'pile'); pg.click('#ft-go'); pg.wait_for_timeout(500); chk('กำลังเสาเข็ม' in pg.inner_text('body') and pg.evaluate(NF) == 12, 'เข็ม: ไม่กรอกกำลังเข็มแจ้ง'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    for k, v in [('pile', '2'), ('len', '12'), ('cap', '12000')]: ft(pg, k, v)
+    pg.click('#ft-go'); pg.wait_for_function("S.model.supports.filter(s=>s.kind==='pile_cap').length===12", timeout=20000); pg.wait_for_timeout(3500); chk('ไม่ผ่าน' not in pg.inner_text('.an-set') and pg.locator('.ft-plan circle').count() == 48, 'เข็ม: ผ่านทุกฐาน เห็นตำแหน่งเข็ม'); pg.locator('.an-set').screenshot(path=str(SHOTS / 'foot_pile.png'))
+    r = pg.evaluate("dsgFootList().map(x=>{const r=dsgPileRun(x);return [r.ok,r.need||r.error||'',r.sug||'']})"); chk(len(r) == 12 and all(x[0] and not x[2] for x in r), f'เข็ม: หน้าออกแบบผ่านและขนาดตรงกัน {r[:2]}')
+    pg.evaluate("setTheme('dark');renderAnalysis()"); pg.wait_for_timeout(300); pg.locator('.an-set').screenshot(path=str(SHOTS / 'foot_dark.png')); pg.click('#ft-off'); pg.wait_for_timeout(500); chk(pg.evaluate("S.model.supports.every(s=>s.kind==='pin_only')"), 'ฐาน: เอาออกได้')
+    chk(not errs, f'ฐาน: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); build(pg); pg.evaluate("AL.open=true;AL.tab='foot';renderAnalysis()"); pg.wait_for_timeout(400); ft(pg, 'qa', '10000'); pg.click('#ft-go'); pg.wait_for_function(NF + '>0', timeout=20000); pg.wait_for_timeout(4000)
+        pg.evaluate("document.querySelector('.an-set').scrollIntoView()"); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / f'{name}_foot.png')); chk(wide(pg) <= 1 and not errs, f'{name}: หัวข้อฐานราก ไม่ล้นจอ {wide(pg)} {errs[:2]}'); ctx.close()
+
+
 def test_sizes(br):
     for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
@@ -295,5 +328,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)

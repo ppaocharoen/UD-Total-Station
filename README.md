@@ -36,6 +36,7 @@
 | `lib/framepreset.js` | แบบสำเร็จของทาง "กำหนดเอง" (คาน โครงเสาคาน โครงถัก 2 มิติ) และแปลงตารางเป็นโมเดลวิเคราะห์ · ทดสอบ `tools/test_framepreset.js` |
 | `lib/gridmodel.js` · `boq/gridui.js` | สร้าง `.bm.json` อาคาร 3 มิติจากกริด ชั้น หน้าตัด น้ำหนัก (กำหนดเอง · อาคาร 3 มิติ) · ไม่เดากำลังคอนกรีตและน้ำหนักบนพื้น (`tools/test_gridmodel.js`) |
 | `lib/buildload.js` · `boq/buildui.js` | ผนังบนคานและลมทั้งอาคาร ของอาคารที่สร้างในเว็บ · ลงเป็นน้ำหนักธรรมดาในโมเดล (`ML-W-` `ML-WD-` `AL-WD-`) เว็บและไฟล์ส่ง SAP อ่านค่าเดียวกัน (`tools/test_buildload.js`) |
+| `lib/footsize.js` · `boq/footui.js` | ฐานรากของอาคารที่สร้างในเว็บ (`meta.built`): หาขนาดฐานแผ่หรือฐานเสาเข็มจากแรงลงฐานทุกชุดผสม จัดกลุ่ม ตรวจซ้ำ แล้วเขียนลง `supports` · ใช้ตัวตรวจเดียวกับหน้าออกแบบ (`lib/rcwsd.js` `lib/pilecap.js`) |
 | `lib/gridedit.js` · `boq/editui.js` | แก้โครงสร้างบนภาพ (เพิ่ม ลบ เปลี่ยนขนาด จุดรองรับ พื้น) เฉพาะอาคารที่สร้างในเว็บ `meta.built` · เก็บเป็นส่วนต่างใน `lib/loadedit.js` (`tools/test_gridedit.js`) |
 | `boq/analysis.js` `boq/anview.js` `boq/analysis.css` | แท็บวิเคราะห์: หน้าจอ ภาพโครงสร้าง (canvas) รูปแบบ · ทดสอบ `tools/e2e_analysis.py [--only model,design,loads,custom,sizes]` |
 | `tools/sap_results.py` | อ่านผลจาก Excel ที่ SAP export กลับเข้า `results` (`--write`) |
