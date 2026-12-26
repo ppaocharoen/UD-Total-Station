@@ -30,6 +30,8 @@ import argparse, json, math, os, sys
 from datetime import datetime
 from collections import defaultdict
 
+import slabload
+
 PATTERN_TYPE = {"dead": "Dead", "super_dead": "Super Dead", "live": "Live", "roof_live": "Roof Live",
                 "wind": "Wind", "seismic": "Quake", "other": "Other"}
 E_STEEL = 2.04e6  # ksc
@@ -635,7 +637,7 @@ class Exporter:
     def _member_loads(self):
         dist, point = [], []
         L = self.m.get("loads", {})
-        items = list(L.get("member_loads", [])) + self._roof_to_rafters() + self._wind_loads()
+        items = list(L.get("member_loads", [])) + self._roof_to_rafters() + self._slab_loads() + self._wind_loads()
         for ml in items:
             if ml["member"] not in self.members:
                 self.warn.append("น้ำหนัก %s: ไม่พบชิ้นส่วน %s" % (ml["id"], ml["member"]))
@@ -682,6 +684,11 @@ class Exporter:
         a, b = self.nodes[x["i"]], self.nodes[x["j"]]
         return math.dist((a["x"], a["y"], a["z"]), (b["x"], b["y"], b["z"]))
 
+    def _slab_loads(self):
+        items, warn = slabload.member_loads(self.m, self.members, self.nodes)
+        self.warn += warn
+        return items
+
     def _roof_to_rafters(self):
         """area_loads บนหลังคา -> น้ำหนักแผ่บนแป (ถ้ามีแปในโมเดล) หรือจันทัน
         แป: กว้างรับ = กึ่งกลางระหว่างแปข้างเคียง ปลายถึงชายคา/สัน (วัดราบ)
@@ -694,10 +701,7 @@ class Exporter:
         for al in self.m.get("loads", {}).get("area_loads", []):
             for tgt in al["targets"]:
                 if tgt in slabs:
-                    if slabs[tgt].get("kind") == "ground":
-                        continue
-                    self.warn.append("น้ำหนัก %s บนพื้น %s: ยังไม่รองรับพื้นลอยใน SAP รุ่นนี้" % (al["id"], tgt))
-                    continue
+                    continue      # พื้นวางบนดินไม่ลงคาน · พื้นลอยดู _slab_loads
                 r = roofs.get(tgt)
                 if not r:
                     self.warn.append("น้ำหนัก %s: ไม่พบเป้าหมาย %s" % (al["id"], tgt))

@@ -15,8 +15,8 @@ function anModel() {
   if (AN.out.model && AN.out.model.src === S.model) return AN.out.model;
   const o = AN.out.model = { src: S.model, warn: [], err: [] };
   try {
-    const b = o.b = Bm2Frame.build(S.model); o.warn = b.warn.slice();
-    if (!b.model.cases.length) { b.model.cases = ['DL']; b.model.selfw = { DL: 1 }; b.combos = {}; o.selfOnly = true; o.warn = o.warn.filter(w => !/ยังไม่มีน้ำหนัก/.test(w)); }
+    const L0 = S.model.loads || {}, bare = !(L0.patterns || []).length, b = o.b = Bm2Frame.build(bare ? Object.assign({}, S.model, { loads: Object.assign({}, L0, { patterns: [{ id: 'DL', kind: 'dead', self_weight: true }] }) }) : S.model); o.warn = b.warn.slice();
+    if (bare || !b.model.cases.length) { b.model.cases = ['DL']; b.model.selfw = { DL: 1 }; b.combos = {}; o.selfOnly = true; o.warn = o.warn.filter(w => !/ยังไม่มีน้ำหนัก/.test(w)); }
     if (b.lost.length) o.err = [`ชิ้นส่วน ${b.lost.reduce((s, g) => s + g.length, 0)} ชิ้นไม่ต่อถึงฐานราก เช่น ${b.lost.flat().slice(0, 6).join(', ')} ต้องแก้จุดต่อในโมเดลก่อน`];
     else { const r = FrameOut.run(b); if (r.ok) { o.R = r; o.sap = anSap(S.model, r); } else o.err = r.err; }
   } catch (e) { console.error(e); o.err = [e.message]; }

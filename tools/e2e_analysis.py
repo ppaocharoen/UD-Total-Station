@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,custom,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,custom,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -123,6 +123,26 @@ def test_loads(br):
         chk(not errs, f'{n}: ไม่มี error {errs[:3]}'); ctx.close()
 
 
+def floor2():   # ท12 ใส่พื้นลอยจำลองบนคานคอดิน 1 แผ่น กับอีกแผ่นที่ไม่มีคานรับ
+    m = json.loads(T12); N = {n['id']: n for n in m['nodes']}; xs, ys = set(), set()
+    for x in m['members']:
+        if x['type'] == 'tie_beam':
+            a, b = N[x['i']], N[x['j']]; z = max(a['z'], b['z']); (xs if abs(a['x'] - b['x']) < .005 else ys).add(round(a['x'] if abs(a['x'] - b['x']) < .005 else a['y'], 3))
+    X, Y = [min(xs), max(xs)], [min(ys), max(ys)]; P = lambda x0, x1, y0, y1: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; k = dict(kind='cast', t=.12, top=z, material=m['slabs'][0].get('material'), status='user')
+    m['slabs'] += [dict(k, id='SF-1', mark='S1', polygon=P(*X, *Y)), dict(k, id='SF-2', mark='S2', polygon=P(X[1] + 50, X[1] + 53, *Y))]; return json.dumps(m)
+
+
+def test_slab(br):
+    for w, h, n in [(1440, 1000, 'pc'), (390, 844, 'phone'), (820, 1180, 'ipad_port'), (1180, 820, 'ipad_land')]:
+        ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [floor2(), 'floor2.bm.json']); pg.wait_for_timeout(500); go(pg); tab(pg, 'load')
+        chk('พื้นชั้นลอย (2 แผ่น)' in pg.inner_text('#al-body') and 'ไม่มีคานรับ' in pg.inner_text('#al-body'), f'พื้น {n}: มีตาราง และบอกแผ่นที่ไม่มีคานรับ'); fill(pg, 'slab|*|live', '200'); fill(pg, 'slab|SF-1|super_dead', '120')
+        r = pg.evaluate("(()=>{const o=AN.out.model;return {ll:-o.R.balance.LL.applied[2],a:o.b.slabs['SF-1'].area,c:S.model.combos.some(c=>c.factors.LL===1),v:LoadEdit.slabLoad(S.model,'SF-1','super_dead'),err:o.R.balance.LL.err}})()"); chk(r['a'] > 1 and abs(r['ll'] - 200 * r['a']) < 1 and r['err'] < 1 and r['c'] and r['v'] == 120, f'พื้น {n}: น้ำหนักจรลงคานครบ มีชุดผสม {r}')
+        fill(pg, 'slab|SF-1|live', '-5'); chk(pg.evaluate("LoadEdit.slabLoad(S.model,'SF-1','live')") == 200, f'พื้น {n}: ไม่รับค่าติดลบ'); chk(wide(pg) <= 1, f'พื้น {n}: ไม่ล้นจอ')
+        pg.evaluate("document.querySelector('.an-set').scrollIntoView()"); pg.wait_for_timeout(4500 if w > 1300 else 200); pg.screenshot(path=str(SHOTS / f'slab_{n}.png'))
+        if n == 'pc': pg.select_option('#an-comp', 'LD'); pg.select_option('#an-combo', '=LL'); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('.an-work').scrollIntoView()"); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / 'slab_view.png'))
+        chk(not errs, f'พื้น {n}: ไม่มี error {errs[:3]}'); ctx.close()
+
+
 def test_custom(br):
     ctx, pg, errs = open_page(br, 1440, 1100); go(pg)
     chk(pg.is_disabled('[data-am=model]'), 'ไม่มีโมเดล: เปิดที่กำหนดเอง')
@@ -156,5 +176,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, custom=test_custom, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, custom=test_custom, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)
