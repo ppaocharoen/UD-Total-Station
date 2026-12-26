@@ -974,6 +974,12 @@
         "E": {
           "$ref": "#/$defs/pos",
           "description": "ksc"
+        },
+        "nu": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 0.5,
+          "description": "อัตราส่วนปัวซอง (ไม่ระบุ = คอนกรีต 0.2 เหล็ก 0.3)"
         }
       },
       "if": {
@@ -2612,7 +2618,8 @@
                 ]
               },
               "self_weight": {
-                "type": "boolean"
+                "type": ["boolean", "number"],
+                "description": "ตัวคูณน้ำหนักตัวเองของโครงสร้าง (true = 1)"
               }
             }
           }

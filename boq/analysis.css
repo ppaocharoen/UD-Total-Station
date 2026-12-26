@@ -19,8 +19,15 @@
 .an-edit input,.an-edit select{width:100%;min-width:76px;min-height:36px}.an-edit td{padding:4px 6px}.an-edit details{margin-top:12px}.an-edit summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;font-weight:600}.an-edit summary::before{content:'▸'}.an-edit details[open]>summary::before{content:'▾'}
 .an-edit>p{margin:10px 0 0}
 .an-secs{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.an-secs fieldset{border:1px solid var(--border);border-radius:var(--radius-sm);display:flex;flex-wrap:wrap;gap:8px;padding:8px 10px;margin:0;min-width:0}.an-secs label{display:flex;flex-direction:column;font-size:13px;color:var(--text2)}.an-secs input{width:92px}.an-secs input.w{width:190px}
+/* กำหนดวัสดุและน้ำหนัก */
+details.an-edit[open]>summary::before{content:'▾'}#page-analysis .an-set td:first-child{min-width:150px}.an-edit td input::placeholder{color:var(--text3)}
+.an-set>summary{flex-wrap:wrap}.an-set>summary .hint{font-weight:400}.an-set h4{margin:16px 0 4px;font-size:14px}.an-set .btn-row{margin:10px 0;align-items:center}.an-set>.an-tabs{margin-top:10px}.an-set td select+select,.an-set td input+select{margin-top:4px}.an-set td input:not([type]){min-width:92px}
+.an-set .al-x input{min-width:min(420px,60vw)}.an-set .al-v{min-width:110px}.an-set .al-v input+input{margin-top:4px}.al-f{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);margin-top:4px}
+.an-set .ck,.al-old .ck{display:flex;align-items:center;gap:8px;min-height:36px}.an-set .ck input{width:auto;min-width:0;min-height:0}.al-old{border:1px solid var(--border2);border-radius:var(--radius-sm);margin:12px 0;padding:6px 12px}.al-rep ul{margin:4px 0 0;padding-left:20px;font-size:13px;color:var(--text2)}
+.al-side{border-top:1px solid var(--border);margin-top:14px;padding-top:12px}.al-side:first-child{border:0;margin:0;padding:0}.al-list{list-style:none;margin:0 0 8px;padding:0}.al-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}
+.al-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.al-form label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--text2);min-width:0}.al-form input,.al-form select{width:100%;min-width:0;min-height:36px}
 @media (max-width:1100px){.an-work{grid-template-columns:minmax(0,1fr)}.an-stage canvas{height:min(54vh,560px)}.an-side{max-height:none}}
 @media (max-width:1000px){.an-kpis{grid-template-columns:1fr 1fr}}
 @media (max-width:800px){.an-kpis b{font-size:17px}.an-views{position:static;justify-content:flex-start;margin-bottom:6px}.an-stage canvas{height:52vh;min-height:280px}}
-@media screen and (pointer:coarse){#page-analysis .btn.small{min-height:44px}.an-edit input,.an-edit select{min-height:44px}}
+@media screen and (pointer:coarse){#page-analysis .btn.small{min-height:44px}.an-edit input,.an-edit select,.al-form input,.al-form select{min-height:44px}.an-set .ck,.al-old .ck{min-height:44px}}
 @media print{.an-views,.an-top,.an-bar,.an-tabs,.an-edit{display:none!important}}

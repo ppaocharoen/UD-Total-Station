@@ -45,10 +45,10 @@ function dsgFcp(mid) {
 }
 function dsgCrit(fcp) { const c = dsg().crit; return RcWsd.criteria({ fcp, F: +c.F, mode: +c.mode, fy: +c.fy, fyv: +c.fyv }); }
 
-/** ผลวิเคราะห์ที่ใช้ออกแบบ: โมเดลมีผล SAP = ใช้ผล SAP เสมอ · ไม่มี = ผลจากแท็บวิเคราะห์ (คำนวณเมื่อเรียกครั้งแรก ไม่เขียนลงโมเดล) */
+/** ผลวิเคราะห์ที่ใช้ออกแบบ: โมเดลมีผล SAP = ใช้ผล SAP (ยกเว้นแก้วัสดุหรือน้ำหนักในแท็บวิเคราะห์แล้ว ผล SAP เป็นของค่าเดิม) · ไม่มี = ผลจากแท็บวิเคราะห์ (คำนวณเมื่อเรียกครั้งแรก ไม่เขียนลงโมเดล) */
 const DSG_WEB = 'ผลวิเคราะห์ในเว็บ';
 const dsgHasSap = m => !!(m && m.results && Object.keys(m.results.members || {}).length);
-function dsgRes() { const m = S.model; if (!m) return {}; return (!dsgHasSap(m) && typeof anResults === 'function' && anResults()) || m.results || {}; }
+function dsgRes() { const m = S.model; if (!m) return {}; return ((!dsgHasSap(m) || (typeof alEdited === 'function' && alEdited())) && typeof anResults === 'function' && anResults()) || m.results || {}; }
 /** ที่มาของแรงที่ใช้ออกแบบ ('SAP' หรือผลวิเคราะห์ในเว็บ) */
 const dsgSrc = () => (dsgRes().engine === 'web' ? DSG_WEB : 'SAP');
 /** ต่อท้ายที่มาในผลออกแบบที่เขียนลงโมเดล เมื่อแรงมาจากเว็บ */
@@ -56,7 +56,7 @@ const dsgSrcNote = inp => (inp && String(inp.src || '').startsWith(DSG_WEB) ? ' 
 /** ข้อความบอกที่มาของแรงบนหน้าออกแบบ */
 function dsgSrcHtml() {
   const m = S.model, r = dsgRes(), n = Object.keys(r.members || {}).length; if (!m) return '';
-  if (r.engine === 'web') return `<b>แรงจากแท็บวิเคราะห์ในเว็บ</b> (${n} ชิ้น ${r.cases_used.length} ชุดผสม) เพราะโมเดลนี้ยังไม่มีผล SAP ใช้ออกแบบขั้นต้น ให้วิศวกรตรวจก่อนใช้จริง — แก้ในช่องได้ ช่องที่แก้จะใช้แทน`;
+  if (r.engine === 'web') return `<b>แรงจากแท็บวิเคราะห์ในเว็บ</b> (${n} ชิ้น ${r.cases_used.length} ชุดผสม) เพราะ${dsgHasSap(m) ? 'แก้วัสดุหรือน้ำหนักในเว็บแล้ว ผล SAP ในโมเดลเป็นของค่าเดิม' : 'โมเดลนี้ยังไม่มีผล SAP'} ใช้ออกแบบขั้นต้น ให้วิศวกรตรวจก่อนใช้จริง — แก้ในช่องได้ ช่องที่แก้จะใช้แทน`;
   if (n) return `แรงจากผลวิเคราะห์ SAP (${n} ชิ้น)${r.stale ? ' <span class="pill warn">โมเดลแก้หลังวิเคราะห์</span>' : ''} — แก้ในช่องได้ ช่องที่แก้จะใช้แทนผล SAP`;
   const why = typeof anResultsWhy === 'function' ? anResultsWhy() : ''; return `ยังไม่มีแรงให้ใช้${why ? ': ' + esc(why) : ''} — กรอก M+ (กลางช่วง) M− (ที่ฐานรองรับ) V T ของแต่ละคานเองได้`;
 }

@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,custom,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -80,6 +80,49 @@ def test_design(br):
     chk(not errs, 'ออกแบบ: ไม่มี error ในหน้า ' + '; '.join(errs)[:200]); ctx.close()
 
 
+def tab(pg, k):
+    if not pg.evaluate("document.querySelector('.an-set').open"): pg.click('.an-set>summary')
+    pg.click(f'[data-alt={k}]'); pg.wait_for_timeout(150)
+
+
+def fill(pg, key, v):
+    q = f'[data-al="{key}"]'; pg.fill(q, v); pg.press(q, 'Tab'); pg.wait_for_timeout(500)
+
+
+def test_loads(br):
+    ctx, pg, errs = open_page(br, 1440, 1000)
+    pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(500); raw = pg.evaluate('JSON.stringify([S.model.loads,S.model.combos,S.model.materials])'); go(pg)
+    chk(pg.evaluate('JSON.stringify([S.model.loads,S.model.combos,S.model.materials])') == raw and not pg.evaluate('!!S.boq.an'), 'น้ำหนัก: เปิดดูแล้วโมเดลไม่เปลี่ยน')
+    for k in ['mat', 'pat', 'gen', 'load', 'combo']: tab(pg, k); pg.wait_for_timeout(500 if k == 'gen' else 50); pg.screenshot(path=str(SHOTS / f'set_{k}.png')); chk(wide(pg) <= 1, f'น้ำหนัก: หัวข้อ {k} ไม่ล้นจอ')
+    tab(pg, 'gen'); pg.click('#al-gen'); pg.wait_for_timeout(900); chk(not pg.evaluate('alEdited()') and 'สร้างแล้ว' in pg.inner_text('.al-rep'), 'น้ำหนัก: สร้างจากโมเดล ท12 ได้เท่าน้ำหนักเดิม')
+    d0 = pg.evaluate("AN.out.model.R.drift('z').d"); tab(pg, 'mat'); fill(pg, 'mat|C|E', '150,000'); chk(pg.evaluate("S.model.materials.find(x=>x.id==='C').E") == 150000 and pg.evaluate("AN.out.model.R.drift('z').d") != d0, 'วัสดุ: แก้ E แล้วคำนวณใหม่')
+    chk('แก้จากไฟล์โมเดล' in pg.inner_text('.an-set>summary') and pg.evaluate('dsgSrc()') != 'SAP' and pg.evaluate('S.model.results.stale') is True, 'วัสดุ: ผล SAP เป็นของเก่า ออกแบบใช้แรงจากเว็บ')
+    fill(pg, 'mat|C|E', '5'); chk(pg.evaluate("S.model.materials.find(x=>x.id==='C').E") == 150000, 'วัสดุ: ไม่รับ E ที่หน่วยผิด')
+    tab(pg, 'pat'); pg.click('[data-aladd=pat]'); pg.wait_for_timeout(500); chk(pg.evaluate("S.model.loads.patterns.some(p=>p.id==='LL'&&p.kind==='live')"), 'กรณี: เพิ่มน้ำหนักจร')
+    tab(pg, 'combo'); fill(pg, 'combo|D|f', 'DL + XX'); chk(pg.evaluate("JSON.stringify(S.model.combos.find(c=>c.id==='D').factors)") == '{"DL":1,"SDL":1}', 'ชุดผสม: ไม่รับชื่อที่ไม่มี'); pg.click('#al-std'); pg.wait_for_timeout(500); chk(pg.evaluate("S.model.combos.some(c=>c.id==='D+LL')"), 'ชุดผสม: เติมชุดมาตรฐาน')
+    gb = pg.evaluate("S.model.members.find(x=>x.type==='tie_beam').id"); pg.evaluate(f"anPick('{gb}')"); r0 = pg.evaluate("AN.out.model.R.balance.LL.applied[2]")
+    pg.select_option('[data-alf=pat]', 'LL'); pg.fill('[data-alf=v]', '500'); pg.press('[data-alf=v]', 'Tab'); pg.click('#al-put'); pg.wait_for_timeout(700); L = pg.evaluate(f"AN.out.model.R.r.frames['{gb}'].L"); chk(abs(pg.evaluate("AN.out.model.R.balance.LL.applied[2]") - r0 + 500 * L) < 0.1, 'น้ำหนักบนชิ้น: แผ่ทั้งชิ้น')
+    pg.select_option('[data-alf=kind]', 'point'); pg.wait_for_timeout(100); pg.fill('[data-alf=v]', '1000'); pg.fill('[data-alf=a]', '99'); pg.press('[data-alf=a]', 'Tab'); pg.click('#al-put'); pg.wait_for_timeout(300); chk(pg.evaluate("S.model.loads.member_loads.filter(x=>x.id.startsWith('ML-U')).length") == 1, 'น้ำหนักบนชิ้น: ไม่รับระยะนอกชิ้น')
+    pg.fill('[data-alf=v]', '1000'); pg.fill('[data-alf=a]', '0.5'); pg.press('[data-alf=a]', 'Tab'); pg.click('#al-put'); pg.wait_for_timeout(700); chk(pg.evaluate("S.model.loads.member_loads.some(x=>x.kind==='point'&&x.at===0.5&&x.value===1000)"), 'น้ำหนักบนชิ้น: แรงจุด')
+    pg.select_option('[data-alf=kind]', 'i'); pg.wait_for_timeout(100); pg.fill('[data-alf=Fx]', '200'); pg.press('[data-alf=Fx]', 'Tab'); pg.click('#al-put'); pg.wait_for_timeout(700); chk(abs(pg.evaluate("AN.out.model.R.balance.LL.applied[0]") - 200) < 0.01, 'น้ำหนักที่จุดต่อ')
+    pg.select_option('#an-comp', 'LD'); pg.select_option('#an-combo', '=LL'); y0 = pg.evaluate('scrollY'); pg.wait_for_timeout(200); pg.evaluate("document.querySelector('.an-work').scrollIntoView()"); pg.wait_for_timeout(150); chk('แรงจุดมากสุด 1,000' in pg.inner_text('#an-legend'), 'แสดงน้ำหนักบนภาพ'); pg.screenshot(path=str(SHOTS / 'load_view.png')); pg.select_option('#an-combo', '=SDL'); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / 'load_view_sdl.png'))
+    pg.click('#al-same'); n = pg.evaluate('AL.pick.size'); pg.select_option('[data-alf=kind]', 'uniform'); pg.wait_for_timeout(100); pg.fill('[data-alf=v]', '10'); pg.press('[data-alf=v]', 'Tab'); pg.click('#al-put'); pg.wait_for_timeout(700); chk(n > 1 and pg.evaluate("S.model.loads.member_loads.filter(x=>x.value===10).length") == n, f'ใส่พร้อมกัน {n} ชิ้น'); pg.screenshot(path=str(SHOTS / 'load_many.png'))
+    pg.evaluate("document.querySelector('.an-set').open||document.querySelector('.an-set>summary').click()"); pg.click('#al-undo'); pg.wait_for_timeout(600); chk(pg.evaluate("S.model.loads.member_loads.filter(x=>x.value===10).length") == 0, 'เลิกทำได้')
+    cur = pg.evaluate('JSON.stringify([S.model.loads,S.model.combos,S.model.materials])'); pg.wait_for_timeout(300); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(500); chk(pg.evaluate('JSON.stringify([S.model.loads,S.model.combos,S.model.materials])') == cur, 'เปิดโมเดลใหม่ ค่าที่แก้กลับมาครบ')
+    go(pg); pg.evaluate("document.querySelector('.an-set').open||document.querySelector('.an-set>summary').click()"); pg.click('#al-reset'); pg.click('.ui-dlg [type=submit]'); pg.wait_for_timeout(700); chk(pg.evaluate('JSON.stringify([S.model.loads,S.model.combos,S.model.materials])') == raw and pg.evaluate('dsgSrc()') == 'SAP' and not pg.evaluate('!!S.boq.an'), 'คืนค่าจากไฟล์ครบ กลับไปใช้ผล SAP')
+    m = json.loads(T12); [m.pop(k, None) for k in ('loads', 'results', 'combos')]; pg.evaluate('([m, n]) => loadModel(m, n)', [json.dumps(m), 'noload2.bm.json']); pg.wait_for_timeout(500); go(pg); pg.click('#an-goload'); pg.wait_for_timeout(700); pg.check('#al-won'); pg.wait_for_timeout(150); pg.click('#al-gen'); pg.wait_for_timeout(200); chk(not pg.evaluate('alEdited()'), 'ลม: ข้อมูลไม่ครบ ไม่สร้างให้')
+    for k, v in [('V50', '25'), ('Iw', '1'), ('cpi_case', '3')]: pg.select_option(f'[data-al="gen|{k}"]', v); pg.wait_for_timeout(120)
+    pg.screenshot(path=str(SHOTS / 'gen_wind.png')); pg.click('#al-gen'); pg.wait_for_timeout(1500); chk(pg.evaluate("AN.out.model.R.names.length") == 50 and pg.evaluate("Math.abs(Math.max(...AN.out.model.R.reactions().map(x=>x.max))-" + str(max(v[c][2] for v in json.loads(T12)['results']['reactions'].values() for c in v if c in {x['id'] for x in json.loads(T12)['combos']})) + ")") < 1, 'โมเดลไม่มีน้ำหนัก: สร้างในเว็บแล้วแรงลงฐานตรงกับผล SAP')
+    chk(pg.evaluate("dsgSrc()") != 'SAP' and not pg.evaluate("anResultsWhy()"), 'โมเดลไม่มีน้ำหนัก: ออกแบบต่อได้')
+    chk(not errs, f'น้ำหนัก: ไม่มี error {errs[:3]}'); ctx.close()
+    for w, h, n in [(390, 844, 'phone'), (820, 1180, 'ipad_port'), (1180, 820, 'ipad_land')]:
+        ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
+        for k in ['mat', 'pat', 'gen', 'load', 'combo']:
+            tab(pg, k); pg.wait_for_timeout(400); chk(wide(pg) <= 1, f'{n}: หัวข้อ {k} ไม่ล้นจอ')
+            if k in ('mat', 'gen', 'load'): pg.evaluate("document.querySelector('.an-set').scrollIntoView()"); pg.screenshot(path=str(SHOTS / f'{n}_set_{k}.png'))
+        chk(not errs, f'{n}: ไม่มี error {errs[:3]}'); ctx.close()
+
+
 def test_custom(br):
     ctx, pg, errs = open_page(br, 1440, 1100); go(pg)
     chk(pg.is_disabled('[data-am=model]'), 'ไม่มีโมเดล: เปิดที่กำหนดเอง')
@@ -95,6 +138,8 @@ def test_custom(br):
     pg.click('details[data-k=tables]>summary'); pg.click('details[data-k=loads]>summary'); n = pg.evaluate('AN.c.def.loads.length'); m0 = pg.inner_text('.an-kpis b >> nth=0')
     pg.click('[data-add=loads]'); pg.wait_for_timeout(200); chk(pg.evaluate('AN.c.def.loads.length') == n + 1 and pg.is_visible('[data-add=loads]'), 'เพิ่มแถวน้ำหนัก ตารางยังเปิดอยู่'); chk(pg.inner_text('.an-kpis b >> nth=0') != m0, 'เพิ่มน้ำหนักแล้วผลเปลี่ยน')
     pg.screenshot(path=str(SHOTS / 'custom_tables.png'), full_page=True)
+    ed = pg.evaluate('AN.c.edited'); pg.evaluate("['mats','cases','combos'].forEach(k=>document.querySelector(`details[data-k=${k}]`).open=true)"); pg.click('[data-add=mats]'); pg.wait_for_timeout(200); pg.fill('[data-e="mats|0|E"]', '100000'); pg.press('[data-e="mats|0|E"]', 'Tab'); pg.wait_for_timeout(250); pg.evaluate("document.querySelector('details[data-k=secs]').open=true"); d0 = pg.evaluate("anCustom().R.drift('z').d"); pg.select_option('[data-e="secs|0|mat"]', 'MAT1'); pg.wait_for_timeout(300); chk(pg.evaluate("anCustom().R.drift('z').d") > d0 * 1.5, 'กำหนดเอง: E ของวัสดุมีผล')
+    pg.fill('[data-e="combos|0|x"]', '1.4 DL + 1.7 LL'); pg.press('[data-e="combos|0|x"]', 'Tab'); pg.wait_for_timeout(300); chk('1.4 DL' in pg.input_value('[data-e="combos|0|x"]') and pg.evaluate('anCustom().b.combos.D.LL') == 1.7, 'กำหนดเอง: แก้ชุดผสม'); pg.screenshot(path=str(SHOTS / 'custom_define.png'), full_page=True); chk(wide(pg) <= 1, 'กำหนดเอง: ไม่ล้นจอ')
     pg.click(f'[data-del="loads|{n}"]'); pg.wait_for_timeout(200); chk(pg.evaluate('AN.c.def.loads.length') == n, 'ลบแถวได้')
     pg.evaluate("AN.c.def.sups=[];anSave();renderAnalysis()"); chk('ยังคำนวณไม่ได้' in pg.inner_text('#an-res'), 'ไม่มีจุดรองรับ: บอกว่าคำนวณไม่ได้')
     pg.evaluate("AN.c.def.name='<img src=x onerror=window.__x=1>';AN.c.def.joints[0].id='<img src=x onerror=window.__x=1>';renderAnalysis()"); pg.wait_for_timeout(200); chk(not pg.evaluate('window.__x'), 'ชื่อแปลก ๆ ไม่ถูกรันเป็นโค้ด')
@@ -111,5 +156,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); test_model(br); test_design(br); test_custom(br); test_sizes(br); br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, custom=test_custom, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)
