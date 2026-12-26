@@ -118,7 +118,7 @@ const TSProj = (() => {
   }
   async function remove(id) {
     const was = cur && cur.id === id; if (was) { clearTimeout(timer); cur = null; setAct(''); if (pend) await pend.catch(() => {}); }
-    await drop(id); if (online()) await sync();
+    localStorage.removeItem(CARD + id); await drop(id); if (online()) await sync();
     if (was) location.reload(); else await reload();
   }
   async function claim(id) { if (cur && cur.id === id) { cur.owner = uid(); last = ''; await flush(); } else { const p = await get(id); p.owner = uid(); await put(p); } await sync(); }
@@ -171,6 +171,22 @@ const TSProj = (() => {
 
   // ---------------------------------------------------------------- หน้าจอ
   async function reload() { try { rows = (await all()).filter(mine).sort((a, b) => b.updatedAt - a.updatedAt); } catch (e) { st = { t: 'เบราว์เซอร์นี้เก็บโครงการไม่ได้: ' + errTxt(e), err: true }; } render(); }
+  // การ์ดโครงการ: ภาพอาคารและยอดเงินล่าสุด — เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นบัญชี ไม่อยู่ในไฟล์โครงการ
+  const CARD = 'ud.tpcard:', card = id => { try { return JSON.parse(localStorage.getItem(CARD + id) || '{}') || {}; } catch (e) { return {}; } };
+  const cardSet = (id, o) => { try { localStorage.setItem(CARD + id, JSON.stringify(Object.assign(card(id), o))); } catch (e) { /* พื้นที่เต็ม = ไม่มีภาพ */ } };
+  function money(t) { if (cur && S.model && !t.noTot) { const c = card(cur.id); if (c.total !== t.show || c.miss !== t.nNo) cardSet(cur.id, { total: t.show, miss: t.nNo }); } }
+  /** ถ่ายภาพย่อจากหน้า 3D ตอนเห็นอาคารครบ (ไม่มีไฮไลต์ ตัด หรือโหมดแสง) */
+  function shot() {
+    const v = S.viewer, all = $('[data-preset=all]');
+    if (!cur || !S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all.classList.contains('on')) return;
+    try {
+      v.renderer.render(v.scene, v.camera); const c = v.renderer.domElement, o = document.createElement('canvas'); o.width = 480; o.height = 270;
+      const k = Math.max(480 / c.width, 270 / c.height), w = 480 / k, h = 270 / k; o.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, 480, 270);
+      cardSet(cur.id, { img: o.toDataURL('image/jpeg', 0.72) }); render();
+    } catch (e) { /* ไม่มีภาพ = ใช้ภาพแทน */ }
+  }
+  const pic = p => { const c = card(p.id); return `<span class="tp-pic no-print">${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.img || '') ? `<img src="${c.img}" alt="">` : `<span>${p.modelName ? 'เปิดหน้า 3D แล้วภาพอาคารจะขึ้นที่นี่' : 'ยังไม่มีโมเดล'}</span>`}</span>`; };
+  const amt = p => { const c = card(p.id); return c.total === undefined ? '' : `<span class="tp-amt"><strong>${fmt(c.total)}</strong> บาท${c.miss ? ` <small>ยังไม่มีราคา ${+c.miss} รายการ</small>` : ''}</span>`; };
   function head() { if (cur) $('#meta-proj').textContent = cur.name; }
   function render() {
     const el = $('#tp-body'); if (!el || !ready) return;
@@ -183,7 +199,7 @@ const TSProj = (() => {
       const bt = delAsk === p.id ? `<button class="btn small" data-tp-del2="${id}">ยืนยันลบถาวร</button><button class="btn small ghost" data-tp-no="1">ยกเลิก</button>`
         : ren === p.id ? `<button class="btn small primary" data-tp-rnok="${id}">ตกลง</button><button class="btn small ghost" data-tp-no="1">ยกเลิก</button>`
           : `${a ? '<button class="btn small" data-tp-close="1">ปิดโครงการ</button>' : `<button class="btn small primary" data-tp-open="${id}">เปิด</button>`}${!p.owner && on ? `<button class="btn small" data-tp-claim="${id}">เก็บขึ้นบัญชี</button>` : ''}<button class="btn small ghost" data-tp-ren="${id}">เปลี่ยนชื่อ</button><button class="btn small ghost" data-tp-exp="${id}">ส่งออก</button><button class="btn small ghost" data-tp-del="${id}">ลบ</button>`;
-      return `<tr${a ? ' class="sub"' : ''}><td>${nm}</td><td>${esc(p.modelName || 'ยังไม่มีโมเดล')}</td><td style="white-space:nowrap">${esc(when(p.updatedAt))}</td><td class="tp-act">${bt}</td></tr>`;
+      return `<tr${a ? ' class="sub"' : ''}><td>${pic(p)}${nm}${amt(p)}</td><td>${esc(p.modelName || 'ยังไม่มีโมเดล')}</td><td style="white-space:nowrap">${esc(when(p.updatedAt))}</td><td class="tp-act">${bt}</td></tr>`;
     }).join('') + '</tbody></table></div>' : '<div class="hint">ยังไม่มีโครงการ</div>';
     h += `<div class="status" id="tp-st"${st.err ? ' style="color:var(--red)"' : ''}>${esc(st.t)}</div>`;
     if (on) h += '<div class="btn-row"><button class="btn small ghost" id="tp-sync">ซิงก์ตอนนี้</button></div>';
@@ -218,7 +234,7 @@ const TSProj = (() => {
     if (window.UDAuth) hook(); else window.addEventListener('udauth-loaded', hook);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) flush().catch(() => {}); });
-  return { touch, onModel, leave, flush, sync, importText, open: go, boot, active: () => cur, render };
+  return { touch, onModel, leave, flush, sync, importText, open: go, boot, active: () => cur, render, money, shot };
 })();
 window.TSProj = TSProj;
 TSProj.boot();

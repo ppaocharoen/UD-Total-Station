@@ -201,6 +201,7 @@ function renderDesign() {
     : D.sel && S.dsgOut[D.sel] ? beamReport(beams.find(b => b.id === D.sel), S.dsgOut[D.sel]) : '<div class="card hint">แตะแถวคาน พื้น เสา ฐานราก หรือชิ้นเหล็กเพื่อดูรายการคำนวณ</div>')}`;
   bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains);
   if (typeof bindModeBar === 'function') bindModeBar();
+  if (typeof dsgUi === 'function') dsgUi();
   dsgDrawerBind(dScroll);
 }
 function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
