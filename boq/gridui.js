@@ -6,6 +6,7 @@ function gmSpec() {
   if (GM.s) return GM.s; let c = null; try { c = JSON.parse(localStorage.getItem('ud.an3') || 'null'); } catch (e) { /* ไม่มี storage */ }
   return (GM.s = Object.assign(GridModel.defaults(), c && typeof c === 'object' ? c : {}));
 }
+const gmRf = () => (GM.s.rf = Object.assign(RoofBuild.defaults(), GM.s.rf));
 function gmSave() { try { localStorage.setItem('ud.an3', JSON.stringify(GM.s)); } catch (e) { /* เต็มหรือไม่มี storage */ } }
 
 /** ภาพแปลนกริดและรูปตั้ง */
@@ -26,15 +27,15 @@ function gmHtml() {
     <p class="hint">คั่นแต่ละช่วงด้วยจุลภาค เช่น 4, 4, 3.5 ถ้าหลายช่วงเท่ากันพิมพ์ 3@4 (3 ช่วง ช่วงละ 4 ม.)</p>
     <div class="an-secs">
       ${box('ชั้นล่างและฐาน', sel('ground', 'ชั้นล่าง (±0.00)', [['beam', 'มีคาน พื้นวางบนดิน'], ['slab', 'มีคานและพื้นลงคาน'], ['none', 'ไม่มีคาน']]) + inp('depth', 'ลึกถึงหลังฐานราก (ม.)') + sel('base', 'โคนเสา', [['fixed', 'ยึดแน่น'], ['pinned', 'จุดหมุน']]))}
-      ${box('ชั้นบนสุด', sel('roof', 'ชั้นบนสุด', [['slab', 'มีคานและพื้น (ดาดฟ้า)'], ['beam', 'มีคานอย่างเดียว']]))}
+      ${box('ชั้นบนสุด', sel('roof', 'ชั้นบนสุด', [['slab', 'มีคานและพื้น (ดาดฟ้า)'], ['beam', 'มีคานอย่างเดียว'], ['steel', 'มีคานและหลังคาเหล็ก']]))}
       ${box('คอนกรีต', inp('fc', "f'c (กก./ตร.ซม.)") + sel('specimen', 'ก้อนตัวอย่าง', [['cube', 'ลูกบาศก์'], ['cylinder', 'ทรงกระบอก']]))}
       ${box('เสา', inp('cb', 'กว้างตาม X (ม.)') + inp('ch', 'ลึกตาม Y (ม.)'))}${box('คาน', inp('bb', 'กว้าง (ม.)') + inp('bh', 'ลึก (ม.)'))}${low ? box('คานชั้นล่าง', inp('gb', 'กว้าง (ม.)') + inp('gh', 'ลึก (ม.)')) : ''}
       ${floors || deck ? box('พื้น', sel('slab', 'ชนิด', [['cast', 'หล่อในที่'], ['precast', 'สำเร็จรูป']]) + inp('t', 'หนา (ม.)')) : ''}
       ${floors ? box('น้ำหนักบนพื้น (กก./ตร.ม.)', inp('sdl', 'วัสดุปูและฝ้า') + inp('ll', 'น้ำหนักจร')) : ''}${deck ? box('น้ำหนักบนชั้นบนสุด (กก./ตร.ม.)', inp('rsdl', 'วัสดุปูและฝ้า') + inp('rll', 'น้ำหนักจร')) : ''}
       ${box('ผนังรอบอาคาร', sel('wall', 'ชนิด', Object.entries(blKinds('ไม่ใส่'))) + (s.wall === 'other' ? inp('wallw', 'น้ำหนัก (กก./ตร.ม.)') : '') + (s.wall ? inp('wopen', 'หักช่องเปิด (%)') : ''))}
       ${box('ลม มยผ.1311', sel('V50', 'ความเร็วลม V50 (ม./วินาที)', [['', 'ไม่คิดลม'], ...Object.entries(BL_V50)]) + (s.V50 ? (+s.V50 === 25 ? '' : sel('terrain', 'ภูมิประเทศ', [['', 'เลือก'], ...Object.entries(BL_TER)])) + sel('Iw', 'ความสำคัญ Iw', [['', 'เลือก'], ...Object.entries(BL_IW)]) + sel('cpi', 'ช่องเปิดของอาคาร', [['', 'เลือก'], ...Object.entries(BL_CPI)]) : ''))}
-    </div>
-    ${g.err.length ? `<div class="gm-err" role="status"><span class="pill warn">ยังสร้างไม่ได้</span><ul>${g.err.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : `${gmSvg(g)}<p>เสา ${an0(g.count.columns)} ท่อน · คาน ${an0(g.count.beams)} ท่อน · พื้น ${an0(g.count.slabs)} แผ่น ${an1(g.area)} ตร.ม. · น้ำหนักตัวเอง ${an0(g.load.DL)} กก. · วัสดุปูและฝ้า ${an0(g.load.SDL)} กก. · น้ำหนักจร ${an0(g.load.LL)} กก.${g.load.wall ? ` · ผนังรอบอาคาร ${an0(g.load.wall)} กก.` : ''}</p><p class="hint">${s.V50 ? 'ลม 16 กรณี · ' : ''}ยังไม่รวม${[s.wall ? '' : 'ผนังรอบอาคาร', 'ผนังภายใน', s.V50 ? '' : 'ลม'].filter(Boolean).join(' ')} หลังสร้างแล้วใส่เพิ่มได้ ผนังให้แตะคานในภาพ</p>`}
+    </div>${s.roof === 'steel' ? `<h3 class="rf-h">หลังคาเหล็ก</h3>${rfFields(gmRf())}` : ''}
+    ${g.err.length ? `<div class="gm-err" role="status"><span class="pill warn">ยังสร้างไม่ได้</span><ul>${g.err.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : `${gmSvg(g)}<p>เสา ${an0(g.count.columns)} ท่อน · คาน ${an0(g.count.beams)} ท่อน · พื้น ${an0(g.count.slabs)} แผ่น ${an1(g.area)} ตร.ม. · น้ำหนักตัวเอง ${an0(g.load.DL)} กก. · วัสดุปูและฝ้า ${an0(g.load.SDL)} กก. · น้ำหนักจร ${an0(g.load.LL)} กก.${g.load.wall ? ` · ผนังรอบอาคาร ${an0(g.load.wall)} กก.` : ''}${g.rf ? ` · หลังคาเหล็ก ${an1(g.rf.area)} ตร.ม. เหล็ก ${an0(g.rf.kg)} กก.` : ''}</p><p class="hint">${s.V50 ? 'ลม 16 กรณี · ' : ''}ยังไม่รวม${[s.wall ? '' : 'ผนังรอบอาคาร', 'ผนังภายใน', s.V50 ? '' : 'ลม'].filter(Boolean).join(' ')} หลังสร้างแล้วใส่เพิ่มได้ ผนังให้แตะคานในภาพ</p>`}
     <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="gm-go" ${g.err.length ? 'disabled' : ''}>สร้างและวิเคราะห์</button><button class="btn small" id="gm-dl" ${g.err.length ? 'disabled' : ''}>บันทึกเป็นไฟล์โมเดล</button><span class="hint">ค่าที่กรอกจำไว้ในเครื่องนี้ ถ้าจะเก็บงานที่ทำต่อ ให้เก็บเป็นโครงการในหน้าโครงการ</span></div></div>`;
 }
 /** ชื่อไฟล์ที่ยังไม่เคยมีงานค้าง (งานเดิมของชื่อเดียวกันจะไม่ถูกนำมาใส่อาคารใหม่) */
@@ -44,6 +45,7 @@ function gmFile(name) {
 }
 function gmBind() {
   $$('#an-body [data-gm]').forEach(x => x.onchange = () => { GM.s[x.dataset.gm] = x.value.trim(); gmSave(); setTimeout(anRedraw, 0); });
+  if (GM.s.roof === 'steel') rfBind('#an-body', gmRf(), () => { gmSave(); anRedraw(); });
   $('#gm-dl').onclick = () => { const g = GridModel.build(gmSpec(), AL.data); if (!g.err.length) download(gmFile(g.model.meta.name), JSON.stringify(g.model, null, 1)); };
   $('#gm-go').onclick = async () => {
     const g = GridModel.build(gmSpec(), AL.data); if (g.err.length) return renderAnalysis(); const name = gmFile(g.model.meta.name);

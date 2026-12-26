@@ -21,7 +21,7 @@ function geAttach(v) {
 function geShow() {
   const v = AN.v, z = geZ(), at = q => z === null || Math.abs(q - z) < 0.005; if (!v) return;
   const G = S.model.grids, X = G.filter(g => g.axis === 'X'), Y = G.filter(g => g.axis === 'Y'), e = L => [Math.min(...L.map(g => g.coord)), Math.max(...L.map(g => g.coord))], [x0, x1] = e(X), [y0, y1] = e(Y), gz = z === null ? 0 : z;
-  v.set({ grid: X.map(g => [g.name, [g.coord, y0, gz], [g.coord, y1, gz]]).concat(Y.map(g => [g.name, [x0, g.coord, gz], [x1, g.coord, gz]])), only: z === null ? null : l => at(Math.max(l.a[2], l.b[2])), pts: S.model.nodes.filter(n => at(n.z)).map(n => ({ id: n.id, p: [n.x, n.y, n.z] })), areas: S.model.slabs.filter(s => (z === null ? GE.slabs.has(s.id) : at(s.top))).map(s => ({ id: s.id, P: s.polygon.map(p => [p[0], p[1], s.top]) })), ptSel: GE.nodes, areaSel: GE.slabs, many: GE.pick, sel: '' });
+  v.set({ grid: X.map(g => [g.name, [g.coord, y0, gz], [g.coord, y1, gz]]).concat(Y.map(g => [g.name, [x0, g.coord, gz], [x1, g.coord, gz]])), only: z === null ? null : l => at(Math.max(l.a[2], l.b[2])), pts: S.model.nodes.filter(n => at(n.z) && !n.id.startsWith('SR-')).map(n => ({ id: n.id, p: [n.x, n.y, n.z] })), areas: S.model.slabs.filter(s => (z === null ? GE.slabs.has(s.id) : at(s.top))).map(s => ({ id: s.id, P: s.polygon.map(p => [p[0], p[1], s.top]) })), ptSel: GE.nodes, areaSel: GE.slabs, many: GE.pick, sel: '' });
 }
 function gePick(id, kind) {
   const tog = (S0, x) => { if (S0.has(x)) S0.delete(x); else S0.add(x); }, k = !id ? '' : kind || 'line'; GE.f = {};
@@ -31,10 +31,10 @@ function gePick(id, kind) {
 }
 /** แก้แล้วตรวจว่าทุกชิ้นยังต่อถึงฐานราก · ผลออกแบบของชิ้นที่เปลี่ยนใช้ต่อไม่ได้ */
 function geEdit(fn, msg) {
-  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '';
+  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '', roof = '';
   const ok = alEdit(m => {
-    r = fn(m); if (r.err) return r.err; wind = BuildLoad.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
-  }, msg); if (!ok) return null; if (wind) uiTell(`เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`);
+    r = fn(m); if (r.err) return r.err; roof = RoofBuild.refresh(m); wind = BuildLoad.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
+  }, msg); if (!ok) return null; if (roof) uiTell(`เอาหลังคาเหล็กออกแล้ว เพราะวางบนโครงสร้างใหม่ไม่ได้\n${roof}`); else if (wind) uiTell(`เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`);
   const D = S.boq.dsg || {}, d = S.model.design || {}, cut = (A, B, id) => { if (A) delete A[id]; if (B) delete B[id]; }, now = new Map(S.model.members.map(x => [x.id, x.section])), nowP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), nowS = new Set(S.model.supports.map(s => s.id));
   was.forEach((s, id) => { if (now.get(id) !== s) cut(D.applied, d.members, id); }); wasP.forEach((s, id) => { if (nowP.get(id) !== s) cut(D.appliedSlabs, d.slabs, id); }); wasS.forEach(id => { if (!nowS.has(id)) cut(D.appliedSup, d.supports, id); });
   return r;
@@ -59,6 +59,7 @@ function geSideHtml() {
     const mem = `<h3>เพิ่ม${t}</h3><p class="hint">ยาว ${L.toFixed(2)} ม. · ${esc(anWhere([[a.x, a.y, a.z], [b.x, b.y, b.z]]))}</p><div class="al-form">${geSize(geSec(vert ? 'column' : 'beam'))}</div>${flat ? geAll() : ''}<div class="btn-row">${geBtn('add', 'เพิ่ม' + t, diag ? '' : 'primary')}</div>`;
     return (diag ? `<h3>เพิ่มพื้นสี่เหลี่ยม</h3><p class="hint">จุดที่เลือกเป็นมุมตรงข้ามของแผ่น ${Math.abs(a.x - b.x).toFixed(2)} × ${Math.abs(a.y - b.y).toFixed(2)} ม.</p><div class="al-form">${geIn('t', 'หนา (ม.)', sl.t)}${geKind(sl.kind)}${geIn('sdl', 'วัสดุปูและฝ้า (กก./ตร.ม.)')}${geIn('ll', 'น้ำหนักจร (กก./ตร.ม.)')}</div>${geAll()}<div class="btn-row">${geBtn('addslab', 'เพิ่มพื้น', 'primary')}</div><hr>` : '') + mem + warn;
   }
+  if (GE.pick.size && rfPicked([...GE.pick])) return rfSideHtml([...GE.pick]);
   if (GE.pick.size) {
     const ids = [...GE.pick], X = ids.map(i => m.members.find(x => x.id === i)), x = X[0], secs = new Set(X.map(q => q.section)), s = secs.size === 1 ? m.sections.find(q => q.id === x.section) : null, L = ids.length === 1 ? anNow().R.r.frames[x.id].L : 0;
     return `<h3>${ids.length === 1 ? esc(AN_TYPE[x.type] || x.type) + ` <span class="pill">${esc(x.mark || x.id)}</span>` : `เลือก ${ids.length} ชิ้น`}</h3><p class="hint">${ids.length === 1 ? `${esc(x.id)} · ยาว ${L.toFixed(2)} ม. · ${esc(anInfo(x.id).where)}` : 'แตะชิ้นอื่นเพื่อเลือกเพิ่ม แตะซ้ำเพื่อเอาออก'}</p>
@@ -91,5 +92,5 @@ function geSide() {
     slab: () => { if (geEdit(q => { const t = v('t'), r = GridEdit.setSlab(q, P(), Object.assign({ kind: v('kind') }, t === '' ? {} : { t: alNum(t) })); if (r.err) return r; const e = loads(q, P()); return e ? { err: e } : r; }, 'บันทึกค่าพื้นแล้ว')) GE.f = {}; },
     merge: () => { const r = geEdit(q => GridEdit.mergeSlabs(q, P()), 'รวมพื้นแล้ว'); if (r) { geClear(); GE.slabs = new Set([r.id]); } }, delslab: () => { if (geEdit(q => GridEdit.removeSlabs(q, P()), `ลบพื้น ${GE.slabs.size} แผ่นแล้ว`)) geClear(); }
   };
-  blSideBind(ids()); $$('#an-side [data-gb]').forEach(b => b.onclick = () => { const [a, id] = b.dataset.gb.split('|'); if (a === 'col') { geClear(); GE.pick = new Set([id]); geShow(); geSide(); } else act[a](); });
+  const ro = $('#rf-open'); if (ro) ro.onclick = rfOpen; blSideBind(ids()); $$('#an-side [data-gb]').forEach(b => b.onclick = () => { const [a, id] = b.dataset.gb.split('|'); if (a === 'col') { geClear(); GE.pick = new Set([id]); geShow(); geSide(); } else act[a](); });
 }

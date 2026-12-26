@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,grid,edit,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -291,6 +291,38 @@ def ft(pg, k, v):
     pg.wait_for_timeout(150)
 
 
+def rf(pg, k, v):   # ช่องกรอกหลังคาเหล็ก
+    if pg.evaluate("k=>document.querySelector(`[data-rf=${k}]`).tagName", k) == 'SELECT': pg.select_option(f'[data-rf={k}]', v)
+    else: pg.fill(f'[data-rf={k}]', v); pg.press(f'[data-rf={k}]', 'Tab')
+    pg.wait_for_timeout(200)
+
+
+def test_steelroof(br):
+    """หลังคาเหล็กของอาคารที่สร้างในเว็บ: ใส่ตอนสร้าง เปลี่ยนเป็นโครงถัก ลมคิดตาม แก้โครงสร้าง เลิกทำ เปิดซ้ำ และตรวจเหล็กในหน้าออกแบบ"""
+    ctx, pg, errs = open_page(br, 1440, 1000); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(500)
+    for k, v in [('x', '3@4'), ('y', '2@4'), ('h', '3.2'), ('fc', '240')]: gm(pg, k, v)
+    for k, v in [('roof', 'steel'), ('wall', 'brick_half'), ('V50', '25'), ('Iw', '1'), ('cpi', '2')]: pg.select_option(f'[data-gm={k}]', v); pg.wait_for_timeout(200)
+    chk(pg.is_disabled('#gm-go') and 'ความชัน (องศา): ยังไม่ได้กรอก' in pg.inner_text('.gm-err') and 'ความหนาเมทัลชีท' in pg.inner_text('.gm-err'), 'หลังคาเหล็ก: ไม่เดาความชันและความหนาแผ่น')
+    rf(pg, 'pitch', '20'); rf(pg, 'ct', '0.4'); chk(not pg.is_disabled('#gm-go') and 'หลังคาเหล็ก' in pg.inner_text('#an-body'), 'หลังคาเหล็ก: กรอกครบสร้างได้'); pg.screenshot(path=str(SHOTS / 'sr_form.png'), full_page=True)
+    pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.wait_for_timeout(500); NS = "S.model.members.filter(x=>x.seat).length"; n0 = pg.evaluate(NS); chk(n0 > 80 and abs(pg.evaluate("AN.out.model.R.balance.LR.applied[2]") + 14 * 10 * 50) < 1 and not pg.evaluate("AN.out.model.b.lost.length"), 'หลังคาเหล็ก: ต่อครบ น้ำหนักจรครบ')
+    pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=str(SHOTS / 'sr_model.png')); w0 = pg.evaluate("JSON.stringify(S.model.loads.wind.derived)"); chk('"slope"' not in w0 and 'จั่ว' in w0, 'หลังคาเหล็ก: ลมคิดตามหลังคาจั่ว')
+    pg.evaluate("AL.open=true;AL.tab='roof';renderAnalysis()"); pg.wait_for_timeout(400); chk(pg.input_value('[data-rf=pitch]') == '20' and 'เหล็กรวม' in pg.inner_text('.an-set'), 'หลังคาเหล็ก: เปิดแผงเห็นค่าเดิมและน้ำหนักเหล็ก'); pg.locator('.an-set').screenshot(path=str(SHOTS / 'sr_panel.png'))
+    rf(pg, 'pitch', ''); pg.click('#rf-go'); pg.wait_for_timeout(900); chk('ความชัน' in pg.inner_text('#rf-err') and pg.evaluate(NS) == n0, 'หลังคาเหล็ก: กรอกไม่ครบบอกข้อที่ขาด หลังคาเดิมอยู่')
+    rf(pg, 'pitch', '25'); rf(pg, 'sys', 'truss'); chk(pg.locator('[data-rf=chord]').count() == 1, 'หลังคาเหล็ก: เลือกโครงถักแล้วช่องเปลี่ยน'); pg.click('#rf-go'); pg.wait_for_function("S.model.members.some(x=>x.type==='truss_web')", timeout=20000); pg.wait_for_timeout(700)
+    chk(pg.evaluate("JSON.stringify(S.model.loads.wind.derived)") != w0 and not pg.evaluate("AN.out.model.b.lost.length"), 'หลังคาเหล็ก: เปลี่ยนเป็นโครงถัก ลมคิดใหม่ให้'); pg.evaluate("window.scrollTo(0,0)"); pg.wait_for_timeout(2500); pg.screenshot(path=str(SHOTS / 'sr_truss.png')); pg.click('#al-undo'); pg.wait_for_timeout(700); chk(pg.evaluate(NS) == n0, 'หลังคาเหล็ก: เลิกทำได้')
+    cur = pg.evaluate('JSON.stringify([S.model.roofs,S.model.members.length])'); pg.evaluate('([j,n]) => loadModel(j,n)', pg.evaluate('[S.modelJson,S.modelName]')); pg.wait_for_timeout(500); go(pg); chk(pg.evaluate('JSON.stringify([S.model.roofs,S.model.members.length])') == cur, 'หลังคาเหล็ก: เปิดโมเดลซ้ำยังอยู่')
+    pg.evaluate("AL.open=false;renderAnalysis()"); pg.click('#ge-on'); pg.wait_for_timeout(300); chk(not pg.evaluate("AN.v.pts.some(p=>p.id.startsWith('SR-'))"), 'หลังคาเหล็ก: จุดของหลังคาไม่ปนในโหมดแก้')
+    pg.evaluate("gePick(S.model.members.find(x=>x.type==='rafter').id,'line')"); pg.wait_for_timeout(200); chk(pg.locator('#rf-open').count() == 1 and pg.locator('#an-side [data-gb=del]').count() == 0, 'หลังคาเหล็ก: แตะชิ้นหลังคา พาไปแผงหลังคา')
+    pg.evaluate("geClear();gePick('B-RF-A-1','line')"); gef(pg, 'h', '0.5'); gb(pg, 'size'); chk(pg.evaluate(NS) == n0 and pg.evaluate("S.model.loads.area_loads.some(a=>a.targets.includes('R1'))"), 'หลังคาเหล็ก: แก้คานแล้วหลังคาและน้ำหนักยังอยู่'); pg.click('#ge-on'); pg.wait_for_timeout(300)
+    pg.evaluate("AL.open=true;AL.tab='roof';renderAnalysis()"); pg.wait_for_timeout(300); pg.click('#rf-dsg'); pg.wait_for_timeout(2500); t = pg.inner_text('#dsg-body'); chk('ตรวจ 101/101 ชิ้น' in t and 'แรงจากแท็บวิเคราะห์ในเว็บ' in t, 'หลังคาเหล็ก: หน้าออกแบบตรวจเหล็กได้'); pg.screenshot(path=str(SHOTS / 'sr_design.png'))
+    pg.evaluate("document.querySelector('.nav-tab[data-tab=model]').click()"); pg.wait_for_timeout(1500); pg.screenshot(path=str(SHOTS / 'sr_3d.png'))
+    go(pg); pg.evaluate("setTheme('dark');AL.open=true;AL.tab='roof';renderAnalysis()"); pg.wait_for_timeout(300); pg.locator('.an-set').screenshot(path=str(SHOTS / 'sr_dark.png')); pg.click('#rf-off'); pg.wait_for_timeout(700); chk(pg.evaluate(NS) == 0 and pg.evaluate("!S.model.roofs && !S.model.loads.patterns.some(p=>p.kind==='roof_live')"), 'หลังคาเหล็ก: เอาออกได้')
+    chk(not errs, f'หลังคาเหล็ก: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(500); gm(pg, 'fc', '240'); gm(pg, 'h', '3.2'); pg.select_option('[data-gm=roof]', 'steel'); pg.wait_for_timeout(200); rf(pg, 'pitch', '20'); rf(pg, 'ct', '0.4'); chk(wide(pg) <= 1, f'{name}: หลังคาเหล็ก ฟอร์มไม่ล้นจอ')
+        pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.evaluate("AL.open=true;AL.tab='roof';renderAnalysis()"); pg.wait_for_timeout(400); chk(wide(pg) <= 1 and not errs, f'{name}: หลังคาเหล็ก แผงไม่ล้นจอ ไม่มี error {errs[:3]}'); pg.locator('.an-set').screenshot(path=str(SHOTS / f'{name}_sr.png')); ctx.close()
+
+
 def test_foot(br):
     """ฐานรากของอาคารที่สร้างในเว็บ: ฐานแผ่ ฐานเข็ม แก้ขนาด เลือกแบบรายจุด เปิดซ้ำ และต่อไปหน้าออกแบบ"""
     ctx, pg, errs = open_page(br, 1440, 1000); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(500)
@@ -328,5 +360,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)
