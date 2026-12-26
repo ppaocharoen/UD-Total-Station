@@ -880,6 +880,8 @@ class Exporter:
         if "zones" not in W or "derived" not in W:
             self.warn.append("loads.wind รูปแบบเก่า (ไม่มี zones จาก windgen) — ไม่ส่งแรงลม: รัน loadgen ใหม่")
             return []
+        if W["derived"].get("method") == "members":   # ลงเป็นน้ำหนักบนชิ้นและบนพื้นแล้ว (lib/buildload.js)
+            return []
         if W["derived"].get("method") == "planes":
             r = roofplane.wind(self.m, self._geo(), W)
             self.wind_sum = r["sum"]
