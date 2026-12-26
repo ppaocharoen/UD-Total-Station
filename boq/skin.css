@@ -1,0 +1,102 @@
+/* UD Total Station — ผิวธีมปกติแนวแผ่นแบบก่อสร้าง ขาวดำเส้นคม (v11.0 · Earth เลือก 26 ธ.ค. 2569) โหลดเป็นไฟล์สุดท้าย
+   ทั้งไฟล์อยู่ใน @media screen: หน้าพิมพ์ ปร. ใช้ค่าสีเดิม · ธีมเมทริกซ์และ DOS ไม่เกี่ยว
+   --green = สีของสิ่งที่กดได้ (หมึกดำ/ขาว) · --mark = แดงปากกาตรวจแบบ ใช้กับชื่อหน้า แท็บที่เปิด และยอดเงินเท่านั้น · --red = ไม่ผ่าน/ลบ · --line = เส้นกรอบหลัก */
+.tblk{display:none}
+@media screen{
+html.plain{
+  --bg:#fff;--bg2:#fff;--bg3:#f4f4f2;--solid:#fff;--soft:#f4f4f2;--tint:#e9e9e6;--stage:#f1f1ee;--on:#fff;
+  --border:#cfcfcb;--border2:#8d8e90;--line:#121314;
+  --green:#121314;--green2:#3a3c40;--accent:#121314;--accent2:#3a3c40;--accent-dim:rgba(18,19,20,.07);--mark:#c8201a;
+  --amber:#8a4b00;--red:#b3130d;--red-dim:rgba(179,19,13,.08);--cyan:#1f4f6b;--errb:#b3130d;--errbg:#fff;
+  --text:#121314;--text2:#3c3e41;--text3:#63666b;--radius:0px;--radius-sm:0px;--f-num:'Chakra Petch',var(--f-th);--bn:45px;
+}
+html.plain.dark{
+  --bg:#131416;--bg2:#131416;--bg3:#1d1f22;--solid:#131416;--soft:#1d1f22;--tint:#2d3034;--stage:#1b1d20;--on:#131416;
+  --border:#3a3d42;--border2:#777b82;--line:#e9e9e6;
+  --green:#f4f4f1;--green2:#c9cac8;--accent:#f4f4f1;--accent2:#c9cac8;--accent-dim:rgba(244,244,241,.1);--mark:#ff6f63;
+  --red:#ff8f87;--red-dim:rgba(255,143,135,.14);--cyan:#8cc9e6;--errb:#ff8f87;--errbg:#131416;
+  --text:#f4f4f1;--text2:#c9cac8;--text3:#a0a3a8;
+}
+/* มุมคมทั้งระบบ */
+html.plain :is(.btn,.crt-btn,.nav-tab,.pill,.chip,.kpi,.glass,.toast,.logo-ver,.hud .t .tag,.modal>*,.ui-dlg,.bmore button,.menu-pop,input:not([type=radio],[type=range],[type=checkbox]),select,textarea,.an-kpis>div,.an-stage canvas,.alert,.sv-card,.sv-libst){border-radius:0}
+/* แถบบน */
+html.plain .topbar{border-bottom:2px solid var(--line)}
+html.plain .logo{font-family:var(--f-num);font-weight:700;font-size:19px}
+html.plain .nav-tab.active{background:none;color:var(--text);font-weight:700;box-shadow:inset 0 -4px 0 var(--mark)}
+/* กรอบหัวแบบ */
+html.plain .tblk{display:flex;align-items:stretch;min-height:78px;margin:0 0 16px;border:2px solid var(--line);background:var(--bg2)}
+.tblk-t{flex:1;min-width:0;padding:10px 18px;display:flex;flex-direction:column;justify-content:center}
+.tblk small{font-size:13px;line-height:1.4;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tblk [role=heading]{font:700 28px/1.25 var(--f-num);color:var(--text)}.tblk em{font-style:normal;color:var(--mark);margin-right:6px}
+.tblk dl{display:flex;margin:0;flex:none}.tblk dl>div{display:flex;flex-direction:column;justify-content:center;padding:8px 18px;border-left:1px solid var(--line)}
+.tblk dt{font-size:13px;line-height:1.4;color:var(--text3);white-space:nowrap}.tblk dd{margin:0;font:600 18px/1.35 var(--f-num);color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tblk .tblk-sum dd{font-size:22px;font-weight:700}.tblk .miss dd{color:var(--amber)}
+.tblk-pic{flex:none;width:140px;position:relative;overflow:hidden;border-left:1px solid var(--line)}.tblk-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.55)}
+/* กล่อง = ช่วงที่คั่นด้วยเส้น ไม่ใช่การ์ด */
+html.plain .page .card:not(.glass){border:0;border-top:2px solid var(--line);border-radius:0;padding:12px 0 4px;background:none}
+/* กล่องแรกใต้กรอบหัวไม่ต้องมีเส้นซ้ำ */
+html.plain .page .tblk+.card:not(.glass),html.plain .page .tblk+div>.card:first-child:not(.glass){border-top:0;padding-top:0}
+html.plain .page .cols{gap:16px 32px}
+html.plain .page .card :is(.card,.kpi){border:1px solid var(--border);padding:10px 14px}
+html.plain :is(h2,h3){font-family:var(--f-num)}
+html.plain .an-kpis{gap:0;border:1px solid var(--line)}html.plain .an-kpis>div{border:0;border-left:1px solid var(--border)}html.plain .an-kpis>div:first-child{border-left:0}
+html.plain :is(.an-kpis b,.kpi b,.bigtotal,.bt-sum b,.bt-c b,.tp-amt strong,.rp-sum b){font-family:var(--f-num)}
+/* ปุ่ม */
+html.plain .btn{border-color:var(--line)}html.plain .btn.ghost{border-color:var(--border2)}
+html.plain .btn[disabled]{border-color:var(--border2)}
+html.plain .btn:hover{background:var(--tint)}html.plain .btn.primary:hover,html.plain .btn.on:hover{background:var(--green2)}
+html.plain .btn.danger{border-color:var(--red)}
+html.plain .seg .btn{border-color:var(--line)}
+html.plain .pk-link{color:var(--text2);text-decoration:underline;text-underline-offset:3px}html.plain .pk-link:hover{color:var(--text)}
+html.plain .boq-set-go{text-decoration:underline;text-underline-offset:3px}
+/* ป้าย: ไม่ผ่าน = พื้นแดงทึบ ให้ต่างจากแดงของชื่อหน้า */
+html.plain .pill.err{background:var(--red);border-color:var(--red);color:var(--on);font-weight:600}
+html.plain .chip.on{border-color:var(--line)}
+/* แถบข้ามหมวด */
+html.plain .boq-nav{border-bottom:1px solid var(--line);padding:4px 0 0;gap:0}
+html.plain .boq-nav button{border:0;border-radius:0;color:var(--text2)}html.plain .boq-nav button:hover{background:var(--soft)}
+html.plain .boq-nav button.on{background:none;color:var(--text);font-weight:700;box-shadow:inset 0 -4px 0 var(--line)}
+html.plain .dsg-nav .dui-only{border:0;color:var(--red);font-weight:600}
+/* ตาราง */
+html.plain table.boq th{background:var(--bg2);color:var(--text);border-bottom:2px solid var(--line)}
+html.plain table.boq tr:not(:last-child)>th{border-bottom:1px solid var(--border)}
+html.plain #pr1-table{border:0}html.plain #pr1-table thead{background:var(--bg2)}
+html.plain #pr1-table tr.grp td{background:var(--line);color:var(--on);font-family:var(--f-num);font-size:16px}
+html.plain #pr1-table tr.grp :is(.pk-link,.hint,.src,a){color:var(--on)}
+html.plain table.boq tr.sub td{background:var(--bg2);border-bottom:1px solid var(--line)}
+html.plain table.boq tr.total td{background:var(--soft);border-top:1px solid var(--line)}
+html.plain table.boq tr.row.sel td:first-child{box-shadow:inset 4px 0 0 var(--line)}
+/* ช่องกรอกในตาราง = เส้นใต้ เหมือนช่องเติมในแบบ */
+html.plain :is(#pr1-table,table.dsg-tab,#an-tables,.an-edit) :is(input:not([type=checkbox],[type=radio]),select){background-color:transparent;border-color:transparent transparent var(--border2)}
+html.plain :is(#pr1-table,table.dsg-tab,#an-tables,.an-edit) :is(input:not([type=checkbox],[type=radio]),select):is(:hover,:focus){border-color:var(--line);background-color:var(--bg2)}
+html.plain #pr1-table tr.row.miss input[data-ov][value=""]{background:var(--warnbg);border-color:transparent transparent var(--amber)}
+/* BOQ */
+html.plain .boq-set>summary{border-width:0 0 1px;border-color:var(--border);padding:0 0 10px}
+html.plain .boq-set{margin-bottom:0}html.plain #page-boq .boq-h{font-size:18px;margin:12px 0 0}html.plain #page-boq .toolbar{margin:4px 0}
+html.plain #pr1-table tr.row td{padding-top:6px;padding-bottom:6px}
+html.plain .row-panel{border:2px solid var(--line)}
+html.plain .boq-total{border-top:2px solid var(--line)}html.plain .bt-sum b{color:var(--mark)}
+/* โครงการ */
+html.plain .tp-list tbody tr,html.plain .tp-list tbody tr:hover{border-color:var(--border2)}html.plain .tp-list tbody tr.sub{border-color:var(--line);box-shadow:0 0 0 1px var(--line)}
+html.plain .tp-list tbody tr td{border:0;box-shadow:none!important}
+/* 3D */
+html.plain .stage-bar,html.plain .side,html.plain .stage .dock{border-color:var(--line)}
+html.plain :is(.preset.on,#stage .side-tabs .on){background:var(--line);border-color:var(--line);color:var(--on)}
+html.plain .glass{box-shadow:none;border-color:var(--line)}
+}
+@media screen and (pointer:coarse){html.plain{--bn:49px}}
+@media screen and (min-width:801px) and (max-width:900px){
+  html.plain .tblk-pic{display:none}.tblk-t{padding:8px 14px}
+  html.plain:root:root #pr1-table :is(td,th){padding-left:3px;padding-right:3px;font-size:13px}html.plain:root:root main #pr1-table input.price{width:64px;font-size:15px;padding:4px}html.plain:root:root main #pr1-table input[data-q]{width:64px}
+}
+@media screen and (max-width:1100px){html.plain .tblk-pic{width:112px}.tblk [role=heading]{font-size:24px}.tblk dl>div{padding:8px 12px}}
+@media screen and (max-width:800px){
+  html.plain .tblk{flex-wrap:wrap;min-height:0;margin-bottom:12px}
+  .tblk-t{flex:1 1 100%;padding:8px 12px}.tblk small{display:none}.tblk [role=heading]{font-size:22px}
+  .tblk dl{flex:1 1 100%;border-top:1px solid var(--line)}.tblk dl>div{flex:1 1 auto;padding:5px 12px}.tblk dl>div:first-child{border-left:0}
+  .tblk dl:empty{display:none}.tblk dt{font-size:12px}.tblk dd,.tblk .tblk-sum dd{font-size:16px}
+  html.plain .tblk-pic{display:none}
+  html.plain .bnav{border-top:2px solid var(--line);box-shadow:none}html.plain .bnav button.active{font-weight:700;box-shadow:inset 0 4px 0 var(--mark)}
+  html.plain .row-panel,html.plain .stage .side,html.plain .stage .pick,html.plain .stage.collapsed .pick{border-radius:0!important;border-width:2px 0 0!important;border-color:var(--line)!important}
+  html.plain .an-kpis>div:nth-child(odd){border-left:0}html.plain .an-kpis>div:nth-child(n+3){border-top:1px solid var(--border)}
+}

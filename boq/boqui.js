@@ -115,4 +115,5 @@ function boqTotal(t) {
   $('#boq-total').innerHTML = `<div class="bt-c"><i>ค่างานต้นทุน</i><b>${fmt(t.cost)}</b></div>${t.repair ? '' : `<div class="bt-c"><i>Factor F</i><b>${t.ff.F.toFixed(4)}</b></div>`}
     ${t.nNo ? `<div class="bt-miss">ยังไม่มีราคา ${t.nNo} รายการ${t.noTot ? '' : ' ยอดนี้ยังไม่ครบ'}</div>` : ''}
     <div class="bt-sum"><i>${t.est ? `คิดเพียง (ปัดลง${esc(t.rtl)})` : RG()}</i><b>${t.noTot ? 'ยังสรุปไม่ได้' : fmt(t.show) + ' บาท'}</b></div>`;
+  if (typeof tblkFill === 'function') tblkFill(t);
 }

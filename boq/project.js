@@ -181,20 +181,24 @@ const TSProj = (() => {
   // ---------------------------------------------------------------- หน้าจอ
   async function reload() { try { rows = (await all()).filter(mine).sort((a, b) => b.updatedAt - a.updatedAt); } catch (e) { st = { t: 'เบราว์เซอร์นี้เก็บโครงการไม่ได้: ' + errTxt(e), err: true }; } render(); }
   // การ์ดโครงการ: ภาพอาคารและยอดเงินล่าสุด — เก็บในเครื่องนี้เท่านั้น ไม่ขึ้นบัญชี ไม่อยู่ในไฟล์โครงการ
+  const OKIMG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
   const CARD = 'ud.tpcard:', card = id => { try { return JSON.parse(localStorage.getItem(CARD + id) || '{}') || {}; } catch (e) { return {}; } };
   const cardSet = (id, o) => { try { localStorage.setItem(CARD + id, JSON.stringify(Object.assign(card(id), o))); } catch (e) { /* พื้นที่เต็ม = ไม่มีภาพ */ } };
   function money(t) { if (cur && S.model && !t.noTot) { const c = card(cur.id); if (c.total !== t.show || c.miss !== t.nNo) cardSet(cur.id, { total: t.show, miss: t.nNo }); } }
+  /** ภาพอาคารของโมเดลที่เปิดอยู่ (กรอบหัวแบบ) — เฉพาะข้อมูลภาพ jpeg ที่ถ่ายเอง */
+  let last3d = null;
+  function image() { const i = last3d && last3d.m === S.model ? last3d.img : cur ? card(cur.id).img : ''; return OKIMG.test(i || '') ? i : ''; }
   /** ถ่ายภาพย่อจากหน้า 3D ตอนเห็นอาคารครบ (ไม่มีไฮไลต์ ตัด หรือโหมดแสง) */
   function shot() {
     const v = S.viewer, all = $('[data-preset=all]');
-    if (!cur || !S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all.classList.contains('on')) return;
+    if (!S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all.classList.contains('on')) return;
     try {
       v.renderer.render(v.scene, v.camera); const c = v.renderer.domElement, o = document.createElement('canvas'); o.width = 480; o.height = 270;
       const k = Math.max(480 / c.width, 270 / c.height), w = 480 / k, h = 270 / k; o.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, 480, 270);
-      cardSet(cur.id, { img: o.toDataURL('image/jpeg', 0.72) }); render();
+      last3d = { m: S.model, img: o.toDataURL('image/jpeg', 0.72) }; if (cur) { cardSet(cur.id, { img: last3d.img }); render(); } if (typeof tblkFill === 'function') tblkFill();
     } catch (e) { /* ไม่มีภาพ = ใช้ภาพแทน */ }
   }
-  const pic = p => { const c = card(p.id); return `<span class="tp-pic no-print">${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.img || '') ? `<img src="${c.img}" alt="">` : `<span>${p.modelName ? 'เปิดหน้า 3D แล้วภาพอาคารจะขึ้นที่นี่' : 'ยังไม่มีโมเดล'}</span>`}</span>`; };
+  const pic = p => { const c = card(p.id); return `<span class="tp-pic no-print">${OKIMG.test(c.img || '') ? `<img src="${c.img}" alt="">` : `<span>${p.modelName ? 'เปิดหน้า 3D แล้วภาพอาคารจะขึ้นที่นี่' : 'ยังไม่มีโมเดล'}</span>`}</span>`; };
   const amt = p => { const c = card(p.id); return c.total === undefined ? '' : `<span class="tp-amt"><strong>${fmt(c.total)}</strong> บาท${c.miss ? ` <small>ยังไม่มีราคา ${+c.miss} รายการ</small>` : ''}</span>`; };
   function head() { if (cur) $('#meta-proj').textContent = cur.name; }
   function render() {
@@ -244,7 +248,7 @@ const TSProj = (() => {
     if (window.UDAuth) hook(); else window.addEventListener('udauth-loaded', hook);
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) flush().catch(() => {}); });
-  return { touch, onModel, askModel, leave, flush, sync, importText, open: go, boot, active: () => cur, render, money, shot };
+  return { touch, onModel, askModel, leave, flush, sync, importText, open: go, boot, active: () => cur, render, money, shot, image };
 })();
 window.TSProj = TSProj;
 TSProj.boot();
