@@ -31,10 +31,10 @@ function gePick(id, kind) {
 }
 /** แก้แล้วตรวจว่าทุกชิ้นยังต่อถึงฐานราก · ผลออกแบบของชิ้นที่เปลี่ยนใช้ต่อไม่ได้ */
 function geEdit(fn, msg) {
-  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r;
+  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '';
   const ok = alEdit(m => {
-    r = fn(m); if (r.err) return r.err; const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
-  }, msg); if (!ok) return null;
+    r = fn(m); if (r.err) return r.err; wind = BuildLoad.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
+  }, msg); if (!ok) return null; if (wind) uiTell(`เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`);
   const D = S.boq.dsg || {}, d = S.model.design || {}, cut = (A, B, id) => { if (A) delete A[id]; if (B) delete B[id]; }, now = new Map(S.model.members.map(x => [x.id, x.section])), nowP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), nowS = new Set(S.model.supports.map(s => s.id));
   was.forEach((s, id) => { if (now.get(id) !== s) cut(D.applied, d.members, id); }); wasP.forEach((s, id) => { if (nowP.get(id) !== s) cut(D.appliedSlabs, d.slabs, id); }); wasS.forEach(id => { if (!nowS.has(id)) cut(D.appliedSup, d.supports, id); });
   return r;
@@ -64,7 +64,7 @@ function geSideHtml() {
     return `<h3>${ids.length === 1 ? esc(AN_TYPE[x.type] || x.type) + ` <span class="pill">${esc(x.mark || x.id)}</span>` : `เลือก ${ids.length} ชิ้น`}</h3><p class="hint">${ids.length === 1 ? `${esc(x.id)} · ยาว ${L.toFixed(2)} ม. · ${esc(anInfo(x.id).where)}` : 'แตะชิ้นอื่นเพื่อเลือกเพิ่ม แตะซ้ำเพื่อเอาออก'}</p>
       ${ids.length === 1 ? `<div class="btn-row">${geBtn('floor', 'เลือกทั้งชั้นนี้')}${geBtn('stack', 'เลือกตำแหน่งนี้ทุกชั้น')}</div>` : ''}
       <div class="al-form">${geSize(s)}</div><div class="btn-row">${geBtn('size', 'เปลี่ยนขนาด', 'primary')}${geBtn('del', 'ลบ')}</div>
-      ${ids.length === 1 && x.type !== 'column' ? `<div class="al-form">${geIn('at', `เพิ่มจุดที่ระยะจากปลายซ้าย/ล่าง (ม.)`)}</div><div class="btn-row">${geBtn('split', 'เพิ่มจุดบนชิ้นนี้')}</div><p class="hint">ใช้เป็นที่ต่อคานซอย</p>` : ''}${warn}`;
+      ${ids.length === 1 && x.type !== 'column' ? `<div class="al-form">${geIn('at', `เพิ่มจุดที่ระยะจากปลายซ้าย/ล่าง (ม.)`)}</div><div class="btn-row">${geBtn('split', 'เพิ่มจุดบนชิ้นนี้')}</div><p class="hint">ใช้เป็นที่ต่อคานซอย</p>` : ''}${blSideHtml(ids)}${warn}`;
   }
   if (GE.slabs.size) {
     const ids = [...GE.slabs], X = ids.map(i => m.slabs.find(q => q.id === i)), eq = f => (X.every(q => f(q) === f(X[0])) ? f(X[0]) : ''), A = X.reduce((t, q) => { const b = GridEdit.boxOf(q); return t + (b[2] - b[0]) * (b[3] - b[1]); }, 0);
@@ -91,5 +91,5 @@ function geSide() {
     slab: () => { if (geEdit(q => { const t = v('t'), r = GridEdit.setSlab(q, P(), Object.assign({ kind: v('kind') }, t === '' ? {} : { t: alNum(t) })); if (r.err) return r; const e = loads(q, P()); return e ? { err: e } : r; }, 'บันทึกค่าพื้นแล้ว')) GE.f = {}; },
     merge: () => { const r = geEdit(q => GridEdit.mergeSlabs(q, P()), 'รวมพื้นแล้ว'); if (r) { geClear(); GE.slabs = new Set([r.id]); } }, delslab: () => { if (geEdit(q => GridEdit.removeSlabs(q, P()), `ลบพื้น ${GE.slabs.size} แผ่นแล้ว`)) geClear(); }
   };
-  $$('#an-side [data-gb]').forEach(b => b.onclick = () => { const [a, id] = b.dataset.gb.split('|'); if (a === 'col') { geClear(); GE.pick = new Set([id]); geShow(); geSide(); } else act[a](); });
+  blSideBind(ids()); $$('#an-side [data-gb]').forEach(b => b.onclick = () => { const [a, id] = b.dataset.gb.split('|'); if (a === 'col') { geClear(); GE.pick = new Set([id]); geShow(); geSide(); } else act[a](); });
 }

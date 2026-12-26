@@ -18,7 +18,7 @@ function gmSvg(g) {
   return `<div class="gm-pics">${pic(W, D, plan, 'แปลนกริด (ม.)', un(W, D))}${pic(W, H, el, 'รูปตั้งตามแนว X (ม.)', un(W, H))}</div>`;
 }
 function gmHtml() {
-  const s = gmSpec(), g = GridModel.build(s), v = k => esc(s[k] === undefined ? '' : s[k]), low = s.ground !== 'none', nH = GridModel.list(s.h).length, floors = nH > 1 || s.ground === 'slab', deck = s.roof === 'slab';
+  if (!AL.data) alData(); const s = gmSpec(), g = GridModel.build(s, AL.data), v = k => esc(s[k] === undefined ? '' : s[k]), low = s.ground !== 'none', nH = GridModel.list(s.h).length, floors = nH > 1 || s.ground === 'slab', deck = s.roof === 'slab';
   const inp = (k, t, txt) => `<label>${t}<input data-gm="${k}" value="${v(k)}" ${txt ? '' : 'inputmode="decimal"'}></label>`, sel = (k, t, O) => `<label>${t}<select data-gm="${k}">${O.map(([a, b]) => `<option value="${a}" ${s[k] === a ? 'selected' : ''}>${b}</option>`).join('')}</select></label>`, box = (t, h) => `<fieldset><legend>${t}</legend>${h}</fieldset>`;
   return `<div class="card an-edit">${anTabsHtml()}
     <p class="hint">กรอกกริดและชั้น แล้วกดสร้าง จะได้โครงเสา คาน พื้น ทั้งหลัง และใส่น้ำหนัก แก้วัสดุ หรือส่งไปหน้าออกแบบต่อได้</p>
@@ -31,8 +31,10 @@ function gmHtml() {
       ${box('เสา', inp('cb', 'กว้างตาม X (ม.)') + inp('ch', 'ลึกตาม Y (ม.)'))}${box('คาน', inp('bb', 'กว้าง (ม.)') + inp('bh', 'ลึก (ม.)'))}${low ? box('คานชั้นล่าง', inp('gb', 'กว้าง (ม.)') + inp('gh', 'ลึก (ม.)')) : ''}
       ${floors || deck ? box('พื้น', sel('slab', 'ชนิด', [['cast', 'หล่อในที่'], ['precast', 'สำเร็จรูป']]) + inp('t', 'หนา (ม.)')) : ''}
       ${floors ? box('น้ำหนักบนพื้น (กก./ตร.ม.)', inp('sdl', 'วัสดุปูและฝ้า') + inp('ll', 'น้ำหนักจร')) : ''}${deck ? box('น้ำหนักบนชั้นบนสุด (กก./ตร.ม.)', inp('rsdl', 'วัสดุปูและฝ้า') + inp('rll', 'น้ำหนักจร')) : ''}
+      ${box('ผนังรอบอาคาร', sel('wall', 'ชนิด', Object.entries(blKinds('ไม่ใส่'))) + (s.wall === 'other' ? inp('wallw', 'น้ำหนัก (กก./ตร.ม.)') : '') + (s.wall ? inp('wopen', 'หักช่องเปิด (%)') : ''))}
+      ${box('ลม มยผ.1311', sel('V50', 'ความเร็วลม V50 (ม./วินาที)', [['', 'ไม่คิดลม'], ...Object.entries(BL_V50)]) + (s.V50 ? (+s.V50 === 25 ? '' : sel('terrain', 'ภูมิประเทศ', [['', 'เลือก'], ...Object.entries(BL_TER)])) + sel('Iw', 'ความสำคัญ Iw', [['', 'เลือก'], ...Object.entries(BL_IW)]) + sel('cpi', 'ช่องเปิดของอาคาร', [['', 'เลือก'], ...Object.entries(BL_CPI)]) : ''))}
     </div>
-    ${g.err.length ? `<div class="gm-err" role="status"><span class="pill warn">ยังสร้างไม่ได้</span><ul>${g.err.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : `${gmSvg(g)}<p>เสา ${an0(g.count.columns)} ท่อน · คาน ${an0(g.count.beams)} ท่อน · พื้น ${an0(g.count.slabs)} แผ่น ${an1(g.area)} ตร.ม. · น้ำหนักตัวเอง ${an0(g.load.DL)} กก. · วัสดุปูและฝ้า ${an0(g.load.SDL)} กก. · น้ำหนักจร ${an0(g.load.LL)} กก.</p><p class="hint">ยังไม่รวมน้ำหนักผนัง หลังคา และลม หลังสร้างแล้วแตะชิ้นในภาพเพื่อใส่เพิ่มเอง เลือกหลายชิ้นพร้อมกันได้</p>`}
+    ${g.err.length ? `<div class="gm-err" role="status"><span class="pill warn">ยังสร้างไม่ได้</span><ul>${g.err.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : `${gmSvg(g)}<p>เสา ${an0(g.count.columns)} ท่อน · คาน ${an0(g.count.beams)} ท่อน · พื้น ${an0(g.count.slabs)} แผ่น ${an1(g.area)} ตร.ม. · น้ำหนักตัวเอง ${an0(g.load.DL)} กก. · วัสดุปูและฝ้า ${an0(g.load.SDL)} กก. · น้ำหนักจร ${an0(g.load.LL)} กก.${g.load.wall ? ` · ผนังรอบอาคาร ${an0(g.load.wall)} กก.` : ''}</p><p class="hint">${s.V50 ? 'ลม 16 กรณี · ' : ''}ยังไม่รวม${[s.wall ? '' : 'ผนังรอบอาคาร', 'ผนังภายใน', s.V50 ? '' : 'ลม'].filter(Boolean).join(' ')} หลังสร้างแล้วใส่เพิ่มได้ ผนังให้แตะคานในภาพ</p>`}
     <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="gm-go" ${g.err.length ? 'disabled' : ''}>สร้างและวิเคราะห์</button><button class="btn small" id="gm-dl" ${g.err.length ? 'disabled' : ''}>บันทึกเป็นไฟล์โมเดล</button><span class="hint">ค่าที่กรอกจำไว้ในเครื่องนี้ ถ้าจะเก็บงานที่ทำต่อ ให้เก็บเป็นโครงการในหน้าโครงการ</span></div></div>`;
 }
 /** ชื่อไฟล์ที่ยังไม่เคยมีงานค้าง (งานเดิมของชื่อเดียวกันจะไม่ถูกนำมาใส่อาคารใหม่) */
@@ -42,9 +44,9 @@ function gmFile(name) {
 }
 function gmBind() {
   $$('#an-body [data-gm]').forEach(x => x.onchange = () => { GM.s[x.dataset.gm] = x.value.trim(); gmSave(); setTimeout(anRedraw, 0); });
-  $('#gm-dl').onclick = () => { const g = GridModel.build(gmSpec()); if (!g.err.length) download(gmFile(g.model.meta.name), JSON.stringify(g.model, null, 1)); };
+  $('#gm-dl').onclick = () => { const g = GridModel.build(gmSpec(), AL.data); if (!g.err.length) download(gmFile(g.model.meta.name), JSON.stringify(g.model, null, 1)); };
   $('#gm-go').onclick = async () => {
-    const g = GridModel.build(gmSpec()); if (g.err.length) return renderAnalysis(); const name = gmFile(g.model.meta.name);
+    const g = GridModel.build(gmSpec(), AL.data); if (g.err.length) return renderAnalysis(); const name = gmFile(g.model.meta.name);
     if (S.model && !(window.TSProj && TSProj.active()) && !(await uiAsk(`เปิดอาคารใหม่แทน "${S.modelName}"?\nโมเดลที่เปิดอยู่จะปิดไป`, { ok: 'สร้างอาคาร' }))) return;
     await openModel(JSON.stringify(g.model), name); AN.mode = 'model'; AN.sel = ''; AN.combo = '*'; AN.hide.clear(); await uiBusy('กำลังวิเคราะห์โครงสร้าง…', renderAnalysis); scrollTo(0, 0);
   };

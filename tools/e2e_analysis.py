@@ -258,6 +258,33 @@ def test_edit(br):
         chk('เพิ่มพื้นสี่เหลี่ยม' in pg.inner_text('#an-side') and wide(pg) <= 1 and not errs, f'{name}: แตะจุดได้ ไม่ล้นจอ {wide(pg)} {errs[:3]}'); pg.screenshot(path=str(SHOTS / f'{name}_edit.png')); ctx.close()
 
 
+def test_wall(br):
+    """ผนังและลมของอาคารที่สร้างในเว็บ: กรอกตอนสร้าง · แผงผนังและลม · ผนังบนคานที่แตะ · แก้โครงสร้างแล้วลมคิดใหม่"""
+    ctx, pg, errs = open_page(br, 1440, 1000); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(700)
+    for k, v in [('x', '3@5'), ('y', '2@5'), ('fc', '240'), ('sdl', '100'), ('ll', '200'), ('rsdl', '50'), ('rll', '100')]: gm(pg, k, v)
+    def gs(k, v): pg.select_option(f'[data-gm={k}]', v); pg.wait_for_timeout(200)
+    gs('wall', 'other'); chk('น้ำหนักผนัง: ยังไม่ได้กรอก' in pg.inner_text('.gm-err'), 'ผนัง: ไม่เดาน้ำหนักชนิดที่คลังไม่มี'); gs('wall', 'brick_half'); gs('V50', '27'); chk('สภาพภูมิประเทศ' in pg.inner_text('.gm-err') and pg.is_disabled('#gm-go'), 'ลม: ไม่เดาค่าที่ต้องเลือก')
+    gs('V50', '25'); chk(pg.locator('[data-gm=terrain]').count() == 0, 'ลม: V50 25 ใช้ภูมิประเทศ A เอง'); gs('Iw', '1'); gs('cpi', '2'); chk('53,100' in pg.inner_text('.an-edit'), 'ผนัง: น้ำหนักรวมก่อนสร้าง'); pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=str(SHOTS / 'wall_form.png'), full_page=True)
+    pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.wait_for_timeout(500); NW = "S.model.loads.patterns.filter(p=>p.kind==='wind').length"; chk(pg.evaluate(NW) == 16 and abs(pg.evaluate("AN.out.model.R.balance.WYA1N.applied[1]") + 5749.7) < 1 or abs(pg.evaluate("AN.out.model.R.balance.WYA1N.applied[1]") - 5749.7) < 1, 'ลม: สร้างพร้อมอาคาร แรงรวมถูก')
+    pg.evaluate("AL.open=true;AL.tab='gen';renderAnalysis()"); pg.wait_for_timeout(500); t = pg.inner_text('.an-set'); chk('ผนังรอบอาคาร' in t and '10 จาก 10' in t and 'มีลมแล้ว' in t, 'แผง: เห็นผนังและลมที่ใส่ไว้'); pg.screenshot(path=str(SHOTS / 'wall_panel.png'), full_page=True)
+    WS = "S.model.loads.member_loads.filter(x=>x.wall).length"; pg.click('#bl-off'); pg.wait_for_timeout(500); chk(pg.evaluate(WS) == 0, 'แผง: เอาผนังออก'); pg.select_option('.an-set [data-bl=kind]', 'brick_half'); pg.wait_for_timeout(200); pg.select_option('.an-set [data-bl=at]', 's0'); pg.wait_for_timeout(200); pg.fill('.an-set [data-bl=open]', '20'); pg.press('.an-set [data-bl=open]', 'Tab'); pg.click('#bl-put'); pg.wait_for_timeout(600)
+    chk(pg.evaluate(WS) == 10 and abs(pg.evaluate("S.model.loads.member_loads.find(x=>x.wall).value") - 180 * 3.1 * .8) < .01, 'แผง: ใส่ผนังเฉพาะชั้น หักช่องเปิด')
+    pg.click('#bl-nowind'); pg.wait_for_timeout(600); chk(pg.evaluate(NW) == 0, 'แผง: เอาลมออก'); pg.click('#bl-wind'); pg.wait_for_timeout(300); chk(pg.evaluate(NW) in (0, 16), 'แผง: กดคิดลม')
+    for k, v in [('V50', '25'), ('Iw', '1'), ('cpi_case', '3')]: pg.select_option(f'.an-set [data-al="gen|{k}"]', v); pg.wait_for_timeout(150)
+    pg.click('#bl-wind'); pg.wait_for_timeout(900); chk(pg.evaluate(NW) == 16 and pg.evaluate("S.model.loads.wind.input.cpi_case") == 3, 'แผง: คิดลมใหม่ตามค่าที่เลือก')
+    pg.evaluate("AL.open=false;renderAnalysis();anPick('B-2F-B-1')"); pg.wait_for_timeout(400); chk('ผนังบนคานนี้' in pg.inner_text('#an-side') and pg.get_attribute('#an-side [data-bl=h]', 'placeholder') == '2.80', 'คาน: เห็นความสูงถึงท้องคาน'); pg.fill('#an-side [data-bl=open]', ''); pg.press('#an-side [data-bl=open]', 'Tab'); pg.click('#bl-side-put'); pg.wait_for_timeout(600); chk(pg.evaluate("BuildLoad.wallOf(S.model,'B-2F-B-1').h") == 2.8, 'คาน: ใส่ผนังภายใน'); pg.evaluate("document.querySelector('.an-work').scrollIntoView()"); pg.screenshot(path=str(SHOTS / 'wall_side.png'))
+    pg.evaluate("anPick('C-1A-2F')"); pg.wait_for_timeout(300); chk('ผนังบนคาน' not in pg.inner_text('#an-side') and 'และลม (รวม กก.)' in pg.inner_text('#an-side'), 'เสา: ไม่มีช่องผนัง เห็นแรงลมรวม')
+    pg.click('#ge-on'); pg.wait_for_timeout(300); pg.evaluate("GE.pick=new Set(GridEdit.like(S.model,'B-2F-A-1','floor'));geShow();geSide()"); chk('ผนังบนคาน 17 ตัว' in pg.inner_text('#an-side'), 'แก้โครงสร้าง: ใส่ผนังหลายคาน'); gef(pg, 'h', '0.6'); gb(pg, 'size'); chk(abs(pg.evaluate("BuildLoad.wallOf(S.model,'GB-GL-A-1').h") - 2.9) < 1e-6 and pg.evaluate(NW) == 16, 'แก้โครงสร้าง: ผนังเตี้ยลงตามคานที่ลึกขึ้น')
+    pg.click('#ge-undo'); pg.wait_for_timeout(500); chk(abs(pg.evaluate("BuildLoad.wallOf(S.model,'GB-GL-A-1').h") - 3.1) < 1e-6, 'แก้โครงสร้าง: เลิกทำได้'); pg.click('#ge-on'); pg.wait_for_timeout(300)
+    cur = pg.evaluate("JSON.stringify([S.model.loads.member_loads.map(x=>JSON.stringify(x)).sort(),S.model.loads.wind])"); pg.evaluate('([j,n]) => loadModel(j,n)', pg.evaluate('[S.modelJson,S.modelName]')); pg.wait_for_timeout(500); go(pg); chk(pg.evaluate("JSON.stringify([S.model.loads.member_loads.map(x=>JSON.stringify(x)).sort(),S.model.loads.wind])") == cur, 'ผนังและลม: เปิดใหม่ค่าเดิม')
+    pg.evaluate("document.querySelector('.nav-tab[data-tab=design]').click()"); pg.wait_for_timeout(1800); chk(pg.evaluate("Object.keys(S.dsgOut||{}).length") > 30, 'ผนังและลม: ไปหน้าออกแบบต่อได้')
+    go(pg); pg.evaluate("setTheme('dark');AL.open=true;AL.tab='gen';renderAnalysis();window.scrollTo(0,0)"); pg.wait_for_timeout(400); pg.screenshot(path=str(SHOTS / 'wall_dark.png'), full_page=True)
+    chk(not errs, f'ผนังและลม: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); build(pg); pg.evaluate("AL.open=true;AL.tab='gen';renderAnalysis()"); pg.wait_for_timeout(700); chk(wide(pg) <= 1 and pg.locator('#bl-put').count() == 1, f'{name}: แผงผนังและลม ไม่ล้นจอ {wide(pg)}'); pg.evaluate("document.querySelector('.an-set').scrollIntoView()"); pg.screenshot(path=str(SHOTS / f'{name}_wall.png'))
+        pg.evaluate("AL.open=false;renderAnalysis();anPick('B-2F-B-1')"); pg.wait_for_timeout(300); pg.evaluate("document.querySelector('.bl-side').scrollIntoView({block:'center'})"); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / f'{name}_wall_side.png')); chk(wide(pg) <= 1 and not errs, f'{name}: แผงข้าง ไม่ล้นจอ {errs[:3]}'); ctx.close()
+
+
 def test_sizes(br):
     for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
@@ -268,5 +295,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)
