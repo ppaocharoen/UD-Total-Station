@@ -56,6 +56,13 @@ def fc_cyl(mt):
             return round(b0 + (b1 - b0) * (fc - a0) / (a1 - a0))
     return round(fc * T[-1][1] / T[-1][0])
 
+
+def shear_g(E, mt, k):
+    """G = E / 2(1+ν) ของวัสดุ (กก./ตร.ม.) · ไม่ระบุ ν = คอนกรีต E/2.4 เหล็ก E/2.6"""
+    nu = mt.get("nu")
+    return round(E * KSC / (k if nu is None else 2 * (1 + nu)), 2)
+
+
 def q(s):
     """ครอบด้วย " ถ้ามีช่องว่าง (รูปแบบ s2k)"""
     s = str(s)
@@ -244,7 +251,7 @@ class Exporter:
                 gen.append(row(Material=mt["id"], Type="Concrete", Grade="fc %g ksc" % fc, SymType="Isotropic",
                                TempDepend="No", Color="Gray8Dark", Notes="from bm.json"))
                 mech.append(row(Material=mt["id"], UnitWeight=w, UnitMass=round(w / G, 4), E1=E * KSC,
-                                G12=round(E * KSC / 2.4, 2), U12=0.2, A1=9.9e-6))
+                                G12=shear_g(E, mt, 2.4), U12=mt.get("nu", 0.2), A1=9.9e-6))
                 conc.append(row(Material=mt["id"], Fc=fc * KSC, eFc=fc * KSC, LtWtConc="No", SSCurveOpt="Mander",
                                 SSHysType="Takeda", SFc=0.00221914, SCap=0.005, FinalSlope=-0.1,
                                 FAngle=0, DAngle=0, CoupModType="Modified Darwin-Pecknold"))
@@ -259,8 +266,9 @@ class Exporter:
                 E = mt.get("E") or E_STEEL
                 gen.append(row(Material=mt["id"], Type=("ColdFormed" if k == "cold_formed" else "Steel"),
                                Grade=mt.get("grade", mt["id"]), SymType="Isotropic", TempDepend="No", Color="Red", Notes="from bm.json"))
-                mech.append(row(Material=mt["id"], UnitWeight=7850, UnitMass=round(7850 / G, 4), E1=E * KSC,
-                                G12=round(E * KSC / 2.6, 2), U12=0.3, A1=1.17e-5))
+                w = mt.get("unit_weight", 7850)
+                mech.append(row(Material=mt["id"], UnitWeight=w, UnitMass=round(w / G, 4), E1=E * KSC,
+                                G12=shear_g(E, mt, 2.6), U12=mt.get("nu", 0.3), A1=1.17e-5))
                 if k == "cold_formed":   # ตาราง 03D ตาม SAP2000 v23 (ตรวจจากไฟล์ที่ SAP export)
                     cf.append(row(Material=mt["id"], Fy=fy * KSC, Fu=fu * KSC, SSHysType="Kinematic",
                                   CoupModType="Von Mises"))
@@ -280,8 +288,9 @@ class Exporter:
             E = mt.get("E") or E_STEEL
             gen.append(row(Material=nid_, Type="Steel", Grade=mt.get("grade", src), SymType="Isotropic", TempDepend="No",
                            Color="Red", Notes="from bm.json %s (tube/general)" % src))
-            mech.append(row(Material=nid_, UnitWeight=7850, UnitMass=round(7850 / G, 4), E1=E * KSC,
-                            G12=round(E * KSC / 2.6, 2), U12=0.3, A1=1.17e-5))
+            w = mt.get("unit_weight", 7850)
+            mech.append(row(Material=nid_, UnitWeight=w, UnitMass=round(w / G, 4), E1=E * KSC,
+                            G12=shear_g(E, mt, 2.6), U12=mt.get("nu", 0.3), A1=1.17e-5))
             steel.append(row(Material=nid_, Fy=fy * KSC, Fu=fu * KSC, EffFy=fy * 1.1 * KSC,
                              EffFu=fu * 1.1 * KSC, SSCurveOpt="Simple", SSHysType="Kinematic", SHard=0.02,
                              SMax=0.14, SRup=0.2, FinalSlope=-0.1))
@@ -606,7 +615,7 @@ class Exporter:
         for p in L.get("patterns", []):
             self.pattern_kind[p["id"]] = p["kind"]
             t = PATTERN_TYPE[p["kind"]]
-            kw = dict(LoadPat=p["id"], DesignType=t, SelfWtMult=1 if p.get("self_weight") else 0)
+            kw = dict(LoadPat=p["id"], DesignType=t, SelfWtMult=p["self_weight"] * 1 if p.get("self_weight") else 0)
             if p["kind"] in ("wind", "seismic"):
                 kw["AutoLoad"] = "None"
             pats.append(row(**kw))
@@ -656,6 +665,17 @@ class Exporter:
                                      DistType="AbsDist", AbsDist=at, Force=ml["value"]))
         self.table("FRAME LOADS - DISTRIBUTED", dist)
         self.table("FRAME LOADS - POINT", point)
+        self._node_loads()
+
+    def _node_loads(self):
+        rows = []
+        for q in self.m.get("loads", {}).get("node_loads", []):
+            if q["node"] not in self.used_nodes:
+                self.warn.append("น้ำหนัก %s: จุด %s ไม่ต่อกับชิ้นส่วนใด" % (q["id"], q["node"]))
+                continue
+            rows.append(row(Joint=q["node"], LoadPat=q["pattern"], CoordSys="GLOBAL",
+                            **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), q["force"]))))
+        self.table("JOINT LOADS - FORCE", rows)
 
     def _len(self, mid):
         x = self.members[mid]

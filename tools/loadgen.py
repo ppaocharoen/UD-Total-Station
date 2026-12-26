@@ -214,7 +214,7 @@ class Gen:
     def combos(self):
         return [
             {"id": "D", "method": "WSD", "factors": {"DL": 1, "SDL": 1}, "ref": "น้ำหนักคงที่ (ตรวจแรงปฏิกิริยา)"},
-            {"id": "D+LR", "method": "WSD", "factors": {"DL": 1, "SDL": 1, "LR": 1}, "ref": "WSD — ชุดลมเพิ่มในก้อน 3"},
+            {"id": "D+LR", "method": "WSD", "factors": {"DL": 1, "SDL": 1, "LR": 1}, "ref": "WSD D+Lr"},
         ]
 
     def run(self, wind_input=None):

@@ -9,6 +9,9 @@ class AnView {
   destroy() { this.ro.disconnect(); }
   size() { const r = this.cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); this.w = r.width; this.h = r.height; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.d = d; }
   set(o) { Object.assign(this, o); this.draw(); }
+  cam() { const { az, el, c, k, ox, oy, dim, w, h } = this; return { az, el, c, k, ox, oy, dim, w, h }; }
+  /** มุมมองเดิมหลังคำนวณใหม่ */
+  camera(q) { if (!this.w) this.size(); if (!this.w || Math.abs(q.w - this.w) > 2) return this.fit(); const { az, el, c, k, ox, oy, dim } = q; Object.assign(this, { az, el, c, k, ox, oy: oy + (this.h - q.h) / 2, dim }); this.draw(); }
   view(name) { const v = { iso: [-0.6, 0.45], plan: [0, Math.PI / 2], front: [0, 0], side: [Math.PI / 2, 0] }[name]; if (v) [this.az, this.el] = v; this.fit(); }
   axes() { const a = this.az, e = this.el; return [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a) * Math.sin(e), Math.cos(a) * Math.sin(e), Math.cos(e)]]; }
   pr(p) { const [r, u] = this._ax, d = [p[0] - this.c[0], p[1] - this.c[1], p[2] - this.c[2]]; return [this.ox + this.k * (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]), this.oy - this.k * (d[0] * u[0] + d[1] * u[1] + d[2] * u[2])]; }
@@ -46,10 +49,10 @@ class AnView {
     if (!this.w) this.size(); if (!this.w) return;
     const g = this.cv.getContext('2d'), css = getComputedStyle(this.cv), v = n => css.getPropertyValue(n).trim(), col = { line: v('--text2'), dim: v('--text3'), sel: v('--amber'), pos: v('--cyan'), neg: v('--red'), sup: v('--green'), text: v('--text'), bg: v('--solid') || v('--bg') };
     g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.w, this.h); this._ax = this.axes(); g.lineCap = g.lineJoin = 'round'; g.font = '12px ' + (css.fontFamily || 'sans-serif');
-    const L = this.shown(), poly = (P, close) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); if (close) g.closePath(); }, D = this.diag, U = this.def, tags = [];
+    const L = this.shown(), poly = (P, close) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); if (close) g.closePath(); }, D = this.diag, U = this.def, W = this.load, many = this.many, tags = [];
     const add = (a, b, s) => a.map((x, i) => x + b[i] * s), on = (l, x) => l.a.map((q, i) => q + (l.b[i] - q) * x / l.L);
     g.globalAlpha = U ? 0.45 : 1;
-    for (const l of L) { g.strokeStyle = l.id === this.sel ? col.sel : (D || U) ? col.dim : col.line; g.lineWidth = l.id === this.sel ? 4 : this.flat ? 2.5 : 1.4; poly([this.pr(l.a), this.pr(l.b)]); g.stroke(); }
+    for (const l of L) { const hit = many ? many.has(l.id) : l.id === this.sel; g.strokeStyle = hit ? col.sel : (D || U || W) ? col.dim : col.line; g.lineWidth = hit ? 4 : this.flat ? 2.5 : 1.4; poly([this.pr(l.a), this.pr(l.b)]); g.stroke(); }
     g.globalAlpha = 1;
     for (const s of this.sups) { const [x, y] = this.pr(s.p); g.strokeStyle = g.fillStyle = col.sup; g.lineWidth = 1.5; g.beginPath(); if (s.t === 'fix') g.rect(x - 7, y, 14, 6); else if (s.t === 'roll') { g.moveTo(x, y); g.lineTo(x - 7, y + 9); g.lineTo(x + 7, y + 9); g.closePath(); g.moveTo(x - 8, y + 13); g.lineTo(x + 8, y + 13); } else { g.moveTo(x, y); g.lineTo(x - 7, y + 11); g.lineTo(x + 7, y + 11); g.closePath(); } g.stroke(); }
     if (D) {
@@ -64,6 +67,12 @@ class AnView {
         };
         if (D.env) { one('max', (a, b) => a > b); one('min', (a, b) => a < b); } else one('v', (a, b) => Math.abs(a) > Math.abs(b));
       }
+    }
+    if (W) {   // น้ำหนักที่ใส่: แถบแผ่กับลูกศรชี้เข้าหาชิ้น ตามทิศแรง
+      const ids = new Map(L.map(l => [l.id, l])), sc = W.size * this.dim, arrow = (p, d, h) => { const a = this.pr(add(p, d, -h)), b = this.pr(p), n = Math.hypot(b[0] - a[0], b[1] - a[1]); poly([a, b]); g.stroke(); if (n < 3) return; const u = [(b[0] - a[0]) / n, (b[1] - a[1]) / n], z = Math.min(6, n / 2); poly([[b[0] - u[0] * z - u[1] * z * 0.5, b[1] - u[1] * z + u[0] * z * 0.5], b, [b[0] - u[0] * z + u[1] * z * 0.5, b[1] - u[1] * z - u[0] * z * 0.5]]); g.stroke(); };
+      g.strokeStyle = g.fillStyle = col.pos; g.lineWidth = 1.2;
+      for (const q of W.dist) { const l = ids.get(q.id), ha = q.wa / W.max * sc, hb = q.wb / W.max * sc, A = on(l, q.a), B = on(l, q.b), n = Math.max(1, Math.min(8, Math.round((q.b - q.a) * this.k / 28))); g.globalAlpha = 0.15; poly([A, add(A, q.d, -ha), add(B, q.d, -hb), B].map(p => this.pr(p)), true); g.fill(); g.globalAlpha = 0.85; poly([add(A, q.d, -ha), add(B, q.d, -hb)].map(p => this.pr(p))); g.stroke(); for (let i = 0; i <= n; i++) arrow(on(l, q.a + (q.b - q.a) * i / n), q.d, ha + (hb - ha) * i / n); if (this.flat || (many ? many.has(q.id) : q.id === this.sel)) tags.push([this.pr(add(on(l, (q.a + q.b) / 2), q.d, -(ha + hb) / 2)), (q.wa === q.wb ? W.fmt(Math.abs(q.wa)) : W.fmt(Math.abs(q.wa)) + '–' + W.fmt(Math.abs(q.wb))) + ' กก./ม.', col.pos]); }
+      g.globalAlpha = 1; g.strokeStyle = col.neg; g.lineWidth = 2; for (const q of W.pts) { if (q.F) arrow(q.p, q.d, Math.sign(q.F) * sc * (0.6 + 0.8 * Math.abs(q.F) / W.pmax)); if (q.t || this.flat || W.pts.length <= 12 || q.id === this.sel) tags.push([this.pr(q.F ? add(q.p, q.d, -Math.sign(q.F) * sc * (0.6 + 0.8 * Math.abs(q.F) / W.pmax)) : q.p), q.t || W.fmt(Math.abs(q.F)) + ' กก.', col.neg]); }
     }
     if (U) for (const l of L) { const p = U.map[l.id]; if (!p) continue; g.strokeStyle = l.id === this.sel ? col.sel : col.pos; g.lineWidth = l.id === this.sel ? 3.5 : 2; poly(p.map(q => this.pr(add(on(l, q.x), q.u, U.scale)))); g.stroke(); }
     if (this.names) { g.fillStyle = col.dim; for (const l of L) { const [x, y] = this.pr(on(l, l.L / 2)); g.fillText(l.id, x + 5, y - 5); } }

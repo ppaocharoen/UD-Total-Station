@@ -20,7 +20,7 @@ function read(txt) {
     if (!p) throw new Error('ไม่รู้จักหน้าตัด ' + r.Shape);
     secs[r.SectionName] = Object.assign(p, mat[r.Material]); dep[r.SectionName] = h;
   });
-  const m = { joints: {}, secs, frames: [], supports: {}, bodies: [], cases: [], selfw: {}, loads: [] };
+  const m = { joints: {}, secs, frames: [], supports: {}, bodies: [], cases: [], selfw: {}, loads: [], jloads: [] };
   tb('JOINT COORDINATES').forEach(r => { m.joints[r.Joint] = [+r.GlobalX, +r.GlobalY, +r.GlobalZ]; });
   tb('CONNECTIVITY - FRAME').forEach(r => { m.frames.push(F[r.Frame] = { id: r.Frame, i: r.JointI, j: r.JointJ }); });
   tb('FRAME SECTION ASSIGNMENTS').forEach(r => { F[r.Frame].sec = r.AnalSect; });
@@ -34,6 +34,7 @@ function read(txt) {
   const dir = d => ({ Gravity: 'G', 'Gravity Projected': 'GP' }[d] || d), len = f => Math.hypot(...m.joints[f.i].map((v, k) => v - m.joints[f.j][k]));
   tb('FRAME LOADS - DISTRIBUTED').forEach(r => { const k = r.DistType === 'RelDist' ? len(F[r.Frame]) : 1, p = r.DistType === 'RelDist' ? 'RelDist' : 'AbsDist'; m.loads.push({ case: r.LoadPat, frame: r.Frame, dir: dir(r.Dir), a: r[p + 'A'] * k, b: r[p + 'B'] * k, wa: +r.FOverLA, wb: +r.FOverLB }); });
   tb('FRAME LOADS - POINT').forEach(r => m.loads.push({ case: r.LoadPat, frame: r.Frame, dir: dir(r.Dir), a: r.DistType === 'RelDist' ? r.RelDist * len(F[r.Frame]) : +r.AbsDist, P: +r.Force }));
+  tb('JOINT LOADS - FORCE').forEach(r => m.jloads.push({ case: r.LoadPat, joint: r.Joint, F: ['F1', 'F2', 'F3', 'M1', 'M2', 'M3'].map(k => +r[k]) }));
   const combos = {}; tb('COMBINATION DEFINITIONS').forEach(r => { (combos[r.ComboName] = combos[r.ComboName] || {})[r.CaseName] = +r.ScaleFactor; });
   return { model: m, combos, tables: T };
 }
