@@ -713,8 +713,8 @@ function qtyOvMark(r) {   // เครื่องหมายปริมาณ
 function renderPR1() { clearTimeout(renderPR1._t); renderPR1._t = setTimeout(_renderPR1, 0); }
 function _renderPR1() {
   const tb = $('#pr1-table');
-  if (!S.model) { tb.innerHTML = '<tr><td class="hint">เปิดโมเดลก่อน</td></tr>'; return; }
-  const pr = priceAll();
+  if (!S.model) { tb.innerHTML = '<tr><td class="hint">เปิดโมเดลก่อน</td></tr>'; boqNav([]); rowPanel(); return; }
+  const pr = priceAll(), keep = pr1Focus();
   const p = S.boq.project;
   $('#pr1-head').innerHTML = `<h3 style="text-align:center">แบบ ปร.1 แบบแสดงรายการ ปริมาณงาน และราคา ค่างานต้นทุน</h3>
     <div>ชื่อโครงการ ${esc(p.name)} · สถานที่ ${esc(p.location)} · แบบเลขที่ ${esc(p.drawing_no || '')} · หน่วยงาน ${esc(p.agency)} · คำนวณเมื่อ ${esc(p.calc_date)}</div>`;
@@ -726,7 +726,7 @@ function _renderPR1() {
   for (const [sc, sname] of SECTIONS) {
     const inSec = pr.filter(r => sectionOf(r.group_code) === sc), groups = groupsIn(sc, pr);
     if (!groups.length) continue;
-    h += `<tr class="grp"><td></td><td colspan="9">${sc} ${esc(sname)}</td></tr>`;
+    h += `<tr class="grp" data-sec="${sc}"><td></td><td colspan="9">${sc} ${esc(sname)}</td></tr>`;
     let secTot = 0;
     for (const g of groups) {
       const gr = inSec.filter(r => r.group_code === g), own = L.groups.includes(g);
@@ -739,9 +739,9 @@ function _renderPR1() {
         if (r.warns.length) warn++;
         if (r.qty_ov) { nov++; if (r.qty_stale) nstale++; }
         const custom = r.key.startsWith('custom_');
-        h += `<tr class="row ${r.warns.length ? 'warn' : ''} ${S.selKey === r.key ? 'sel' : ''}" data-key="${esc(r.key)}">
+        h += `<tr class="row ${r.warns.length ? 'warn' : ''} ${rowMiss(r) ? 'miss' : ''} ${S.selKey === r.key ? 'sel' : ''}" data-key="${esc(r.key)}">
           <td class="r c-no">${n}</td>
-          <td class="c-name" data-n="${n}">${custom ? `<input class="cell" data-cf="name" value="${esc(r.name)}">` : esc(r.name)}
+          <td class="c-name" data-n="${n}">${custom ? `<input class="cell" data-cf="name" value="${esc(r.name)}">` : esc(r.name)}<span class="m-sub no-print">${fmt(r.qty)} ${esc(r.unit)}</span>
             ${r.waste && !r.qty_ov ? `<span class="src">สุทธิ ${fmt(r.qty_net)} + เผื่อ ${+(r.waste * 100).toFixed(2)}%</span>` : ''}
             ${r.status === 'assumed' ? '<span class="pill warn">ประมาณ — ตรวจกับแบบ</span>' : ''}${r.mat_swap && typeof mtPill === 'function' ? mtPill(r) : ''}
             ${r.warns.map(w => `<span class="warnline">${esc(w)}</span>`).join('')}${r.ref && r.ref.kind === 'comp' && S.db ? cmpPanel(r) : ''}${S.db ? sugHtml(r) : ''}${(r.mat_unit === null || /^ราคาสืบ/.test(r.mat_src || '')) && r.unit !== 'งาน' && !isInfo(r) && !custom && !r.lab_only && !(r.ref && r.ref.kind === 'comp') ? `<button class="btn small sv-go" data-svgo="${esc(r.key)}">${r.mat_unit === null ? 'สืบราคา' : 'ดูราคาสืบ'}</button>${r.mat_unit === null ? ` <button class="btn small" data-nomat="${esc(r.key)}">ไม่มีค่าวัสดุ</button>` : ''}` : ''}${b.mat && b.mat.kind === 'none' ? `<span class="src">ค่าแรงอย่างเดียว (กำหนดเอง) <button class="btn small" data-unnomat="${esc(r.key)}">ยกเลิก</button></span>` : ''}</td>
@@ -751,7 +751,7 @@ function _renderPR1() {
           <td class="r c-ma" data-l="ค่าวัสดุ">${fmt(r.mat_amt)}</td>
           <td class="r c-lu" data-l="ค่าแรง/หน่วย"><input class="price ${b.lab && b.lab.kind === 'manual' ? 'ov' : ''}" data-ov="lab" value="${r.lab_unit ?? ''}" inputmode="decimal"><span class="src">${esc(r.lab_src)}</span>${areaBox(r, b)}${bindBtns(r, 'lab', b)}</td>
           <td class="r c-la" data-l="ค่าแรง">${fmt(r.lab_amt)}</td>
-          <td class="r c-tot" data-l="รวม">${fmt(r.total)}</td>
+          <td class="r c-tot" data-l="รวม">${rowMiss(r) && !r.total ? `<span class="tot-miss no-print">ยังไม่มีราคา</span><span class="print-only">${fmt(r.total)}</span>` : fmt(r.total)}</td>
           <td class="c-note"><span class="src">${esc(cleanNote((r.ref && r.ref.note) || r.note))}</span>${r.group_from ? `<span class="src no-print">ย้ายมาจากหมวด ${esc(r.group_from)}</span>` : ''}
             <span class="bq-racts no-print">${r._gi > 0 ? '<a data-mv="-1" title="เลื่อนขึ้น">▲</a>' : ''}${r._gi < r._gn - 1 ? '<a data-mv="1" title="เลื่อนลง">▼</a>' : ''}<select data-mvto title="ย้ายไปหมวดอื่น"><option value="">ย้าย…</option>${gOpt(r.group_code)}</select></span>${custom ? '<button class="btn small" data-del="1">ลบ</button>' : ''}</td></tr>`;
         secTot += r.total;
@@ -761,7 +761,7 @@ function _renderPR1() {
     grand += secTot;
   }
   h += `<tr class="total"><td></td><td colspan="7">รวมค่างานต้นทุนทั้งหมด</td><td class="r c-tot">${fmt(r2(grand))}</td><td></td></tr></tbody>`;
-  tb.innerHTML = h;
+  tb.innerHTML = h; boqNav(pr);
   const nAcc = cmpAcceptable(pr);
   $('#pr1-alert').textContent = [warn ? `มี ${warn} รายการที่ยังไม่มีราคาหรือมีคำเตือน (แถบสีส้ม) — แก้ราคาในช่องได้โดยตรง` : '',
     nov ? `แก้ปริมาณเอง ${nov} รายการ (✎)${nstale ? ` — ${nstale} รายการถอดปริมาณใหม่แล้วค่าเปลี่ยน ตรวจอีกครั้ง` : ''}` : ''].filter(Boolean).join(' · ');
@@ -790,7 +790,8 @@ function _renderPR1() {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
       S.selKey = key; const r = S.priced.find(x => x.key === key);
       tb.querySelectorAll('tr.row').forEach(x => x.classList.toggle('sel', x.dataset.key === key));
-      if (S.viewer && r) { S.viewer.highlight(r.from || []); toast(`ไฮไลต์ ${(r.from || []).length} ชิ้นส่วนในแท็บโมเดล 3D`); }
+      if (S.viewer && r) S.viewer.highlight(r.from || []);
+      rowPanel(true);
     });
     tr.querySelectorAll('[data-ov]').forEach(inp => inp.onchange = () => {   // พิมพ์ราคาในช่อง = ผูกแบบ "กรอกเอง" (ลบค่าในช่องที่กรอกเอง = กลับไปใช้การผูกอัตโนมัติ)
       const side = inp.dataset.ov, v = inp.value.replace(/,/g, '').trim(), cur = ((S.boq.bind || {})[key] || {})[side];
@@ -834,6 +835,7 @@ function _renderPR1() {
     const del = tr.querySelector('[data-del]');
     if (del) del.onclick = () => { S.boq.custom_rows = S.boq.custom_rows.filter(x => x.key !== key); delete S.boq.overrides[key]; if (S.boq.bind) delete S.boq.bind[key]; autosave(); renderPR1(); renderSummary(); };
   });
+  pr1Restore(keep); rowPanel();
 }
 
 function addCustomRow(code0) {
@@ -903,7 +905,7 @@ const pr3Total = () => r2(S.boq.pr3.reduce((a, r) => a + r2(+r.amount || 0), 0))
 function renderSummary() { clearTimeout(renderSummary._t); renderSummary._t = setTimeout(() => { _renderSummary(); renderPlan(); }, 0); }
 function _renderSummary() {
   const box = $('#summary');
-  if (!S.model) { box.innerHTML = '<div class="card hint">เปิดโมเดลก่อน</div>'; return; }
+  if (!S.model) { box.innerHTML = '<div class="card hint">เปิดโมเดลก่อน</div>'; $('#boq-total').innerHTML = ''; return; }
   const T = totals(), pr = T.pr, p = S.boq.project, fc = S.boq.factor;
   const { secs, cost, ff, build, eq, eqV, ins, insV, eqTotal, sp, grand, pr4, est, repair, vat, vatSum } = T;
   const head = `<div class="head"><span>ชื่อโครงการ ${esc(p.name)}</span><span>สถานที่ก่อสร้าง ${esc(p.location)}</span>
@@ -1045,6 +1047,7 @@ function renderSummaryDoc({ pr, p, fc, secs, cost, ff, build, eq, eqV, ins, insV
     ${nNo ? `<p class="sum-miss no-print">${noTot ? '<b>ยังสรุปราคาไม่ได้</b> ' : ''}ยังไม่มีราคา ${nNo} จาก ${pr.length} รายการ${noTot ? '' : ' ยอดนี้ยังไม่ครบ'}</p>` : ''}
     <div class="${noTot ? 'print-only' : ''}"><p class="bigtotal" style="margin-top:${est ? 2 : 12}px">${est ? 'คิดเพียง' : RG()} ${fmt(show)} บาท</p>
     <p style="text-align:right">(${esc(BoqCalc.bahtText(show))})</p></div>${sig}</div>`;
+  boqTotal({ pr, p, fc, cost, ff, grand, show, est, repair, nNo, noTot, rtl });
 }
 
 // ------------------------------------------------------------------ แผนงาน / งวดงาน
@@ -1417,13 +1420,14 @@ function bootDone(msg) {
   $('#boot-txt').innerHTML = `&gt; UD_TOTAL_STATION v${UD_VERSION.v}\n&gt; ${esc(msg)}\n&gt; ready<span class="cur">_</span>`;
   setTimeout(() => { el.classList.add('off'); setTimeout(() => { S.stopRain && S.stopRain(); el.remove(); }, 700); }, Math.max(300, 1400 - (Date.now() - S.bootAt)));
 }
-/** ธีม: plain (ปกติ ค่าเริ่มต้น) / terminal (มืด, The Matrix) / dos (สว่าง แบบ MS-DOS Shell) — จำไว้ในเครื่อง */
-const THEMES = ['plain', 'terminal', 'dos'], THEME_NAME = { plain: 'ปกติ', terminal: 'TERMINAL', dos: 'DOS SHELL' };
-const curTheme = () => document.documentElement.classList.contains('dos') ? 'dos' : document.documentElement.classList.contains('plain') ? 'plain' : 'terminal';
+/** ธีม: plain (สว่าง ค่าเริ่มต้น) / dark (มืด = plain + dark) / terminal (เมทริกซ์) / dos (แบบ MS-DOS Shell) — จำไว้ในเครื่อง */
+const THEMES = ['plain', 'dark', 'terminal', 'dos'], THEME_NAME = { plain: 'สว่าง', dark: 'มืด', terminal: 'เมทริกซ์', dos: 'DOS' };
+const curTheme = () => { const c = document.documentElement.classList; return c.contains('dos') ? 'dos' : c.contains('dark') ? 'dark' : c.contains('plain') ? 'plain' : 'terminal'; };
 function setTheme(name) {
   if (!THEMES.includes(name)) name = 'plain';
-  THEMES.forEach(t => document.documentElement.classList.toggle(t, t === name && t !== 'terminal'));
-  $('#b-theme').textContent = name === 'plain' ? 'ธีม: ปกติ' : 'THEME:' + THEME_NAME[name];
+  const c = document.documentElement.classList; c.toggle('dos', name === 'dos'); c.toggle('dark', name === 'dark'); c.toggle('plain', name === 'plain' || name === 'dark');
+  $('#b-theme').textContent = THEME_NAME[name];
+  $$('[data-theme]').forEach(b => { b.classList.toggle('on', b.dataset.theme === name); b.setAttribute('aria-pressed', b.dataset.theme === name); });
   if (S.viewer) S.viewer.setTheme(name);
   try { localStorage.setItem('udboq:theme', name); } catch (e) { /* */ }
 }
@@ -1987,7 +1991,7 @@ function showLog() {
   m.classList.add('on');
 }
 function bind() {
-  bindSurvey();
+  bindSurvey(); bindBoqUi();
   $('#credit').innerHTML = `UD Total Station v${UD_VERSION.v} · developed by <b>patcharapol_bot</b>`;
   $('#logo-ver').textContent = 'v' + UD_VERSION.v; $('#logo-ver').onclick = showLog;
   $('#boot-txt').innerHTML = `&gt; UD_TOTAL_STATION v${UD_VERSION.v}\n&gt; dev: patcharapol_bot\n&gt; connecting UD-Cost Hub ...<span class="cur">_</span>`;
@@ -2007,7 +2011,6 @@ function bind() {
     if (go === 'more') { $('#bmore-meta').innerHTML = $('#meta-proj').innerHTML + '<br>' + $('#meta-price').innerHTML; return $('#bmore').classList.toggle('on'); }
     if (go === 'log') { $('#bmore').classList.remove('on'); return showLog(); }
     if (go === 'crt') { $('#b-crt').click(); return $('#bmore').classList.remove('on'); }
-    if (go === 'theme') { $('#b-theme').click(); return $('#bmore').classList.remove('on'); }
     $$('#tabs .nav-tab').find(x => x.dataset.tab === go).click();
   });
   $('#f-model').onchange = async e => { try { const f = await readFile(e.target); loadModel(f.text, f.name); toast('เปิดโมเดลแล้ว'); } catch (er) { if (er) alert('เปิดไฟล์ไม่ได้: ' + er.message); } e.target.value = ''; };
@@ -2112,7 +2115,7 @@ function bind() {
   $('#dock-min').onclick = () => { const d = $('#dock'); d.classList.toggle('min'); $('#dock-min').textContent = d.classList.contains('min') ? '+ ขยาย' : '− ย่อ'; };
   $('#dk-q').oninput = () => renderPlan();
   $('#b-crt').onclick = () => setCrt(document.body.classList.contains('nocrt'));
-  $('#b-theme').onclick = () => setTheme(THEMES[(THEMES.indexOf(curTheme()) + 1) % THEMES.length]);
+  $$('[data-theme]').forEach(b => b.onclick = () => setTheme(b.dataset.theme));
   setTheme(curTheme());
   try { if (localStorage.getItem('udboq:crt') === '0') setCrt(false); } catch (er) { /* */ }
   $('#tl-day').oninput = e => { tlStop(); tlSet(+e.target.value); };
