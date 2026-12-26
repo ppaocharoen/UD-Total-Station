@@ -74,6 +74,6 @@ function sunModel() {   // โมเดลใหม่: รายชื่อห
   J.addEventListener('pointerdown', e => { id = e.pointerId; J.setPointerCapture(id); mv(e); e.preventDefault(); }); J.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); }); ['pointerup', 'pointercancel'].forEach(k => J.addEventListener(k, up));
   setInterval(() => { const v = S.viewer; if (!v || !v.day || !v.el.offsetParent) return; if (v.walk) sunLabel(); }, 500);
   const spin = () => { requestAnimationFrame(spin); const v = S.viewer; if (!v || !v.day || !v.el.offsetParent) return; const d = v.camera.getWorldDirection(SUN.v = SUN.v || new THREE.Vector3()), up = Math.abs(d.y) > 0.98 ? 0 : Math.atan2(d.x, -d.z) * 180 / Math.PI; $('#sun-comp').firstElementChild.style.transform = `rotate(${-(up + sunNorth().yb)}deg)`; }; spin();
-  new ResizeObserver(() => { J.style.bottom = $('#dock').offsetHeight + 24 + 'px'; }).observe($('#dock'));   // ปุ่มเดินอยู่เหนือแผงล่างเสมอ
+  $('#b-sun').onclick = () => $('#dock-sun').click();
   if (S.viewer && S.model) sunModel();
 })();

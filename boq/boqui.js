@@ -103,7 +103,7 @@ function bindBoqUi() {
   addEventListener('keydown', e => { if (e.key === 'Escape' && RP.open && !document.querySelector('.modal.on')) rowPanel(false); });
   // แตะนอกแผงบนจอเล็ก = ปิด · เมนูย่อยปิดเมื่อคลิกที่อื่นหรือเลือกแล้ว
   document.addEventListener('click', e => {
-    $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop .btn, .menu-pop [data-theme]')) d.open = false; });
+    $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || d.id !== 'disp-menu' && e.target.closest('.menu-pop .btn, .menu-pop [data-theme]')) d.open = false; });
   });
 }
 
