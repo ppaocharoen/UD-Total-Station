@@ -843,3 +843,12 @@ html.hp-lock body{overflow:hidden}
 .walk-tip{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:6px 14px;font-size:13px;opacity:0;transition:opacity .6s;pointer-events:none!important;max-width:calc(100% - 260px);text-align:center}.walk-tip.on{opacity:1}
 .walk-joy{position:absolute;left:18px;bottom:210px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.75);box-shadow:0 0 0 1px rgba(0,0,0,.25);touch-action:none}.walk-joy i{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 1px 5px rgba(0,0,0,.4)}
 @media(max-width:800px){.stage.walking .walk-tip{top:64px;max-width:calc(100% - 24px);width:max-content}#dk-sun .tl-row{gap:6px}#sun-room{flex:1 1 90px;max-width:none;min-width:0}#sun-hour{flex:1 1 100%!important;order:-1;height:30px}.stage:not(.walking) .sun-comp{top:60px}}
+
+/* ---------------- สถานะราคา (โหลดไม่ได้ / ยังไม่ครบ) */
+.px-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;background:var(--amber-dim);border:1px solid var(--amber);border-left-width:4px;color:var(--text);padding:8px 14px;margin-bottom:14px;border-radius:var(--radius);font-size:14px}
+.px-bar[hidden]{display:none}.px-bar b{color:var(--amber)}.px-bar .btn{margin:0}
+body:has(#page-model.active) .px-bar{display:none}
+.hud .s .btn{margin:0 0 0 6px;padding:1px 8px}
+.sum-miss{text-align:right;color:var(--amber);font-size:16px;margin-top:10px}
+.print-only{display:none}@media print{.print-only{display:block}}
+html.plain .px-bar{background:#fff7ed;border-color:#f3c58f;border-left-color:var(--amber)}

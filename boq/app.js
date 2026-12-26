@@ -41,6 +41,14 @@ function normProject() {   // ไฟล์เดิม: ค่า 'reference' �
 function newPlan() { return { start: '', workdays: [1, 2, 3, 4, 5, 6], holidays: [], durations: {}, inst: { n: 4, mode: 'auto', assign: {} } }; }
 
 // ------------------------------------------------------------------ util
+/** หมายเหตุสำหรับแสดงบนจอ: ตัดบันทึกภายในว่าใครตัดสินใจเมื่อไร (ข้อมูลในโมเดลและคลังราคาคงเดิม · ตารางและไฟล์ที่ส่งออกไม่ผ่านฟังก์ชันนี้) */
+function cleanNote(t) {
+  const DATE = '(?:\\s+\\d{1,2}(?:–\\d{1,2})?\\s+[ก-ฮ][ก-๛]{0,2}\\.[ก-ฮ]\\.(?:\\s*25\\d\\d)?)?';
+  const re = new RegExp('(\\s*[—·+]\\s*)?(?:(?:เลือก|กำหนด|ยืนยัน)โดย\\s*|ตามที่\\s*)?(?:Earth|[Cc]laude)' + DATE + '(?:\\s+(?:ยืนยัน|กำหนด|ตกลง)(?=\\s*(?:[)·—]|$)))?(\\s*[:：])?', 'g');
+  t = String(t || ''); if (!/Earth|[Cc]laude/.test(t)) return t;
+  return t.replace(re, (m, sep, colon) => colon && sep ? sep : ' ')
+    .replace(/\(\s*(?:[·—]\s*)?/g, '(').replace(/\s*(?:[·—]\s*)?\)/g, ')').replace(/\s*\(\)/g, '').replace(/\s+([;,])/g, '$1').replace(/^\s*[·—]\s*|\s*[·—]\s*$/g, '').replace(/ {2,}/g, ' ').trim();
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
 function download(name, text) {
   const a = document.createElement('a');
@@ -73,17 +81,30 @@ function migrateSurvey() {   // ราคาสืบรุ่นเดิม {�
 }
 
 // ------------------------------------------------------------------ ราคา
+/** สถานะราคา: '' = พร้อม · loading · error — แถบเตือนด้านบนทุกหน้า (หน้า 3D บอกในป้ายชื่อโครงการแทน) */
+function priceState(st, msg) {
+  S.priceSt = st; const b = $('#px-bar'); if (!b) return;
+  b.hidden = st !== 'error'; $('#px-msg').title = msg || '';
+}
+async function retryPrices() {
+  if (S.priceSt === 'loading') return;
+  $('#meta-price').textContent = 'กำลังโหลดราคา…'; priceState('loading'); renderPlan(); toast('กำลังโหลดราคาอีกครั้ง…');
+  await loadPrices(); if (S.db) toast('โหลดราคาแล้ว');
+}
 async function loadPrices() {
+  priceState('loading');
   try { S.pmap = (await (await fetch('../tools/price_map.json', { cache: 'no-cache' })).json()).map; } catch (e) { S.pmap = null; }
   try {
     S.db = await UDPrice.load();
     S.baseCompItems = S.db.compItems.slice();
     applySurvey();
     $('#meta-price').textContent = `ราคาพาณิชย์ ${S.db.period || ''} · ค่าแรง ว480 ${S.db.wages.length} รายการ`;
+    priceState('');
     bootDone(`UD-Cost Hub OK · ${S.db.wages.length} wage items`);
     if (typeof cuLoad === 'function') cuLoad();   // วัสดุมวลรวมที่สร้างเอง (คลังกลาง) → เติมลง S.db แล้ว render ใหม่เอง (boq/cucomp.js)
   } catch (e) {
     $('#meta-price').textContent = 'โหลดราคาไม่สำเร็จ: ' + e.message;
+    priceState('error', e.message);
     bootDone('ERROR: ' + e.message);
   }
   renderAll();
@@ -248,10 +269,10 @@ function renderProject() {
   const cnt = k => (m[k] || []).length;
   const notes = (q.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
   const assumed = [];
-  ['materials', 'sections', 'members', 'supports', 'slabs', 'walls'].forEach(k => (m[k] || []).forEach(e => { if (e.status === 'assumed' || e.status === 'missing') assumed.push(`${e.id} (${e.status})`); }));
+  ['materials', 'sections', 'members', 'supports', 'slabs', 'walls'].forEach(k => (m[k] || []).forEach(e => { if (e.status === 'assumed' || e.status === 'missing') assumed.push(`${e.id} (${e.status === 'missing' ? 'ไม่มีข้อมูลในแบบ' : 'ค่าสมมติ'})`); }));
   box.innerHTML = `<div class="kv">
     <b>ชิ้นส่วน</b><span>เสา/คาน ${cnt('members')} · ฐานราก ${cnt('supports')} · พื้น ${cnt('slabs')} · ผนัง ${cnt('walls')} · หลังคา ${cnt('roofs')}</span>
-    <b>ปริมาณ</b><span>${q.items ? q.items.length + ' รายการ จาก ' + esc(q.generated_by || '') : '<span class="pill err">ยังไม่มี quantities — รัน tools/takeoff.py --write</span>'}
+    <b>ปริมาณ</b><span>${q.items ? q.items.length + ' รายการ' : '<span class="pill err">ยังไม่ได้ถอดปริมาณ</span>'}
       ${q.stale ? '<span class="pill err">ปริมาณเก่า (โมเดลเปลี่ยนหลังถอด)</span>' : q.items ? '<span class="pill ok">ตรงกับโมเดลตอนถอด</span>' : ''}</span>
     <b>ค่าสมมติ</b><span>${assumed.length ? assumed.map(a => `<span class="pill warn">${esc(a)}</span>`).join('') : '—'}</span>
   </div>${notes ? `<details style="margin-top:8px"><summary class="hint">ข้อสมมติจากตัวถอดปริมาณ (${(q.notes || []).length})</summary><ul class="hint" style="margin:6px 0 0 18px">${notes}</ul></details>` : ''}`;
@@ -731,7 +752,7 @@ function _renderPR1() {
           <td class="r c-lu" data-l="ค่าแรง/หน่วย"><input class="price ${b.lab && b.lab.kind === 'manual' ? 'ov' : ''}" data-ov="lab" value="${r.lab_unit ?? ''}" inputmode="decimal"><span class="src">${esc(r.lab_src)}</span>${areaBox(r, b)}${bindBtns(r, 'lab', b)}</td>
           <td class="r c-la" data-l="ค่าแรง">${fmt(r.lab_amt)}</td>
           <td class="r c-tot" data-l="รวม">${fmt(r.total)}</td>
-          <td class="c-note"><span class="src">${esc((r.ref && r.ref.note) || r.note || '')}</span>${r.group_from ? `<span class="src no-print">ย้ายมาจากหมวด ${esc(r.group_from)}</span>` : ''}
+          <td class="c-note"><span class="src">${esc(cleanNote((r.ref && r.ref.note) || r.note))}</span>${r.group_from ? `<span class="src no-print">ย้ายมาจากหมวด ${esc(r.group_from)}</span>` : ''}
             <span class="bq-racts no-print">${r._gi > 0 ? '<a data-mv="-1" title="เลื่อนขึ้น">▲</a>' : ''}${r._gi < r._gn - 1 ? '<a data-mv="1" title="เลื่อนลง">▼</a>' : ''}<select data-mvto title="ย้ายไปหมวดอื่น"><option value="">ย้าย…</option>${gOpt(r.group_code)}</select></span>${custom ? '<button class="btn small" data-del="1">ลบ</button>' : ''}</td></tr>`;
         secTot += r.total;
       }
@@ -984,6 +1005,7 @@ function qsAddSheet(wb, pr) {
 }
 function renderSummaryDoc({ pr, p, fc, secs, cost, ff, build, eq, eqV, ins, insV, eqTotal, sp, grand, pr4, est, repair, vat, vatSum, head, box }) {
   const show = pr4, rtl = (RT_LABEL.find(x => x[0] === roundTo()) || [0, ''])[1];   // คิดเพียง เฉพาะประมาณราคา/ซ่อมแซม (ปัดลงตามหลักที่เลือก) · ราคากลางไม่ปัด
+  const nNo = pr.filter(r => r.warns.includes('ยังไม่มีราคา')).length, noTot = nNo > 0 && !(grand > 0);   // ยังไม่มีราคาเลย: บนจอไม่แสดงยอด 0 บาทเป็นผลสรุป (พิมพ์และ Excel คงเดิม)
   const sig = sigHtml(), BUILD = repair ? 'ค่าซ่อมแซม' : 'ค่าก่อสร้าง';
   const pr1a = repair
     ? `<tr><th>ลำดับที่</th><th>รายการ</th><th>ค่างานต้นทุน</th><th>ภาษีมูลค่าเพิ่ม</th><th>ค่าซ่อมแซม</th><th>หมายเหตุ</th></tr>
@@ -1020,8 +1042,9 @@ function renderSummaryDoc({ pr, p, fc, secs, cost, ff, build, eq, eqV, ins, insV
     <tr class="total"><td></td><td>${repair ? 'รวมค่าซ่อมแซมทั้งโครงการ' : 'รวมค่าก่อสร้างทั้งโครงการงานก่อสร้าง'}</td><td class="r">${fmt(grand)}</td><td></td></tr>
     ${est ? `<tr class="total"><td></td><td>คิดเพียง</td><td class="r">${fmt(show)}</td><td></td></tr>` : ''}</table></div>
     ${est ? `<p class="hint" style="text-align:right;margin-top:8px">รวม ${fmt(grand)} บาท · คิดเพียง (ปัดลง${rtl})</p>` : ''}
-    <p class="bigtotal" style="margin-top:${est ? 2 : 12}px">${est ? 'คิดเพียง' : RG()} ${fmt(show)} บาท</p>
-    <p style="text-align:right">(${esc(BoqCalc.bahtText(show))})</p>${sig}</div>`;
+    ${nNo ? `<p class="sum-miss no-print">${noTot ? '<b>ยังสรุปราคาไม่ได้</b> ' : ''}ยังไม่มีราคา ${nNo} จาก ${pr.length} รายการ${noTot ? '' : ' ยอดนี้ยังไม่ครบ'}</p>` : ''}
+    <div class="${noTot ? 'print-only' : ''}"><p class="bigtotal" style="margin-top:${est ? 2 : 12}px">${est ? 'คิดเพียง' : RG()} ${fmt(show)} บาท</p>
+    <p style="text-align:right">(${esc(BoqCalc.bahtText(show))})</p></div>${sig}</div>`;
 }
 
 // ------------------------------------------------------------------ แผนงาน / งวดงาน
@@ -1050,7 +1073,11 @@ function _renderPlan() {
     if (!pl.workdays.length) { pl.workdays = [d]; cb.checked = true; return toast('ต้องมีวันทำงานอย่างน้อย 1 วัน'); }
     autosave(); renderPlan();
   });
-  if (!S.model || !S.db) { $('#pl-sum').textContent = S.model ? 'กำลังโหลดราคา…' : 'เปิดโมเดลก่อน'; return; }
+  if (!S.model || !S.db) {
+    const bad = S.priceSt === 'error';
+    $('#pl-sum').innerHTML = !S.model ? 'เปิดโมเดลก่อน' : bad ? 'โหลดราคาไม่สำเร็จ แผนงานต้องใช้ราคา <button class="btn small" data-pxretry>ลองใหม่</button>' : 'กำลังโหลดราคา…';
+    renderHudWait(); if (!S.plan) tlReset(); return;
+  }
   const { T, plan, inst, contract } = computePlan();
   const planChanged = !S.plan || S.plan.finish !== plan.finish || S.plan.total !== plan.total || S.plan.start !== plan.start;
   S.plan = plan; S.inst = inst;
@@ -1347,6 +1374,11 @@ function renderSideSum(T, plan) {
   renderFitSum();
   $$('#side-sum [data-ss]').forEach(a => a.onclick = () => $$('#tabs .nav-tab').find(x => x.dataset.tab === a.dataset.ss).click());
 }
+function renderHudWait() {   // เปิดโมเดลแล้วแต่ราคายังไม่มา: บอกชื่อโครงการและสถานะราคาตามจริง
+  const m = S.model; if (!m) return;
+  $('#hud .t').textContent = S.boq.project.name || m.meta.name || S.modelName || '';
+  $('#hud .s').innerHTML = S.priceSt === 'error' ? 'โหลดราคาไม่สำเร็จ <button class="btn small" data-pxretry>ลองใหม่</button>' : 'กำลังโหลดราคา…';
+}
 function renderHud(T, plan) {
   const m = S.model; if (!m) return;
   const cnt = t => (m.members || []).filter(x => x.type === t).length;
@@ -1539,7 +1571,7 @@ function tlReset() {
   tlStop(); TL.day = null; TL.model = null;
   if (S.viewer) S.viewer.setState(null);
   const p = S.plan;
-  if (!p) { $('#tl-label').textContent = 'เปิดโมเดลและโหลดราคาก่อน แผนงานจึงจะพร้อม'; return; }
+  if (!p) { $('#tl-label').textContent = !S.model ? 'เปิดโมเดลก่อน แผนงานจึงจะพร้อม' : S.priceSt === 'error' ? 'โหลดราคาไม่สำเร็จ แผนงานจึงยังไม่พร้อม' : 'กำลังโหลดราคา แผนงานจะพร้อมเมื่อโหลดเสร็จ'; return; }
   $('#tl-day').max = p.calDays; $('#tl-day').value = p.calDays;
   $('#tl-label').textContent = `ลากแถบหรือกด เล่น เพื่อดูลำดับก่อสร้าง ${p.calDays} วัน (${thDate(p.start)} – ${thDate(p.finish)})`;
 }
@@ -1905,7 +1937,7 @@ function showPick(d, pt) {
   const tasks = (S.plan ? S.plan.tasks : []).filter(t => (t.from || []).includes(id));
   const res = (S.model.results || {}).members && S.model.results.members[id];
   const cl = (S.clashAll || []).filter(c => c.ids.includes(id));
-  const st = sp && sp.status === 'assumed' ? '<span class="pill warn">สมมติ</span>' : sp && sp.src ? `<span class="pill">แบบ ${esc(sp.src)}</span>` : '';
+  const st = sp && sp.status === 'assumed' ? '<span class="pill warn">สมมติ</span>' : sp && sp.src ? `<span class="pill">แบบ ${esc(cleanNote(sp.src))}</span>` : '';
   let h = `<div class="pk-grab"></div><div class="pk-head"><div><span class="pk-type">${esc(sp ? sp.title : d.group)}</span> <b class="mono">${esc(id)}</b>${sp && sp.mark ? ` <span class="pk-mark">· ${esc(sp.mark)}</span>` : ''} ${st}</div><button class="btn small" data-pk="close">×</button></div>`;
   if (sp) h += `<div class="pk-spec">${sp.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
   else if (d.info) h += `<div class="pk-spec"><div>${esc(d.info)}</div></div>`;
@@ -1927,7 +1959,7 @@ function showPick(d, pt) {
       <table class="pk-q"><tr class="hint"><td></td><td class="r">สูงสุด</td><td></td><td class="r">ต่ำสุด</td><td></td><td></td></tr>${row('P', 'kgf')}${row('V2', 'kgf')}${row('M3', 'kgf-m')}${row('T', 'kgf-m')}</table></div>`;
   }
   if (cl.length) h += `<div class="pk-sec"><div class="pk-lbl">Clash</div>${cl.map(c => `<a class="pk-link" data-pk-clash="1"><span class="pill ${SEV[c.sev][1]}">${SEV[c.sev][0]}</span> ${esc(c.title)}</a>`).join('<br>')}</div>`;
-  if (sp && sp.note) h += `<div class="pk-sec hint">หมายเหตุ: ${esc(sp.note)}</div>`;
+  if (sp && sp.note) h += `<div class="pk-sec hint">หมายเหตุ: ${esc(cleanNote(sp.note))}</div>`;
   box.innerHTML = h; box.classList.add('on'); box.scrollTop = 0;
   box.querySelector('[data-pk=close]').onclick = () => showPick(null);
   if (typeof mepPickBind === 'function') mepPickBind(box);
@@ -2062,7 +2094,7 @@ function bind() {
   $('#clash-info').onchange = renderClash; $('#clash-ack').onchange = renderClash;
   $('#f-old').onchange = async e => {
     try { const f = await readFile(e.target); const m = JSON.parse(f.text); if (!m.schema_version) throw new Error('ไม่ใช่ไฟล์ .bm.json');
-      if (!(m.quantities && m.quantities.items)) throw new Error('โมเดลรุ่นก่อนยังไม่ได้ถอดปริมาณ (รัน tools/takeoff.py --write)');
+      if (!(m.quantities && m.quantities.items)) throw new Error('โมเดลรุ่นก่อนยังไม่ได้ถอดปริมาณ');
       S.old = { model: m, name: f.name }; renderDiff(); toast('เทียบรุ่นแล้ว'); }
     catch (er) { if (er) alert('เปิดไฟล์ไม่ได้: ' + er.message); }
     e.target.value = '';
@@ -2094,4 +2126,5 @@ S.bootAt = Date.now(); S.stopRain = bootRain();
 setTimeout(() => bootDone('timeout — ทำงานต่อโดยไม่มีราคา'), 15000);
 bind();
 renderAll();
+document.addEventListener('click', e => { if (e.target.closest('[data-pxretry]')) retryPrices(); });
 loadPrices();
