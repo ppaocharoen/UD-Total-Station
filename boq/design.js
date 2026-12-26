@@ -249,9 +249,9 @@ function bindDesign(beams, slabs, cols, foots, plates, stairs, piles, retains) {
   $$('#dsg-body [data-stdel]').forEach(b => b.onclick = e => { e.stopPropagation(); D.stairsManual = D.stairsManual.filter(x => x.id !== b.dataset.stdel); delete D.stairs[b.dataset.stdel]; re(); });
   const G = dsgGrpOpt();
   $$('#dsg-body [data-grp]').forEach(el => el.onchange = () => { const k = el.dataset.grp; G[k] = el.type === 'checkbox' ? el.checked : Math.max(1, Math.min(9, Math.round(+el.value) || 3)); re(); });
-  $$('#dsg-body [data-gmove]').forEach(el => el.onchange = () => {
+  $$('#dsg-body [data-gmove]').forEach(el => el.onchange = async () => {
     const id = el.dataset.gmove; let v = el.value;
-    if (v === '__new') { v = (prompt('ชื่อชนิดใหม่ (เช่น C5, F3)') || '').trim(); if (!v) { renderDesign(); return; } }
+    if (v === '__new') { v = (await uiText('ชื่อชนิดใหม่\nเช่น C5, F3', '') || '').trim(); if (!v) { renderDesign(); return; } }
     if (v) G.assign[id] = v; else delete G.assign[id];
     re();
   });

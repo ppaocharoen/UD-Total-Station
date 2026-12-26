@@ -44,7 +44,7 @@
   }
   async function open(id) {
     busy = 'กำลังเปิดจากบัญชี…'; msg = ''; render();
-    try { const o = await store().get(id); if (!o || !o.json) throw new Error('ไม่พบข้อมูลโมเดล'); loadModel(o.json, o.name || id); toast('เปิดโมเดลจากบัญชีแล้ว'); msg = 'เปิด ' + (o.name || id) + ' จากบัญชีแล้ว'; }
+    try { const o = await store().get(id); if (!o || !o.json) throw new Error('ไม่พบข้อมูลโมเดล'); await openModel(o.json, o.name || id); toast('เปิดโมเดลจากบัญชีแล้ว'); msg = 'เปิด ' + (o.name || id) + ' จากบัญชีแล้ว'; }
     catch (e) { msg = 'เปิดไม่สำเร็จ: ' + (e.message || e); }
     busy = ''; render();
   }

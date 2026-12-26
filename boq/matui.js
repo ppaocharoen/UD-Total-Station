@@ -242,7 +242,7 @@ async function mtKbExport(ask, repick) {
     if (!h) {
       if (!ask) return;
       h = await window.showDirectoryPicker({ id: 'udts-kb', mode: 'readwrite' });
-      if (h.name !== '_claude_kb' && !confirm(`โฟลเดอร์ที่เลือกชื่อ "${h.name}" ไม่ใช่ _claude_kb — ใช้โฟลเดอร์นี้ต่อไหม?`)) return;
+      if (h.name !== '_claude_kb' && !await uiAsk(`โฟลเดอร์ที่เลือกชื่อ "${h.name}" ไม่ใช่ _claude_kb — ใช้โฟลเดอร์นี้ต่อไหม?`)) return;
       await mtIdb('readwrite', s => s.put(h, 'kbdir'));
     }
     let p = await h.queryPermission({ mode: 'readwrite' });
@@ -250,7 +250,7 @@ async function mtKbExport(ask, repick) {
     if (p !== 'granted') { if (ask) toast('ไม่ได้รับสิทธิ์เขียนโฟลเดอร์'); return; }
     const fh = await h.getFileHandle(KB_FILE, { create: true }), w = await fh.createWritable(); await w.write(text); await w.close();
     MT.kbName = h.name; toast(`เขียน ${KB_FILE} ลง ${h.name} แล้ว (${MT.lib.length} รายการ)`); mtDrawRender();
-  } catch (e) { if (e && e.name === 'AbortError') return; if (ask) alert('ส่งออกคลังไม่สำเร็จ: ' + (e.message || e)); else console.warn('ส่งออกคลังไม่สำเร็จ', e); }
+  } catch (e) { if (e && e.name === 'AbortError') return; if (ask) uiTell('ส่งออกคลังไม่สำเร็จ\n' + (e.message || e)); else console.warn('ส่งออกคลังไม่สำเร็จ', e); }
 }
 
 // ------------------------------------------------------------------ กล่องข้อมูลชิ้น (showPick)
@@ -461,8 +461,8 @@ function mtPrune() {
 }
 async function mtDel(m) {
   if (!m || !mtCanEdit(m)) return;
-  if (!confirm(`ลบ "${m.name}" ออกจากคลังวัสดุกลาง?\nโครงการที่ใช้อยู่ยังใช้สำเนาเดิมต่อได้ (ไม่เปลี่ยน BOQ)`)) return;
-  try { await UDMatFS.del(m.id); MT.lib = MT.lib.filter(x => x.id !== m.id); toast('ลบออกจากคลังแล้ว'); } catch (e) { alert('ลบไม่สำเร็จ: ' + e.message); }
+  if (!await uiAsk(`ลบ "${m.name}" ออกจากคลังวัสดุกลาง?\nโครงการที่ใช้อยู่ยังใช้สำเนาเดิมต่อได้ (ไม่เปลี่ยน BOQ)`, { ok: 'ลบ', danger: true })) return;
+  try { await UDMatFS.del(m.id); MT.lib = MT.lib.filter(x => x.id !== m.id); toast('ลบออกจากคลังแล้ว'); } catch (e) { uiTell('ลบไม่สำเร็จ\n' + e.message); }
   mtRender();
 }
 /** วัสดุเฉพาะโครงการ → คลังกลาง (id ใหม่ แล้วเปลี่ยนการเลือกในโครงการนี้ตาม) */
@@ -472,7 +472,7 @@ async function mtUpload(m) {
     const c = MatLib.clean(m); delete c.id; delete c.by; delete c.byName;
     const d = await UDMatFS.put(c), nm = Object.assign(MatLib.clean(d), { id: d.id });
     MT.lib.push(nm); mtReplaceId(m.id, nm); toast('ส่งขึ้นคลังกลางแล้ว');
-  } catch (e) { alert('ส่งขึ้นคลังไม่สำเร็จ: ' + e.message); }
+  } catch (e) { uiTell('ส่งขึ้นคลังไม่สำเร็จ\n' + e.message); }
   mtRender();
 }
 function mtReplaceId(oldId, nm) {
