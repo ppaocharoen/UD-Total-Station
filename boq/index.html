@@ -56,6 +56,7 @@
 <main>
 <div class="px-bar no-print" id="px-bar" role="alert" hidden><span id="px-msg"><b>โหลดราคาไม่สำเร็จ</b> ยอดเงินและแผนงานยังไม่พร้อม ปริมาณและโมเดลใช้ได้ตามปกติ</span><button class="btn small" data-pxretry>ลองโหลดใหม่</button></div>
 <!-- ================================================================ โครงการ -->
+<div id="drop-tip" class="no-print" hidden><b>วางไฟล์ที่นี่</b><span>โมเดล งาน BOQ หรือโครงการ</span></div>
 <section class="page active" id="page-project">
   <div class="card">
     <h2>โครงการของฉัน</h2>
@@ -63,12 +64,12 @@
   </div>
   <div class="cols">
     <div class="card">
-      <h2>ไฟล์โครงการ</h2>
-      <p class="hint">เปิดไฟล์โมเดล <code>.bm.json</code> (มี quantities จากตัวถอดปริมาณแล้ว) และไฟล์งาน BOQ <code>.boq.json</code> ถ้ามี</p>
+      <h2>เปิดจากไฟล์</h2>
+      <p class="hint">กดปุ่ม หรือลากไฟล์มาวางที่หน้านี้ได้เลย · ไฟล์โมเดล (<code>.bm.json</code>) ต้องถอดปริมาณแล้ว · ไฟล์งาน BOQ (<code>.boq.json</code>) มีหรือไม่มีก็ได้</p>
       <div class="btn-row">
-        <label class="btn primary">เปิด .bm.json<input type="file" id="f-model" accept=".json" hidden></label>
-        <label class="btn">เปิด .boq.json<input type="file" id="f-boq" accept=".json" hidden></label>
-        <button class="btn" id="b-save">บันทึก .boq.json</button>
+        <label class="btn primary">เปิดไฟล์โมเดล<input type="file" id="f-model" accept=".json" hidden></label>
+        <label class="btn">เปิดไฟล์งาน BOQ<input type="file" id="f-boq" accept=".json" hidden></label>
+        <button class="btn" id="b-save">บันทึกไฟล์งาน BOQ</button>
         <button class="btn ghost" id="b-sample" title="ห้องสุขาสาธารณะชั้นเดียว เทศบาลนครอุดรธานี — อ่านแบบครบ Step 1–5">ลองกับไฟล์ตัวอย่าง ห้องน้ำ ท12</button>
       </div>
       <div id="file-status" class="status"></div>
@@ -92,15 +93,17 @@
         <button class="chip" data-svf="ok">ครบแล้ว</button><button class="chip" data-svf="all">ทั้งหมด</button>
       </div>
       <div class="btn-row">
-        <button class="btn small" id="sv-add">+ เพิ่มรายการเอง</button>
+        <button class="btn small primary" id="sv-add">+ เพิ่มรายการเอง</button>
         <button class="btn small" id="sv-print">พิมพ์บัญชีราคาสืบ</button>
         <button class="btn small" id="sv-evprint">พิมพ์ภาพหลักฐาน</button>
         <button class="btn small" id="sv-xlsx">ส่งออก Excel ราคาสืบ</button>
-        <button class="btn small" id="sv-libview">ดูคลังราคาสืบ</button>
-        <button class="btn small" id="sv-culist">มวลรวมสร้างเอง</button>
-        <button class="btn small" id="sv-libcfg">ตั้งค่าคลังกลาง</button>
-        <button class="btn small" id="sv-libx">ส่งออกคลัง</button>
-        <label class="btn small">นำเข้าคลัง<input type="file" id="sv-libi" accept=".json" hidden></label>
+        <details class="menu"><summary class="btn small">คลังราคาสืบ</summary><div class="menu-pop glass">
+          <button class="btn small" id="sv-libview">ดูคลังราคาสืบ</button>
+          <button class="btn small" id="sv-culist">มวลรวมสร้างเอง</button>
+          <button class="btn small" id="sv-libx">ส่งออกคลัง</button>
+          <label class="btn small">นำเข้าคลัง<input type="file" id="sv-libi" accept=".json" hidden></label>
+          <button class="btn small" id="sv-libcfg">ตั้งค่าคลังกลาง</button>
+        </div></details>
       </div>
     </div>
     <div class="sv-addbox" id="sv-addbox" hidden>
@@ -302,6 +305,7 @@
     <h2>รายการคำนวณปริมาณงาน <span class="hint">ที่มาของปริมาณทุกรายการที่วัดขนาด — รวมตามชื่อในแบบ (คาน เสา ฐานราก ตามชื่อ · ผนังตามรหัสผนัง · พื้น ฝ้า ตามห้อง) · กดกลุ่มเพื่อดูชิ้นในโมเดล 3D · ชุดเดียวกับชีตในไฟล์ Excel (ช่องปริมาณเป็นสูตร)</span></h2>
     <div class="btn-row" style="align-items:center"><input id="qc-q" placeholder="ค้นหา รายการ / ชื่อ เช่น B1 / รหัสชิ้น เช่น GB-05" style="min-width:260px"><button class="btn" id="qc-all">เปิด/ปิดทุกรายการ</button><button class="btn" data-xlsx>ส่งออก Excel (แบบฟอร์ม)</button></div>
     <div id="qc-sum" class="hint" style="margin:6px 0"></div>
+    <div class="boq-nav no-print" id="qc-nav" role="group" aria-label="ข้ามไปหมวดงาน"></div>
     <div class="table-wrap"><table class="boq" id="qc-table"></table></div>
   </div>
   <div class="card">
@@ -310,7 +314,8 @@
   </div>
 </section>
 <!-- ================================================================ แผนงาน -->
-<section class="page" id="page-plan">
+<section class="page no-plan" id="page-plan">
+  <div class="card pl-empty no-print" id="pl-empty"></div>
   <div class="cols">
     <div class="card">
       <h2>ตั้งค่าแผนงาน</h2>
@@ -328,11 +333,11 @@
       <div id="pl-sum" class="hint">เปิดโมเดลก่อน</div>
     </div>
   </div>
-  <div class="card"><h2>รายการงานและระยะเวลา</h2><p class="hint">ระยะเวลาเป็นวันทำงาน ค่าตั้งต้นคำนวณจากปริมาณ (สูตรอยู่ใต้ชื่องาน) แก้ในช่องได้ · ค่างานกระจายจาก ปร.1 ตามชิ้นส่วนของแต่ละงาน · คลิกแถวเพื่อไฮไลต์ชิ้นส่วนในโมเดล 3D</p>
+  <div class="card pl-out pl-tasks"><h2>รายการงานและระยะเวลา</h2><p class="hint">ระยะเวลาเป็นวันทำงาน ค่าตั้งต้นคำนวณจากปริมาณ (สูตรอยู่ใต้ชื่องาน) แก้ในช่องได้ · ค่างานกระจายจาก ปร.1 ตามชิ้นส่วนของแต่ละงาน · คลิกแถวเพื่อไฮไลต์ชิ้นส่วนในโมเดล 3D</p>
     <div class="table-wrap"><table class="boq" id="pl-table"></table></div></div>
-  <div class="card"><h2>แผนงาน (Gantt)</h2><div class="table-wrap" id="pl-gantt"></div></div>
-  <div class="card"><h2>S-Curve ผลงานสะสมตามแผน</h2><div id="pl-scurve"></div></div>
-  <div class="card"><h2>งวดงานและการจ่ายเงิน</h2><div class="table-wrap"><table class="boq" id="pl-inst"></table></div><div id="pl-instnote" class="hint" style="margin-top:6px"></div></div>
+  <div class="card pl-out pl-gantt"><h2>แผนงาน (Gantt)</h2><div class="table-wrap" id="pl-gantt"></div></div>
+  <div class="card pl-out pl-scurve"><h2>S-Curve ผลงานสะสมตามแผน</h2><div id="pl-scurve"></div></div>
+  <div class="card pl-out pl-inst"><h2>งวดงานและการจ่ายเงิน</h2><div class="table-wrap"><table class="boq" id="pl-inst"></table></div><div id="pl-instnote" class="hint" style="margin-top:6px"></div></div>
 </section>
 <!-- ================================================================ เทียบรุ่น -->
 <section class="page" id="page-design">
@@ -343,7 +348,7 @@
   <div class="card">
     <h2>เทียบโมเดลก่อน/หลังแก้</h2>
     <p class="hint">เปิดไฟล์ .bm.json รุ่นก่อนหน้า (ต้องถอดปริมาณแล้ว) เพื่อเทียบกับโมเดลที่เปิดอยู่ ใช้ราคา ราคาที่แก้เอง ปร.2/ปร.3 และเงื่อนไขชุดเดียวกัน ความต่างจึงมาจากโมเดลล้วน ๆ</p>
-    <div class="btn-row"><label class="btn primary">เปิด .bm.json รุ่นก่อน<input type="file" id="f-old" accept=".json" hidden></label>
+    <div class="btn-row"><label class="btn primary">เปิดโมเดลรุ่นก่อน<input type="file" id="f-old" accept=".json" hidden></label>
       <button class="btn" id="b-diff-3d">ดูชิ้นที่เปลี่ยนใน 3D</button><button class="btn" id="b-diff-clear">ล้าง</button></div>
     <div id="diff-status" class="status"></div>
   </div>
@@ -403,6 +408,7 @@
 <script src="../lib/wind1311.js"></script>
 <script src="boqui.js"></script>
 <script src="stageui.js"></script>
+<script src="pagesui.js"></script>
 <script src="app.js"></script>
 <script src="qcalcui.js"></script>
 <script src="bind.js"></script>

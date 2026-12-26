@@ -1048,6 +1048,7 @@ function renderSummaryDoc({ pr, p, fc, secs, cost, ff, build, eq, eqV, ins, insV
     <div class="${noTot ? 'print-only' : ''}"><p class="bigtotal" style="margin-top:${est ? 2 : 12}px">${est ? 'คิดเพียง' : RG()} ${fmt(show)} บาท</p>
     <p style="text-align:right">(${esc(BoqCalc.bahtText(show))})</p></div>${sig}</div>`;
   boqTotal({ pr, p, fc, cost, ff, grand, show, est, repair, nNo, noTot, rtl });
+  if (window.TSProj) TSProj.money({ show, nNo, noTot });
 }
 
 // ------------------------------------------------------------------ แผนงาน / งวดงาน
@@ -1076,6 +1077,7 @@ function _renderPlan() {
     if (!pl.workdays.length) { pl.workdays = [d]; cb.checked = true; return toast('ต้องมีวันทำงานอย่างน้อย 1 วัน'); }
     autosave(); renderPlan();
   });
+  planUi();
   if (!S.model || !S.db) {
     const bad = S.priceSt === 'error';
     $('#pl-sum').innerHTML = !S.model ? 'เปิดโมเดลก่อน' : bad ? 'โหลดราคาไม่สำเร็จ แผนงานต้องใช้ราคา <button class="btn small" data-pxretry>ลองใหม่</button>' : 'กำลังโหลดราคา…';
@@ -1209,7 +1211,8 @@ function totalsFor(model) {
 }
 function renderDiff() {
   const out = $('#diff-out');
-  if (!S.old) { out.innerHTML = ''; return; }
+  if (!S.old) { out.innerHTML = ''; return diffUi(); }
+  diffUi();
   if (!S.model || !S.db) { out.innerHTML = '<div class="card hint">เปิดโมเดลปัจจุบันและรอโหลดราคาก่อน</div>'; return; }
   const A = totalsFor(S.old.model), B = totalsFor(S.model), E = BmDiff.elements(S.old.model, S.model), R = BmDiff.rows(A.pr, B.pr);
   S.diffIds = [...E.added, ...E.changed].map(e => e.id);
@@ -2008,11 +2011,12 @@ function showLog() {
   m.classList.add('on');
 }
 function bind() {
-  bindSurvey(); bindBoqUi();
+  bindSurvey(); bindBoqUi(); bindDrop(); diffUi();
   $('#credit').innerHTML = `UD Total Station v${UD_VERSION.v} · developed by <b>patcharapol_bot</b>`;
   $('#logo-ver').textContent = 'v' + UD_VERSION.v; $('#logo-ver').onclick = showLog;
   $('#boot-txt').innerHTML = `&gt; UD_TOTAL_STATION v${UD_VERSION.v}\n&gt; dev: patcharapol_bot\n&gt; connecting UD-Cost Hub ...<span class="cur">_</span>`;
   $$('#tabs .nav-tab').forEach(t => t.onclick = () => {
+    if (t.dataset.tab !== 'model' && $('#page-model').classList.contains('active') && window.TSProj) TSProj.shot();
     $$('#tabs .nav-tab').forEach(x => x.classList.toggle('active', x === t));
     $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.tab));
     if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); }

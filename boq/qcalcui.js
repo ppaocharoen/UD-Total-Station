@@ -27,7 +27,7 @@ function renderQcalc() {
     const rowHit = hit(x.name) || hit(x.code), gs = x.groups.map((g, j) => [g, j]).filter(([g]) => rowHit || hit(g.name) || g.ids.some(hit));
     if (!gs.length && (x.groups.length || !rowHit)) return;
     const open = q || QC.open[x.key];
-    h += `<tr class="grp" data-qcrow="${esc(x.key)}" style="cursor:pointer"><td colspan="3">${open ? '▾' : '▸'} ${esc(x.code || '')} ${esc(x.name)} <span class="hint">· ${x.groups.length} กลุ่ม</span></td><td class="r">${n2(x.qty)}</td><td>${esc(x.unit)}</td></tr>`;
+    h += `<tr class="grp" data-qcrow="${esc(x.key)}" data-qccode="${esc(x.code || '')}" style="cursor:pointer"><td colspan="3">${open ? '▾' : '▸'} ${esc(x.code || '')} ${esc(x.name)} <span class="hint">· ${x.groups.length} กลุ่ม</span></td><td class="r">${n2(x.qty)}</td><td>${esc(x.unit)}</td></tr>`;
     if (!open) return;
     gs.forEach(([g, j]) => {
       const ids = g.ids.length > 8 ? g.ids.slice(0, 8).join(', ') + ` … (+${g.ids.length - 8})` : g.ids.join(', ');
@@ -45,7 +45,7 @@ function renderQcalc() {
     if (!x.sum.length && x.waste) h += `<tr><td colspan="3" style="text-align:right">เผื่อ ${QCalc.n(x.waste * 100)}%</td><td class="r">${n3(x.net * x.waste)}</td><td>${esc(x.unit)}</td></tr>`;
     h += `<tr class="total"><td colspan="3" style="text-align:right">ปริมาณที่ใช้ใน ปร.4 ${x.ok ? '' : `<span class="pill err">BOQ ${n2(x.boq)}</span>`}${x.ov !== null && x.ov !== undefined ? ` <span class="pill warn">แก้เองเป็น ${n2(x.ov)}</span>` : ''}</td><td class="r">${n2(x.qty)}</td><td>${esc(x.unit)}</td></tr>`;
   });
-  box.innerHTML = h;
+  box.innerHTML = h; qcUi();
   $$('#qc-table [data-qcrow]').forEach(tr => tr.onclick = () => { const k = tr.dataset.qcrow; QC.open[k] = !QC.open[k]; renderQcalc(); });
   $$('#qc-table [data-qcg]').forEach(tr => tr.onclick = () => { const [i, j] = tr.dataset.qcg.split('|').map(Number), x = TK.rows[i], g = x.groups[j]; qcShow(x, g); });
   const R = QSheet.ROOMS, th = k => k === 'ชาย' || k === 'หญิง' ? 'ห้องน้ำ' + k : k === 'พิการ' ? 'ห้องน้ำคนพิการ' : k, c = v => v ? (+v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : '';

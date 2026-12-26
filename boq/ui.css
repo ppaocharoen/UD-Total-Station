@@ -213,6 +213,48 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   .stage .dock{grid-area:3/1/4/2;max-height:45vh}
   .sun-comp{grid-area:2/1/3/2}.stage:not(.walking) .sun-comp{top:60px}.walk-ui{grid-area:2/1/3/2}
 }
+
+/* ---------- หน้าโครงการ ออกแบบ ราคาสืบ แผนงาน คำนวณปริมาณ เทียบรุ่น ---------- */
+#drop-tip[hidden]{display:none}
+@media screen{
+  #drop-tip{position:fixed;inset:12px;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--bg2);opacity:.95;border:2px dashed var(--green);border-radius:var(--radius);pointer-events:none}
+  #drop-tip b{font-size:24px;color:var(--green)}
+  .ui-steps{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px;color:var(--text2)}.ui-steps .ok{color:var(--green)}
+  /* การ์ดโครงการ (ตารางเดิม จัดเป็นการ์ด) */
+  .tp-list,.tp-list tbody{display:block;min-width:0!important}.tp-list thead{display:none}
+  .tp-list tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:4px 0}
+  .tp-list tbody tr,.tp-list tbody tr:hover{display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden}
+  .tp-list tbody tr.sub{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+  .tp-list tbody tr td{display:block;border:0;padding:0 14px;background:none!important;font-size:13px;color:var(--text2);text-align:left;font-weight:400}
+  .tp-list tbody tr td:first-child{padding:0 14px 4px;color:var(--text);font-size:14px}
+  .tp-list tbody td:first-child b{font-size:16px}
+  .tp-pic{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;margin:0 -14px 12px;background:var(--bg3);color:var(--text3);font-size:13px;text-align:center}.tp-pic span{padding:0 20px}
+  .tp-pic img{width:100%;height:100%;object-fit:cover;display:block}
+  .tp-amt{display:block;margin:4px 0 2px;color:var(--text2)}.tp-amt strong{font-size:16px;color:var(--green)}.tp-amt small{display:block;font-size:13px;color:var(--amber)}
+  .tp-list td.tp-act{margin-top:auto;padding:12px 14px 14px!important;display:flex!important;flex-wrap:wrap;gap:6px;white-space:normal}.tp-act .btn.small{margin:0}
+  /* ออกแบบ */
+  .dsg-nav,#qc-nav{margin-bottom:8px}
+  .dsg-nav .dui-only{border:1px solid var(--red);color:var(--red)}html .dsg-nav button.dui-only.on{background:var(--red);color:#fff}
+  .dsg-nav button em.miss{color:var(--red)}
+  .dui-sec>h2{cursor:pointer;margin-bottom:0}.dui-sec>h2::before{content:'▾';display:inline-block;width:1.1em;font-size:.8em;color:var(--text3)}.dui-sec.folded>h2::before{content:'▸'}
+  .dui-sec:not(.folded)>h2{margin-bottom:8px}.dui-sec.folded>:not(h2){display:none!important}.dui-sec:not(.folded) .dui-crit{display:none}
+  .dui-none,#dsg-body.only-ng .dui-ok{display:none!important}
+  .dsg-crit{align-items:end}
+  .dsg-modebar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.dsg-modebar .seg{flex:1 1 320px;margin:0!important}
+  /* คำนวณปริมาณ */
+  #qc-nav{background:var(--bg2)}
+  #qc-table tr.qc-sec td{padding:18px 8px 6px;font-size:16px;font-weight:700;background:none;color:var(--text);border-bottom:1px solid var(--border2)}
+  /* แผนงาน: ภาพรวมขึ้นก่อนตาราง */
+  #page-plan.active{display:flex;flex-direction:column}#page-plan .pl-gantt{order:1}#page-plan .pl-scurve{order:2}#page-plan .pl-tasks{order:3}#page-plan .pl-inst{order:4}
+  #page-plan.no-plan .pl-out,#page-plan:not(.no-plan) .pl-empty{display:none}
+  #page-plan>*{min-width:0}
+}
+@media screen and (min-width:1000px){
+  #page-qcalc .table-wrap:has(#qc-table){overflow:visible}
+  #qc-table tr:first-child th{position:sticky;top:104px;z-index:5}
+}
+@media screen and (max-width:800px){#page-survey .menu-pop{right:auto;left:0}.dsg-nav,#qc-nav{margin:0 -10px 8px}.dui-crit{display:block}
+  #qc-table{min-width:0;table-layout:fixed}#qc-table th{white-space:normal;padding:6px 4px;font-size:13px}#qc-table th:nth-child(1){width:23%}#qc-table th:nth-child(2){width:21%}#qc-table th:nth-child(3){width:23%}#qc-table th:nth-child(4){width:18%}#qc-table td{overflow-wrap:anywhere;padding-left:4px;padding-right:4px}#qc-table tr.grp td.r{white-space:nowrap}}
 /* พิมพ์: ฟอนต์และสีเดิมทุกหน้า (แบบฟอร์ม ปร. ต้องคงรูป) ไม่ขึ้นกับธีมบนจอ */
 @media print{html.plain{
   --bg:#f4f5f7;--bg2:#fff;--bg3:#f1f3f6;--solid:#fff;--border:#dfe3e8;--border2:#c8ced6;
