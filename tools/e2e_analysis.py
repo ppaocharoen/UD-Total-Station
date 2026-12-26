@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,qty,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -350,6 +350,33 @@ def test_foot(br):
         pg.evaluate("document.querySelector('.an-set').scrollIntoView()"); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / f'{name}_foot.png')); chk(wide(pg) <= 1 and not errs, f'{name}: หัวข้อฐานราก ไม่ล้นจอ {wide(pg)} {errs[:2]}'); ctx.close()
 
 
+def test_qty(br):
+    """ปริมาณของอาคารที่สร้างในเว็บเข้า BOQ เอง: แก้ขนาด เลิกทำ ฐานราก เหล็กเสริม หลังคาเหล็ก เปิดซ้ำ"""
+    Q = "k=>{const r=S.model.quantities.items.find(r=>r.key.startsWith(k));return r?r.qty:0}"; tabto = lambda pg, k: (pg.evaluate("k=>document.querySelector(`.nav-tab[data-tab=${k}]`).click()", k), pg.wait_for_timeout(900))
+    ctx, pg, errs = open_page(br, 1440, 1000); build(pg); c0 = pg.evaluate(Q, 'conc_'); t = pg.inner_text('#an-body .bt-box')
+    chk(c0 > 10 and 'ยังไม่รวม' in t and 'จุดยังไม่มีขนาด' in t and 'ยังไม่มีเหล็กเสริม' in t, 'ปริมาณ: สร้างแล้วมีปริมาณ บอกส่วนที่ขาด'); b0 = pg.evaluate("JSON.stringify(S.boq)")
+    tabto(pg, 'boq'); t = pg.inner_text('#pr1-table'); chk('คอนกรีตโครงสร้าง' in t and 'ไม้แบบ' in t and 'ยังไม่รวม' in pg.inner_text('#page-boq .bt-box'), 'ปริมาณ: ขึ้นใน BOQ'); pg.screenshot(path=str(SHOTS / 'qty_boq.png'))
+    tabto(pg, 'qcalc'); t = pg.inner_text('#qc-sum'); chk('รวมตามสูตร' in t and 'ไม่ตรง' not in t, f'ปริมาณ: สูตรรวมตรงกับ BOQ {t[:80]}'); pg.click('#qc-all'); pg.wait_for_timeout(300); pg.screenshot(path=str(SHOTS / 'qty_qcalc.png'))
+    tabto(pg, 'project'); chk('ยังไม่ได้ถอดปริมาณ' not in pg.inner_text('#model-check') and 'ตรงกับโมเดล' in pg.inner_text('#model-check'), 'ปริมาณ: หน้าโครงการบอกว่าถอดแล้ว'); pg.locator('#model-check').screenshot(path=str(SHOTS / 'qty_project.png')); tabto(pg, 'plan'); chk(pg.evaluate("JSON.stringify(S.boq)") == b0, 'ปริมาณ: เปิดดูแล้วงานไม่เปลี่ยน')
+    go(pg); pg.click('#ge-on'); pg.wait_for_timeout(300); pg.evaluate("geClear();gePick('B-2F-A-1','line')"); gef(pg, 'h', '0.6'); gb(pg, 'size'); c1 = pg.evaluate(Q, 'conc_'); chk(c1 > c0, f'ปริมาณ: คานลึกขึ้น คอนกรีตเพิ่ม {c0} {c1}')
+    tabto(pg, 'boq'); chk(pg.evaluate("k=>rows().find(r=>r.key.startsWith(k)).qty", 'conc_') == c1 and pg.evaluate("v=>document.querySelector('#pr1-table tr[data-key^=conc_] [data-qov]').value==String(v)", c1), 'ปริมาณ: ตาราง BOQ เปลี่ยนตาม'); go(pg); pg.evaluate('alUndo()'); pg.wait_for_timeout(500); chk(pg.evaluate(Q, 'conc_') == c0, 'ปริมาณ: เลิกทำแล้วกลับเท่าเดิม')
+    pg.evaluate("GE.on&&document.querySelector('#ge-on').click()"); pg.wait_for_timeout(300); pg.click('#an-body .bt-box [data-bt=foot]'); pg.wait_for_timeout(400); chk(pg.locator('#ft-go').count() == 1, 'ปริมาณ: ปุ่มพาไปหาขนาดฐานราก'); ft(pg, 'qa', '10000'); pg.click('#ft-go'); pg.wait_for_function("S.model.supports.every(s=>s.kind==='spread')", timeout=20000); pg.wait_for_timeout(800)
+    chk(pg.evaluate(Q, 'excav') > 0 and pg.evaluate(Q, 'lean_conc') > 0 and 'จุดยังไม่มีขนาด' not in pg.inner_text('#an-body .bt-box'), 'ปริมาณ: ใส่ฐานรากแล้วมีงานดินและคอนกรีตหยาบ')
+    pg.click('#an-body .bt-box [data-bt=design]'); pg.wait_for_timeout(3000); n0 = pg.evaluate('BuildTakeoff.todo(S.model).bars'); pg.click('#dsg-write'); pg.wait_for_timeout(1500); pg.screenshot(path=str(SHOTS / 'qty_write.png')); ok = pg.locator('.ui-ask .btn.primary, dialog[open] .btn.primary'); ok.count() and ok.first.click(); pg.wait_for_timeout(4000)
+    kg = pg.evaluate("S.model.quantities.items.filter(r=>r.group_code==='1.1.9').length"); n1 = pg.evaluate('BuildTakeoff.todo(S.model).bars'); chk(kg > 0 and n1 < n0, f'ปริมาณ: เขียนผลออกแบบแล้วมีเหล็กเสริม {kg} รายการ ขาด {n0} เหลือ {n1}')
+    cur = pg.evaluate("JSON.stringify(S.model.quantities.items)"); pg.evaluate('([j,n]) => loadModel(j,n)', pg.evaluate('[S.modelJson,S.modelName]')); pg.wait_for_timeout(2500); chk(pg.evaluate("JSON.stringify(S.model.quantities.items)") == cur, 'ปริมาณ: เปิดโมเดลซ้ำได้เท่าเดิม'); tabto(pg, 'boq'); pg.screenshot(path=str(SHOTS / 'qty_boq_full.png'), full_page=True)
+    pg.evaluate("setTheme('dark')"); go(pg); pg.locator('#an-body .bt-box').screenshot(path=str(SHOTS / 'qty_dark.png')); chk(not errs, f'ปริมาณ: ไม่มี error {errs[:3]}'); ctx.close()
+    ctx, pg, errs = open_page(br, 1180, 820); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(300); [gm(pg, k, v) for k, v in [('fc', '240'), ('sdl', '120'), ('ll', '200'), ('rsdl', '80'), ('rll', '100')]]; pg.select_option('[data-gm=slab]', 'precast'); pg.wait_for_timeout(200); pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.wait_for_timeout(400)
+    TN = "S.model.quantities.items.find(r=>r.key==='topping').name"; chk('ยังไม่ระบุความหนาคอนกรีตทับหน้า' in pg.inner_text('#an-body .bt-box'), 'พื้นสำเร็จรูป: บอกว่ายังไม่ระบุทับหน้า'); tabto(pg, 'boq'); bx = '#page-boq [data-bttop]'; pg.fill(bx, '0.5'); pg.press(bx, 'Tab'); pg.wait_for_timeout(500); chk('5 ซม.' not in pg.evaluate(TN) and pg.input_value(bx) == '', 'พื้นสำเร็จรูป: หนาเกินพื้นไม่รับ')
+    pg.fill(bx, '0.05'); pg.press(bx, 'Tab'); pg.wait_for_timeout(900); chk('หนา 5 ซม.' in pg.evaluate(TN) and 'หนา 5 ซม.' in pg.inner_text('#pr1-table') and pg.input_value(bx) == '0.05', 'พื้นสำเร็จรูป: ใส่ทับหน้าแล้ว BOQ เปลี่ยน'); pg.screenshot(path=str(SHOTS / 'qty_precast.png')); pg.evaluate('alUndo()'); pg.wait_for_timeout(700); chk('หนา 5 ซม.' not in pg.inner_text('#pr1-table') and pg.input_value(bx) == '', 'พื้นสำเร็จรูป: เลิกทำในหน้า BOQ ตารางกลับตาม'); chk(not errs, f'พื้นสำเร็จรูป: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('com', 1366, 768), ('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(500); gm(pg, 'fc', '240'); gm(pg, 'h', '3.2'); pg.select_option('[data-gm=roof]', 'steel'); pg.wait_for_timeout(200); rf(pg, 'pitch', '20'); rf(pg, 'ct', '0.4'); pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.wait_for_timeout(400)
+        chk(pg.evaluate(Q, 'steel_') > 0 and pg.evaluate(Q, 'cover_') > 0 and pg.evaluate(Q, 'ridge_cap') > 0, f'{name}: มีเหล็กหลังคา แผ่นมุง ครอบสัน')
+        for k in ('analysis', 'boq', 'qcalc', 'project'):
+            tabto(pg, k); chk(wide(pg) <= 1, f'{name}: หน้า {k} ไม่ล้นจอ {wide(pg)}'); b = pg.locator(f'#page-{k} .bt-box').first; b.scroll_into_view_if_needed(); pg.wait_for_timeout(150); pg.screenshot(path=str(SHOTS / f'{name}_qty_{k}.png'))
+        chk(not errs, f'{name}: ปริมาณ ไม่มี error {errs[:3]}'); ctx.close()
+
+
 def test_sizes(br):
     for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
@@ -360,5 +387,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, qty=test_qty, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)

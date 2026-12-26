@@ -342,3 +342,8 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   html #pr1-table :is(th,td){padding-left:5px;padding-right:5px}html #pr1-table input.price{width:82px}
   html table.dsg-tab td.c-name{min-width:150px}
 }
+/* v10.12 ปริมาณของอาคารที่สร้างในเว็บ */
+@media screen{
+  .bt-box{font-size:13px;margin:8px 0;flex:1 1 100%}.bt-box p{margin:0 0 6px}
+  .bt-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0}.bt-row>span{flex:0 1 auto;min-width:0}
+}
