@@ -278,6 +278,7 @@
   </details>
   <h2 class="boq-h no-print">ปร.1 แบบแสดงรายการ ปริมาณงาน และราคา</h2>
   <div class="toolbar">
+    <div class="bt-box no-print" hidden></div>
     <div id="pr1-alert" class="alert"></div>
     <div class="btn-row"><button class="btn" id="b-miss" aria-pressed="false" title="แสดงเฉพาะแถวที่ยังไม่มีราคา" hidden></button><button class="btn" id="b-addrow">+ เพิ่มรายการ</button><button class="btn" id="b-addgrp" title="สร้างหมวดย่อยใหม่ใต้หมวดหลัก 1.1–1.5 แล้วย้ายรายการเข้าได้">+ เพิ่มหมวด</button>
       <details class="menu"><summary class="btn">เครื่องมือเพิ่มเติม</summary><div class="menu-pop glass"><button class="btn" id="b-mep" onclick="mepOpen()" title="เปลี่ยนชนิดท่อประปา/ระบายน้ำ ท่อร้อยสาย และสายไฟ ทั้งระบบ">ชนิดท่อ/สาย…</button><button class="btn" id="b-matd" onclick="mtDrawOpen()" title="วัสดุตามแบบที่ยังไม่อยู่ในคลังวัสดุกลาง — ติ๊กบันทึกเข้าคลัง · ส่งออกคลังให้สกิลอ่านแบบ">วัสดุจากแบบ…</button><button class="btn" id="b-linkx" title="ความจำการผูกราคาตามชื่อรายการ (ใช้ร่วมกับ UD Cost Hub) — ส่งออกไปใช้เครื่องอื่น">ส่งออกความจำการผูก</button><label class="btn" title="นำเข้าความจำการผูกจากไฟล์ (ของ Total Station หรือ Cost Hub)">นำเข้าความจำการผูก<input type="file" id="b-linki" accept=".json,application/json" hidden></label><button class="btn" onclick="window.print()" title="พิมพ์ทั้งหน้า: ปร.1 → ปร.2 → ปร.3 → แบบสรุป">พิมพ์</button></div></details>
@@ -308,6 +309,7 @@
   <div class="card">
     <h2>รายการคำนวณปริมาณงาน <span class="hint">ที่มาของปริมาณทุกรายการที่วัดขนาด — รวมตามชื่อในแบบ (คาน เสา ฐานราก ตามชื่อ · ผนังตามรหัสผนัง · พื้น ฝ้า ตามห้อง) · กดกลุ่มเพื่อดูชิ้นในโมเดล 3D · ชุดเดียวกับชีตในไฟล์ Excel (ช่องปริมาณเป็นสูตร)</span></h2>
     <div class="btn-row" style="align-items:center"><input id="qc-q" placeholder="ค้นหา รายการ / ชื่อ เช่น B1 / รหัสชิ้น เช่น GB-05" style="min-width:260px"><button class="btn" id="qc-all">เปิด/ปิดทุกรายการ</button><button class="btn" data-xlsx>ส่งออก Excel (แบบฟอร์ม)</button></div>
+    <div class="bt-box no-print" hidden></div>
     <div id="qc-sum" class="hint" style="margin:6px 0"></div>
     <div class="boq-nav no-print" id="qc-nav" role="group" aria-label="ข้ามไปหมวดงาน"></div>
     <div class="table-wrap"><table class="boq" id="qc-table"></table></div>
@@ -405,6 +407,7 @@
 <script src="../lib/groundslab.js"></script>
 <script src="../lib/strapret.js"></script>
 <script src="../lib/rebartk.js"></script>
+<script src="../lib/buildtakeoff.js"></script>
 <script src="../lib/steelconn.js"></script>
 <script src="../lib/steelsec_data.js"></script>
 <script src="../lib/steelsec.js"></script>
@@ -439,6 +442,7 @@
 <script src="buildui.js"></script>
 <script src="footui.js"></script>
 <script src="roofui.js"></script>
+<script src="takeoffui.js"></script>
 <script src="qcalcui.js"></script>
 <script src="bind.js"></script>
 <script src="svlib.js"></script>

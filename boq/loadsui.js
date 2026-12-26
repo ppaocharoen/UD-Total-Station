@@ -21,7 +21,7 @@ function anOnLoad() {
   if (d) try { LoadEdit.apply(S.model, AL.base, d); } catch (e) { console.error(e); toast('ใส่น้ำหนักที่เคยแก้กลับไม่ได้ ใช้ค่าจากไฟล์โมเดล'); LoadEdit.apply(S.model, AL.base, null); }
 }
 const alEdited = () => !!(S.boq.an && S.boq.an.edit);
-function alSave() { const d = LoadEdit.diff(AL.base, S.model); LoadEdit.mark(S.model, AL.base); if (d) S.boq.an = Object.assign(S.boq.an || {}, { edit: d }); else if (S.boq.an) { delete S.boq.an.edit; if (!Object.keys(S.boq.an).length) delete S.boq.an; } AN.out.model = null; if (S.model.meta && S.model.meta.built) S.vGeo = true; autosave(); }
+function alSave() { const d = LoadEdit.diff(AL.base, S.model); LoadEdit.mark(S.model, AL.base); if (d) S.boq.an = Object.assign(S.boq.an || {}, { edit: d }); else if (S.boq.an) { delete S.boq.an.edit; if (!Object.keys(S.boq.an).length) delete S.boq.an; } AN.out.model = null; if (S.model.meta && S.model.meta.built) S.vGeo = true; autosave(); btSoon(); }
 /** แก้โมเดลด้วย fn แล้วคำนวณและวาดใหม่ · fn คืนข้อความ = ไม่รับค่านั้น */
 function alEdit(fn, msg) {
   const old = JSON.stringify((S.boq.an || {}).edit || null), m = S.model; m.loads = m.loads || {}; for (const k of ['patterns', 'area_loads', 'member_loads']) m.loads[k] = m.loads[k] || []; m.combos = m.combos || []; m.materials = m.materials || [];

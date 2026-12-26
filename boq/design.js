@@ -473,6 +473,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
 }
 /** ถอดปริมาณเหล็กเสริมใหม่ในเว็บ (lib/rebartk.js วิธีเดียวกับ takeoff.py) แล้วอัปเดต 3D / ปร.1 / แผนงาน */
 async function dsgRequantify() {
+  if (typeof btCalc === 'function') btCalc(true);   // อาคารที่สร้างในเว็บ: ถอดใหม่ทุกหมวด
   const m = S.model, q = m.quantities; let msg;
   if (q && Array.isArray(q.items)) {
     const wasStale = !!q.stale, r = RebarTk.apply(m, `UD Total Station v${UD_VERSION.v}`);

@@ -65,7 +65,7 @@ function renderAnalysis() {
   const open = $$('#an-body details[data-k][open]').map(d => d.dataset.k);
   box.innerHTML = `<div class="card an-top"><div class="seg" role="group" aria-label="ที่มาของโครงสร้าง"><button class="btn small ${md === 'model' ? 'on' : ''}" data-am="model" aria-pressed="${md === 'model'}" ${has ? '' : 'disabled title="เปิดโมเดลก่อน"'}>จากโมเดล${has ? '' : ' (ยังไม่ได้เปิด)'}</button><button class="btn small ${md === 'custom' ? 'on' : ''}" data-am="custom" aria-pressed="${md === 'custom'}">กำหนดเอง</button></div>
       <span class="hint">วิเคราะห์แบบเชิงเส้น ใช้ตรวจขั้นต้น ไม่รวมแผ่นดินไหว P-Delta และการออกแบบหน้าตัด ผลสุดท้ายให้วิศวกรตรวจ</span></div>
-    ${g3 ? gmHtml() : md === 'custom' ? anEditHtml() : has ? alHtml() : ''}<div id="an-res">${g3 ? '' : anResHtml(o)}</div>`;
+    ${g3 ? gmHtml() : md === 'custom' ? anEditHtml() : has ? alHtml() : ''}<div id="an-res">${g3 ? '' : anResHtml(o)}</div>${has && !g3 && md === 'model' ? '<div class="card bt-box" data-go="1" hidden></div>' : ''}`; btBoxes();
   open.forEach(k => { const d = box.querySelector(`details[data-k="${k}"]`); if (d) d.open = true; });
   $$('#an-body [data-am]').forEach(b => b.onclick = () => { AN.mode = b.dataset.am; AN.sel = ''; AN.combo = '*'; AN.hide.clear(); if (AN.mode === 'model' && (!AN.out.model || AN.out.model.src !== S.model)) uiBusy('กำลังวิเคราะห์โครงสร้าง…', renderAnalysis); else renderAnalysis(); });
   if (md === 'custom') anTabsBind(); if (g3) gmBind(); else if (md === 'custom') anEditBind(); else if (has) alBind(); anResBind(o);

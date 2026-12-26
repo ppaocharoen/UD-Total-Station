@@ -154,6 +154,7 @@ function loadModel(json, name) {
   $('#file-status').innerHTML = `เปิด <b>${esc(name)}</b>${inProj ? ' · ในโครงการที่เปิดอยู่' : saved ? ' · ดึงงาน BOQ ที่บันทึกไว้ในเบราว์เซอร์นี้' : ''}`;
   if (window.RebarTk) RebarTk.applyExtras(m);   // พลาสติกรองพื้น บันได กำแพงกันดิน (คิดในเว็บเหมือน takeoff.py)
   if (typeof anOnLoad === 'function') anOnLoad();   // วัสดุและน้ำหนักที่แก้ในแท็บวิเคราะห์
+  if (typeof btCalc === 'function') { BTK.view = false; btCalc(true); }   // อาคารที่สร้างในเว็บ: ถอดปริมาณจากโมเดล
   if (typeof dsgOnLoad === 'function' && dsgOnLoad()) return;   // ใส่ผลออกแบบที่เคยเขียนแล้ว render ให้เอง
   if (S.viewer) buildLayers(S.viewer.load(m)); else renderClash();
   renderAll();
@@ -218,7 +219,7 @@ function applyQtyOv(rs) {
 
 // ------------------------------------------------------------------ render
 function renderAll() {
-  renderProject(); renderSurvey(); renderPR1(); renderPR23(); renderSummary(); renderPlan(); if (S.old) setTimeout(renderDiff, 0);
+  renderProject(); renderSurvey(); renderPR1(); renderPR23(); renderSummary(); renderPlan(); if (S.old) setTimeout(renderDiff, 0); if (typeof btBoxes === 'function') btBoxes();
   if (typeof renderQcalc === 'function' && $('#page-qcalc.active')) renderQcalc();
   if (typeof renderDesign !== 'function') return;
   if ($('#page-analysis.active')) renderAnalysis();
@@ -270,7 +271,7 @@ function renderProject() {
   if (!m) { box.textContent = 'ยังไม่ได้เปิดโมเดล'; return; }
   const q = m.quantities || {};
   const cnt = k => (m[k] || []).length;
-  const notes = (q.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
+  const nl = typeof btNotes === 'function' ? btNotes(q.notes || []) : q.notes || [], notes = nl.map(n => `<li>${esc(n)}</li>`).join('');
   const assumed = [];
   ['materials', 'sections', 'members', 'supports', 'slabs', 'walls'].forEach(k => (m[k] || []).forEach(e => { if (e.status === 'assumed' || e.status === 'missing') assumed.push(`${e.id} (${e.status === 'missing' ? 'ไม่มีข้อมูลในแบบ' : 'ค่าสมมติ'})`); }));
   box.innerHTML = `<div class="kv">
@@ -278,7 +279,7 @@ function renderProject() {
     <b>ปริมาณ</b><span>${q.items ? q.items.length + ' รายการ' : '<span class="pill err">ยังไม่ได้ถอดปริมาณ</span>'}
       ${q.stale ? '<span class="pill err">ปริมาณเก่า (โมเดลเปลี่ยนหลังถอด)</span>' : q.items ? '<span class="pill ok">ตรงกับโมเดลตอนถอด</span>' : ''}</span>
     <b>ค่าสมมติ</b><span>${assumed.length ? assumed.map(a => `<span class="pill warn">${esc(a)}</span>`).join('') : '—'}</span>
-  </div>${notes ? `<details style="margin-top:8px"><summary class="hint">ข้อสมมติจากตัวถอดปริมาณ (${(q.notes || []).length})</summary><ul class="hint" style="margin:6px 0 0 18px">${notes}</ul></details>` : ''}`;
+  </div><div class="bt-box" hidden></div>${notes ? `<details style="margin-top:8px"><summary class="hint">ข้อสมมติจากตัวถอดปริมาณ (${nl.length})</summary><ul class="hint" style="margin:6px 0 0 18px">${notes}</ul></details>` : ''}`;
 }
 
 function renderSurvey() { clearTimeout(renderSurvey._t); renderSurvey._t = setTimeout(_renderSurvey, 0); }
@@ -2031,6 +2032,7 @@ function bind() {
     if (t.dataset.tab !== 'model' && $('#page-model').classList.contains('active') && window.TSProj) TSProj.shot();
     $$('#tabs .nav-tab').forEach(x => { x.classList.toggle('active', x === t); if (x === t) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     $$('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.tab));
+    if (t.dataset.tab !== 'analysis' && typeof btView === 'function') btView();   // แก้อาคารในหน้าวิเคราะห์แล้ว ปริมาณและราคาเปลี่ยนตาม
     if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); if (S.vGeo && S.viewer && S.model) buildLayers(S.viewer.load(S.model)); S.vGeo = false; }
     if (t.dataset.tab === 'survey') renderSurvey();
     if (t.dataset.tab === 'qcalc' && typeof renderQcalc === 'function') { qcIsoOff(); const b = $('#pick-info'); if (b && b.querySelector('[data-qc]')) { b.innerHTML = ''; b.classList.remove('on'); } renderQcalc(); }
