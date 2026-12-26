@@ -60,6 +60,26 @@ def test_model(br):
     chk(not errs, 'โมเดล: ไม่มี error ในหน้า ' + '; '.join(errs)[:200]); ctx.close()
 
 
+DSG = """(()=>{const o={};for(const k of ['dsgOut','dsgCol','dsgFoot'])for(const [id,r] of Object.entries(S[k]||{}))o[k+id]=[!!(r&&r.ok),JSON.stringify((r&&r.rebar)||null)];return o})()"""
+
+
+def test_design(br):
+    """แท็บออกแบบใช้แรงจากเว็บเมื่อโมเดลไม่มีผล SAP: ผลออกแบบ ท12 ต้องเหมือนตอนใช้ผล SAP"""
+    ctx, pg, errs = open_page(br, 1440, 1000)
+    def load(m, n):
+        pg.evaluate('([m, n]) => loadModel(m, n)', [json.dumps(m), n]); pg.wait_for_timeout(400); pg.evaluate("S.boq.dsg=undefined;dsg().crit.qa=10000;document.querySelector('.nav-tab[data-tab=design]').click()"); pg.wait_for_timeout(1500)
+        if pg.evaluate("!!document.querySelector('[data-dmode=model]')"): pg.evaluate("document.querySelector('[data-dmode=model]').click()"); pg.wait_for_timeout(1500)
+        return pg.evaluate(DSG), pg.evaluate("dsgSteelRun().members.map(e=>[e.id,e.ok,(e.sug||{}).name||''])"), pg.inner_text('#dsg-body')
+    a, sa, ta = load(json.loads(T12), 'sap.bm.json'); chk(pg.evaluate('dsgSrc()') == 'SAP' and 'แรงจากผลวิเคราะห์ SAP' in ta, 'ออกแบบ: มีผล SAP ใช้ผล SAP')
+    chk(not pg.evaluate('AN.out.model&&AN.out.model.results'), 'ออกแบบ: มีผล SAP แล้วไม่คำนวณซ้ำ')
+    m = json.loads(T12); m.pop('results'); b, sb, tb = load(m, 'web.bm.json')
+    chk(pg.evaluate('dsgSrc()') == 'ผลวิเคราะห์ในเว็บ' and 'แรงจากแท็บวิเคราะห์ในเว็บ' in tb, 'ออกแบบ: ไม่มีผล SAP ใช้ผลจากเว็บและบอกที่มา')
+    df = [k for k in a if a[k] != b.get(k)]; chk(len(a) > 20 and len(a) == len(b) and not df, f'ออกแบบ: คาน เสา ฐาน {len(a)} ชิ้น ผลเหมือนใช้ผล SAP {df[:4]}'); chk(sa == sb, f'ออกแบบ: ชิ้นเหล็ก {len(sa)} ชิ้น ผลเหมือนใช้ผล SAP')
+    chk(pg.evaluate('!S.model.results'), 'ออกแบบ: ผลจากเว็บไม่ถูกเขียนลงโมเดล'); pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=str(SHOTS / 'design_web.png'))
+    m.pop('loads'); _, _, tc = load(m, 'noload.bm.json'); chk('ยังไม่มีแรงให้ใช้' in tc and 'น้ำหนักบรรทุก' in tc, 'ออกแบบ: ไม่มีน้ำหนัก ไม่เอาผลน้ำหนักตัวเองมาใช้')
+    chk(not errs, 'ออกแบบ: ไม่มี error ในหน้า ' + '; '.join(errs)[:200]); ctx.close()
+
+
 def test_custom(br):
     ctx, pg, errs = open_page(br, 1440, 1100); go(pg)
     chk(pg.is_disabled('[data-am=model]'), 'ไม่มีโมเดล: เปิดที่กำหนดเอง')
@@ -91,5 +111,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); test_model(br); test_custom(br); test_sizes(br); br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); test_model(br); test_design(br); test_custom(br); test_sizes(br); br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)

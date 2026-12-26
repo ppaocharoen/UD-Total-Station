@@ -45,14 +45,30 @@ function dsgFcp(mid) {
 }
 function dsgCrit(fcp) { const c = dsg().crit; return RcWsd.criteria({ fcp, F: +c.F, mode: +c.mode, fy: +c.fy, fyv: +c.fyv }); }
 
-/** คานในโมเดล + ประเภทคาน (เดาจากการต่อเนื่อง) + แรงจากผล SAP */
+/** ผลวิเคราะห์ที่ใช้ออกแบบ: โมเดลมีผล SAP = ใช้ผล SAP เสมอ · ไม่มี = ผลจากแท็บวิเคราะห์ (คำนวณเมื่อเรียกครั้งแรก ไม่เขียนลงโมเดล) */
+const DSG_WEB = 'ผลวิเคราะห์ในเว็บ';
+const dsgHasSap = m => !!(m && m.results && Object.keys(m.results.members || {}).length);
+function dsgRes() { const m = S.model; if (!m) return {}; return (!dsgHasSap(m) && typeof anResults === 'function' && anResults()) || m.results || {}; }
+/** ที่มาของแรงที่ใช้ออกแบบ ('SAP' หรือผลวิเคราะห์ในเว็บ) */
+const dsgSrc = () => (dsgRes().engine === 'web' ? DSG_WEB : 'SAP');
+/** ต่อท้ายที่มาในผลออกแบบที่เขียนลงโมเดล เมื่อแรงมาจากเว็บ */
+const dsgSrcNote = inp => (inp && String(inp.src || '').startsWith(DSG_WEB) ? ' · แรงจาก' + DSG_WEB : '');
+/** ข้อความบอกที่มาของแรงบนหน้าออกแบบ */
+function dsgSrcHtml() {
+  const m = S.model, r = dsgRes(), n = Object.keys(r.members || {}).length; if (!m) return '';
+  if (r.engine === 'web') return `<b>แรงจากแท็บวิเคราะห์ในเว็บ</b> (${n} ชิ้น ${r.cases_used.length} ชุดผสม) เพราะโมเดลนี้ยังไม่มีผล SAP ใช้ออกแบบขั้นต้น ให้วิศวกรตรวจก่อนใช้จริง — แก้ในช่องได้ ช่องที่แก้จะใช้แทน`;
+  if (n) return `แรงจากผลวิเคราะห์ SAP (${n} ชิ้น)${r.stale ? ' <span class="pill warn">โมเดลแก้หลังวิเคราะห์</span>' : ''} — แก้ในช่องได้ ช่องที่แก้จะใช้แทนผล SAP`;
+  const why = typeof anResultsWhy === 'function' ? anResultsWhy() : ''; return `ยังไม่มีแรงให้ใช้${why ? ': ' + esc(why) : ''} — กรอก M+ (กลางช่วง) M− (ที่ฐานรองรับ) V T ของแต่ละคานเองได้`;
+}
+
+/** คานในโมเดล + ประเภทคาน (เดาจากการต่อเนื่อง) + แรงจากผลวิเคราะห์ */
 function dsgBeamList() {
   const m = S.model; if (!m) return [];
   const N = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sec = Object.fromEntries((m.sections || []).map(s => [s.id, s]));
   const beams = (m.members || []).filter(x => (x.type === 'beam' || x.type === 'tie_beam') && sec[x.section] && sec[x.section].kind === 'rc_rect');
   const all = m.members || [], sup = new Set((m.supports || []).map(s => s.node));
   const dir = x => { const a = N[x.i], b = N[x.j]; const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; };
-  const res = (m.results && m.results.members) || {};
+  const res = dsgRes().members || {};
   return beams.map(x => {
     const a = N[x.i], b = N[x.j], s = sec[x.section], L = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), u = dir(x);
     const endInfo = nid => {
@@ -78,7 +94,7 @@ function dsgInput(bm) {
   const u = dsg().beams[bm.id] || {}, sp = bm.sap || {};
   const pick = k => (u[k] !== undefined && u[k] !== '') ? +u[k] : (sp[k] !== undefined ? sp[k] : null);
   const f = { Mpos: pick('Mpos'), Mneg: pick('Mneg'), V: pick('V'), T: pick('T') || 0 };
-  const src = ['Mpos', 'Mneg', 'V', 'T'].some(k => u[k] !== undefined && u[k] !== '') ? 'กรอกเอง' : bm.sap ? 'SAP' : '';
+  const src = ['Mpos', 'Mneg', 'V', 'T'].some(k => u[k] !== undefined && u[k] !== '') ? 'กรอกเอง' : bm.sap ? dsgSrc() : '';
   // M4b ก้อน 5: ตัวเลือกโครงการ "ไม่คิดแรงบิดคานคอดิน" — ตัดเฉพาะ T จาก SAP ของคานคอดิน (T ที่กรอกเองยังใช้)
   let noT = null;
   if (bm.kind === 'tie_beam' && +dsg().crit.gbNoT && !(u.T !== undefined && u.T !== '') && f.T) { noT = f.T; f.T = 0; }
@@ -118,7 +134,6 @@ function renderDesign() {
   const plates = dsgPlateList(); S.dsgPlate = {}; plates.forEach(x => { S.dsgPlate[x.id] = dsgPlateRun(x); });
   const stairs = dsgStairList(); S.dsgStair = {}; stairs.forEach(x => { S.dsgStair[x.id] = dsgStairRun(x); });
   const stl = dsgSteelRun(), stlG = stl ? dsgSteelGroups(stl) : null;
-  const nRes = Object.keys((S.model.results && S.model.results.members) || {}).length;
   const opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const done = beams.filter(b => S.dsgOut[b.id]), pass = done.filter(b => S.dsgOut[b.id].ok).length;
   const dScroll = ($('#dsg-report') || {}).scrollTop || 0;
@@ -144,7 +159,7 @@ function renderDesign() {
       <label>หน่วยน้ำหนักดินถม γ (กก./ลบ.ม.)<input data-dc="gamma" inputmode="decimal" value="${esc(c.gamma)}"></label>
       <label><span class="hl">เหล็กรัดรอบฐานเข็ม 2–9 ต้น (ทุกฐาน)${hb('pRing')}</span><span class="stl-secw"><select data-dc="pcRingN">${FT_RING_N.map(k => opt(k, pcRing(c).n, k ? k + ' วง' : 'ไม่มี')).join('')}</select><select data-dc="pcRingD">${FT_RING_D.map(d => opt(d, pcRing(c).d, tieName(d))).join('')}</select></span></label>
       <label>f'c เสาเข็ม (ksc)<input data-dc="pileFc" inputmode="decimal" value="${esc(c.pileFc || 350)}"></label>
-      <label>แรงบิดคานคอดิน (T จาก SAP)<select data-dc="gbNoT">${opt(0, +c.gbNoT || 0, 'คิด')}${opt(1, +c.gbNoT || 0, 'ไม่คิด (แรงบิดจากความต่อเนื่อง)')}</select></label>
+      <label>แรงบิดคานคอดิน (T จากผลวิเคราะห์)<select data-dc="gbNoT">${opt(0, +c.gbNoT || 0, 'คิด')}${opt(1, +c.gbNoT || 0, 'ไม่คิด (แรงบิดจากความต่อเนื่อง)')}</select></label>
       <div class="dsg-dias"><span>ขนาดเหล็กหลักที่ใช้</span>${[12, 16, 20, 25, 28].map(d => `<label class="ck"><input type="checkbox" data-dia="${d}" ${(c.dias || []).map(Number).includes(d) ? 'checked' : ''}>DB${d}</label>`).join('')}</div>
       <div class="dsg-dias"><span>ขนาดเหล็กพื้นที่ใช้</span>${SLAB_DIAS(+c.slabFy).map(d => `<label class="ck"><input type="checkbox" data-sdia="${d}" ${(c.slabDias || []).map(Number).includes(d) ? 'checked' : ''}>${RcWsd.barName(d, +c.slabFy)}</label>`).join('')}</div>
     </div>
@@ -156,11 +171,11 @@ function renderDesign() {
   <div class="card dsg-actions"><div class="btn-row"><button class="btn primary" id="dsg-write">เขียนเหล็กลงโมเดล</button><button class="btn" id="dsg-dl">ดาวน์โหลด .bm.json</button>${typeof dsgPrintBtns === 'function' ? dsgPrintBtns('dsg-print') : '<button class="btn" id="dsg-print">พิมพ์รายการคำนวณ</button>'}</div>
     <p class="hint">ชิ้นที่มีเหล็กตามแบบ <b>คงตามแบบ</b> (ลำดับ เลือกเอง &gt; ตามแบบ &gt; ระบบออกแบบ${hb('rbSrc')}) · ชิ้นที่ไม่มีเหล็กตามแบบ เขียนผลออกแบบเฉพาะชิ้นที่ผ่าน · เขียนแล้ว 3D และ ปร.1 อัปเดตเหล็กเสริมทันที · พิมพ์: ถ้าเลือกแถวไว้จะพิมพ์ตัวนั้น ไม่เลือกจะพิมพ์ทุกตัวที่ออกแบบได้</p></div>
   <div class="card"><h2>คาน คสล. <span class="hint">${done.length}/${beams.length} ตัวมีแรง · ผ่าน ${pass}</span></h2>
-    <p class="hint">${nRes ? `แรงจากผลวิเคราะห์ SAP (${nRes} ชิ้น) — แก้ในช่องได้ ช่องที่แก้จะใช้แทนผล SAP` : 'ยังไม่มีผลวิเคราะห์ SAP ในโมเดล — กรอก M+ (กลางช่วง) M− (ที่ฐานรองรับ) V T ของแต่ละคาน หรือรัน tools/sap_results.py --write'} · ประเภทคานเดาจากการต่อเนื่องของคานในแนวเดียวกัน แก้ได้</p>
+    <p class="hint">ประเภทคานเดาจากการต่อเนื่องของคานในแนวเดียวกัน แก้ได้</p>
     <div class="table-wrap"><table class="boq dsg-tab"><tr><th>คาน</th><th>b×h (ม.)</th><th>L (ม.)</th><th>ประเภท</th><th>M+ กก.-ม.</th><th>M− กก.-ม.</th><th>V กก.</th><th>T กก.-ม.</th><th>เหล็กเสริม</th><th>ratio</th><th></th></tr>
     ${beams.map(bm => {
       const r = S.dsgOut[bm.id], u = D.beams[bm.id] || {}, inp = dsgInput(bm);
-      const cell = k => k === 'T' && inp.noT !== null ? `<input class="price" data-bf="T" inputmode="decimal" value="" placeholder="ไม่คิด" title="T จาก SAP ${df2(inp.noT, 0)} กก.-ม. ไม่คิดตามเกณฑ์ออกแบบ — กรอกเองเพื่อใช้ค่า">`
+      const cell = k => k === 'T' && inp.noT !== null ? `<input class="price" data-bf="T" inputmode="decimal" value="" placeholder="ไม่คิด" title="T จาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ${df2(inp.noT, 0)} กก.-ม. ไม่คิดตามเกณฑ์ออกแบบ — กรอกเองเพื่อใช้ค่า">`
         : `<input class="price${u[k] !== undefined && u[k] !== '' ? ' ov' : ''}" data-bf="${k}" inputmode="decimal" value="${u[k] !== undefined && u[k] !== '' ? esc(u[k]) : (bm.sap ? df2(bm.sap[k], 0).replace(/,/g, '') : '')}" placeholder="-">`;
       return `<tr class="row ${D.sel === bm.id ? 'sel' : ''}" data-bm="${esc(bm.id)}"><td class="c-name"><b>${esc(bm.mark)}</b> <span class="hint">${esc(bm.id)}</span>${inp.src ? `<span class="src">${inp.src}</span>` : ''}</td>
         <td class="r" data-l="b×h (ม.)">${df2(bm.b)}×${df2(bm.h)}</td><td class="r" data-l="L (ม.)">${df2(bm.L)}</td>
@@ -180,7 +195,7 @@ function renderDesign() {
   ${retainCard(retains)}`;
   const steelHtml = `<div class="card"><h2>เกณฑ์ออกแบบเหล็ก (ASD)</h2><div class="form-grid dsg-crit">
       <label>เหล็กแผ่นเพลท Fy (ksc)<select data-dc="plateFy">${opt(2400, c.plateFy, '2,400 (SS400 / Fe-24)')}${opt(3000, c.plateFy, '3,000 (Fe-30)')}</select></label>
-    </div><p class="hint">ชิ้นเหล็กรูปพรรณตรวจตาม AISC 89 ASD จากแรง SAP (เกณฑ์การโก่งและความยาวค้ำยันอยู่ในการ์ดชิ้นเหล็ก) · เพลทหัวเสาตาม Neo Column Base Plate</p></div>
+    </div><p class="hint">ชิ้นเหล็กรูปพรรณตรวจตาม AISC 89 ASD จาก${dsgSrc() === 'SAP' ? 'แรง SAP' : DSG_WEB} (เกณฑ์การโก่งและความยาวค้ำยันอยู่ในการ์ดชิ้นเหล็ก) · เพลทหัวเสาตาม Neo Column Base Plate</p></div>
   <div class="card dsg-actions"><div class="btn-row"><button class="btn" id="dsg-dl">ดาวน์โหลด .bm.json</button>${typeof dsgPrintBtns === 'function' ? dsgPrintBtns('dsg-print') : '<button class="btn" id="dsg-print">พิมพ์รายการคำนวณ</button>'}</div>
     <p class="hint">พิมพ์: ถ้าเลือกแถวไว้จะพิมพ์ตัวนั้น · ไม่เลือก = ตารางสรุปเหล็ก + ชิ้นคุมของแต่ละชนิด + ชิ้นที่ไม่ผ่าน (แท็บนี้) หรือทั้งหมด</p></div>
   ${plateCard(plates)}
@@ -189,6 +204,7 @@ function renderDesign() {
   const rcN = nOf([].concat(Object.values(S.dsgOut).filter(o => o && o.rebar), [S.dsgSlab, S.dsgCol, S.dsgFoot, S.dsgPile, S.dsgStair, S.dsgRetain].flatMap(m => Object.values(m).filter(o => o && o.r))));
   const stN = nOf([].concat(Object.values(S.dsgPlate).filter(o => o && o.r), stl ? stl.members.filter(e => e.res && e.res.rows) : []));
   box.innerHTML = `${typeof dsgModeBar === 'function' ? dsgModeBar({ steel: stN, rc: rcN }) : ''}
+  <p class="hint" id="dsg-src">${dsgSrcHtml()}</p>
   ${tab === 'steel' ? steelHtml : rcHtml}
   ${dsgDrawer(D.sel && D.sel.startsWith('stl:') && stl && stl.byId[D.sel.slice(4)] ? stlReport(stl.byId[D.sel.slice(4)])
     : D.sel && D.sel.startsWith('rw:') && S.dsgRetain[D.sel.slice(3)] && S.dsgRetain[D.sel.slice(3)].r ? retainReport(retains.find(x => x.id === D.sel.slice(3)), S.dsgRetain[D.sel.slice(3)])
@@ -316,7 +332,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     if (kind === 'col') { const it = dsgColInner(x, o && o.manual && o.d ? o.d : dsgPickCand('col', pk.rb)); if (it.length) rb.inner_ties = it; }
     const chk = o && o.manual, e = { method: 'WSD', rebar: rb, pass: !!(chk && o.ok), status: 'manual', group: pk.g.name,
       governing: `เลือกเอง ชนิด ${pk.g.name}` + (chk ? (o.ok ? ' · ผ่าน' : ' · ไม่ผ่าน (ผู้ออกแบบเลือกเอง)') : ' · ไม่ได้ตรวจ (ไม่มีแรง)'),
-      src: `UD Total Station v${UD_VERSION.v} เหล็กเลือกเองรายชนิด` };
+      src: `UD Total Station v${UD_VERSION.v} เหล็กเลือกเองรายชนิด${dsgSrcNote((o || {}).inp)}` };
     m.design[cat][x.id] = drawing ? Object.assign({}, e, { drawing }) : e;
     AQ[cat + '|' + x.id] = e; const a = AP0[cat]; if (a) delete a[x.id];
     nPick++; if (chk && !o.ok) pickBad.push(x.id);
@@ -352,10 +368,10 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
   beams.forEach(bm => {
     if (writePick('beam', bm) || keepDraw('beam', bm)) return;
     const r = S.dsgOut[bm.id]; if (!r || !r.rebar) return; if (!r.ok) { skip++; return; }
-    const g = gOf(bm.id), gov = [r.inp.src === 'SAP' && bm.sap && bm.sap.combo ? bm.sap.combo : r.inp.src, RcWsd.BEAM_TYPES_TH[r.inp.type]].filter(Boolean).join(' · ');
+    const g = gOf(bm.id), gov = [r.inp.src === dsgSrc() && bm.sap && bm.sap.combo ? bm.sap.combo : r.inp.src, RcWsd.BEAM_TYPES_TH[r.inp.type]].filter(Boolean).join(' · ');
     m.design.members[bm.id] = D.applied[bm.id] = Object.assign({ method: 'WSD', rebar: g ? JSON.parse(JSON.stringify(g.cand)) : r.rebar, pass: !!r.ok,
       ratio: Math.round((g ? g.util[bm.id] : r.ratio) * 1000) / 1000, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov}) · ${gov}` : gov,
-      status: 'computed', src: `UD Total Station v${UD_VERSION.v} ออกแบบ WSD (fc ${df2(r.crit.fc, 0)} ksc, ${r.crit.main.grade}/${r.crit.stir.grade}, หุ้ม ${c.cov} ซม.)` }, g ? { group: g.name } : {});
+      status: 'computed', src: `UD Total Station v${UD_VERSION.v} ออกแบบ WSD (fc ${df2(r.crit.fc, 0)} ksc, ${r.crit.main.grade}/${r.crit.stir.grade}, หุ้ม ${c.cov} ซม.)${dsgSrcNote(r.inp)}` }, g ? { group: g.name } : {});
     n++;
   });
   let ns = 0; m.design.slabs = m.design.slabs || {}; D.appliedSlabs = D.appliedSlabs || {};
@@ -375,7 +391,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     if (it.length) crb.inner_ties = it; else delete crb.inner_ties;
     m.design.members[x.id] = D.applied[x.id] = Object.assign({ method: 'WSD', rebar: crb, pass: !!o.ok,
       ratio: Math.round(((g ? ck.ratio : o.r.ratio) || 0) * 1000) / 1000, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov}) · ${o.label}` : o.label, status: 'computed',
-      src: `UD Total Station v${UD_VERSION.v} ออกแบบเสา WSD (${o.crit.main.grade}, หุ้ม ${c.colCov} ซม.)` }, g ? { group: g.name } : {});
+      src: `UD Total Station v${UD_VERSION.v} ออกแบบเสา WSD (${o.crit.main.grade}, หุ้ม ${c.colCov} ซม.)${dsgSrcNote(o.inp)}` }, g ? { group: g.name } : {});
     nc++;
   });
   (foots || []).forEach(x => {
@@ -391,7 +407,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
       if (dw) rb.dowel = dw; else delete rb.dowel;
     }
     m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: rb, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov})` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
-      src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานแผ่ WSD (qa ${df2(c.qa, 0)} กก./ตร.ม., ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)` };
+      src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานแผ่ WSD (qa ${df2(c.qa, 0)} กก./ตร.ม., ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)${dsgSrcNote(o.inp)}` };
     nf++;
   });
   (piles || []).forEach(x => {
@@ -401,7 +417,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const g = gOf(x.id), gr = g && dsgPileChk(x, o, g.cand).r, rb = Object.assign({}, g ? pileRebar(gr, Object.assign({}, o.p, g.cand)).rebar : o.rebar);
     const old = ((m.design.supports || {})[x.id] || {}).rebar, dw = old && old.dowel ? old.dowel.slice() : dsgDowelArr(x); if (dw) rb.dowel = dw;   // คงเดือยเดิม · ไม่มี = เดือยอัตโนมัติ (7a-2 ก้อน 4)
     m.design.supports[x.id] = D.appliedSup[x.id] = { method: 'WSD', rebar: rb, pass: !!o.ok, governing: g ? `ชนิด ${g.name} (คุมโดย ${g.gov}) · ${o.label}` : o.label, status: 'computed', ...(g ? { group: g.name } : {}),
-      src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานรากเสาเข็ม WSD (${o.r.n} ต้น ${o.r.pileInfo.code} รับ ${df2(o.p.cap, 0)} กก./ต้น, ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)` };
+      src: `UD Total Station v${UD_VERSION.v} ออกแบบฐานรากเสาเข็ม WSD (${o.r.n} ต้น ${o.r.pileInfo.code} รับ ${df2(o.p.cap, 0)} กก./ต้น, ${o.crit.main.grade}, หุ้ม ${c.ftCov} ซม.)${dsgSrcNote(o.inp)}` };
     nf++;
   });
   Object.values(S.dsgStrap || {}).forEach(r => {
@@ -599,7 +615,7 @@ function beamReport(bm, d) {
       ${row('Ec', "(2.323^1.5)·4270·√f'c", df2(C.Ec, 0), 'ksc')}${row('n, k, j, R', 'Es/Ec · 1/(1+fs/(n·fc)) · 1−k/3 · ½fc·k·j', `${df2(C.n, 3)} · ${df2(C.main.k, 4)} · ${df2(C.main.j, 4)} · ${df2(C.main.R, 3)}`, '', okTag(C.nOk))}
       ${row('b × h × L', '', `${df2(g.b)} × ${df2(g.h)} × ${df2(g.L)}`, 'ม.')}${row('ระยะหุ้ม', '', df2(g.cov, 1), 'ซม.')}
       ${row('M+ / M− / V / T', '', `${df2(f.Mpos, 0)} / ${df2(f.Mneg, 0)} / ${df2(f.V, 0)} / ${df2(f.T, 0)}`, 'กก.-ม., กก.')}
-      ${d.inp.noT !== null && d.inp.noT !== undefined ? row('แรงบิดคานคอดิน', 'ไม่คิด (เกณฑ์ออกแบบ: แรงบิดจากความต่อเนื่อง)', `T จาก SAP ${df2(d.inp.noT, 0)}`, 'กก.-ม.') : ''}
+      ${d.inp.noT !== null && d.inp.noT !== undefined ? row('แรงบิดคานคอดิน', 'ไม่คิด (เกณฑ์ออกแบบ: แรงบิดจากความต่อเนื่อง)', `T จาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ${df2(d.inp.noT, 0)}`, 'กก.-ม.') : ''}
     </table>
     <h4>2. ตรวจขนาดหน้าตัด</h4><table class="dsg-calc">
       ${row('h min', fy >= 4000 ? `L/${div}` : `L/${div}·(0.4 + fy/7000)`, df2(hm.lim, 3), 'ม.', `≤ ${df2(g.h)} ${okTag(hm.ok)}`)}
@@ -875,7 +891,7 @@ function groundReport(sl, o) {
 function dsgColList() {
   const m = S.model; if (!m) return [];
   const N = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sec = Object.fromEntries((m.sections || []).map(s => [s.id, s]));
-  const all = m.members || [], res = (m.results && m.results.members) || {}, byc = (m.results && m.results.by_combo) || {};
+  const all = m.members || [], res = dsgRes().members || {}, byc = dsgRes().by_combo || {};
   const len = x => { const a = N[x.i], b = N[x.j]; return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); };
   const rAt = (nid, self) => {
     const at = all.filter(y => (y.i === nid || y.j === nid) && sec[y.section] && sec[y.section].kind === 'rc_rect');
@@ -909,7 +925,7 @@ function dsgColInput(x) {
   const f = { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 };
   const auto = f.Mx > 0 && f.My > 0 ? 1 : 2;
   const own = ['P', 'Mx', 'My'].some(has), multi = !own && !!(x.sets && x.sets.length);
-  return { f, case: +(u.case || auto), auto, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `SAP ${x.sets.length} ชุด` : x.sap ? 'SAP' : '' };
+  return { f, case: +(u.case || auto), auto, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `${dsgSrc()} ${x.sets.length} ชุด` : x.sap ? dsgSrc() : '' };
 }
 function dsgColRun(x) {
   const c = dsg().crit, inp = dsgColInput(x);
@@ -924,8 +940,8 @@ function dsgColRun(x) {
     return { r: d.r, ok: d.ok, error: d.error || '', warn: tw, d, crit, inp, p: Object.assign({}, base, inp.f), label: RcWsd.COL_CASE_TH[inp.case] + (d.r.slender ? ' · เสายาว' : ' · เสาสั้น'),
       rebar: { main: [d.nX + d.nY - 4, d.dMain], stirrup: [d.dTie, d.sTie] } };
   }
-  const mg = ((S.model.results || {}).merged || {})[x.id];
-  if (mg && inp.src !== 'กรอกเอง') return { need: `รวมกับตอม่อ ${mg} ใน SAP (ผลอยู่ที่ตอม่อ)`, inp };
+  const mg = (dsgRes().merged || {})[x.id];
+  if (mg && inp.src !== 'กรอกเอง') return { need: `รวมกับตอม่อ ${mg} ใน${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} (ผลอยู่ที่ตอม่อ)`, inp };
   if (!(inp.f.P > 0)) return { need: 'ใส่แรงอัด P', inp };
   if ([3, 4].includes(inp.case) && (x.rT === null && x.rB === null)) return { need: 'กรณีเซได้ต้องมีคานต่อที่ปลายเสา', inp };
   const crit = RcWsd.criteria({ fcp: x.fcp, F: +c.F, mode: +c.mode, fy: +c.fy, fyv: +c.fyv });
@@ -938,7 +954,7 @@ function colCard(cols) {
   const D = dsg(), c = D.crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const dn = cols.filter(x => S.dsgCol[x.id] && S.dsgCol[x.id].r), pass = dn.filter(x => S.dsgCol[x.id].ok).length;
   return `<div class="card"><h2>เสา คสล. <span class="hint">${dn.length}/${cols.length} ต้นออกแบบได้ · ผ่าน ${pass}</span></h2>
-    <p class="hint">P แรงอัด · Mx ดัดรอบแกน x (ด้านลึก h) · My ดัดรอบแกน y — จาก SAP ตรวจทุกชุดผสมที่ปลายบน/ล่างของเสาแต่ละต้น (แรงพร้อมกัน) แสดงชุดวิกฤต · กรอกเองในช่องใดช่องหนึ่ง = ใช้ค่าที่กรอกชุดเดียว · เสาที่ L/B > 15 คิดเป็นเสายาว · ขนาดเหล็กยืนใช้ชุดเดียวกับคาน (เลือกได้ ${(c.colDias || []).map(d => 'DB' + d).join(' ')})</p>
+    <p class="hint">P แรงอัด · Mx ดัดรอบแกน x (ด้านลึก h) · My ดัดรอบแกน y — จาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดผสมที่ปลายบน/ล่างของเสาแต่ละต้น (แรงพร้อมกัน) แสดงชุดวิกฤต · กรอกเองในช่องใดช่องหนึ่ง = ใช้ค่าที่กรอกชุดเดียว · เสาที่ L/B > 15 คิดเป็นเสายาว · ขนาดเหล็กยืนใช้ชุดเดียวกับคาน (เลือกได้ ${(c.colDias || []).map(d => 'DB' + d).join(' ')})</p>
     ${cols.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>เสา</th><th>b×h (ซม.)</th><th>L (ม.)${hb('cSlender')}</th><th>กรณี${hb('cCase')}</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${cols.map(x => {
       const o = S.dsgCol[x.id], u = D.cols[x.id] || {}, inp = dsgColInput(x);
@@ -1050,9 +1066,9 @@ function colFig(x, o) {
 function dsgFootList() {
   const m = S.model; if (!m) return [];
   const N = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sec = Object.fromEntries((m.sections || []).map(s => [s.id, s]));
-  const GL = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z, reac = (m.results && m.results.reactions) || {};
+  const GL = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z, reac = dsgRes().reactions || {};
   const cols = (m.members || []).filter(x => x.type === 'column');
-  const useC = new Set((m.results && m.results.cases_used) || (m.combos || []).map(c => c.id));
+  const useC = new Set(dsgRes().cases_used || (m.combos || []).map(c => c.id));
   return (m.supports || []).filter(f => f.kind === 'spread' || f.kind === 'pile_cap').map(f => {
     const n = N[f.node] || {}, col = cols.find(c => [c.i, c.j].some(id => N[id] && Math.abs(N[id].x - n.x) < 1e-3 && Math.abs(N[id].y - n.y) < 1e-3));
     const cs = col && sec[col.section] && sec[col.section].kind === 'rc_rect' ? sec[col.section] : null;
@@ -1075,7 +1091,7 @@ function dsgFootInput(x) {
   const u = dsg().foots[x.id] || {}, has = k => u[k] !== undefined && u[k] !== '', sp = x.sap || {};
   const pick = k => has(k) ? +u[k] : (sp[k] !== undefined ? sp[k] : null);
   const own = ['P', 'Mx', 'My'].some(has), multi = !own && !!(x.sets && x.sets.length);
-  return { f: { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 }, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `SAP ${x.sets.length} ชุด` : x.sap ? 'SAP' : '' };
+  return { f: { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 }, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `${dsgSrc()} ${x.sets.length} ชุด` : x.sap ? dsgSrc() : '' };
 }
 function dsgFootRun(x) {
   const c = dsg().crit, inp = dsgFootInput(x);
@@ -1104,7 +1120,7 @@ function footCard(foots) {
   const D = dsg(), c = D.crit;
   const dn = foots.filter(x => S.dsgFoot[x.id] && S.dsgFoot[x.id].r), pass = dn.filter(x => S.dsgFoot[x.id].ok).length;
   return `<div class="card"><h2>ฐานรากแผ่ <span class="hint">${dn.length}/${foots.length} ฐานออกแบบได้ · ผ่าน ${pass}</span></h2>
-    <p class="hint">${+c.qa > 0 ? `qa ${df2(c.qa, 0)} กก./ตร.ม.` : '<b class="d-ng">ยังไม่ได้ใส่ qa</b> (เกณฑ์ออกแบบด้านบน)'} · แรงจาก SAP ตรวจทุกชุดผสมที่จุดรองรับ (F3→P, M1→Mx, M2→My) แสดงชุดวิกฤต · ชุดที่เป็นแรงยกขึ้นเตือน · กรอกเอง = ใช้ค่าที่กรอกชุดเดียว · น้ำหนักฐานและดินถมคิดให้ในแรงดันดิน · ขนาดฐานใช้ตามโมเดล ถ้าไม่ผ่านระบบแนะนำขนาดใหม่</p>
+    <p class="hint">${+c.qa > 0 ? `qa ${df2(c.qa, 0)} กก./ตร.ม.` : '<b class="d-ng">ยังไม่ได้ใส่ qa</b> (เกณฑ์ออกแบบด้านบน)'} · แรงจาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดผสมที่จุดรองรับ (F3→P, M1→Mx, M2→My) แสดงชุดวิกฤต · ชุดที่เป็นแรงยกขึ้นเตือน · กรอกเอง = ใช้ค่าที่กรอกชุดเดียว · น้ำหนักฐานและดินถมคิดให้ในแรงดันดิน · ขนาดฐานใช้ตามโมเดล ถ้าไม่ผ่านระบบแนะนำขนาดใหม่</p>
     ${foots.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>ฐาน</th><th>B×L×t (ม.)</th><th>Df (ม.)</th><th>ตอม่อ (ม.)</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${foots.map(x => {
       const o = S.dsgFoot[x.id], u = D.foots[x.id] || {}, inp = dsgFootInput(x);
@@ -1126,7 +1142,7 @@ function footReport(x, o) {
   const r = o.r, C = o.crit, p = o.p, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
-  return `<div class="card dsg-rep"><div class="dsg-head"><b>Spread footings Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === 'SAP' ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}
+  return `<div class="card dsg-rep"><div class="dsg-head"><b>Spread footings Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === dsgSrc() ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('R, j', '', `${df2(C.main.R, 3)} · ${df2(C.main.j, 4)}`, '')}
       ${row('Bx × By × t', '', `${df2(p.Bx)} × ${df2(p.By)} × ${df2(p.t)}`, 'ม.')}${row('Df / ตอม่อ', '', `${df2(p.Df)} / ${df2(p.bx)}×${df2(p.by)}`, 'ม.')}
@@ -1915,7 +1931,7 @@ function dsgPileInput(x) {
   const pick = k => has(k) ? +u[k] : (sp[k] !== undefined ? sp[k] : null);
   const own = ['P', 'Mx', 'My'].some(has), multi = !own && !!(x.sets && x.sets.length);
   return {
-    f: { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 }, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `SAP ${x.sets.length} ชุด` : x.sap ? 'SAP' : '',
+    f: { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 }, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `${dsgSrc()} ${x.sets.length} ชุด` : x.sap ? dsgSrc() : '',
     n: has('n') ? +u.n : (+pl.n || 0), pile: has('pile') ? +u.pile : dsgPileGuess(x.piles), cap: has('cap') ? +u.cap : (+pl.capacity || 0),
     len: has('len') ? +u.len : (+pl.length || 21), Dn: has('Dn') ? +u.Dn : 0,
     bn: has('bn') ? +u.bn : (pl.bars ? +pl.bars[0] : 0), bd: has('bd') ? +u.bd : (pl.bars ? +pl.bars[1] : 0),
@@ -1984,7 +2000,7 @@ function pileCard(piles) {
   const D = dsg(), c = D.crit, opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const dn = piles.filter(x => S.dsgPile[x.id] && S.dsgPile[x.id].r), pass = dn.filter(x => S.dsgPile[x.id].ok).length;
   return `<div class="card"><h2>ฐานรากเสาเข็ม <span class="hint">${dn.length}/${piles.length} ฐานออกแบบได้ · ผ่าน ${pass}</span></h2>
-    <p class="hint">แรงจาก SAP ตรวจทุกชุดผสมที่จุดรองรับ (F3→P, M1→Mx, M2→My) แสดงชุดวิกฤต · เข็มรับแรงดึง/ฐานมีแรงยกขึ้นเตือน · กรอก P/Mx/My เอง = ใช้ค่าที่กรอกชุดเดียว · กำลังเสาเข็มต่อต้นกรอกตามผลสำรวจชั้นดิน (ระบบตรวจไม่ให้เกินกำลังคอนกรีต 0.375 f'c·A ของฐานและของเข็ม) · ระยะเข็มตั้งต้น 3D · จำนวนเข็มว่าง = ระบบเลือกจำนวนน้อยสุดที่รับได้ · ขนาดฐานคิดจากระยะเข็ม + ขอบ 1.3D + ระยะหุ้ม · f'c เข็ม ${df2(c.pileFc || 350, 0)} ksc</p>
+    <p class="hint">แรงจาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดผสมที่จุดรองรับ (F3→P, M1→Mx, M2→My) แสดงชุดวิกฤต · เข็มรับแรงดึง/ฐานมีแรงยกขึ้นเตือน · กรอก P/Mx/My เอง = ใช้ค่าที่กรอกชุดเดียว · กำลังเสาเข็มต่อต้นกรอกตามผลสำรวจชั้นดิน (ระบบตรวจไม่ให้เกินกำลังคอนกรีต 0.375 f'c·A ของฐานและของเข็ม) · ระยะเข็มตั้งต้น 3D · จำนวนเข็มว่าง = ระบบเลือกจำนวนน้อยสุดที่รับได้ · ขนาดฐานคิดจากระยะเข็ม + ขอบ 1.3D + ระยะหุ้ม · f'c เข็ม ${df2(c.pileFc || 350, 0)} ksc</p>
     ${piles.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>ฐาน</th><th>จำนวนเข็ม</th><th>ชนิดเข็ม</th><th>ยาว (ม.)</th><th>รับ กก./ต้น</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${piles.map(x => {
       const o = S.dsgPile[x.id], u = (D.piles || {})[x.id] || {}, inp = dsgPileInput(x);
@@ -2027,7 +2043,7 @@ function pileReport(x, o) {
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(c => c.code === k) || {}).ok;
   const pl = r.pileInfo, size = n === 3 ? `สามเหลี่ยมด้าน ${df2(r.side)} ตัดมุม ${df2(r.clip)}` : `${df2(r.Bx)} × ${df2(r.By)}`;
-  const head = `<div class="card dsg-rep"><div class="dsg-head"><b>${n} pile footings Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === 'SAP' ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}`;
+  const head = `<div class="card dsg-rep"><div class="dsg-head"><b>${n} pile footings Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>ฐาน <b>${esc(x.mark)}</b> (${esc(x.id)}) · แรงจาก${esc(o.inp.src || '-')}${o.inp.gov ? ' · ชุดวิกฤต ' + esc(o.inp.gov) : x.sap && o.inp.src === dsgSrc() ? ' ชุด ' + esc(x.sap.combo) : ''}</div>${o.warn ? `<p class="d-ng">${esc(o.warn)}</p>` : ''}`;
   const s1 = `<h4>1. ข้อมูล</h4><div class="dsg-sec-row">${pileSvg(r)}<table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('R, j', '', `${df2(C.main.R, 3)} · ${df2(C.main.j, 4)}`, '')}
       ${row('เสาเข็ม', `${pl.name} ยาว ${df2(p.len, 1)} ม. · f'c ${df2(p.fcPile, 0)} ksc`, `${n} ต้น`, '')}
@@ -2104,7 +2120,7 @@ function plateCard(plates) {
   const D = dsg(), opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   const dn = plates.filter(x => S.dsgPlate[x.id] && S.dsgPlate[x.id].r), pass = dn.filter(x => S.dsgPlate[x.id].ok).length;
   return `<div class="card"><h2>เพลทหัวเสา <span class="hint">${dn.length}/${plates.length} จุด · ผ่าน ${pass}</span></h2>
-    <p class="hint">จุดที่ชิ้นส่วนเหล็กวางบนหัวเสา คสล. · เพลทต้องไม่ใหญ่กว่าหัวเสา · ใส่แรงอัด P และโมเมนต์ M ที่ฐาน (แรงปฏิกิริยาจาก SAP) · ขนาดหน้าตัดอ่านจากชื่อหน้าตัด แก้ได้ · เขียนลงโมเดลแล้ว ปร.1 มีรายการเหล็กแผ่น (กก.) และสลักยึด (ตัว) ในหมวดโครงสร้างเหล็ก — ราคาสืบเอง</p>
+    <p class="hint">จุดที่ชิ้นส่วนเหล็กวางบนหัวเสา คสล. · เพลทต้องไม่ใหญ่กว่าหัวเสา · ใส่แรงอัด P และโมเมนต์ M ที่ฐาน (แรงลงฐานจากผลวิเคราะห์) · ขนาดหน้าตัดอ่านจากชื่อหน้าตัด แก้ได้ · เขียนลงโมเดลแล้ว ปร.1 มีรายการเหล็กแผ่น (กก.) และสลักยึด (ตัว) ในหมวดโครงสร้างเหล็ก — ราคาสืบเอง</p>
     ${plates.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>จุด</th><th>เหล็กที่วาง</th><th>หน้าตัด</th><th>กว้าง×ลึก (มม.)</th><th>P กก.</th><th>M กก.-ม.</th><th>เพลท + สลัก</th><th></th></tr>
     ${plates.map(x => {
       const o = S.dsgPlate[x.id], u = D.plates[x.id] || {};
@@ -2258,11 +2274,11 @@ function dsgStl() {
 function dsgSteelRun() {
   const m = S.model, T = dsgStl();
   if (!m || typeof SteelChk === 'undefined' || !(m.members || []).some(x => SteelChk.STEEL.includes(x.type))) return null;
-  const key = JSON.stringify([T.grade, +T.n || 240, !!T.sameShape, T.byType, T.over]), c = S._stl;
-  if (c && c.m === m && c.r === m.results && c.key === key) return c.A;
-  const A = SteelChk.analyze(m, { mat: T.grade, n: +T.n || 240, byType: T.byType, over: T.over, sameShape: !!T.sameShape });
+  const key = JSON.stringify([T.grade, +T.n || 240, !!T.sameShape, T.byType, T.over]), c = S._stl, R = dsgRes();
+  if (c && c.m === m && c.r === R && c.key === key) return c.A;
+  const A = SteelChk.analyze(R === m.results ? m : Object.assign({}, m, { results: R }), { mat: T.grade, n: +T.n || 240, byType: T.byType, over: T.over, sameShape: !!T.sameShape });
   A.byId = Object.fromEntries(A.members.map(e => [e.id, e]));
-  S._stl = { m, r: m.results, key, A }; S._stlG = null; return A;
+  S._stl = { m, r: R, key, A }; S._stlG = null; return A;
 }
 /** ชื่อหน้าตัดในโมเดลของชิ้น (ที่ steelsec อ่านได้) */
 function dsgStlModelSec(id) {
@@ -2327,7 +2343,7 @@ function stlCard(A, R) {
       <td data-l="Lb (ม.) / Cb">${lb}</td><td class="r" data-l="การโก่ง (ซม.)">${d ? `${df2(d.worst.d)} / ${df2(d.worst.allow)}${d.cant ? ' <span class="hint">ยื่น</span>' : ''}` : '-'}</td>
       <td data-l="เสนอ">${e.sug ? `${esc(e.sug.name)} <span class="hint">${df2(e.sug.w)} กก./ม. · ${df2(e.sug.ratio)}</span>${e.sug.name === e.sec ? ' <span class="hint">(เดิม)</span>' : ''}` : '<span class="warnline">ไม่มีหน้าตัดในตระกูลที่ผ่าน</span>'}</td>
       <td>${e.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>'}</td>`
-      : `<td colspan="7"><span class="hint">${e.p ? 'ไม่มีแรงจาก SAP' : esc(((e.res || {}).worst || {}).warn || '')}</span></td>`}</tr>`;
+      : `<td colspan="7"><span class="hint">${e.p ? 'ไม่มีผลวิเคราะห์ของชิ้นนี้' : esc(((e.res || {}).worst || {}).warn || '')}</span></td>`}</tr>`;
   }).join('');
   const gName = cat => R.groups.filter(g => g.cat === cat).map(g => g.name);
   const grows = R.groups.map(g => {
@@ -2338,7 +2354,7 @@ function stlCard(A, R) {
       <td class="dsg-rb">${esc(g.cand)} <span class="hint">${df2(g.w)} กก./ม.</span>${g.fails.length ? `<span class="warnline">ไม่ผ่าน: ${esc(g.fails.join(', '))} — แยกชนิดหรือแก้หน้าตัด</span>` : ''}</td><td class="r">${df2(umax, 2)}</td><td class="dsg-rb">${dr}</td><td class="grp-ids">${chips}</td></tr>`;
   }).join('');
   return `<div class="card"><h2>เหล็กรูปพรรณ ASD (AISC 89) <span class="hint">ตรวจ ${chk.length}/${mem.length} ชิ้น · ผ่าน ${nOk}${nNg ? ` · <b class="d-ng">ไม่ผ่าน ${nNg}</b>` : ''}</span></h2>
-    <p class="hint">ตรวจซ้ำจากผล SAP ทุกชุดผสม (แรงที่เกิดพร้อมกันที่ทุกจุดต่อ) · แรงอัด+ดัด H1 เต็ม (Cm 0.85) · แรงดึง+ดัด H2 · LTB ของ C ใช้ max(F1-6/7, F1-8) · Lb ปีกบน = ระยะจุดต่อ (แป) · Lb ปีกล่าง = จุดรองรับ↔จุดดัดกลับ พร้อม Cb จากแผนภาพโมเมนต์ · K = 1 · ผนังบางเกิน b/t เตือนอย่างเดียว · การโก่งตัวจากการเคลื่อนที่ของจุดใน SAP L/${esc(T.n)} (ช่วงยื่น 2L/${esc(T.n)}) · ไม่แก้หน้าตัดในโมเดล — ใช้เป็นข้อมูลแก้แบบ/โมเดล SAP เอง</p>
+    <p class="hint">ตรวจซ้ำจาก${dsgSrc() === 'SAP' ? 'ผล SAP' : DSG_WEB}ทุกชุดผสม (แรงที่เกิดพร้อมกันที่ทุกจุดต่อ) · แรงอัด+ดัด H1 เต็ม (Cm 0.85) · แรงดึง+ดัด H2 · LTB ของ C ใช้ max(F1-6/7, F1-8) · Lb ปีกบน = ระยะจุดต่อ (แป) · Lb ปีกล่าง = จุดรองรับ↔จุดดัดกลับ พร้อม Cb จากแผนภาพโมเมนต์ · K = 1 · ผนังบางเกิน b/t เตือนอย่างเดียว · การโก่งตัวจากการเคลื่อนที่ของจุดในผลวิเคราะห์ L/${esc(T.n)} (ช่วงยื่น 2L/${esc(T.n)}) · ไม่แก้หน้าตัดในโมเดล — ใช้เป็นข้อมูลแก้แบบ/โมเดล SAP เอง</p>
     ${A.warn.length ? `<p class="d-ng">${A.warn.map(esc).join('<br>')}</p>` : ''}
     <div class="form-grid dsg-crit">
       <label>เกรดเหล็ก<select data-stc="grade">${STL_GRADES.map(([v, t]) => opt(v, T.grade, t)).join('')}</select></label>
@@ -2363,7 +2379,7 @@ function stlReport(e, print) {
   const head = `<div class="card dsg-rep"><div class="dsg-head"><b>Steel Member Check — ASD (AISC 1989)</b> · ${esc(dsgPjName(pj))}<br>ชิ้น <b>${esc(e.mark)}</b> (${esc(e.id)}) · ${esc(e.typeTh)} · ${esc(e.sec)}${e.ov && e.ov.sec ? ' (หน้าตัดแทน — ในโมเดล ' + esc(dsgStlModelSec(e.id)) + ')' : ''}</div>`;
   const ovf = print ? '' : `<div class="dsg-crit form-grid stl-ov">${STL_KEYS.map(([k, t]) => `<label>${t}${k === 'sec' ? '' : ' (ม.)'}${k === 'sec' ? '<span class="stl-secw">' : ''}<input class="${u[k] !== undefined ? 'ov' : ''}" data-smo="${esc(e.id)}" data-sk="${k}" ${k === 'sec' ? '' : 'inputmode="decimal"'} value="${u[k] !== undefined ? esc(u[k]) : ''}" placeholder="${k === 'sec' ? esc(e.sec) : k === 'Lb' || k === 'LbNeg' ? 'อัตโนมัติ' : df2(e.br[k], 2)}">${k === 'sec' ? stlPickBtn('m:' + e.id) + '</span>' : ''}</label>`).join('')}</div>${S.stlPick && S.stlPick.key === 'm:' + e.id && S._stl ? stlPickPanel(S._stl.A, 'm:' + e.id) : ''}<p class="hint">แก้ค่ารายชิ้น (ว่าง = ใช้ค่ารายประเภท/อ่านจากโมเดล) · Lb ที่กรอกเองใช้ Cb = 1</p>`;
   if (!p) return head + ovf + `<p class="d-ng">อ่านหน้าตัด "${esc(e.sec)}" ไม่ได้</p></div>`;
-  if (!e.res || !e.res.rows) return head + ovf + '<p class="hint">ไม่มีแรงจาก SAP ของชิ้นนี้</p></div>';
+  if (!e.res || !e.res.rows) return head + ovf + '<p class="hint">ไม่มีผลวิเคราะห์ของชิ้นนี้</p></div>';
   const w = e.res.worst, f = e.fl[e.res.rows.indexOf(w)] || {}, mat = SteelASD.material(T.grade);
   const s1 = `<h4>1. หน้าตัดและวัสดุ</h4><table class="dsg-calc">
     ${row('หน้าตัด', `${esc(p.famName || p.fam)} · ${p.src === 'table' ? 'ตาราง RC_Design' : 'คำนวณผนังบาง'}${p.flat ? ' · วางแบน (สลับแกน)' : ''}`, esc(p.name), '', '')}
