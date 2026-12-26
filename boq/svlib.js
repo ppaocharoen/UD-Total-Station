@@ -89,7 +89,7 @@ async function lvDel(x, how) {
   const warnUse = used.length ? `\n\nโครงการนี้ใช้อยู่ ${used.length} แถว — ราคาในโครงการยังอยู่ แต่จะเลิกผูกกับคลัง (ถ้าแก้ราคาในโครงการภายหลังจะบันทึกเป็นรายการใหม่)` : '';
   const msg = how === 'central' ? `ลบ "${x.name}" [${x.unit}] ออกจากคลังกลาง?\nทุกคน (ทั้ง Cost Hub และ Total Station) จะไม่เห็นรายการนี้อีก · กู้คืนได้จากชีต deleted · โครงการที่เคยใช้ยังเก็บราคาของตัวเองไว้`
     : `ลบ "${x.name}" [${x.unit}] ออกจากคลังในเครื่องนี้?${Survey.remote() ? '\n(คลังกลางไม่ถูกลบ)' : ''}`;
-  if (!confirm(msg + warnUse)) return;
+  if (!await uiAsk(msg + warnUse, { ok: 'ลบ', danger: true })) return;
   try { if (how === 'central') await Survey.libRemove(x.key); else await Survey.libDel(x.key); }
   catch (er) { toast('ลบไม่สำเร็จ: ' + er.message); return; }
   if (used.length) { used.forEach(it => { delete it.lib; delete it.libName; delete it.libUnit; delete it.libRef; delete it.libConv; }); autosave(); renderSurvey(); }
@@ -121,7 +121,7 @@ async function lvDupGo() {
   const pick = [...document.querySelectorAll('#lv-body [data-dup]:checked')].map(c => LV.dup[+c.dataset.dup]);
   const msg = t => { const e = $('#lv-dupmsg'); if (e) e.textContent = t; };
   if (!pick.length) { msg('ยังไม่ได้เลือกรายการ'); return; }
-  if (!confirm('รวม ' + pick.length + ' รายการเข้าต้นฉบับ แล้วลบรายการซ้ำออกจากคลังกลาง?\n(กู้คืนได้จากชีต deleted)')) return;
+  if (!await uiAsk('รวม ' + pick.length + ' รายการเข้าต้นฉบับ แล้วลบรายการซ้ำออกจากคลังกลาง?\n(กู้คืนได้จากชีต deleted)')) return;
   LV.busy = true; let ok = 0, bad = 0, last = '';
   for (const d of pick) {
     msg('กำลังรวม ' + (ok + bad + 1) + '/' + pick.length + ' — ' + d.x.name);

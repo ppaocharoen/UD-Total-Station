@@ -17,10 +17,11 @@
 <body>
 <div id="boot"><canvas id="boot-rain"></canvas><div class="boot-txt" id="boot-txt">&gt; UD_TOTAL_STATION
 &gt; connecting UD-Cost Hub ...<span class="cur">_</span></div></div>
+<div id="load-bar" class="no-print" role="progressbar" aria-label="กำลังโหลดราคา" hidden></div>
 <header class="topbar">
   <div class="logo"><span class="lg-crt">&gt;UD_TOTAL_STATION<span class="cur">_</span></span><span class="lg-ui">UD Total Station</span> <span class="logo-ver" id="logo-ver"></span> <span class="logo-sub">โมเดล · ราคากลาง · แผนงาน</span><small class="logo-dev">dev by patcharapol_bot</small></div>
   <nav class="nav-tabs" id="tabs" aria-label="หน้าหลัก">
-    <button type="button" class="nav-tab active" data-tab="project">โครงการ</button>
+    <button type="button" class="nav-tab active" data-tab="project" aria-current="page">โครงการ</button>
     <i class="nav-sep"></i>
     <button type="button" class="nav-tab" data-tab="model">โมเดล 3D</button>
     <button type="button" class="nav-tab" data-tab="design">ออกแบบ</button>
@@ -36,7 +37,7 @@
   <div class="meta-bar"><div><div id="meta-proj" class="meta-proj">ยังไม่ได้เปิดโครงการ</div><div id="meta-price" class="meta-price">กำลังโหลดราคา…</div></div><details class="menu" id="theme-menu"><summary class="crt-btn" id="b-theme" title="เลือกหน้าตา: สว่าง / มืด / เมทริกซ์ / DOS">สว่าง</summary><div class="menu-pop glass"><div class="theme-row"><button type="button" data-theme="plain">สว่าง</button><button type="button" data-theme="dark">มืด</button><button type="button" data-theme="terminal">เมทริกซ์</button><button type="button" data-theme="dos">DOS</button></div><button class="crt-btn" id="b-crt" title="เปิด/ปิดเอฟเฟกต์จอ CRT">CRT:ON</button></div></details></div>
 </header>
 
-<nav class="bnav" id="bnav">
+<nav class="bnav" id="bnav" aria-label="หน้าหลัก">
   <button data-go="project" class="active"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><i>01</i>โครงการ</button>
   <button data-go="model"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><i>02</i>3D</button>
   <button data-go="boq"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><i>03</i>BOQ</button>
@@ -356,7 +357,8 @@
 </section>
 </main>
 
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status"></div>
+<div id="busy" class="no-print" role="status" hidden><i></i><span></span></div>
 <footer class="credit no-print" id="credit"></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
@@ -406,6 +408,7 @@
 <script src="../lib/roofsimple.js"></script>
 <script src="../lib/wind1311_data.js"></script>
 <script src="../lib/wind1311.js"></script>
+<script src="uikit.js"></script>
 <script src="boqui.js"></script>
 <script src="stageui.js"></script>
 <script src="pagesui.js"></script>
