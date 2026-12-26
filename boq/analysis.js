@@ -59,16 +59,16 @@ function anInfo(id) {
 
 // ------------------------------------------------------------------ หน้าจอ
 function renderAnalysis() {
-  const box = $('#an-body'); if (!box) return; const md = anMode(), has = !!S.model, o = md === 'model' && !has ? null : anNow(), R = o && o.R;
+  const box = $('#an-body'); if (!box) return; const md = anMode(), has = !!S.model, g3 = md === 'custom' && anGrid(), o = g3 || md === 'model' && !has ? null : anNow(), R = o && o.R;
   if (R) { if (AN.combo !== '*' && !(AN.combo[0] === '=' ? R.cases.includes(AN.combo.slice(1)) : R.combos[AN.combo])) AN.combo = '*'; if (AN.sel && !R.r.frames[AN.sel]) AN.sel = ''; if (md === 'custom' && !['M3', 'V2', 'P', 'D', 'LD'].includes(AN.comp)) AN.comp = 'M3'; }
   if (AN.v) { if (AN.v.w) AN.cam = Object.assign(AN.v.cam(), { md: AN.v.flat ? 'custom' : 'model', src: AN.v.flat ? null : AN.camSrc }); AN.v.destroy(); AN.v = null; } AN.camSrc = S.model;
   const open = $$('#an-body details[data-k][open]').map(d => d.dataset.k);
   box.innerHTML = `<div class="card an-top"><div class="seg" role="group" aria-label="ที่มาของโครงสร้าง"><button class="btn small ${md === 'model' ? 'on' : ''}" data-am="model" aria-pressed="${md === 'model'}" ${has ? '' : 'disabled title="เปิดโมเดลก่อน"'}>จากโมเดล${has ? '' : ' (ยังไม่ได้เปิด)'}</button><button class="btn small ${md === 'custom' ? 'on' : ''}" data-am="custom" aria-pressed="${md === 'custom'}">กำหนดเอง</button></div>
       <span class="hint">วิเคราะห์แบบเชิงเส้น ใช้ตรวจขั้นต้น ไม่รวมแผ่นดินไหว P-Delta และการออกแบบหน้าตัด ผลสุดท้ายให้วิศวกรตรวจ</span></div>
-    ${md === 'custom' ? anEditHtml() : has ? alHtml() : ''}<div id="an-res">${anResHtml(o)}</div>`;
+    ${g3 ? gmHtml() : md === 'custom' ? anEditHtml() : has ? alHtml() : ''}<div id="an-res">${g3 ? '' : anResHtml(o)}</div>`;
   open.forEach(k => { const d = box.querySelector(`details[data-k="${k}"]`); if (d) d.open = true; });
   $$('#an-body [data-am]').forEach(b => b.onclick = () => { AN.mode = b.dataset.am; AN.sel = ''; AN.combo = '*'; AN.hide.clear(); if (AN.mode === 'model' && (!AN.out.model || AN.out.model.src !== S.model)) uiBusy('กำลังวิเคราะห์โครงสร้าง…', renderAnalysis); else renderAnalysis(); });
-  if (md === 'custom') anEditBind(); else if (has) alBind(); anResBind(o);
+  if (md === 'custom') anTabsBind(); if (g3) gmBind(); else if (md === 'custom') anEditBind(); else if (has) alBind(); anResBind(o);
 }
 function anResHtml(o) {
   if (!o) return '<div class="card hint">เปิดโมเดลก่อน หรือเลือก "กำหนดเอง"</div>';
@@ -147,12 +147,21 @@ function anTables() {
 }
 
 // ------------------------------------------------------------------ กำหนดเอง
+/** แบบ "อาคาร 3 มิติ" (boq/gridui.js) หรือแบบสำเร็จ 2 มิติ */
+function anGrid(v) { if (v !== undefined) { AN.g3 = v; try { localStorage.setItem('ud.an.g3', v ? '1' : ''); } catch (e) { /* ไม่มี storage */ } } else if (AN.g3 === undefined) { AN.g3 = false; try { AN.g3 = localStorage.getItem('ud.an.g3') === '1'; } catch (e) { /* ไม่มี storage */ } } return AN.g3; }
+const anTabsHtml = () => `<div class="an-tabs" role="group" aria-label="แบบสำเร็จ">${[...Object.entries(FramePreset.presets).map(([k, x]) => [k, x.name + ' 2 มิติ', !anGrid() && anC().k === k]), ['grid', 'อาคาร 3 มิติ', anGrid()]].map(([k, t, on]) => `<button class="btn small ${on ? 'on' : ''}" data-pk="${k}" aria-pressed="${on}">${t}</button>`).join('')}</div>`;
+function anTabsBind() { $$('#an-body [data-pk]').forEach(b => b.onclick = () => { const k = b.dataset.pk, g = k === 'grid'; if (g !== anGrid()) { anGrid(g); AN.sel = ''; if (g || k === anC().k) return renderAnalysis(); } if (!g && k !== anC().k) anRebuild(() => { const c = anC(); c.k = k; c.p = FramePreset.defaults(k); AN.comp = k === 'truss' ? 'P' : 'M3'; }); }); }
+const anLater = f => setTimeout(f, 0);   // รอให้โฟกัสย้ายไปช่องถัดไปก่อนวาดใหม่
+async function anRebuild(fn) {
+  const c = anC(); if (c.edited && !(await uiAsk('สร้างตารางใหม่จากแบบสำเร็จ?\nค่าที่แก้ไว้ในตารางจะถูกแทนที่', { ok: 'สร้างใหม่' }))) return renderAnalysis();
+  fn(); const n = FramePreset.make(c.k, c.p); c.bad = !n; if (n) { ['mats', 'cases', 'combos'].forEach(k => { n[k] = c.def[k]; }); c.def = FramePreset.fill(n); c.edited = false; AN.sel = ''; } anSave(); anLater(anRedraw);
+}
 function anEditHtml() {
   const c = anC(), P = FramePreset.presets[c.k], d = c.def, op = (v, cur, t) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`, opts = (O, cur) => (Object.keys(O).includes(String(cur)) ? '' : `<option value="${esc(cur || '')}" selected>${esc(cur || 'เลือก')}</option>`) + Object.entries(O).map(([k, t]) => op(k, cur, t)).join('');
   const cell = (T, i, k, v, w) => `<td><input data-e="${T}|${i}|${k}" value="${esc(v === undefined ? '' : v)}" ${w ? '' : 'inputmode="decimal"'}></td>`, sel = (T, i, k, O, v) => `<td><select data-e="${T}|${i}|${k}">${opts(O, v)}</select></td>`, self = L => Object.fromEntries(L.map(x => [x.id, x.id]));
   const JN = self(d.joints), FN = self(d.frames), SN = self(d.secs), tbl = (T, t, head, rows) => `<details data-k="${T}"><summary>${t} (${d[T].length})</summary><div class="table-wrap"><table class="boq"><thead><tr>${head.map(x => `<th>${x}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r, i) => `<tr>${r}<td><button class="btn small" data-del="${T}|${i}" aria-label="ลบแถวที่ ${i + 1}">ลบ</button></td></tr>`).join('')}</tbody></table></div><button class="btn small" data-add="${T}">เพิ่มแถว</button></details>`;
   const secIn = ([k, t]) => { const s = c.p[k] || {}, st = !!s.name; return `<fieldset><legend>${t}</legend><label>ชนิด<select data-ps="${k}|kind">${op('rc', st ? 'steel' : 'rc', 'คอนกรีต')}${op('steel', st ? 'steel' : 'rc', 'เหล็ก')}</select></label>${st ? `<label>หน้าตัด<input class="w" list="an-secs" data-ps="${k}|name" value="${esc(s.name)}"></label>` : `<label>กว้าง (ม.)<input inputmode="decimal" data-ps="${k}|b" value="${esc(s.b)}"></label><label>ลึก (ม.)<input inputmode="decimal" data-ps="${k}|h" value="${esc(s.h)}"></label><label>f'c (กก./ตร.ซม.)<input inputmode="decimal" data-ps="${k}|fc" value="${esc(s.fc)}"></label>`}</fieldset>`; };
-  return `<div class="card an-edit"><div class="an-tabs" role="group" aria-label="แบบสำเร็จ">${Object.entries(FramePreset.presets).map(([k, x]) => `<button class="btn small ${c.k === k ? 'on' : ''}" data-pk="${k}" aria-pressed="${c.k === k}">${x.name}</button>`).join('')}</div>
+  return `<div class="card an-edit">${anTabsHtml()}
     <div class="form-grid">${P.fields.map(([k, t, , O]) => `<label>${t}${O ? `<select data-p="${k}">${opts(O, c.p[k])}</select>` : `<input data-p="${k}" value="${esc(c.p[k])}" ${k === 'spans' || k === 'bays' || k === 'stories' ? '' : 'inputmode="decimal"'}>`}</label>`).join('')}</div>
     <div class="an-secs">${P.secs.map(secIn).join('')}</div>${c.bad ? '<p><span class="pill err">กรอกไม่ครบ</span> ช่วงและความสูงต้องมากกว่าศูนย์ ภาพด้านล่างยังเป็นค่าเดิม</p>' : ''}
     ${c.edited ? '<p class="hint"><span class="pill warn">แก้ในตารางแล้ว</span> ถ้าแก้ช่องด้านบน ตารางจะสร้างใหม่และค่าที่แก้ไว้จะหาย ระบบจะถามก่อน</p>' : '<p class="hint">กรอกค่าแล้วผลเปลี่ยนทันที ถ้ารูปทรงต่างจากแบบสำเร็จ แก้ต่อในตารางด้านล่างได้</p>'}
@@ -171,16 +180,11 @@ function anEditHtml() {
 }
 /** วาดใหม่แล้วคืนโฟกัสช่องเดิม (กด Tab กรอกต่อได้) */
 function anRedraw() {
-  const a = document.activeElement, k = a && a.closest('#an-body') && ['p', 'ps', 'e', 'al'].map(x => a.dataset[x] !== undefined && `[data-${x}="${CSS.escape(a.dataset[x])}"]`).find(Boolean), y = scrollY, tw = () => $$('#an-body .table-wrap'), sx = tw().map(w => w.scrollLeft); renderAnalysis(); const W = tw(); if (W.length === sx.length) W.forEach((w, i) => { w.scrollLeft = sx[i]; }); scrollTo(scrollX, y); const n = k && $('#an-body ' + k); if (n) n.focus({ preventScroll: true });
+  const a = document.activeElement, k = a && a.closest('#an-body') && ['p', 'ps', 'e', 'al', 'gm'].map(x => a.dataset[x] !== undefined && `[data-${x}="${CSS.escape(a.dataset[x])}"]`).find(Boolean), y = scrollY, tw = () => $$('#an-body .table-wrap'), sx = tw().map(w => w.scrollLeft); renderAnalysis(); const W = tw(); if (W.length === sx.length) W.forEach((w, i) => { w.scrollLeft = sx[i]; }); scrollTo(scrollX, y); const n = k && $('#an-body ' + k); if (n) n.focus({ preventScroll: true });
 }
 function anEditBind() {
-  const c = anC(), d = c.def, DEF = ['mats', 'cases', 'combos'], later = f => setTimeout(f, 0);   // รอให้โฟกัสย้ายไปช่องถัดไปก่อนวาดใหม่
-  const rebuild = async fn => {
-    if (c.edited && !(await uiAsk('สร้างตารางใหม่จากแบบสำเร็จ?\nค่าที่แก้ไว้ในตารางจะถูกแทนที่', { ok: 'สร้างใหม่' }))) return renderAnalysis();
-    fn(); const n = FramePreset.make(c.k, c.p); c.bad = !n; if (n) { ['mats', 'cases', 'combos'].forEach(k => { n[k] = c.def[k]; }); c.def = FramePreset.fill(n); c.edited = false; AN.sel = ''; } anSave(); later(anRedraw);
-  };
+  const c = anC(), d = c.def, DEF = ['mats', 'cases', 'combos'], later = anLater, rebuild = anRebuild;
   const val = (el, k) => (['id', 'i', 'j', 'sec', 'joint', 'type', 'case', 'on', 'dir', 'kind', 'name', 'pin', 'mat', 'x'].includes(k) ? el.value.trim() : el.value.trim() === '' ? '' : Number(el.value.replace(/,/g, '')));
-  $$('#an-body [data-pk]').forEach(b => b.onclick = () => { if (b.dataset.pk !== c.k) rebuild(() => { c.k = b.dataset.pk; c.p = FramePreset.defaults(c.k); AN.comp = c.k === 'truss' ? 'P' : 'M3'; }); });
   $$('#an-body [data-p]').forEach(x => x.onchange = () => rebuild(() => { c.p[x.dataset.p] = x.value.trim(); }));
   $$('#an-body [data-ps]').forEach(x => x.onchange = () => rebuild(() => { const [k, f] = x.dataset.ps.split('|'); if (f === 'kind') c.p[k] = x.value === 'steel' ? { name: 'BOX100x100x3.2' } : { b: 0.2, h: 0.4, fc: 210 }; else c.p[k][f] = f === 'name' ? x.value.trim() : Number(x.value); }));
   $$('#an-body [data-e]').forEach(x => x.onchange = () => {

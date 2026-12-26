@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,grid,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -176,6 +176,37 @@ def test_custom(br):
     chk(not errs, 'กำหนดเอง: ไม่มี error ในหน้า ' + '; '.join(errs)[:200]); ctx.close()
 
 
+def gm(pg, k, v):
+    pg.fill(f'[data-gm={k}]', v); pg.press(f'[data-gm={k}]', 'Tab'); pg.wait_for_timeout(120)
+
+
+def test_grid(br):
+    """กำหนดเอง · อาคาร 3 มิติจากกริด: กรอก สร้าง วิเคราะห์ ออกแบบต่อ · แบบ 2 มิติยังอยู่"""
+    ctx, pg, errs = open_page(br, 1440, 1000); go(pg); chk(pg.locator('[data-pk]').count() == 4, 'กริด: แบบ 2 มิติครบ 3 แบบ และอาคาร 3 มิติ')
+    pg.click('[data-pk=beam]'); pg.wait_for_timeout(200); d0 = pg.evaluate('JSON.stringify(AN.c)'); pg.click('[data-pk=grid]'); pg.wait_for_timeout(200)
+    chk(pg.is_disabled('#gm-go') and 'กำลังอัดคอนกรีต: ยังไม่ได้กรอก' in pg.inner_text('.gm-err'), 'กริด: ไม่เดากำลังคอนกรีต'); pg.screenshot(path=str(SHOTS / 'grid_empty.png'))
+    pg.focus('[data-gm=fc]'); pg.keyboard.type('240'); pg.keyboard.press('Tab'); pg.wait_for_timeout(150); chk(pg.evaluate("document.activeElement.dataset.gm") == 'specimen', 'กริด: กด Tab กรอกต่อได้')
+    for k, v in [('name', 'อาคารลอง'), ('x', '2@4, 5'), ('y', '4, 3.5'), ('sdl', '120'), ('ll', '200'), ('rsdl', '80'), ('rll', '100')]: gm(pg, k, v)
+    chk(pg.locator('.gm-pics svg').count() == 2 and not pg.is_disabled('#gm-go'), 'กริด: กรอกครบ มีภาพและสร้างได้'); pg.screenshot(path=str(SHOTS / 'grid_form.png'), full_page=True)
+    pg.click('#gm-go'); pg.wait_for_selector('.an-kpis', timeout=20000); pg.wait_for_timeout(400); chk(pg.evaluate("anMode()==='model'&&S.modelName") == 'อาคารลอง.bm.json' and ink(pg) > 2000, 'กริด: สร้างแล้ววิเคราะห์ทันที')
+    chk(abs(pg.evaluate("AN.out.model.R.balance.LL.applied[2]")) == 97.5 * 300, 'กริด: น้ำหนักจรครบ'); pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=str(SHOTS / 'grid_model.png'))
+    pg.evaluate("document.querySelector('.nav-tab[data-tab=design]').click()"); pg.wait_for_timeout(1500)
+    if pg.evaluate("!!document.querySelector('[data-dmode=model]')"): pg.evaluate("document.querySelector('[data-dmode=model]').click()"); pg.wait_for_timeout(1500)
+    n = pg.evaluate("[Object.keys(S.dsgOut||{}).length,Object.keys(S.dsgCol||{}).length]"); chk(n[0] > 30 and n[1] > 10 and 'แรงจากแท็บวิเคราะห์ในเว็บ' in pg.inner_text('#dsg-body'), f'กริด: ออกแบบคานและเสาต่อได้ {n}'); pg.screenshot(path=str(SHOTS / 'grid_design.png'))
+    for t in ['view3d', 'boq']:
+        if pg.locator(f'.nav-tab[data-tab={t}]').count(): pg.evaluate(f"document.querySelector('.nav-tab[data-tab={t}]').click()"); pg.wait_for_timeout(700); pg.screenshot(path=str(SHOTS / f'grid_tab_{t}.png'))
+    go(pg); pg.click('[data-am=custom]'); pg.wait_for_timeout(200); pg.click('#gm-go'); pg.wait_for_selector('.ui-dlg [type=submit]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200); chk(pg.evaluate('S.modelName') == 'อาคารลอง.bm.json', 'กริด: ถามก่อนเปิดแทน')
+    pg.click('#gm-go'); pg.click('.ui-dlg [type=submit]'); pg.wait_for_timeout(1200); chk(pg.evaluate('S.modelName') == 'อาคารลอง (2).bm.json', 'กริด: ชื่อไม่ซ้ำของเดิม')
+    pg.click('[data-am=custom]'); pg.wait_for_timeout(200); pg.click('[data-pk=beam]'); pg.wait_for_timeout(300); chk(pg.evaluate('JSON.stringify(AN.c)') == d0 and pg.locator('.an-kpis').count() == 1, 'กริด: กลับไปคาน 2 มิติ งานเดิมอยู่')
+    pg.click('[data-pk=truss]'); pg.wait_for_timeout(300); chk(pg.evaluate('AN.c.k') == 'truss' and ink(pg) > 500, 'กริด: สลับแบบ 2 มิติได้')
+    chk(not errs, f'กริด: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(200)
+        for k, v in [('fc', '240'), ('sdl', '120'), ('ll', '200'), ('rsdl', '80'), ('rll', '100')]: gm(pg, k, v)
+        chk(wide(pg) <= 1, f'{name}: กริด ไม่ล้นจอ ({wide(pg)})'); pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=str(SHOTS / f'{name}_grid.png'), full_page=True)
+        pg.click('#gm-go'); pg.wait_for_selector('.an-kpis', timeout=20000); pg.wait_for_timeout(300); chk(wide(pg) <= 1 and not errs, f'{name}: สร้างแล้วไม่ล้นจอ ไม่มี error {errs[:3]}'); ctx.close()
+
+
 def test_sizes(br):
     for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
@@ -186,5 +217,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)
