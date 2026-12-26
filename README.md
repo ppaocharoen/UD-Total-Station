@@ -25,6 +25,11 @@
 | `tools/sap_export.py` | ส่งออก `.bm.json` เป็น SAP2000 `.s2k` (ทดสอบกับ v23.3.1) + ไฟล์ประกอบ `.sap.json` |
 | `tools/loadgen.py` | คิดน้ำหนักบรรทุกลง `loads` + `combos` (M4) |
 | `tools/purlingen.py` | สร้างแปเป็นชิ้นส่วน (`members` type=purlin) จากข้อกำหนดแปของหลังคา — ตำแหน่ง/ความยาวตรงกับที่ตัวถอดปริมาณคิดจากข้อกำหนด (`--write`) |
+| `lib/frame3d.js` | ตัววิเคราะห์โครงข้อแข็ง 3 มิติ เชิงเส้น รันในเบราว์เซอร์ (แท็บวิเคราะห์) · เทียบ SAP2000 ใน `tools/test_frame3d.js` |
+| `lib/bm2frame.js` | แปลง `.bm.json` เป็นโมเดลวิเคราะห์ในเว็บ ต้องได้เหมือน `tools/sap_export.py` ทุกจุด ชิ้น น้ำหนัก (แก้ที่หนึ่งแก้อีกที่) · ทดสอบ `tools/test_bm2frame.js [โมเดล]` |
+| `lib/frameout.js` | ค่ามากสุด/น้อยสุดทุกชุดผสม แผนภาพแรง การแอ่น แรงลงฐาน จากผลของ `frame3d.js` |
+| `lib/framepreset.js` | แบบสำเร็จของทาง "กำหนดเอง" (คาน โครงเสาคาน โครงถัก 2 มิติ) และแปลงตารางเป็นโมเดลวิเคราะห์ · ทดสอบ `tools/test_framepreset.js` |
+| `boq/analysis.js` `boq/anview.js` `boq/analysis.css` | แท็บวิเคราะห์: หน้าจอ ภาพโครงสร้าง (canvas) รูปแบบ · ไม่เขียนลงโมเดล ผล SAP หรือ BOQ · ทดสอบ `tools/e2e_analysis.py` |
 | `tools/sap_results.py` | อ่านผลจาก Excel ที่ SAP export กลับเข้า `results` (`--write`) |
 | `tools/test_sap.py` | ทดสอบส่งออก/อ่านผล เทียบแรงปฏิกิริยารวมกับน้ำหนักที่ใส่ |
 

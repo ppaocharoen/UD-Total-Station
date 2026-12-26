@@ -220,6 +220,7 @@ function renderAll() {
   renderProject(); renderSurvey(); renderPR1(); renderPR23(); renderSummary(); renderPlan(); if (S.old) setTimeout(renderDiff, 0);
   if (typeof renderQcalc === 'function' && $('#page-qcalc.active')) renderQcalc();
   if (typeof renderDesign !== 'function') return;
+  if ($('#page-analysis.active')) renderAnalysis();
   if ($('#page-design.active')) renderDesign();   // คำนวณเหล็กทั้งอาคาร ~1.5 วิ: ทำตอนเปิดหน้าออกแบบ (openTab)
   else if (S.model && S.dmode !== 'simple') { dsg(); dsgGrpOpt(); dsgStl(); }   // เติมค่าตั้งต้นไว้ก่อน เพื่อให้แค่เปิดดูหน้านั้นไม่นับเป็นการแก้งาน
 }
@@ -2032,14 +2033,15 @@ function bind() {
     if (t.dataset.tab === 'model') { initViewer(); S.viewer && S.viewer.resize(); }
     if (t.dataset.tab === 'survey') renderSurvey();
     if (t.dataset.tab === 'qcalc' && typeof renderQcalc === 'function') { qcIsoOff(); const b = $('#pick-info'); if (b && b.querySelector('[data-qc]')) { b.innerHTML = ''; b.classList.remove('on'); } renderQcalc(); }
+    if (t.dataset.tab === 'analysis' && typeof renderAnalysis === 'function') renderAnalysis();
     if (t.dataset.tab === 'design' && typeof renderDesign === 'function') { renderDesign(); S.dsgFor = S.model; }
-    $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['diff', 'design', 'qcalc'].includes(t.dataset.tab))));
+    $$('#bnav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === t.dataset.tab || (b.dataset.go === 'more' && ['diff', 'design', 'analysis', 'qcalc'].includes(t.dataset.tab))));
     document.body.classList.toggle('on-model', t.dataset.tab === 'model');
     $('#bmore').classList.remove('on'); scrollTo(0, user && was !== t.dataset.tab ? TOP[t.dataset.tab] || 0 : 0); a11ySoon();
   };
   /** ผู้ใช้กดเปลี่ยนหน้า: กลับไปที่เดิมของหน้านั้น · หน้าที่ต้องคำนวณนานครั้งแรกมีแถบบอก (สั่งจากโค้ด = ขึ้นบนสุด ทำทันที) */
   const goTab = t => {
-    const k = t.dataset.tab, msg = !S.model ? '' : k === 'model' && !S.viewer ? 'กำลังสร้างโมเดล 3D…' : k === 'design' && S.dsgFor !== S.model && S.dmode !== 'simple' ? 'กำลังตรวจโครงสร้าง…' : '';
+    const k = t.dataset.tab, msg = !S.model ? '' : k === 'model' && !S.viewer ? 'กำลังสร้างโมเดล 3D…' : k === 'design' && S.dsgFor !== S.model && S.dmode !== 'simple' ? 'กำลังตรวจโครงสร้าง…' : k === 'analysis' && anMode() === 'model' && (!AN.out.model || AN.out.model.src !== S.model) ? 'กำลังวิเคราะห์โครงสร้าง…' : '';
     return msg ? uiBusy(msg, () => openTab(t, true)) : openTab(t, true);
   };
   $$('#tabs .nav-tab').forEach(t => t.onclick = e => e.isTrusted ? goTab(t) : openTab(t));
