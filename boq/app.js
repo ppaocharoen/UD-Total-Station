@@ -2125,7 +2125,8 @@ function bind() {
     if (sv === '1' || (sv === null && innerWidth < 800)) $('#stage').classList.add('collapsed');   // มือถือเริ่มแบบพับเมนู
   } catch (er) { /* */ }
   const fitStage = () => { const bn = $('#bnav'), bh = bn && getComputedStyle(bn).display !== 'none' ? bn.offsetHeight : 0; $('#stage').style.height = Math.max(bh ? 300 : 420, innerHeight - $('.topbar').offsetHeight - bh) + 'px'; };
-  addEventListener('resize', fitStage); fitStage();
+  const fitTop = () => { document.documentElement.style.setProperty('--tb', $('.topbar').offsetHeight + 'px'); fitStage(); };   // แถบบนสูงไม่เท่ากันตามจอและหน้าตา
+  addEventListener('resize', fitTop); fitTop(); if (window.ResizeObserver) new ResizeObserver(fitTop).observe($('.topbar'));
   $('#tl-play').onclick = tlPlay;
   $('#tl-speed').onchange = () => { if (TL.timer) { tlStop(); tlPlay(); } };
   $('#tl-rebar').onchange = () => { if (TL.day !== null && TL.day !== undefined) tlSet(TL.day); };
