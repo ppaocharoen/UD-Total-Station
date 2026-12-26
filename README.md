@@ -27,7 +27,7 @@
 | `tools/purlingen.py` | สร้างแปเป็นชิ้นส่วน (`members` type=purlin) จากข้อกำหนดแปของหลังคา — ตำแหน่ง/ความยาวตรงกับที่ตัวถอดปริมาณคิดจากข้อกำหนด (`--write`) |
 | `lib/frame3d.js` | ตัววิเคราะห์โครงข้อแข็ง 3 มิติ เชิงเส้น รันในเบราว์เซอร์ (แท็บวิเคราะห์) · เทียบ SAP2000 ใน `tools/test_frame3d.js` |
 | `lib/bm2frame.js` | แปลง `.bm.json` เป็นโมเดลวิเคราะห์ในเว็บ ต้องได้เหมือน `tools/sap_export.py` ทุกจุด ชิ้น น้ำหนัก (แก้ที่หนึ่งแก้อีกที่) · ทดสอบ `tools/test_bm2frame.js [โมเดล]` |
-| `lib/frameout.js` | ค่ามากสุด/น้อยสุดทุกชุดผสม แผนภาพแรง การแอ่น แรงลงฐาน จากผลของ `frame3d.js` |
+| `lib/frameout.js` | ค่ามากสุด/น้อยสุดทุกชุดผสม แผนภาพแรง การแอ่น แรงลงฐาน จากผลของ `frame3d.js` · `toResults` แปลงเป็นรูปแบบ `results` ให้หน้าออกแบบใช้เมื่อโมเดลไม่มีผล SAP (ไม่เขียนลงโมเดล) เทียบผล SAP ใน `tools/test_frameresults.js` |
 | `lib/framepreset.js` | แบบสำเร็จของทาง "กำหนดเอง" (คาน โครงเสาคาน โครงถัก 2 มิติ) และแปลงตารางเป็นโมเดลวิเคราะห์ · ทดสอบ `tools/test_framepreset.js` |
 | `boq/analysis.js` `boq/anview.js` `boq/analysis.css` | แท็บวิเคราะห์: หน้าจอ ภาพโครงสร้าง (canvas) รูปแบบ · ไม่เขียนลงโมเดล ผล SAP หรือ BOQ · ทดสอบ `tools/e2e_analysis.py` |
 | `tools/sap_results.py` | อ่านผลจาก Excel ที่ SAP export กลับเข้า `results` (`--write`) |
