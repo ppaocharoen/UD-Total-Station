@@ -31,10 +31,10 @@ function gePick(id, kind) {
 }
 /** แก้แล้วตรวจว่าทุกชิ้นยังต่อถึงฐานราก · ผลออกแบบของชิ้นที่เปลี่ยนใช้ต่อไม่ได้ */
 function geEdit(fn, msg) {
-  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '', roof = '';
+  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '', roof = '', door = '';
   const ok = alEdit(m => {
-    r = fn(m); if (r.err) return r.err; roof = RoofBuild.refresh(m); wind = BuildLoad.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
-  }, msg); if (!ok) return null; if (roof) uiTell(`เอาหลังคาเหล็กออกแล้ว เพราะวางบนโครงสร้างใหม่ไม่ได้\n${roof}`); else if (wind) uiTell(`เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`);
+    r = fn(m); if (r.err) return r.err; roof = RoofBuild.refresh(m); wind = BuildLoad.refresh(m); door = BuildWall.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
+  }, msg); if (!ok) return null; const tell = [roof && `เอาหลังคาเหล็กออกแล้ว เพราะวางบนโครงสร้างใหม่ไม่ได้\n${roof}`, !roof && wind && `เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`, door && `เอาประตูหน้าต่างที่ไม่ลงผนังแล้วออก\n${door}`].filter(Boolean); if (tell.length) uiTell(tell.join('\n\n'));
   const D = S.boq.dsg || {}, d = S.model.design || {}, cut = (A, B, id) => { if (A) delete A[id]; if (B) delete B[id]; }, now = new Map(S.model.members.map(x => [x.id, x.section])), nowP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), nowS = new Set(S.model.supports.map(s => s.id));
   was.forEach((s, id) => { if (now.get(id) !== s) cut(D.applied, d.members, id); }); wasP.forEach((s, id) => { if (nowP.get(id) !== s) cut(D.appliedSlabs, d.slabs, id); }); wasS.forEach(id => { if (!nowS.has(id)) cut(D.appliedSup, d.supports, id); });
   return r;
