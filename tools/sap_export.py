@@ -216,7 +216,8 @@ class Exporter:
                 kw["PartialFix"] = "No"
                 rel.append(row(**kw))
             if s.get("kind") == "rc_rect" and abs(a["z"] - b["z"]) < 1e-6:
-                # คาน คสล.: เส้นคานในโมเดลอยู่ระดับหลังคาน → แสดงผลห้อยลงจากเส้น (ไม่ย้ายแกนวิเคราะห์)
+                # คาน คสล.: เส้นคานในโมเดลอยู่ระดับหลังคาน → ห้อยลงจากเส้น
+                # SAP ย้ายแกนวิเคราะห์ลงครึ่งความลึกคานจริง แม้ StiffTrans=No (พิสูจน์จากผล ท12 · tools/test_frame3d.js)
                 ins.append(row(Frame=x["id"], CardinalPt="8 (Top Center)", Mirror2="No", Mirror3="No",
                                StiffTrans="No", OffsetXI=0, OffsetYI=0, OffsetZI=0, OffsetXJ=0, OffsetYJ=0, OffsetZJ=0,
                                CoordSys="GLOBAL"))
