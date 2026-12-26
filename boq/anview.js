@@ -15,7 +15,7 @@ class AnView {
   view(name) { const v = { iso: [-0.6, 0.45], plan: [0, Math.PI / 2], front: [0, 0], side: [Math.PI / 2, 0] }[name]; if (v) [this.az, this.el] = v; this.fit(); }
   axes() { const a = this.az, e = this.el; return [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a) * Math.sin(e), Math.cos(a) * Math.sin(e), Math.cos(e)]]; }
   pr(p) { const [r, u] = this._ax, d = [p[0] - this.c[0], p[1] - this.c[1], p[2] - this.c[2]]; return [this.ox + this.k * (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]), this.oy - this.k * (d[0] * u[0] + d[1] * u[1] + d[2] * u[2])]; }
-  shown() { return this.lines.filter(l => !this.hide.has(l.g)); }
+  shown() { return this.lines.filter(l => !this.hide.has(l.g) && (!this.only || this.only(l))); }
   fit() {
     if (!this.w) this.size(); if (!this.w || !this.lines.length) return this.draw();
     const pts = this.lines.flatMap(l => [l.a, l.b]), mn = [0, 1, 2].map(i => Math.min(...pts.map(p => p[i]))), mx = [0, 1, 2].map(i => Math.max(...pts.map(p => p[i])));
@@ -41,7 +41,12 @@ class AnView {
     cv.onkeydown = e => { const s = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (s) { e.preventDefault(); this.ox += s[0] * 30; this.oy += s[1] * 30; this.draw(); } else if (e.key === '+' || e.key === '=') this.zoom(1.2, this.w / 2, this.h / 2); else if (e.key === '-') this.zoom(1 / 1.2, this.w / 2, this.h / 2); else if (e.key === '0') this.fit(); };
   }
   pick(q, tol) {
+    if (this.pts) {   // โหมดแก้โครงสร้าง: จุดก่อน แล้วชิ้น แล้วพื้น · จุดซ้อนกัน = จุดที่อยู่ใกล้ตา
+      const e = this.el, dir = [Math.sin(this.az) * Math.cos(e), -Math.cos(this.az) * Math.cos(e), Math.sin(e)], deep = p => p[0] * dir[0] + p[1] * dir[1] + p[2] * dir[2]; let n = null;
+      for (const o of this.pts) { const [x, y] = this.pr(o.p), d = Math.hypot(x - q[0], y - q[1]); if (d < tol && (!n || d < n.d - 2 || d < n.d + 2 && deep(o.p) > n.z)) n = { d, z: deep(o.p), id: o.id }; } if (n) return this.onPick(n.id, 'pt');
+    }
     let b = tol, id = ''; for (const l of this.shown()) { const [ax, ay] = this.pr(l.a), [bx, by] = this.pr(l.b), dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.min(1, Math.max(0, ((q[0] - ax) * dx + (q[1] - ay) * dy) / L)) : 0, d = Math.hypot(ax + t * dx - q[0], ay + t * dy - q[1]); if (d < b - 0.01) { b = d; id = l.id; } }
+    if (!id) for (const o of this.areas || []) { const P = o.P.map(p => this.pr(p)); let r = false; P.forEach(([x0, y0], i) => { const [x1, y1] = P[(i + 1) % P.length]; if ((y0 > q[1]) !== (y1 > q[1]) && q[0] < x0 + (x1 - x0) * (q[1] - y0) / (y1 - y0)) r = !r; }); if (r) return this.onPick(o.id, 'area'); }
     this.onPick(id);
   }
   draw() { if (this._f) return; this._f = requestAnimationFrame(() => { this._f = 0; this.paint(); }); }
@@ -51,10 +56,11 @@ class AnView {
     g.setTransform(this.d, 0, 0, this.d, 0, 0); g.clearRect(0, 0, this.w, this.h); this._ax = this.axes(); g.lineCap = g.lineJoin = 'round'; g.font = '12px ' + (css.fontFamily || 'sans-serif');
     const L = this.shown(), poly = (P, close) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); if (close) g.closePath(); }, D = this.diag, U = this.def, W = this.load, many = this.many, tags = [];
     const add = (a, b, s) => a.map((x, i) => x + b[i] * s), on = (l, x) => l.a.map((q, i) => q + (l.b[i] - q) * x / l.L);
+    for (const o of this.areas || []) { const hit = this.areaSel.has(o.id); g.globalAlpha = hit ? 0.4 : 0.1; g.fillStyle = hit ? col.sel : col.sup; poly(o.P.map(p => this.pr(p)), true); g.fill(); }
     g.globalAlpha = U ? 0.45 : 1;
     for (const l of L) { const hit = many ? many.has(l.id) : l.id === this.sel; g.strokeStyle = hit ? col.sel : (D || U || W) ? col.dim : col.line; g.lineWidth = hit ? 4 : this.flat ? 2.5 : 1.4; poly([this.pr(l.a), this.pr(l.b)]); g.stroke(); }
     g.globalAlpha = 1;
-    for (const s of this.sups) { const [x, y] = this.pr(s.p); g.strokeStyle = g.fillStyle = col.sup; g.lineWidth = 1.5; g.beginPath(); if (s.t === 'fix') g.rect(x - 7, y, 14, 6); else if (s.t === 'roll') { g.moveTo(x, y); g.lineTo(x - 7, y + 9); g.lineTo(x + 7, y + 9); g.closePath(); g.moveTo(x - 8, y + 13); g.lineTo(x + 8, y + 13); } else { g.moveTo(x, y); g.lineTo(x - 7, y + 11); g.lineTo(x + 7, y + 11); g.closePath(); } g.stroke(); }
+    for (const s of this.sups) { if (this.only && !this.only({ a: s.p, b: s.p })) continue; const [x, y] = this.pr(s.p); g.strokeStyle = g.fillStyle = col.sup; g.lineWidth = 1.5; g.beginPath(); if (s.t === 'fix') g.rect(x - 7, y, 14, 6); else if (s.t === 'roll') { g.moveTo(x, y); g.lineTo(x - 7, y + 9); g.lineTo(x + 7, y + 9); g.closePath(); g.moveTo(x - 8, y + 13); g.lineTo(x + 8, y + 13); } else { g.moveTo(x, y); g.lineTo(x - 7, y + 11); g.lineTo(x + 7, y + 11); g.closePath(); } g.stroke(); }
     if (D) {
       const s = D.max > 0 ? D.size * this.dim / D.max : 0;
       for (const l of L) {
@@ -76,6 +82,8 @@ class AnView {
     }
     if (U) for (const l of L) { const p = U.map[l.id]; if (!p) continue; g.strokeStyle = l.id === this.sel ? col.sel : col.pos; g.lineWidth = l.id === this.sel ? 3.5 : 2; poly(p.map(q => this.pr(add(on(l, q.x), q.u, U.scale)))); g.stroke(); }
     if (this.names) { g.fillStyle = col.dim; for (const l of L) { const [x, y] = this.pr(on(l, l.L / 2)); g.fillText(l.id, x + 5, y - 5); } }
+    if (this.grid) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col.text; g.font = '600 13px ' + (css.fontFamily || 'sans-serif'); for (const [t, a, b] of this.grid) { const p = this.pr(a), q = this.pr(b), n = Math.hypot(p[0] - q[0], p[1] - q[1]); if (n > 20) g.fillText(t, p[0] + (p[0] - q[0]) / n * 22, p[1] + (p[1] - q[1]) / n * 22); } g.textAlign = 'left'; g.font = '12px ' + (css.fontFamily || 'sans-serif'); }
+    if (this.pts) for (const o of this.pts) { const [x, y] = this.pr(o.p), i = this.ptSel.indexOf(o.id); g.beginPath(); g.arc(x, y, i < 0 ? 3.5 : 7, 0, 7); g.fillStyle = i < 0 ? col.bg : col.sel; g.strokeStyle = i < 0 ? col.pos : col.text; g.lineWidth = 1.5; g.fill(); g.stroke(); }
     const box = []; g.textBaseline = 'middle';
     for (const [p, t, c] of tags) { const w = g.measureText(t).width, x = Math.min(Math.max(p[0] + 5, 3), this.w - w - 5); let y = Math.min(Math.max(p[1], 10), this.h - 10); if (box.some(b => x < b[0] + b[2] && x + w > b[0] && Math.abs(y - b[1]) < 14)) y += 15; if (box.some(b => x < b[0] + b[2] && x + w > b[0] && Math.abs(y - b[1]) < 14)) continue; box.push([x, y, w]); g.fillStyle = col.bg; g.globalAlpha = 0.85; g.fillRect(x - 3, y - 8, w + 6, 16); g.globalAlpha = 1; g.fillStyle = c; g.fillText(t, x, y); }
     g.textBaseline = 'alphabetic';
