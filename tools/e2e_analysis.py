@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,qty,door,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,solid,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,qty,door,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -428,6 +428,24 @@ def test_stair(br):
         ctx, pg, errs = open_page(br, w, h); build(pg); slab(pg.evaluate(PICK)); chk(wide(pg) <= 1 and pg.locator('.su-fig svg').count() == 1, f'{name}: แผงบันได ไม่ล้นจอ {wide(pg)}'); see(); pg.screenshot(path=str(SHOTS / f'{name}_stair.png')); chk(not errs, f'{name}: บันได ไม่มี error {errs[:2]}'); ctx.close()
 
 
+def test_solid(br):
+    """มุมมองขนาดจริง: ครบทุกชิ้น ตำแหน่งตรงกับเส้นแกน แตะเลือก ซ่อน แก้โครงสร้าง จำค่า ธีม และขนาดจอ"""
+    SEE = "(()=>{const q=AN.v,l=q.lines.find(x=>x.id===AN.v.shown().find(y=>y.g==='column').id),p=q.pr(l.a.map((v,i)=>(v+l.b[i])/2));return [l.id,...p]})()"
+    ctx, pg, errs = open_page(br, 1440, 1000); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(500); b0 = pg.evaluate('JSON.stringify(S.boq)'); go(pg); a = ink(pg)
+    pg.click('[data-av=solid]'); pg.wait_for_timeout(400); chk(ink(pg) > a * 1.5 and pg.get_attribute('[data-av=solid]', 'aria-pressed') == 'true', 'ขนาดจริง: กดแล้วเห็นรูปทรง'); chk(pg.evaluate("(()=>{const s=new Set(AN.v.solid.map(q=>q.id));return AN.v.lines.every(l=>s.has(l.id))&&S.model.supports.filter(q=>q.b).every(q=>s.has('ft:'+q.id))})()"), 'ขนาดจริง: ครบทุกชิ้นและฐานราก')
+    pg.select_option('#an-comp', ''); pg.click('[data-av=front]'); pg.wait_for_timeout(200); i, x, y = pg.evaluate(SEE); b = pg.locator('#an-cv').bounding_box(); hit = pg.evaluate('([x,y])=>SolidGL.pick(AN.v,x,y)', [x, y]); chk(hit and pg.evaluate("([a,b])=>{const L=AN.v.lines,p=L.find(q=>q.id===a),r=L.find(q=>q.id===b);return Math.abs(p.a[0]-r.a[0])<.3}", [i, hit]), f'ขนาดจริง: ภาพตรงกับเส้นแกน {i} {hit}')
+    pg.mouse.click(b['x'] + x, b['y'] + y); pg.wait_for_timeout(300); chk(pg.evaluate('AN.sel') == hit, 'ขนาดจริง: แตะเนื้อชิ้นแล้วเลือกชิ้นหน้าสุด'); pg.click('[data-av=iso]'); pg.wait_for_timeout(200); pg.screenshot(path=str(SHOTS / 'solid_model.png'))
+    n = pg.evaluate('SolidGL.n.tri'); pg.click('[data-ah=purlin]'); pg.wait_for_timeout(300); chk(pg.evaluate('SolidGL.n.tri') < n, 'ขนาดจริง: ซ่อนแปได้'); pg.click('[data-ah=purlin]'); chk(pg.evaluate('JSON.stringify(S.boq)') == b0, 'ขนาดจริง: BOQ ไม่เปลี่ยน')
+    for c in ['M3', 'D']: pg.select_option('#an-comp', c); pg.wait_for_timeout(200)
+    for th in ['dark', 'terminal', 'dos', 'plain']: pg.evaluate('t => setTheme(t)', th); go(pg); pg.wait_for_timeout(400); chk(ink(pg) > a, f'ขนาดจริง: ธีม {th} จำค่าที่เลือก'); pg.locator('#an-cv').screenshot(path=str(SHOTS / f'solid_{th}.png'))
+    pg.click('[data-am=custom]'); pg.wait_for_timeout(200)
+    for k in ['beam', 'frame', 'truss']: pg.click(f'[data-pk={k}]'); pg.wait_for_timeout(300); chk(pg.evaluate('AN.v.solid.length===AN.v.lines.length'), f'ขนาดจริง: กำหนดเอง {k}'); pg.locator('.an-stage').screenshot(path=str(SHOTS / f'solid_{k}.png'))
+    chk(not errs, f'ขนาดจริง: ไม่มี error {errs[:3]}'); ctx.close(); ctx, pg, errs = open_page(br, 1440, 1000); build(pg); pg.click('[data-av=solid]'); pg.evaluate("geOn()||geToggle()"); pg.wait_for_timeout(300); n = pg.evaluate('SolidGL.n.tri'); pg.select_option('#ge-lv', index=1); pg.wait_for_timeout(400); chk(0 < pg.evaluate('SolidGL.n.tri') < n, 'ขนาดจริง: แก้โครงสร้าง ดูทีละชั้น'); pg.locator('.an-stage').screenshot(path=str(SHOTS / 'solid_edit.png'))
+    pg.click('[data-av=solid]'); pg.wait_for_timeout(200); chk(not pg.evaluate('AN.v.solid'), 'ขนาดจริง: กดอีกครั้งกลับเป็นเส้น'); chk(not errs, f'ขนาดจริง: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('com', 1366, 768), ('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(500); go(pg); pg.click('[data-av=solid]'); pg.evaluate("document.querySelector('.an-work').scrollIntoView()"); pg.wait_for_timeout(400); chk(wide(pg) <= 1 and pg.evaluate('SolidGL.n.tri') > 0 and not errs, f'{name}: ขนาดจริง ไม่ล้นจอ {errs[:2]}'); pg.screenshot(path=str(SHOTS / f'{name}_solid.png')); ctx.close()
+
+
 def test_sizes(br):
     for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
@@ -438,5 +456,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, qty=test_qty, door=test_door, stair=test_stair, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, solid=test_solid, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, qty=test_qty, door=test_door, stair=test_stair, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)

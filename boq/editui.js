@@ -21,7 +21,7 @@ function geAttach(v) {
 function geShow() {
   const v = AN.v, z = geZ(), at = q => z === null || Math.abs(q - z) < 0.005; if (!v) return;
   const G = S.model.grids, X = G.filter(g => g.axis === 'X'), Y = G.filter(g => g.axis === 'Y'), e = L => [Math.min(...L.map(g => g.coord)), Math.max(...L.map(g => g.coord))], [x0, x1] = e(X), [y0, y1] = e(Y), gz = z === null ? 0 : z;
-  v.set({ grid: X.map(g => [g.name, [g.coord, y0, gz], [g.coord, y1, gz]]).concat(Y.map(g => [g.name, [x0, g.coord, gz], [x1, g.coord, gz]])), only: z === null ? null : l => at(Math.max(l.a[2], l.b[2])), pts: S.model.nodes.filter(n => at(n.z) && !n.id.startsWith('SR-')).map(n => ({ id: n.id, p: [n.x, n.y, n.z] })), areas: S.model.slabs.filter(s => (z === null ? GE.slabs.has(s.id) : at(s.top))).map(s => ({ id: s.id, P: s.polygon.map(p => [p[0], p[1], s.top]) })), ptSel: GE.nodes, areaSel: GE.slabs, many: GE.pick, sel: '' });
+  v.set({ grid: X.map(g => [g.name, [g.coord, y0, gz], [g.coord, y1, gz]]).concat(Y.map(g => [g.name, [x0, g.coord, gz], [x1, g.coord, gz]])), onlyKey: z, only: z === null ? null : l => at(Math.max(l.a[2], l.b[2])), pts: S.model.nodes.filter(n => at(n.z) && !n.id.startsWith('SR-')).map(n => ({ id: n.id, p: [n.x, n.y, n.z] })), areas: S.model.slabs.filter(s => (z === null ? GE.slabs.has(s.id) : at(s.top))).map(s => ({ id: s.id, P: s.polygon.map(p => [p[0], p[1], s.top]) })), ptSel: GE.nodes, areaSel: GE.slabs, many: GE.pick, sel: '' });
 }
 function gePick(id, kind) {
   const tog = (S0, x) => { if (S0.has(x)) S0.delete(x); else S0.add(x); }, k = !id ? '' : kind || 'line'; GE.f = {};
