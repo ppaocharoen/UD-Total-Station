@@ -69,12 +69,14 @@ function dsgBeamList() {
   const all = m.members || [], sup = new Set((m.supports || []).map(s => s.node));
   const dir = x => { const a = N[x.i], b = N[x.j]; const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; };
   const res = dsgRes().members || {};
+  // อาคารที่สร้างในเว็บ: ปลายคานวางกลางช่วงของคานหรือเสาตัวอื่น (คานซอย คานขอบช่อง คานชานพัก) = มีที่รองรับ ไม่ใช่คานยื่น
+  const rest = (n, x) => !!(m.meta && m.meta.built) && all.some(y => { if (y === x || !['column', 'beam', 'tie_beam'].includes(y.type)) return false; const p = N[y.i], q = N[y.j], d = [q.x - p.x, q.y - p.y, q.z - p.z], w = [n.x - p.x, n.y - p.y, n.z - p.z], L2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, t = L2 ? (d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / L2 : -1; return t > 0 && t < 1 && Math.hypot(w[0] - t * d[0], w[1] - t * d[1], w[2] - t * d[2]) < 0.01; });
   return beams.map(x => {
     const a = N[x.i], b = N[x.j], s = sec[x.section], L = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), u = dir(x);
     const endInfo = nid => {
       const oth = all.filter(y => y !== x && (y.i === nid || y.j === nid));
       const cont = oth.some(y => (y.type === 'beam' || y.type === 'tie_beam') && N[y.i] && N[y.j] && Math.abs(dir(y)[0] * u[0] + dir(y)[1] * u[1]) > 0.95);
-      const held = sup.has(nid) || oth.some(y => y.type === 'column' || y.type === 'beam' || y.type === 'tie_beam');
+      const held = sup.has(nid) || oth.some(y => y.type === 'column' || y.type === 'beam' || y.type === 'tie_beam') || rest(N[nid], x);
       return { cont, free: !held };
     };
     const ei = endInfo(x.i), ej = endInfo(x.j);
@@ -508,7 +510,7 @@ function dsgOnLoad() {
     if (JSON.stringify((m.design.supports[id] || {}).rebar) !== JSON.stringify(e.rebar)) { m.design.supports[id] = e; n++; }
   }
   const ASt = (S.boq.dsg || {}).appliedStairs || {}, stIds = new Set((m.stairs || []).map(x => x.id)); m.design.stairs = m.design.stairs || {};
-  for (const [id, e] of Object.entries(ASt)) { if (!stIds.has(id) || isDraw('stairs', id)) { delete ASt[id]; continue; } if (JSON.stringify(m.design.stairs[id]) !== JSON.stringify(e)) { m.design.stairs[id] = e; n++; } }
+  for (const [id, e] of Object.entries(ASt)) { if (!stIds.has(id.split('#')[0]) || isDraw('stairs', id)) { delete ASt[id]; continue; } if (JSON.stringify(m.design.stairs[id]) !== JSON.stringify(e)) { m.design.stairs[id] = e; n++; } }
   const APi = (S.boq.dsg || {}).appliedPiles || {};
   for (const [id, e] of Object.entries(APi)) { if (!fids.has(id) || isDraw('supports', id)) { delete APi[id]; continue; } if (dsgPileSpec(m, id, e)) n++; }
   const ARw = (S.boq.dsg || {}).appliedRetains || {};
@@ -2171,14 +2173,14 @@ function dsgStairList() {
   const out = [];
   (m.stairs || []).forEach(st => (st.flights || []).forEach((f, k) => {
     const id = (st.flights.length > 1 ? `${st.id}#${k + 1}` : st.id), rise = (f.top - f.bottom) / f.risers;
-    out.push({ id, stair: st.id, mark: st.mark || st.id, L: f.risers * f.going, t: f.waist || 0.15, b: f.going, h: rise, width: f.width, manual: false, hasLandings: !!(st.landings && st.landings.length) });
+    out.push({ id, stair: st.id, mark: st.mark || st.id, L: f.span || f.risers * f.going, t: f.waist || 0.15, b: f.going, h: rise, width: f.width, SDL: st.gen ? st.gen.sdl : 0, LL: st.gen ? st.gen.ll : null, manual: false, hasLandings: !!(st.landings && st.landings.length) });
   }));
   (D.stairsManual || []).forEach(x => out.push(Object.assign({ L: 3, t: 0.15, b: 0.25, h: 0.175, width: 1.2 }, x, { manual: true })));
   return out;
 }
 function dsgStairInput(x) {
   const u = dsg().stairs[x.id] || {}, has = k => u[k] !== undefined && u[k] !== '', v = k => has(k) ? +u[k] : x[k];
-  return { L: v('L'), t: v('t'), b: v('b'), h: v('h'), SDL: has('SDL') ? +u.SDL : 0, LL: has('LL') ? +u.LL : null };
+  return { L: v('L'), t: v('t'), b: v('b'), h: v('h'), SDL: has('SDL') ? +u.SDL : x.SDL || 0, LL: has('LL') ? +u.LL : x.LL === undefined ? null : x.LL };
 }
 /** งอเหล็กบนบันไดที่ปลายล่าง/บน (ก้อน 7d): ½ ลึกคานที่รับปลายนั้น (คานตั้งฉากทิศขึ้น ผ่านจุดปลาย หลังคานใกล้ระดับปลาย) · ไม่พบ = t − 2·หุ้ม */
 function dsgStairHooks(x, t, covCm) {
@@ -2213,7 +2215,7 @@ function stairCard(stairs) {
   const D = dsg(), c = D.crit;
   const dn = stairs.filter(x => S.dsgStair[x.id] && S.dsgStair[x.id].r), pass = dn.filter(x => S.dsgStair[x.id].ok).length;
   return `<div class="card"><h2>บันได คสล. (ท้องเรียบ ช่วงเดียว) <span class="hint">${dn.length}/${stairs.length} ช่วงออกแบบได้ · ผ่าน ${pass}</span></h2>
-    <p class="hint">L = ช่วงราบระหว่างที่รองรับ (ช่วงที่รวมชานพักให้แก้ L เอง) · t = ความหนาท้องบันได · น้ำหนักบันได = γ·t·√(h²+b²)/b + ½·h·γ · ใช้เหล็กพื้น (${RcWsd.barName((c.slabDias || [9])[0], +c.slabFy).split(' ')[0]}) · บันไดจากโมเดล: คอนกรีตและไม้แบบเข้า ปร.1 เสมอ · เขียนผลแล้วเหล็กช่วงพื้นเอียงและชานพักเข้า ปร.1 · บันไดที่เพิ่มเองไม่เข้าปริมาณ</p>
+    <p class="hint">L = ช่วงราบระหว่างที่รองรับ (บันไดที่สร้างในเว็บรวมชานพักให้แล้ว บันไดอื่นที่ช่วงรวมชานพักให้แก้ L เอง) · t = ความหนาท้องบันได · น้ำหนักบันได = γ·t·√(h²+b²)/b + ½·h·γ · ใช้เหล็กพื้น (${RcWsd.barName((c.slabDias || [9])[0], +c.slabFy).split(' ')[0]}) · บันไดจากโมเดล: คอนกรีตและไม้แบบเข้า ปร.1 เสมอ · เขียนผลแล้วเหล็กช่วงพื้นเอียงและชานพักเข้า ปร.1 · บันไดที่เพิ่มเองไม่เข้าปริมาณ</p>
     <div class="btn-row"><button class="btn small" id="dsg-st-add">+ เพิ่มบันไดคำนวณเอง</button></div>
     ${stairs.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>บันได</th><th>L (ม.)</th><th>t (ม.)</th><th>ลูกนอน (ม.)</th><th>ลูกตั้ง (ม.)</th><th>SDL</th><th>LL กก./ตร.ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${stairs.map(x => {
@@ -2222,7 +2224,7 @@ function stairCard(stairs) {
       const lcell = k => `<input class="price sm${u[k] !== undefined && u[k] !== '' ? ' ov' : ''}" data-tf="${k}" inputmode="decimal" value="${u[k] !== undefined && u[k] !== '' ? esc(u[k]) : ''}" placeholder="-">`;
       return `<tr class="row ${D.sel === 'st:' + x.id ? 'sel' : ''}" data-st="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">${x.manual ? 'เพิ่มเอง' : esc(x.id)}</span>${x.manual ? ` <button class="btn small" data-stdel="${esc(x.id)}">ลบ</button>` : ''}</td>
         <td data-l="L (ม.)">${cell('L', +(+x.L).toFixed(3))}</td><td data-l="t (ม.)">${cell('t', x.t)}</td><td data-l="ลูกนอน (ม.)">${cell('b', +(+x.b).toFixed(3))}</td><td data-l="ลูกตั้ง (ม.)">${cell('h', +(+x.h).toFixed(3))}</td>
-        <td data-l="SDL">${cell('SDL', 0)}</td><td data-l="LL กก./ตร.ม.">${cell('LL')}</td>
+        <td data-l="SDL">${cell('SDL', x.SDL || 0)}</td><td data-l="LL กก./ตร.ม.">${cell('LL', x.LL)}</td>
         <td class="dsg-rb">${o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB} · เหล็กบนสองปลาย` + (o.error ? `<span class="warnline">${esc(o.error)}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${x.manual ? '' : dsgSrcLine('stair', x, o)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`
         + (x.manual ? '' : `<tr class="row pc-sub ${D.sel === 'st:' + x.id ? 'sel' : ''}" data-st="${esc(x.id)}"><td class="c-name hint">ชานพัก</td><td colspan="8" data-l="ชานพัก"><div class="dsg-bored">${x.hasLandings

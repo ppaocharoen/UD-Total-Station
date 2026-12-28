@@ -40,6 +40,7 @@
 | `lib/roofbuild.js` · `boq/roofui.js` | หลังคาเหล็กของอาคารที่สร้างในเว็บ: จั่วหรือเพิง แบบจันทันบนอะเสหรือโครงถัก สร้างเป็นชิ้นส่วนจริงพร้อมน้ำหนักมุงและน้ำหนักจร ค่าที่กรอกอยู่ใน `roofs[].gen` · ลมคิดรวมกับผนังใน `lib/buildload.js` |
 | `lib/buildtakeoff.js` · `boq/takeoffui.js` | ถอดปริมาณอาคารที่สร้างในเว็บเข้า BOQ โดยไม่ต้องรัน Python: ฐานราก เสา คาน พื้น เหล็กหลังคา วัสดุมุง และเหล็กเสริม · วิธีและสูตรตรงกับ `tools/takeoff.py` ทุกแถว บอกส่วนที่ยังไม่ครบ |
 | `lib/buildwall.js` · `boq/wallui.js` | ผนัง ประตู หน้าต่าง ของอาคารที่สร้างในเว็บ: ผนังจริงบนคาน วางช่องเปิดด้วยขนาดกับระยะ เห็นรูปด้านก่อนวาง น้ำหนักลงคานหักช่องเปิดตามจริง (เทส `tools/test_buildwall.js`) |
+| `lib/buildstair.js` · `boq/stairui.js` | บันได คสล. หักกลับมีชานพัก และช่องในพื้น ของอาคารที่สร้างในเว็บ: เปิดช่อง ใส่คานขอบช่องและคานชานพัก แบ่งพื้นที่เหลือ น้ำหนักลงคานที่รับจริง เห็นผังก่อนวาง (เทส `tools/test_buildstair.js`) |
 | `lib/gridedit.js` · `boq/editui.js` | แก้โครงสร้างบนภาพ (เพิ่ม ลบ เปลี่ยนขนาด จุดรองรับ พื้น) เฉพาะอาคารที่สร้างในเว็บ `meta.built` · เก็บเป็นส่วนต่างใน `lib/loadedit.js` (`tools/test_gridedit.js`) |
 | `boq/analysis.js` `boq/anview.js` `boq/analysis.css` | แท็บวิเคราะห์: หน้าจอ ภาพโครงสร้าง (canvas) รูปแบบ · ทดสอบ `tools/e2e_analysis.py [--only model,design,loads,custom,sizes]` |
 | `tools/sap_results.py` | อ่านผลจาก Excel ที่ SAP export กลับเข้า `results` (`--write`) |

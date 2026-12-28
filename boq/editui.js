@@ -31,12 +31,13 @@ function gePick(id, kind) {
 }
 /** แก้แล้วตรวจว่าทุกชิ้นยังต่อถึงฐานราก · ผลออกแบบของชิ้นที่เปลี่ยนใช้ต่อไม่ได้ */
 function geEdit(fn, msg) {
-  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '', roof = '', door = '';
+  const was = new Map(S.model.members.map(x => [x.id, x.section])), wasP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), wasS = new Set(S.model.supports.map(s => s.id)); let r, wind = '', roof = '', door = '', stair = ''; const stairs0 = JSON.stringify(S.model.stairs || []);
   const ok = alEdit(m => {
-    r = fn(m); if (r.err) return r.err; roof = RoofBuild.refresh(m); wind = BuildLoad.refresh(m); door = BuildWall.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
-  }, msg); if (!ok) return null; const tell = [roof && `เอาหลังคาเหล็กออกแล้ว เพราะวางบนโครงสร้างใหม่ไม่ได้\n${roof}`, !roof && wind && `เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`, door && `เอาประตูหน้าต่างที่ไม่ลงผนังแล้วออก\n${door}`].filter(Boolean); if (tell.length) uiTell(tell.join('\n\n'));
+    r = fn(m); if (r.err) return r.err; roof = RoofBuild.refresh(m); wind = BuildLoad.refresh(m); stair = BuildStair.refresh(m); door = BuildWall.refresh(m); const b = Bm2Frame.build(m); if (b.lost.length) { const L = b.lost.flat(); return `แก้แบบนี้แล้ว ${L.slice(0, 3).join(', ')}${L.length > 3 ? ` และอีก ${L.length - 3} ชิ้น` : ''} จะไม่ต่อถึงฐานราก เลือกลบพร้อมกันหรือเพิ่มชิ้นรับก่อน`; }
+  }, msg); if (!ok) return null; const tell = [roof && `เอาหลังคาเหล็กออกแล้ว เพราะวางบนโครงสร้างใหม่ไม่ได้\n${roof}`, !roof && wind && `เอาแรงลมออกแล้ว เพราะโครงสร้างใหม่คิดลมไม่ได้\n${wind}`, stair && `เอาบันไดออกแล้ว เพราะไม่มีคานรับ เหลือช่องในพื้นไว้\n${stair}`, door && `เอาประตูหน้าต่างที่ไม่ลงผนังแล้วออก\n${door}`].filter(Boolean); if (tell.length) uiTell(tell.join('\n\n'));
   const D = S.boq.dsg || {}, d = S.model.design || {}, cut = (A, B, id) => { if (A) delete A[id]; if (B) delete B[id]; }, now = new Map(S.model.members.map(x => [x.id, x.section])), nowP = new Map(S.model.slabs.map(s => [s.id, JSON.stringify([s.polygon, s.t, s.kind])])), nowS = new Set(S.model.supports.map(s => s.id));
   was.forEach((s, id) => { if (now.get(id) !== s) cut(D.applied, d.members, id); }); wasP.forEach((s, id) => { if (nowP.get(id) !== s) cut(D.appliedSlabs, d.slabs, id); }); wasS.forEach(id => { if (!nowS.has(id)) cut(D.appliedSup, d.supports, id); });
+  if (JSON.stringify(S.model.stairs || []) !== stairs0) { const now = new Map((S.model.stairs || []).map(s => [s.id, JSON.stringify(s)])); JSON.parse(stairs0).forEach(s => { if (now.get(s.id) !== JSON.stringify(s)) s.flights.forEach((f, k) => { cut(D.appliedStairs, d.stairs, `${s.id}#${k + 1}`); if (!now.has(s.id)) cut(D.stairs, null, `${s.id}#${k + 1}`); }); }); }
   return r;
 }
 
@@ -70,9 +71,9 @@ function geSideHtml() {
   if (GE.slabs.size) {
     const ids = [...GE.slabs], X = ids.map(i => m.slabs.find(q => q.id === i)), eq = f => (X.every(q => f(q) === f(X[0])) ? f(X[0]) : ''), A = X.reduce((t, q) => { const b = GridEdit.boxOf(q); return t + (b[2] - b[0]) * (b[3] - b[1]); }, 0);
     return `<h3>พื้น ${ids.length} แผ่น</h3><p class="hint">${ids.length === 1 ? esc(ids[0]) + ' · ' : ''}รวม ${A.toFixed(2)} ตร.ม. · แตะแผ่นอื่นเพื่อเลือกเพิ่ม</p><div class="al-form">${geIn('t', 'หนา (ม.)', eq(q => q.t))}${geKind(eq(q => q.kind))}${geIn('sdl', 'วัสดุปูและฝ้า (กก./ตร.ม.)', eq(q => LoadEdit.slabLoad(m, q.id, 'super_dead')))}${geIn('ll', 'น้ำหนักจร (กก./ตร.ม.)', eq(q => LoadEdit.slabLoad(m, q.id, 'live')))}</div>
-      <div class="btn-row">${geBtn('slab', 'บันทึกค่าพื้น', 'primary')}${ids.length > 1 ? geBtn('merge', 'รวมเป็นแผ่นเดียว') : ''}${geBtn('delslab', 'ลบ')}</div>${warn}`;
+      <div class="btn-row">${geBtn('slab', 'บันทึกค่าพื้น', 'primary')}${ids.length > 1 ? geBtn('merge', 'รวมเป็นแผ่นเดียว') : ''}${geBtn('delslab', 'ลบ')}</div>${ids.length === 1 ? suSlabHtml(ids[0]) : ''}${warn}`;
   }
-  return `<h3>แก้โครงสร้าง</h3><ul class="ge-how"><li><b>เพิ่มเสาหรือคาน:</b> แตะจุดสองจุด</li><li><b>เพิ่มพื้น:</b> แตะจุดมุมตรงข้ามสองจุดในชั้นเดียวกัน</li><li><b>เปลี่ยนขนาดหรือลบ:</b> แตะเสาหรือคาน เลือกหลายชิ้นได้</li><li><b>แก้พื้น:</b> เลือกชั้นก่อน แล้วแตะแผ่นพื้น</li><li><b>จุดรองรับ:</b> แตะจุดที่โคนเสา</li></ul>${warn}
+  return `<h3>แก้โครงสร้าง</h3><ul class="ge-how"><li><b>เพิ่มเสาหรือคาน:</b> แตะจุดสองจุด</li><li><b>เพิ่มพื้น:</b> แตะจุดมุมตรงข้ามสองจุดในชั้นเดียวกัน</li><li><b>เปลี่ยนขนาดหรือลบ:</b> แตะเสาหรือคาน เลือกหลายชิ้นได้</li><li><b>แก้พื้น:</b> เลือกชั้นก่อน แล้วแตะแผ่นพื้น</li><li><b>บันไดหรือช่องในพื้น:</b> เลือกชั้นที่บันไดขึ้นไปถึง แล้วแตะแผ่นพื้น</li><li><b>จุดรองรับ:</b> แตะจุดที่โคนเสา</li></ul>${suListHtml()}${warn}
     <details class="ge-new" ${GE.newOpen ? 'open' : ''}><summary>เพิ่มจุดนอกแนวกริด</summary><div class="al-form">${geIn('x', 'X (ม.)')}${geIn('y', 'Y (ม.)')}<label>ระดับ<select data-ge="lv">${geLv().map(l => `<option value="${esc(l.name)}" ${(GE.f.lv || GE.level) === l.name ? 'selected' : ''}>${esc(geTxt(l))}</option>`).join('')}</select></label></div><p class="hint">วัดจากแนวกริด 1 และ A</p><div class="btn-row">${geBtn('newpt', 'เพิ่มจุด')}</div></details>`;
 }
 function geSide() {
@@ -92,5 +93,5 @@ function geSide() {
     slab: () => { if (geEdit(q => { const t = v('t'), r = GridEdit.setSlab(q, P(), Object.assign({ kind: v('kind') }, t === '' ? {} : { t: alNum(t) })); if (r.err) return r; const e = loads(q, P()); return e ? { err: e } : r; }, 'บันทึกค่าพื้นแล้ว')) GE.f = {}; },
     merge: () => { const r = geEdit(q => GridEdit.mergeSlabs(q, P()), 'รวมพื้นแล้ว'); if (r) { geClear(); GE.slabs = new Set([r.id]); } }, delslab: () => { if (geEdit(q => GridEdit.removeSlabs(q, P()), `ลบพื้น ${GE.slabs.size} แผ่นแล้ว`)) geClear(); }
   };
-  const ro = $('#rf-open'); if (ro) ro.onclick = rfOpen; blSideBind(ids()); $$('#an-side [data-gb]').forEach(b => b.onclick = () => { const [a, id] = b.dataset.gb.split('|'); if (a === 'col') { geClear(); GE.pick = new Set([id]); geShow(); geSide(); } else act[a](); });
+  const ro = $('#rf-open'); if (ro) ro.onclick = rfOpen; blSideBind(ids()); suBind(P()[0]); $$('#an-side [data-gb]').forEach(b => b.onclick = () => { const [a, id] = b.dataset.gb.split('|'); if (a === 'col') { geClear(); GE.pick = new Set([id]); geShow(); geSide(); } else act[a](); });
 }
