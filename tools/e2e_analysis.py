@@ -6,7 +6,7 @@
 import argparse, json, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,solid,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,qty,door,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--shots', default='/tmp/e2e_analysis'); ap.add_argument('--only', default='', help='model,solid,design,loads,slab,roof,custom,grid,edit,wall,foot,steelroof,qty,door,stair,book,sizes (ว่าง = ทั้งหมด)'); A = ap.parse_args()
 SHOTS = Path(A.shots); SHOTS.mkdir(parents=True, exist_ok=True)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -446,6 +446,31 @@ def test_solid(br):
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(500); go(pg); pg.click('[data-av=solid]'); pg.evaluate("document.querySelector('.an-work').scrollIntoView()"); pg.wait_for_timeout(400); chk(wide(pg) <= 1 and pg.evaluate('SolidGL.n.tri') > 0 and not errs, f'{name}: ขนาดจริง ไม่ล้นจอ {errs[:2]}'); pg.screenshot(path=str(SHOTS / f'{name}_solid.png')); ctx.close()
 
 
+def book(pg):   # กดพิมพ์เล่มจริง แล้วคืนเนื้อหาที่ส่งไปพิมพ์
+    pg.evaluate("window.__pr=0;window.print=()=>{window.__pr=1};0"); pg.click('#bk-go'); pg.wait_for_function('window.__pr', timeout=90000)
+    return pg.evaluate("(()=>{const q=s=>[...document.querySelectorAll('#dsg-printout '+s)];return {ch:q('.bk-ch>h2').map(x=>x.textContent),txt:q('.bk')[0].textContent,sum:q('.bk-cover .bk-t tbody tr').map(r=>[...r.cells].map(c=>c.textContent)),rea:q('#bk-6 .bk-t')[0]&&[...q('#bk-6 .bk-t')[0].tBodies[0].rows].map(r=>[...r.cells].map(c=>c.textContent)),rep:q('.bk-det .dsg-rep').length,img:q('.bk-pic img').length,plan:q('.bk-plan').length}})()")
+
+
+def test_book(br):
+    """เล่มรายการคำนวณ: ครบบท ตัวเลขตรงกับผลวิเคราะห์และหน้าออกแบบ งานไม่เปลี่ยน กรณีไม่มีลมหรือฐาน และขนาดจอ"""
+    ctx, pg, errs = open_page(br, 1440, 1000); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(500); go(pg); chk(pg.locator('.bk-box').count() == 0, 'เล่ม: มีเฉพาะอาคารที่สร้างในเว็บ'); ctx.close()
+    ctx, pg, errs = open_page(br, 1440, 1000); build(pg); st = "JSON.stringify([S.boq,S.model])"; b0 = pg.evaluate(st); b = book(pg)
+    chk(len(b['ch']) == 10 and b['ch'][0].startswith('1. ') and b['img'] == 1 and b['plan'] == 3, f"เล่ม: ครบ 10 บท มีภาพและผัง {len(b['ch'])} {b['img']} {b['plan']}"); chk('ยังไม่ได้คิดแรงลม' in b['txt'] and 'ยังไม่ได้หาขนาดฐานราก' in b['txt'], 'เล่ม: บอกว่ายังไม่มีลมและฐานราก'); chk(not any(w in b['txt'] for w in ('NaN', 'undefined', 'Infinity', '[object')), 'เล่ม: ไม่มีค่าเสีย')
+    want = pg.evaluate("anNow().R.reactions().map(x=>[an0(x.max),x.cmax,an0(x.min),x.cmin,an0(x.H),an0(x.M)])"); chk([r[3:] for r in b['rea']] == want, 'เล่ม: แรงลงฐานตรงกับหน้าวิเคราะห์ทุกจุด')
+    d = pg.evaluate("bkWith(()=>[dsgBeamList().filter(x=>S.dsgOut[x.id].ok).length,dsgColList().filter(x=>S.dsgCol[x.id].ok).length])"); chk([int(b['sum'][0][1]), int(b['sum'][1][1])] == d, f'เล่ม: จำนวนที่ผ่านตรงกับหน้าออกแบบ {d}')
+    pg.evaluate("window.dispatchEvent(new Event('afterprint'))"); chk(pg.evaluate("!document.querySelector('#dsg-printout').innerHTML&&!document.body.classList.contains('print-dsg')"), 'เล่ม: พิมพ์เสร็จแล้วคืนหน้าจอ'); chk(pg.evaluate(st) == b0, 'เล่ม: งานและโมเดลไม่เปลี่ยน')
+    pg.select_option('#bk-all', '1'); n = book(pg)['rep']; chk(n > b['rep'], f"เล่ม: เลือกทุกชิ้นได้ {b['rep']} {n}"); pg.evaluate("window.dispatchEvent(new Event('afterprint'))"); chk(not errs, f'เล่ม: ไม่มี error {errs[:3]}'); ctx.close()
+    ctx, pg, errs = open_page(br, 1440, 1000); go(pg); pg.click('[data-pk=grid]'); pg.wait_for_timeout(500)
+    for k, v in [('x', '3@4'), ('y', '2@4'), ('fc', '240'), ('sdl', '120'), ('ll', '200')]: gm(pg, k, v)
+    for k, v in [('roof', 'steel'), ('wall', 'brick_half'), ('wfin', 'pp2'), ('V50', '25'), ('Iw', '1'), ('cpi', '2')]: pg.select_option(f'[data-gm={k}]', v); pg.wait_for_timeout(150)
+    gm(pg, 'wallt', '0.1'); rf(pg, 'pitch', '20'); rf(pg, 'ct', '0.4'); pg.click('#gm-go'); pg.wait_for_selector('#ge-on', timeout=20000); pg.wait_for_timeout(500)
+    pg.evaluate("AL.open=true;AL.tab='foot';renderAnalysis()"); pg.wait_for_timeout(300); ft(pg, 'kind', 'pile'); [ft(pg, k, v) for k, v in (('pile', '2'), ('len', '12'), ('cap', '12000'))]; pg.click('#ft-go'); pg.wait_for_function("S.model.supports.every(s=>s.kind==='pile_cap')", timeout=20000); pg.wait_for_timeout(1500)
+    pg.evaluate("setTheme('dark')"); go(pg); b = book(pg); chk('หลังคาชัน 20.0°' in b['txt'] and 'แรงลมรวมแต่ละกรณี' in b['txt'] and any(r[0] == 'เหล็กรูปพรรณ' for r in b['sum']) and 'เกรดที่ใช้ตรวจ' in b['txt'], 'เล่ม: ลม หลังคาเหล็ก และผลตรวจเหล็ก'); chk(any(r[0] == 'ฐานรากเสาเข็ม' and r[1] == '12' for r in b['sum']) and '12,000 กก./ต้น' in b['txt'], 'เล่ม: ฐานรากเสาเข็ม'); chk(not any(w in b['txt'] for w in ('NaN', 'undefined', 'Infinity', '[object')), 'เล่ม: มีลมและหลังคา ไม่มีค่าเสีย')
+    pg.pdf(path=str(SHOTS / 'book.pdf'), prefer_css_page_size=True, print_background=True); chk((SHOTS / 'book.pdf').stat().st_size > 1e5, 'เล่ม: ออกเป็น PDF ได้'); chk(not errs, f'เล่ม: ไม่มี error {errs[:3]}'); ctx.close()
+    for name, w, h in [('com', 1366, 768), ('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
+        ctx, pg, errs = open_page(br, w, h); build(pg); pg.evaluate("document.querySelector('.bk-box').scrollIntoView({block:'center'})"); pg.wait_for_timeout(200); chk(wide(pg) <= 1 and pg.locator('#bk-go').is_enabled() and not errs, f'{name}: กล่องพิมพ์เล่ม ไม่ล้นจอ {errs[:2]}'); pg.screenshot(path=str(SHOTS / f'{name}_book.png')); ctx.close()
+
+
 def test_sizes(br):
     for name, w, h in [('ipad_land', 1180, 820), ('ipad_port', 820, 1180), ('phone', 390, 844)]:
         ctx, pg, errs = open_page(br, w, h); pg.evaluate('([m, n]) => loadModel(m, n)', [T12, 't12.bm.json']); pg.wait_for_timeout(400); go(pg)
@@ -456,5 +481,5 @@ def test_sizes(br):
 
 if __name__ == '__main__':
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, solid=test_solid, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, qty=test_qty, door=test_door, stair=test_stair, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
+        br = p.chromium.launch(executable_path=next(x for x in ('/usr/bin/google-chrome', '/opt/pw-browsers/chromium') if Path(x).exists()), headless=True, args=['--no-sandbox']); [f(br) for k, f in dict(model=test_model, solid=test_solid, design=test_design, loads=test_loads, slab=test_slab, roof=test_roof, custom=test_custom, grid=test_grid, edit=test_edit, wall=test_wall, foot=test_foot, steelroof=test_steelroof, qty=test_qty, door=test_door, stair=test_stair, book=test_book, sizes=test_sizes).items() if not A.only or k in A.only.split(',')]; br.close()
     print('ผ่านทั้งหมด' if not fails else f'ไม่ผ่าน {len(fails)}'); sys.exit(1 if fails else 0)

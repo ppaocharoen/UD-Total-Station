@@ -799,7 +799,7 @@ function slabReport(sl, o) {
   const r = o.r, C = o.crit, p = o.p, fy = C.fy, pj = S.boq.project || {}, bn = d => RcWsd.barName(d, fy);
   const row = (a, eq, v, u = '', tag = '') => `<tr><td>${a}</td><td class="eq">${eq}</td><td class="r">${v}</td><td>${u}</td><td>${tag}</td></tr>`;
   const ck = k => (r.checks.find(x => x.code === k) || {}).ok;
-  const head = `<div class="dsg-head"><b>${o.kind === 'two' ? 'Two-way slabs' : o.kind === 'one' ? 'One-way slabs' : 'Cantilever slabs'} Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>พื้น <b>${esc(sl.mark)}</b> (${esc(sl.id)}) ${sl.level ? 'ชั้น ' + esc(sl.level) : ''} · ${esc(o.label)} · น้ำหนักบรรทุกจาก${esc(o.inp.src || '-')}</div>`;
+  const head = `<div class="dsg-head"><b>${o.kind === 'two' ? 'Two-way slabs' : o.kind === 'one' ? 'One-way slabs' : 'Cantilever slabs'} Design (WSD)</b> · ${esc(dsgPjName(pj))}<br>พื้น <b>${esc(sl.mark)}</b> (${esc(sl.id)}) ${sl.level ? 'ชั้น ' + esc(sl.level) : ''} · ${esc(o.label)} · น้ำหนักบรรทุกจาก${esc(String(o.inp.src || '-').replace(/^จาก/, ''))}</div>`;
   const data = `<h4>1. ข้อมูล</h4><table class="dsg-calc">
     ${row("f'c / fc", `fc = ${C.F} f'c${C.capped ? ' ≤ 65' : ''}`, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)}`, 'ksc')}${row('fy / fs', C.main.grade, `${df2(fy, 0)} / ${df2(C.main.fs, 0)}`, 'ksc')}
     ${row('n, k, j, R', '', `${df2(C.n, 3)} · ${df2(C.main.k, 4)} · ${df2(C.main.j, 4)} · ${df2(C.main.R, 3)}`, '', okTag(C.nOk))}
