@@ -32,7 +32,7 @@ def add(m):
         elif i.startswith('GR-'): ids[i] = 'grille'
         elif i.startswith('LV-'): ids[i] = 'slat'
         elif i.startswith('PNF-'): ids[i] = 'board'
-        elif i.startswith('RE-F') and i[3:] in ('FS', 'FN'): ids[i] = 'fascia'
+        elif i.startswith('RE-F') and i[3:] in ('FS', 'FN') or i.startswith('RE-FG'): ids[i] = 'fascia'
         elif i.startswith('RE-'): ids[i] = 'cap'
         elif i.startswith('CL-EV'): ids[i] = 'soffit'
         elif k == 'ceiling': ids[i] = 'ceil'
