@@ -130,7 +130,7 @@
       <button class="btn small side-open" id="b-side-open">≡ เมนู</button>
       <div class="preset-row" role="group" aria-label="ชุดแสดงผล">
         <button class="btn small preset" data-preset="all" title="อาคารทั้งหลังเหมือนจริง: หลังคาทึบ วัสดุ แดด เงา ต้นไม้">อาคารครบ</button>
-        <button class="btn small preset" data-preset="see" title="อาคารทั้งหลังแบบหลังคาและดินโปร่ง เห็นโครงสร้างกับงานระบบข้างใน">มองทะลุ</button><button class="btn small preset" data-preset="struct">โครงสร้าง</button><button class="btn small preset" data-preset="rebar">เหล็กเสริม</button><button class="btn small preset" data-preset="roof">โครงหลังคา</button><button class="btn small preset" data-preset="plumb">สุขาภิบาล</button><button class="btn small preset" data-preset="elec">ไฟฟ้า</button>
+<button class="btn small preset" data-preset="struct">โครงสร้าง</button><button class="btn small preset" data-preset="rebar">เหล็กเสริม</button><button class="btn small preset" data-preset="roof">โครงหลังคา</button><button class="btn small preset" data-preset="plumb">สุขาภิบาล</button><button class="btn small preset" data-preset="elec">ไฟฟ้า</button>
       </div>
       <div class="bar-end"><button class="btn small" id="b-walk">เดินชม</button><button class="btn small" id="b-sun">แสงตามเวลา</button></div>
     </div>
@@ -177,6 +177,7 @@
     <div class="house-bar glass" id="house-bar" role="group" aria-label="ปรับหน้าตาบ้าน" hidden>
       <select id="house-view" aria-label="มุมมองที่เตรียมไว้"></select>
       <label class="hb-time">เวลา <input id="house-hour" type="range" min="7" max="17" step="0.25" value="9.5"><output id="house-time"></output></label>
+      <div class="hb-set" role="group" aria-label="เปิดปิดส่วนของอาคาร"><button class="btn small" data-hset="roof">หลังคา</button><button class="btn small" data-hset="wall">ผนัง</button><button class="btn small" data-hset="struct" title="ฉายแนวฐานราก เสา คาน และโครงหลังคาทับอาคาร">โครงสร้าง</button><button class="btn small" data-hset="plumb" title="ฉายแนวท่อประปาและท่อระบายน้ำทับอาคาร">ท่อน้ำ</button><button class="btn small" data-hset="elec" title="ฉายแนวท่อร้อยสาย ดวงโคม สวิตช์ และเต้ารับทับอาคาร">ไฟฟ้า</button></div>
       <button class="btn small" id="house-edge" aria-pressed="true">เส้นขอบ</button><button class="btn small" id="house-plant" aria-pressed="true">ต้นไม้</button>
     </div>
     <div class="walk-ui" id="walk-ui" hidden>
