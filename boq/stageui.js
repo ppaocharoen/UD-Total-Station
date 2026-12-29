@@ -8,7 +8,29 @@ function sideTab(name) {
   $('#stage').classList.toggle('side-layers', name === 'layers');
   $('#st-layers').classList.toggle('on', name === 'layers'); $('#st-pick').classList.toggle('on', name === 'pick');
 }
+// ---------- ชุดแสดงผล "หน้าตาบ้าน" (lib/houselook.js): มุมมองที่เตรียมไว้ เวลา เส้นขอบ ต้นไม้
+function houseTime() { const h = +$('#house-hour').value, m = Math.round(h * 60); $('#house-time').textContent = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} น.`; }
+function houseSync(on) {
+  const v = S.viewer, H = v && v.house; $('#stage').classList.toggle('house', on); $('#house-bar').hidden = !on;
+  const b = $('.preset[data-preset=house]'); if (!on && b.classList.contains('on')) { b.classList.remove('on'); $('.preset[data-preset=all]').classList.add('on'); }
+  if (!on || !H) return;
+  if (typeof SUN !== 'undefined' && SUN.on) { sunStop(); SUN.on = false; sunForm(); }   // แสงตามเวลาถูกปิดแล้ว
+  $('#house-hour').value = H.o.hour; houseTime(); $('#house-edge').setAttribute('aria-pressed', H.o.edges); $('#house-plant').setAttribute('aria-pressed', H.o.plants);
+  const V = v.houseViews(), s = $('#house-view'); s.innerHTML = '<option value="">เลือกมุมมอง</option>' + V.map((q, i) => `<option value="${i}">${esc(q.name)}</option>`).join(''); s.hidden = !V.length;
+  $('#house-plant').hidden = !(((S.model || {}).drawing || {}).scene || {}).garden;
+}
+function houseModel() {   // เปิดโมเดล: มีหน้าตาบ้านเตรียมไว้ = เริ่มที่ชุดนี้
+  const c = ((S.model || {}).drawing || {}).scene; if (!c || !S.viewer || !S.viewer.setHouse) return;
+  applyPreset('house'); const i = c.start ?? 0; if (S.viewer.houseViews()[i]) { S.viewer.houseView(i); $('#house-view').value = i; }
+}
+function bindHouseUi() {
+  const v = () => S.viewer, tg = (id, k) => { $(id).onclick = () => { const H = v() && v().house; if (!H) return; v().houseOpt({ [k]: !H.o[k] }); $(id).setAttribute('aria-pressed', H.o[k]); }; };
+  tg('#house-edge', 'edges'); tg('#house-plant', 'plants');
+  $('#house-hour').oninput = e => { houseTime(); if (v()) v().houseOpt({ hour: +e.target.value }); };
+  $('#house-view').onchange = e => { if (e.target.value !== '' && v()) v().houseView(+e.target.value); };
+}
 function bindStageUi() {
+  bindHouseUi();
   const box = $('#pick-info'); let last = '';
   $('#st-layers').onclick = () => sideTab('layers'); $('#st-pick').onclick = () => sideTab('pick');
   // เลือกชิ้นใหม่ = สลับไปหน้า "ชิ้นที่เลือก" · วาดชิ้นเดิมซ้ำ (ราคาเปลี่ยน ฯลฯ) ไม่สลับ
