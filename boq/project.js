@@ -186,10 +186,10 @@ const TSProj = (() => {
   function money(t) { if (cur && S.model && !t.noTot) { const c = card(cur.id); if (c.total !== t.show || c.miss !== t.nNo) cardSet(cur.id, { total: t.show, miss: t.nNo }); } }
   /** ถ่ายภาพย่อจากหน้า 3D ตอนเห็นอาคารครบ (ไม่มีไฮไลต์ ตัด หรือโหมดแสง) */
   function shot() {
-    const v = S.viewer, all = $('[data-preset=all]');
-    if (!cur || !S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all.classList.contains('on')) return;
+    const v = S.viewer, all = $('.preset[data-preset=all].on, .preset[data-preset=see].on');
+    if (!cur || !S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all) return;
     try {
-      v.renderer.render(v.scene, v.camera); const c = v.renderer.domElement, o = document.createElement('canvas'); o.width = 480; o.height = 270;
+      if (v.house) { v.house.dirty = true; v._houseFrame(); } else v.renderer.render(v.scene, v.camera); const c = v.renderer.domElement, o = document.createElement('canvas'); o.width = 480; o.height = 270;
       const k = Math.max(480 / c.width, 270 / c.height), w = 480 / k, h = 270 / k; o.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, 480, 270);
       cardSet(cur.id, { img: o.toDataURL('image/jpeg', 0.72) }); render();
     } catch (e) { /* ไม่มีภาพ = ใช้ภาพแทน */ }
