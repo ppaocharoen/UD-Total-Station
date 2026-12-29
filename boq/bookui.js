@@ -100,17 +100,17 @@ function bkForces(o) {
   return `${bkT(['ชนิด', '>โมเมนต์บวก (กก.-ม.)', '>โมเมนต์ลบ (กก.-ม.)', '>แรงเฉือน (กก.)', '>แรงดึง (กก.)', '>แรงอัด (กก.)', '>การโก่งตัว (มม.)', '>การโก่งตัว/ช่วง'], [...G].map(([t, L]) => { const f = { a: x => Math.max(0, x.E.M3.max), b: x => Math.max(0, -x.E.M3.min), c: x => bkMax(x.E.V2), d: x => Math.max(0, x.E.P.max), e: x => Math.max(0, -x.E.P.min) }, c = k => { const x = top(L, f[k]); return f[k](x) < 0.5 ? '0' : cell(x, an0(f[k](x))); }, w = top(L, x => x.d.d), r = L.reduce((a, b) => (b.d.ratio < a.d.ratio ? b : a)); return [esc(AN_TYPE[t] || t), c('a'), c('b'), c('c'), c('d'), c('e'), cell(w, an1(w.d.d * 1000)), cell(r, anRatio(r.d.ratio))]; }))}<p>ใต้ค่าแสดงหมายเลขชิ้นส่วนที่เกิดค่านั้น การโก่งตัววัดเทียบกับปลายทั้งสองของชิ้นส่วน</p>
     ${bkKv([['การเคลื่อนตัวแนวดิ่งสูงสุด', `${an1(dz.d * 1000)} มม. ที่ ${esc(dz.id || '-')} ชุด ${esc(dz.c || '-')}`], ['การเคลื่อนตัวแนวราบสูงสุด', `${an1(dh.d * 1000)} มม. ที่ ${esc(dh.id || '-')} ชุด ${esc(dh.c || '-')}`]])}`;
 }
-/** BMD และ SFD ของคานหนึ่งตัว: ค่าสูงสุดและต่ำสุดจากทุกชุด วางคู่กัน เขียนเฉพาะค่ายอด · โมเมนต์บวกอยู่ด้านล่าง (ด้านรับแรงดึง) · d = ผลออกแบบ ใช้เทียบค่า */
+/** BMD และ SFD ของคานหนึ่งตัว: ค่าสูงสุดและต่ำสุดจากทุกชุด วางคู่กัน เขียนเฉพาะค่ายอด · โมเมนต์บวกอยู่ด้านล่าง (ด้านรับแรงดึง) แรงเฉือนบวกอยู่ด้านบน ตามตำรา V = dM/dx (กลับเครื่องหมายจาก V2 ของ SAP) · d = ผลออกแบบ ใช้เทียบค่า */
 function bkDiagram(id, d) {
-  const M = anModel(), R = M && M.R; if (!R || !R.r || !R.r.frames[id]) return ''; const E = R.env(id), L = R.r.frames[id].L, f = (d.inp && d.inp.f) || {}, W = 86, x0 = 5, w = 76, H = 19, n1 = v => v.toFixed(2);
+  const M = anModel(), R = M && M.R; if (!R || !R.r || !R.r.frames[id]) return ''; const E = R.env(id), Z = R.fine(id), L = R.r.frames[id].L, f = (d.inp && d.inp.f) || {}, W = 86, x0 = 5, w = 76, H = 19, n1 = v => v.toFixed(2);
   const near = (v, t) => (Number.isFinite(t) && Math.abs(Math.abs(v) - t) < Math.max(1, t * 0.05) ? Math.sign(v) * t : v);   // เขียนค่าที่ใช้ออกแบบ · SAP อ่านเป็นจุดทุก 0.5 ม. ยอดโมเมนต์กลางช่วงจึงน้อยกว่าเส้นนี้ได้เล็กน้อย
   const one = (k, sg, title, un, tp, tn) => {
-    const e = E[k], P = R.envLine(id, k).map(p => ({ x: p.x, max: p.max, min: p.min })), hi = Math.max(0, e.max), lo = Math.min(0, e.min), sp = hi - lo; if (sp < 0.5) return '';
+    const e = E[k], P = Z[k], hi = Math.max(0, e.max), lo = Math.min(0, e.min), sp = hi - lo; if (sp < 0.5) return '';
     const up = sg > 0 ? hi : -lo, y0 = 5 + up / sp * H, X = x => x0 + x / L * w, Y = v => y0 - sg * v / sp * H, ln = (q, xp) => { const A = P.map(p => [p.x, p[q]]); if (!A.some(p => Math.abs(p[0] - xp) < 1e-6)) A.push([xp, e[q]]); return A.sort((a, b) => a[0] - b[0]).map(p => `${n1(X(p[0]))},${n1(Y(p[1]))}`); };
-    const a = ln('max', e.xmax), b = ln('min', e.xmin), lab = (v, x, t) => { if (Math.abs(v) < 0.5 || Math.abs(v) < sp * 0.02) return ''; const px = X(x), up1 = sg * v > 0, an = px < 16 ? 'start' : px > W - 16 ? 'end' : 'middle'; return `<circle cx="${n1(px)}" cy="${n1(Y(v))}" r=".6"/><text x="${n1(px)}" y="${n1(Y(v) + (up1 ? -1.3 : 3.6))}" text-anchor="${an}">${an0(near(v, t))}</text>`; };
+    const a = ln('max', e.xmax), b = ln('min', e.xmin), lab = (v, x, t) => { if (Math.abs(v) < 0.5 || Math.abs(v) < sp * 0.02) return ''; const px = X(x), up1 = sg * v > 0, an = px < 16 ? 'start' : px > W - 16 ? 'end' : 'middle'; return `<circle cx="${n1(px)}" cy="${n1(Y(v))}" r=".6"/><text x="${n1(px)}" y="${n1(Y(v) + (up1 ? -1.3 : 3.6))}" text-anchor="${an}">${an0(k === 'V2' ? -near(v, t) : near(v, t))}</text>`; };
     return `<svg viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="${title} ${esc(id)}"><polygon class="f" points="${a.join(' ')} ${b.slice().reverse().join(' ')}"/><polyline points="${a.join(' ')}"/><polyline points="${b.join(' ')}"/><path class="x" d="M${x0} ${n1(y0)}H${x0 + w}"/><path class="e" d="M${x0} 4V${H + 6}M${x0 + w} 4V${H + 6}"/>${e.max > 0 ? lab(e.max, e.xmax, tp) : ''}${e.min < 0 ? lab(e.min, e.xmin, tn) : ''}<text class="t" x="${W / 2}" y="${H + 12.7}" text-anchor="middle">${title} (${un})</text></svg>`;
   };
-  const h = one('M3', -1, 'โมเมนต์ดัด BMD', 'กก.-ม.', f.Mpos, f.Mneg) + one('V2', 1, 'แรงเฉือน SFD', 'กก.', f.V, f.V); return h ? `<div class="bk-dia">${h}</div>` : '';
+  const h = one('M3', -1, 'โมเมนต์ดัด BMD', 'กก.-ม.', f.Mpos, f.Mneg) + one('V2', -1, 'แรงเฉือน SFD', 'กก.', f.V, f.V); return h ? `<div class="bk-dia">${h}</div>` : '';
 }
 /** หน้าคานในเล่ม: แทรกแผนภาพก่อนหัวข้อ 2 และเขียนเหตุที่ไม่ผ่านต่อท้ายบรรทัดสรุป */
 function bkBeam(x, o) {
