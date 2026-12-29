@@ -62,6 +62,13 @@ async function cmp(label, m) {
   const m6n = clone(m6b); m6n.design.slabs[m.slabs[0].id].rebar.detail = { style: 'top', sup: 1, x: [{ c: 0, len: 0.95, hook: 0.2 }, { c: 1, len: 1.233 }], y: [{ c: 0, len: 1.05, hook: 0.08 }, { c: 1, len: 1.367 }] }; await cmp('พื้นเหล็กบนแยก ตาม Excel', m6n);
   const m6o = clone(m6n); delete m6o.design.slabs[m.slabs[0].id].rebar.detail.y; await cmp('พื้นทางเดียวเหล็กบนแยก', m6o);
   const m6c = clone(m); m6c.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [12, 0.15], y: [9, 0.2] }, detail: { style: 'cant', dir: 'x', anch: 1.2, down: 0.08 } }; await cmp('พื้นยื่น', m6c);
+  // ชนิดเหล็กจากหน้าออกแบบ: SR24 Ø12 = RB12 ไม่ใช่ DB12 · ไม่มี kind = เท่าเดิม
+  for (const [lb, src] of [['คอม้า', m6b], ['บนแยก', m6n], ['พื้นยื่น', m6c]]) {
+    const a = clone(src), sid0 = m.slabs[0].id; a.design.slabs[sid0].rebar.kind = 'RB'; await cmp(`พื้น SR24 ${lb}`, a);
+    const q = (mm, k) => { const r = T.compute(mm).find(x => x.key === k); return r && r.by_src[sid0] || 0; };
+    check(`พื้น SR24 ${lb}: Ø12 ย้ายจาก DB12 ไป RB12 ครบ`, q(a, 'rebar_DB12') === 0 && q(a, 'rebar_RB12') > 0 && Math.abs(q(a, 'rebar_RB12') - q(src, 'rebar_DB12')) < 1e-9, [q(a, 'rebar_DB12'), q(a, 'rebar_RB12'), q(src, 'rebar_DB12')]);
+  }
+  { const a = clone(m); a.design.slabs[m.slabs[0].id].rebar = { mesh: [12, 0.2, 2], kind: 'RB' }; await cmp('ตะแกรง Ø12 SR24', a); }
   // 7a-2 ก้อน 5: ปลอกปิดวงในของเสา (ปลอกซ้อน) — ปกติ + ปลอกถี่หัว/โคน
   const m7i = clone(m), cols7 = m7i.members.filter(x => x.type === 'column');
   m7i.design.members[cols7[0].id].rebar = { main: [12, 20], stirrup: [9, 0.15], inner_ties: [[9, 0.62], [9, 0.62]] };

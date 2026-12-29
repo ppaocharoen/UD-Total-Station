@@ -3115,6 +3115,13 @@
           "minItems": 4,
           "maxItems": 4
         },
+        "kind": {
+          "enum": [
+            "RB",
+            "DB"
+          ],
+          "description": "พื้น: ชนิดเหล็กของ mesh / mesh_xy เมื่อต่างจากค่าตั้งต้น (Ø6/9 = RB · อื่น = DB) เช่น SR24 Ø12 → RB"
+        },
         "mesh": {
           "$ref": "#/$defs/mesh",
           "description": "พื้น"
@@ -3288,7 +3295,7 @@
         },
         "stairs": {
           "type": "object",
-          "description": "บันได: {id ช่วงบันได: {main_bar:[ขนาด มม., ระยะ ม.], dist_bar:[…], waist, extra_bars:[…]}}",
+          "description": "บันได: {id ช่วงบันได: {main_bar:[ขนาด มม., ระยะ ม.], dist_bar:[…], kind: 'RB' เมื่อเหล็กหลัก/กันร้าวเป็น SR24, waist, extra_bars:[…]}}",
           "additionalProperties": {
             "type": "object"
           }

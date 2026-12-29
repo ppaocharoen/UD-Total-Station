@@ -465,6 +465,7 @@ class Takeoff:
     def rebar(self, mid, dia, length, calc=None, kind=None):
         """kind: 'RB' / 'DB' เมื่อแบบระบุชนิดต่างจากค่าตั้งต้น (Ø6/9 = RB · อื่น = DB) เช่น RB12 — เก็บแยกคีย์ 'RB12'"""
         if length > 0:
+            kind = kind or self.el_kind
             d = int(round(dia))
             key = d if not kind or kind == ("RB" if d in RB_SIZES else "DB") else f"{kind}{d}"
             self.rebar_len[key][mid] += length
@@ -823,7 +824,16 @@ class Takeoff:
         t = f" × {N(layers)} ชั้น" if layers != 1 else ""
         return t + (f" × พื้นที่จริง {Q.par(*Q.poly(s['polygon']))} / ({N(Lx)} × {N(Ly)})" if abs(fill - 1) > 1e-9 else "")
 
+    el_kind = None   # ชนิดเหล็กของแผ่นพื้นที่กำลังถอด (design.slabs[].rebar.kind จากหน้าออกแบบ เช่น SR24 Ø12 = RB12)
+
     def _slab_rebar(self, s, A, lt):
+        self.el_kind = self.rebar_of("slabs", s["id"]).get("kind")
+        try:
+            self._slab_rebar_of(s, A, lt)
+        finally:
+            self.el_kind = None
+
+    def _slab_rebar_of(self, s, A, lt):
         if s.get("work") in WORK_NAME: self.src_work[s["id"]] = s["work"]
         rb = self.rebar_of("slabs", s["id"])
         if rb.get("mesh"):
@@ -1514,10 +1524,10 @@ class Takeoff:
                          calc=LN(fid, f"ท้อง {N(W)} × {N(Li)} + ลูกตั้ง {N(H)} × {N(W)} + ข้าง 2 × ({sde})", fw, "ตร.ม."))
                 if d.get("main_bar"):
                     dia, sp = d["main_bar"]; n = math.floor(W / sp) + 1
-                    self.rebar(st["id"], dia, n * Li, self.bar_ln(f"{fid} เหล็กหลัก @{N(sp)}", n, Li))
+                    self.rebar(st["id"], dia, n * Li, self.bar_ln(f"{fid} เหล็กหลัก @{N(sp)}", n, Li), d.get("kind"))
                 if d.get("dist_bar"):
                     dia, sp = d["dist_bar"]; n = math.floor(Li / sp) + 1
-                    self.rebar(st["id"], dia, n * (W - 2 * c), self.bar_ln(f"{fid} เหล็กกันร้าว @{N(sp)}", n, W - 2 * c))
+                    self.rebar(st["id"], dia, n * (W - 2 * c), self.bar_ln(f"{fid} เหล็กกันร้าว @{N(sp)}", n, W - 2 * c), d.get("kind"))
                 if d.get("step_bar"):   # 29 พ.ย. 2569 (ชีต Stair1): เหล็กดัดตามลูกตั้ง/ลูกนอน ยาว H + Lh ไม่คิดขอ
                     dia, sp = d["step_bar"]; n = math.floor(W / sp) + 1; L1 = H + Lh
                     self.rebar(st["id"], dia, n * L1, LN(f"{fid} เหล็กตามขั้น @{N(sp)}", f"{n} เส้น × (ตั้ง {N(H)} + ราบ {N(Lh)})", n * L1, "ม."))
@@ -1529,10 +1539,10 @@ class Takeoff:
                     dia, sp = d["main_bar"]; n = math.floor(W / sp) + 1
                     for i, hk in enumerate(tb["hook"]):
                         L1 = tb["k"] * Li + hk
-                        self.rebar(st["id"], dia, n * L1, LN(f"{fid} เหล็กบนปลาย {i + 1}", f"{n} เส้น × ({N(tb['k'])} × {N(Li)} + งอ {N(hk)})", n * L1, "ม."))
+                        self.rebar(st["id"], dia, n * L1, LN(f"{fid} เหล็กบนปลาย {i + 1}", f"{n} เส้น × ({N(tb['k'])} × {N(Li)} + งอ {N(hk)})", n * L1, "ม."), d.get("kind"))
                     if d.get("dist_bar"):
                         dia2, sp2 = d["dist_bar"]; n2 = math.floor(tb["k"] * Li / sp2) + 1
-                        self.rebar(st["id"], dia2, 2 * n2 * (W - 2 * c), LN(f"{fid} กันร้าวใต้เหล็กบน", f"2 ปลาย × {n2} เส้น × {N(W - 2 * c)}", 2 * n2 * (W - 2 * c), "ม."))
+                        self.rebar(st["id"], dia2, 2 * n2 * (W - 2 * c), LN(f"{fid} กันร้าวใต้เหล็กบน", f"2 ปลาย × {n2} เส้น × {N(W - 2 * c)}", 2 * n2 * (W - 2 * c), "ม."), d.get("kind"))
             # ชานพัก: จากโมเดล (landings) หรือจากแท็บออกแบบ (design.stairs[ช่วง].landing = [ยาวตามแนวบันได, กว้าง, หนา]) — เหล็กต่อเนื่องจากช่วงที่ชานพักอยู่บน
             lands = []
             for j, ld in enumerate(st.get("landings") or []):
@@ -1557,10 +1567,10 @@ class Takeoff:
                 d = (dz.get(fids[k]) or {}) if k is not None else {}
                 if d.get("main_bar"):
                     dia, sp = d["main_bar"]; n = math.floor(wd / sp) + 1
-                    self.rebar(st["id"], dia, n * al, self.bar_ln(f"{lbl} เหล็กหลัก @{N(sp)}", n, al))
+                    self.rebar(st["id"], dia, n * al, self.bar_ln(f"{lbl} เหล็กหลัก @{N(sp)}", n, al), d.get("kind"))
                 if d.get("dist_bar"):
                     dia, sp = d["dist_bar"]; n = math.floor(al / sp) + 1
-                    self.rebar(st["id"], dia, n * (wd - 2 * c), self.bar_ln(f"{lbl} เหล็กกันร้าว @{N(sp)}", n, wd - 2 * c))
+                    self.rebar(st["id"], dia, n * (wd - 2 * c), self.bar_ln(f"{lbl} เหล็กกันร้าว @{N(sp)}", n, wd - 2 * c), d.get("kind"))
 
     # ------------------------------------------------------------ กำแพงกันดิน (เพิ่มจากแท็บออกแบบ)
     def _retaining_walls(self):
