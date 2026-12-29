@@ -1,4 +1,4 @@
-/* UD Total Station — แท็บวิเคราะห์ · หัวข้อ "ฐานราก" ของอาคารที่สร้างในเว็บ: หาขนาดฐานแผ่หรือฐานเสาเข็มจากแรงลงฐานทุกชุดผสม
+/* UD Total Station — แท็บวิเคราะห์ · หัวข้อ "ฐานราก" ของอาคารที่สร้างในเว็บ: หาขนาดฐานแผ่หรือฐานเสาเข็มจากแรงลงฐานทุกชุดตัวคูณน้ำหนักบรรทุก
    ตัวคิด: lib/footsize.js · เกณฑ์ (กำลังดิน ระยะหุ้ม ขนาดเหล็ก) ใช้ชุดเดียวกับหน้าออกแบบ · กำลังดินและกำลังเข็มผู้ใช้ต้องกรอกเอง */
 'use strict';
 const FT = { src: null, f: null, rep: '' };
@@ -25,7 +25,7 @@ function ftPanelHtml() {
     const s = m.supports.find(q => q.id === L[0].id), bad = L.filter(c => !c.ok), w = L.filter(c => c.use !== undefined).sort((a, b) => b.use - a.use)[0], up = Math.max(...L.map(c => c.up)), size = (k, t) => `<input inputmode="decimal" data-fz="${esc(mark)}|${k}" value="${s[k].toFixed(2)}" aria-label="${t}ของฐาน ${esc(mark)}">`;
     return `<tr><td><b>${esc(mark)}</b><div class="hint">${L.length} ฐาน</div></td><td>${s.piles ? `${s.b.toFixed(2)} × ${s.d.toFixed(2)} × ${s.h.toFixed(2)}<div class="hint">เข็ม ${s.piles.n} ต้น</div>` : `<span class="ft-size">${size('b', 'กว้างตามแกน X ')}×${size('d', 'กว้างตามแกน Y ')}×${size('h', 'หนา ')}</span>`}</td><td class="r">${an0(Math.max(...L.map(c => c.P)))}${up > 0.5 ? `<div class="hint">${s.piles ? 'เข็มรับแรงดึง' : 'แรงยก'} ${an0(up)}</div>` : ''}</td><td class="r">${w ? `${an0(w.use * 100)}%<div class="hint">${an0(w.q)} ${s.piles ? 'กก./ต้น' : 'กก./ตร.ม.'} · ${esc(w.tag)}</div>` : '-'}</td><td>${bad.length ? `<span class="pill err">ไม่ผ่าน ${bad.length} ฐาน</span><div class="hint">${esc(bad[0].why)}${bad.length < L.length ? ` ที่ ${esc(bad.slice(0, 4).map(c => FT_WHERE(m.supports.find(q => q.id === c.id))).join(', '))}` : ''}</div>` : '<span class="pill ok">ผ่าน</span>'}</td></tr>`;
   };
-  return `<p class="hint">ระบบเอาแรงลงฐานทุกชุดผสมมาหาขนาดฐานที่เล็กที่สุดที่ผ่าน และรวมฐานใกล้เคียงให้เป็นแบบเดียวกัน · หลังฐานอยู่ลึก ${esc(dep.join(', '))} ม. ตามที่กรอกตอนสร้างอาคาร</p>
+  return `<p class="hint">ระบบเอาแรงลงฐานทุกชุดตัวคูณน้ำหนักบรรทุกมาหาขนาดฐานที่เล็กที่สุดที่ผ่าน และรวมฐานใกล้เคียงให้เป็นแบบเดียวกัน · หลังฐานอยู่ลึก ${esc(dep.join(', '))} ม. ตามที่กรอกตอนสร้างอาคาร</p>
     ${why ? `<p><span class="pill warn">ยังหาขนาดไม่ได้</span> ${esc(why)}</p>` : ''}
     <div class="form-grid">${sel('kind', 'ชนิดฐาน', { spread: 'ฐานแผ่', pile: 'ฐานเสาเข็ม' })}
       ${P ? sel('pile', 'เสาเข็ม', Object.assign({ '': 'เลือก' }, Object.fromEntries(PileCap.PILES.map(p => [p.id, p.name])))) + inp('len', 'ยาว (ม.)') + inp('cap', 'กำลังปลอดภัย (กก./ต้น)', 'ตามผลสำรวจดินหรือผลทดสอบเข็ม') : inp('qa', 'กำลังดินปลอดภัย (กก./ตร.ม.)', 'ตามผลสำรวจดินหรือค่าที่วิศวกรกำหนด') + inp('minB', 'กว้างอย่างน้อย (ม.)')}

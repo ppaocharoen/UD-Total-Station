@@ -441,7 +441,7 @@ function simpMemReport(R, k, x, print) {
     ${row('Fy / Fu / E', esc(mat.grade), `${df2(mat.Fy, 0)} / ${df2(mat.Fu, 0)} / ${df2(mat.E, 0)}`, 'ksc')}</table>`;
   // 4. ชุดผสมทุกแถว
   const R4 = o.res.rows;
-  const s4 = `<h4>4. ชุดผสม ASD กฎกระทรวง 2566 ข้อ 6 (${RS.COMBOS.length} ชุด)</h4><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชุด</th><th>P</th><th>Mx</th><th>My</th><th>Lb / Cb</th><th>สมการ</th><th>อัตราส่วน</th></tr>
+  const s4 = `<h4>4. ชุดตัวคูณน้ำหนักบรรทุก ASD กฎกระทรวง 2566 ข้อ 6 (${RS.COMBOS.length} ชุด)</h4><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชุด</th><th>P</th><th>Mx</th><th>My</th><th>Lb / Cb</th><th>สมการ</th><th>อัตราส่วน</th></tr>
     ${R4.map(r => `<tr${r === o.res.worst ? ' class="sel"' : ''}><td>${esc(r.combo)}</td><td class="r">${df2(r.P || 0, 0)}</td><td class="r">${df2(r.Mx || 0, 1)}</td><td class="r">${df2(r.My || 0, 1)}</td><td class="r">${r.Lb != null && (r.fbx || r.fby) ? df2(r.Lb, 2) + ' / ' + df2(r.Cb, 2) + `<br><span class="hint">${esc(r.LbHow || '')}</span>` : '-'}</td><td>${esc(r.eq || '')}</td><td class="r">${df2(r.ratio, 3)}</td></tr>`).join('')}</table></div>`;
   // 5. ชุดวิกฤต
   const w = o.res.worst, comp = w.fa != null, ten = w.ft != null, bend = w.fbx || w.fby;

@@ -97,7 +97,7 @@ run('S.simpOut = {}; simp().roofs.forEach(R => { S.simpOut[R.id] = simpRoofRun(R
 const A2 = ctx.S.simpOut.R1;
 for (const k of A2.keys) {
   const h = ctx.simpMemReport(d.roofs[0], k, A2.res[k]);
-  check(`รายการคำนวณ ${k}`, /dsg-rep/.test(h) && /ชุดผสม/.test(h) && /การโก่งตัว/.test(h) && /สรุป/.test(h), k);
+  check(`รายการคำนวณ ${k}`, /dsg-rep/.test(h) && /ชุดตัวคูณน้ำหนักบรรทุก/.test(h) && /การโก่งตัว/.test(h) && /สรุป/.test(h), k);
 }
 check('รายการคำนวณแป มี sag rod', /Sag rod/.test(ctx.simpMemReport(d.roofs[0], 'purlin', A2.res.purlin)));
 check('รายการคำนวณตะเฆ่ มีช่องแก้แรง', /data-sq="D"/.test(ctx.simpMemReport(d.roofs[0], 'hip', A2.res.hip)) && !/data-sq/.test(ctx.simpMemReport(d.roofs[0], 'hip', A2.res.hip, true)));
@@ -128,7 +128,7 @@ check('คานยื่น + กรอก M− เอง', F.f.Mneg === 5000 &
 const ob = ctx.simpRcRun('beams', bm);
 const crit = run('simpCritOf(4000)'), ref = ctx.RcWsd.beamDesign(ctx.simpBeamForces(bm).f, { b: 0.2, h: 0.4, L: 4, type: 1, cov: 2.5 }, crit, { dias: [12, 16, 20, 25] });
 check('คาน = RcWsd.beamDesign ตรง', JSON.stringify(ob.rebar) === JSON.stringify(ref.rebar) && ob.ok === ref.ok, [ob.rebar, ref.rebar]);
-check('คาน รายการคำนวณ', /Beams Design/.test(ctx.simpRcReport('beams', bm, ob)) && /w = /.test(ctx.simpRcReport('beams', bm, ob)));
+check('คาน รายการคำนวณ', /ออกแบบคาน คสล/.test(ctx.simpRcReport('beams', bm, ob)) && /w = /.test(ctx.simpRcReport('beams', bm, ob)));
 const sl = { id: 'S1', mark: 'S1', t: 0.1, S: 4, L: 3, type: 'two:3', SDL: 50, LL: '' };
 check('พื้นไม่มี LL → ขอ LL', /LL/.test(ctx.simpRcRun('slabs', sl).need));
 sl.LL = 200; const os = ctx.simpRcRun('slabs', sl);
@@ -136,21 +136,21 @@ check('พื้นสองทาง สลับช่วงสั้น/ย�
 const osc = ctx.simpRcRun('slabs', { id: 'S2', t: 0.12, S: 1.2, L: 4, type: 'cant', SDL: 50, LL: 300 });
 check('พื้นยื่น', osc.r && osc.kind === 'cant', osc.need || osc.error);
 const oc = ctx.simpRcRun('cols', { id: 'C1', Bx: 0.2, By: 0.2, L: 3, case: 2, P: 15000, Mx: 500, My: 0 });
-check('เสา', oc.r && /Tied Columns/.test(ctx.simpRcReport('cols', { id: 'C1', mark: 'C1', Bx: 0.2, By: 0.2, L: 3 }, oc)), oc.need || oc.error);
+check('เสา', oc.r && /ออกแบบเสาปลอกเดี่ยว/.test(ctx.simpRcReport('cols', { id: 'C1', mark: 'C1', Bx: 0.2, By: 0.2, L: 3 }, oc)), oc.need || oc.error);
 check('ฐานรากไม่มี qa → ขอ qa', /qa/.test(ctx.simpRcRun('foots', { id: 'F1', Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2, P: 15000 }).need));
 D2.crit.qa = 10000;
 const of = ctx.simpRcRun('foots', { id: 'F1', Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2, P: 15000, Mx: 0, My: 0 });
-check('ฐานแผ่', of.r && /Spread footings/.test(ctx.simpRcReport('foots', { id: 'F1', mark: 'F1', Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2 }, of)), of.need || of.error);
+check('ฐานแผ่', of.r && /ออกแบบฐานรากแผ่/.test(ctx.simpRcReport('foots', { id: 'F1', mark: 'F1', Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2 }, of)), of.need || of.error);
 const of2 = ctx.simpRcRun('foots', { id: 'F2', Bx: 0.6, By: 0.6, t: 0.2, Df: 1.5, bx: 0.2, by: 0.2, P: 30000 });
 check('ฐานเล็กเกิน → ไม่ผ่าน + แนะนำขนาด', !of2.ok && /แนะนำ/.test(of2.sug), [of2.error, of2.sug]);
 const ost = ctx.simpRcRun('stairs', { id: 'ST1', L: 3, t: 0.15, b: 0.25, h: 0.175, SDL: 0, LL: 300 });
-check('บันได', ost.r && /Stairs Design/.test(ctx.simpRcReport('stairs', { id: 'ST1', mark: 'ST1', L: 3, t: 0.15, b: 0.25, h: 0.175 }, ost)), ost.need || ost.error);
+check('บันได', ost.r && /ออกแบบบันได คสล/.test(ctx.simpRcReport('stairs', { id: 'ST1', mark: 'ST1', L: 3, t: 0.15, b: 0.25, h: 0.175 }, ost)), ost.need || ost.error);
 D2.rc.beams.push(bm); D2.rc.slabs.push(sl); D2.crit.qa = 10000;
 D2.rc.foots.push({ id: 'F1', mark: 'F1', Bx: 1, By: 1, t: 0.3, Df: 1.5, bx: 0.2, by: 0.2, P: 15000 });
 run(`S.dtab = 'rc'; renderSimple(__box)`);
 check('หน้าจอ RC: การ์ดเกณฑ์ + คาน พื้น เสา ฐาน บันได', ['เกณฑ์ออกแบบ คสล.', 'คาน คสล.', 'พื้น คสล.', 'เสา คสล.', 'ฐานแผ่', 'บันได'].every(t => ctx.__box.innerHTML.includes(t)));
 run(`SIMP.sel = 'rc:beams:B1'; renderSimple(__box)`);
-check('เลือกคาน → แผงรายการคำนวณคาน', /id="dsg-report"/.test(ctx.__box.innerHTML) && /Beams Design/.test(ctx.__box.innerHTML));
+check('เลือกคาน → แผงรายการคำนวณคาน', /id="dsg-report"/.test(ctx.__box.innerHTML) && /ออกแบบคาน คสล/.test(ctx.__box.innerHTML));
 run(`SIMP.sel = ''; simpPrint('all')`);
 const nrep = (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length;
 check('พิมพ์ทั้งหมดรวม คสล.', nrep === 1 + 4 + 3, nrep);
@@ -159,7 +159,7 @@ check('แท็บ คสล. พิมพ์เฉพาะ คสล.', (ctx.
 run(`S.dtab = 'steel'; renderSimple(__box)`);
 check('แท็บเหล็ก: มีหลังคา ไม่มีการ์ด คสล. · ปุ่มแท็บบอกจำนวน', /simp-roof/.test(ctx.__box.innerHTML) && !/เกณฑ์ออกแบบ คสล./.test(ctx.__box.innerHTML) && /data-dtab="rc">คสล. <span class="pill/.test(ctx.__box.innerHTML));
 run(`SIMP.sel = 'rc:beams:B1'; renderSimple(__box)`);
-check('สลับแท็บ → ปิดรายการคำนวณของอีกแท็บ', run('SIMP.sel') === '' && !/id="dsg-report"[^>]*>[\s\S]*Beams Design/.test(ctx.__box.innerHTML));
+check('สลับแท็บ → ปิดรายการคำนวณของอีกแท็บ', run('SIMP.sel') === '' && !/id="dsg-report"[^>]*>[\s\S]*ออกแบบคาน คสล/.test(ctx.__box.innerHTML));
 run(`S.dtab = 'rc'`);
 D2.roofs = []; run(`renderSimple(__box); simpPrint('all')`);
 check('ไม่มีหลังคา (คสล. อย่างเดียว) ได้', (ctx.__out.innerHTML.match(/class="card dsg-rep"/g) || []).length === 3);
@@ -183,7 +183,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('7a ปลอก 3 วง → ยึดครบ ผ่าน', o.d.ties.ok && o.d.nTie === 3 && o.d.ties.hoops.length === 3, [o.error, o.d.ties.worst]);
   const rep = ctx.simpRcReport('cols', x, o);
   check('7a รายการคำนวณมีรูปหน้าตัด + ระยะปลอก + การยึดด้านข้าง', /<svg class="rfig rcfig"/.test(rep) && /การยึดด้านข้าง/.test(rep) && /RB9 @0.2 \(3 วง\)/.test(rep), rep.length);
-  check('7a รูปมีเหล็ก 12 เส้น ปลอก 3 วง', (rep.match(/class="rc-bar/g) || []).length === 12 && (rep.match(/class="rc-tie/g) || []).length === 3);
+  check('7a รูปมีเหล็ก 12 เส้น ปลอก 3 วง', (rep.match(/class="rc-bar/g) || []).length === 12 && new Set((rep.match(/class="rc-tie" style="[^"]*" d="M[\d.]+ [\d.]+H[^"]*Z?"/g) || [])).size === 3);
   const t2 = W.tieLayout({ Bx: 40, By: 30, cov: 3, dMain: 16, dTie: 6, nX: 8, nY: 4, nTie: 2 });
   check('7a ปลอก 2 วง วางด้านที่ต้องการ (ด้าน Bx 4 เส้น)', t2.hoops[1].dir === 'x' && t2.ok);
   D2.rc.cols.push(x); run(`SIMP.sel = 'rc:cols:C2'; renderSimple(__box)`);
@@ -195,7 +195,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
 {
   const x = { id: 'B9', mark: 'B9', b: 0.2, h: 0.4, L: 4, type: 1, DL: 800, LL: 0 };
   const a = ctx.simpRcRun('beams', x);
-  check('7b คานอัตโนมัติผ่าน + รายการคำนวณมีรูป ก-ก ข-ข และรูปตัดตามยาว', a.ok && (() => { const r = ctx.simpRcReport('beams', x, a); return /ก-ก ที่ฐานรองรับ/.test(r) && /ข-ข กลางช่วง/.test(r) && /rc-wide/.test(r) && /หน่วย: ม\./.test(r) && /หุ้ม 2.5 ซม\./.test(r); })(), a.error);
+  check('7b คานอัตโนมัติผ่าน + รายการคำนวณมีรูป ก-ก ข-ข และรูปตัดตามยาว', a.ok && (() => { const r = ctx.simpRcReport('beams', x, a); return /รูปตัด ก-ก</.test(r) && /ที่ฐานรองรับ/.test(r) && /รูปตัด ข-ข</.test(r) && /rc-wide/.test(r) && /หน่วย ม\./.test(r) && /หุ้ม 2.5 ซม\./.test(r); })(), a.error);
   x.rb = run('simpBeamPickOf')(a.rebar);
   let o = ctx.simpRcRun('beams', x);
   check('7b เลือกเองเท่าที่แนะนำ → ผลเท่ากัน', o.manual && o.ok === a.ok && near(o.ratio, a.ratio, 1e-9), [o.ratio, a.ratio, o.error]);
@@ -209,7 +209,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   x.rb.dbl = 'end'; x.rb.de = 0.6; x.rb.side = [2, 12]; o = ctx.simpRcRun('beams', x);
   check('7b ปลอกคู่ช่วงหัวเสา: ปลาย 2 ชุด กลาง 1 ชุด · เหล็กข้างใน rebar', o.sup.input.stir.sets === 2 && o.vmid.input.stir.sets === 1 && o.rebar.double_end === 0.6 && o.rebar.side[0] === 2);
   const rep = ctx.simpRcReport('beams', x, o);
-  check('7b รูปตัดตามยาว: เสริมบน L/3 = 1.33 · ปลอกช่วงกลาง · ข้าง', /L\/3 = 1.33/.test(rep) && /@0.3/.test(rep) && /ข้าง 2-DB12/.test(rep) && /rc-side/.test(rep), rep.length);
+  check('7b รูปตัดตามยาว: เสริมบน L/3 = 1.33 · ปลอกช่วงกลาง · ข้าง', /L\/3 = 1.33/.test(rep) && /@0.3/.test(rep) && /2-DB12 เหล็กข้าง/.test(rep) && /rc-side/.test(rep), rep.length);
   x.rb.dbl = 'all'; o = ctx.simpRcRun('beams', x);
   check('7b ปลอกคู่ทั้งตัว: หน้าตัดมีปลอก 2 วง', (ctx.simpRcReport('beams', x, o).match(/class="rc-tie/g) || []).length >= 4);
   D2.rc.beams.push(x); run(`renderSimple(__box)`);
@@ -229,7 +229,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('7d เลือกเอง = ผลระบบ ผ่าน', m.d.manual && m.ok && /เหล็กเลือกเอง/.test(m.inp.src), [m.d.manual, m.ok, m.inp.src, m.error]);
   x.rb.sA = 0.3; m = ctx.simpRcRun('slabs', x);
   check('7d เลือกเองห่างเกิน ไม่ผ่าน + แนะนำ', !m.ok && /ห่างเกิน/.test(m.error) && /แนะนำ/.test(m.sug), [m.error, m.sug]);
-  check('7d รายการคำนวณพื้นเลือกเอง', /Two-way slabs/.test(ctx.simpRcReport('slabs', x, m)) && /คอม้า ขอบไม่ต่อเนื่อง/.test(ctx.simpRcReport('slabs', x, m)));
+  check('7d รายการคำนวณพื้นเลือกเอง', /Two-way slab/.test(ctx.simpRcReport('slabs', x, m)) && /คอม้า ขอบไม่ต่อเนื่อง/.test(ctx.simpRcReport('slabs', x, m)));
   const st = { id: 'ST7', mark: 'ST7', L: 3, t: 0.15, b: 0.25, h: 0.175, SDL: 0, LL: 300 };
   const os = ctx.simpRcRun('stairs', st);
   check('7d บันไดมีเหล็กบนสองปลาย', os.ok && /เหล็กบนสองปลาย/.test(ctx.simpRcReport('stairs', st, os)) && /เหล็กบนสองปลาย/.test(ctx.simpRcText('stairs', os)));
@@ -291,7 +291,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('ฐานเข็มอัตโนมัติ = pileCapDesign (จำนวน เหล็ก ความหนา)', op.r && op.r.n === ref.r.n && op.p.dL === ref.p.dL && op.p.sL === ref.p.sL && op.p.t === ref.p.t && op.ok === ref.ok, [op.need, op.error, op.r && op.r.n, ref.r.n]);
   check('ฐานเข็ม 40 ตัน / 15 ตันต่อต้น → ≥ 3 ต้น', op.r.n >= 3, op.r.n);
   const rep = ctx.simpRcReport('piles', xp, op);
-  check('รายการคำนวณฐานเข็ม + รูปขยาย ไม่มี NaN', /pile footings Design/.test(rep) && /rcfig|rfig/.test(rep) && !/NaN|undefined/.test(rep), (rep.match(/NaN|undefined.{0,40}/) || [])[0]);
+  check('รายการคำนวณฐานเข็ม + รูปขยาย ไม่มี NaN', /ฐานรากเสาเข็ม \d ต้น/.test(rep) && /rcfig|rfig/.test(rep) && !/NaN|undefined/.test(rep), (rep.match(/NaN|undefined.{0,40}/) || [])[0]);
   const op4 = ctx.simpRcRun('piles', Object.assign({}, xp, { n: 4, rb: { rn: 2, rd: 12 } }));
   check('ล็อก 4 ต้น + รัดรอบรายฐาน 2 วง DB12 → rebar.rings', op4.r.n === 4 && op4.rebar.rings[0] === 2 && op4.rebar.rings[1] === 12 && /รัดรอบ 2 วง/.test(ctx.pileRbText(op4, 4000)), op4.rebar);
   const ok4 = op4.auto.p;
@@ -308,7 +308,7 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   const rw = ctx.StrapRet.retainDesign(Object.assign({}, inp, { qa: 10000 }), Cr, { dias: [...new Set((D.crit.ftDias || []).map(Number).concat([20, 25]))].sort((a, b) => a - b) });
   check('กำแพงอัตโนมัติ = retainDesign (มีเหล็กบนส้น)', ow.r && ow.r.sW === rw.r.sW && ow.r.sB === rw.r.sB && ow.r.sH === rw.r.sH && ow.r.sH > 0 && ow.ok === rw.ok, [ow.need, ow.error]);
   const wrep = ctx.simpRcReport('retains', xw, ow);
-  check('รายการคำนวณกำแพง + ระบายน้ำ + รูป ไม่มี NaN', /Retaining Wall/.test(wrep) && /ระบายน้ำหลังกำแพง/.test(wrep) && !/NaN|undefined/.test(wrep));
+  check('รายการคำนวณกำแพง + ระบายน้ำ + รูป ไม่มี NaN', /[Rr]etaining wall/.test(wrep) && /ระบายน้ำหลังกำแพง/.test(wrep) && !/NaN|undefined/.test(wrep));
   const fr = ctx.simpRetainRbFromAuto(ow.auto);
   let om2 = ctx.simpRcRun('retains', Object.assign({}, xw, { rb: Object.assign({ on: true }, fr) }));
   check('กำแพงเลือกเอง = ที่ระบบออกแบบ → ผ่าน + มีแถวตรวจในรายการคำนวณ', om2.ok === ow.ok && om2.d.manual && /เหล็กเลือกเอง/.test(ctx.simpRcReport('retains', xw, om2)), om2.error);
@@ -323,13 +323,13 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('รูปบอกค่ากรอก: แถวแรกของแต่ละชนิด (กำแพง 1 ฐานเข็ม 1)', nF === 1 && nP === 1, [nF, nP]);
   run(`SIMP.sel = 'rc:retains:RW2'; renderSimple(__box)`);
   check('เลือก RW2 → รูปบอกค่าอยู่ใต้ RW2', /ค่าที่กรอก · RW2/.test(ctx.__box.innerHTML) && !/ค่าที่กรอก · RW1/.test(ctx.__box.innerHTML));
-  check('เลือกกำแพง → แผงรายการคำนวณ', /Retaining Wall/.test(ctx.__box.innerHTML));
+  check('เลือกกำแพง → แผงรายการคำนวณ', /[Rr]etaining wall/.test(ctx.__box.innerHTML));
   const fs1 = ctx.SimpFig.retain({ H: 3, Hs: 2.5, tw: 0.25, tb: 0.4, B1: 0.8, B2: 1.8, Df: 0.8, hw: 1, q: 500, beta: 10 }, { z1: 0.95, z2: 1.95, gt: 0.3, gh: 1.8 });
   check('รูปกำแพง: ป้าย H Hs tw tb B1 B2 Df hw q β ครบ', ['H 3', 'Hs 2.5', 'tw 0.25', 'tb 0.4', 'B1 0.8', 'B2 1.8', 'Df 0.8', 'hw 1', 'q 500', 'β 10'].every(t => fs1.includes(t)) && !/NaN/.test(fs1));
   const fp = ctx.SimpFig.pile(ctx.simpPileGeom({ pile: 11, n: '', Dn: '', t: 0.5, Df: 1.5, bx: 0.2, by: 0.2, len: 12 }, null));
   check('รูปฐานเข็มก่อนคำนวณ: อัตโนมัติ (ประมาณ) ไม่มี NaN', /อัตโนมัติ/.test(fp) && /ประมาณ/.test(fp) && /Dn 0.9/.test(fp) && !/NaN/.test(fp));
   run(`SIMP.sel = ''; simpPrint('tab')`);
-  check('พิมพ์แท็บ คสล. รวมฐานเข็ม + กำแพง', /pile footings Design/.test(ctx.__out.innerHTML) && (ctx.__out.innerHTML.match(/Retaining Wall/g) || []).length >= 2);
+  check('พิมพ์แท็บ คสล. รวมฐานเข็ม + กำแพง', /ฐานรากเสาเข็ม \d ต้น/.test(ctx.__out.innerHTML) && (ctx.__out.innerHTML.match(/[Rr]etaining wall/g) || []).length >= 2);
   // ชีต yut (2 ธ.ค. 2569): ชิดเขต L + บนเข็ม ในหน้าอย่างง่าย = ตัวคำนวณโหมดโมเดล
   const xL = { id: 'RW3', mark: 'RW3', rwt: 'L', Lw: 8, H: 2.3, Hs: 2.3, tw: 0.3, t1: 0.2, tb: 0.3, B2: 1.6, Df: 0.6 };
   const xP = { id: 'RW4', mark: 'RW4', rwt: 'pile', Lw: 9.5, H: 3.2, Hs: 3.2, tw: 0.35, t1: 0.15, tb: 0.4, B2: 1.8, cap: 20000, at: 1.5, pile: 3, len: 8 };

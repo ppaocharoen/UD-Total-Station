@@ -54,7 +54,7 @@ check('การ์ดมี 102 แถว', (card.match(/data-sm="/g) || []).le
 check('การ์ดมีตารางแก้รายประเภท 6 ประเภท', (card.match(/data-stt="[^"]+" data-sk="sec"/g) || []).length === 6, (card.match(/data-stt="[^"]+" data-sk="sec"/g) || []).length);
 check('การ์ดบอกไม่ผ่าน 30', /ไม่ผ่าน 30/.test(card));
 const rep = run(`stlReport(dsgSteelRun().byId['RF-03c'])`);
-check('รายการคำนวณมี H2-1 + การโก่ง + ชุดผสม', /H2-1/.test(rep) && /การโก่งตัว/.test(rep) && /ชุดผสมที่อัตราส่วนสูงสุด/.test(rep) && /data-smo="RF-03c"/.test(rep));
+check('รายการคำนวณมี H2-1 + การโก่ง + ชุดผสม', /H2-1/.test(rep) && /การโก่งตัว/.test(rep) && /ชุดตัวคูณน้ำหนักบรรทุกที่อัตราส่วนสูงสุด/.test(rep) && /data-smo="RF-03c"/.test(rep));
 check('รายการคำนวณสำหรับพิมพ์ไม่มีช่องแก้', !/data-smo/.test(run(`stlReport(dsgSteelRun().byId['RF-03c'], true)`)));
 const rc = run(`stlReport(dsgSteelRun().byId['CX-3B'])`);
 const cx = run(`dsgSteelRun()`).byId['CX-3B'];
@@ -62,11 +62,11 @@ check('เสา 2C แรงอัดน้อย: ชุดอัดใช้ 
 
 // พิมพ์: ไม่เลือก = สรุป + ชิ้นคุม + ชิ้นไม่ผ่าน · เลือกแถวเหล็ก = ชิ้นนั้น
 run('dsgPrint([], [], [], [], [], [], [], [])');
-const pr = run('__out.innerHTML'), nRep = (pr.match(/Steel Member Check/g) || []).length;
+const pr = run('__out.innerHTML'), nRep = (pr.match(/ตรวจสอบองค์อาคารเหล็ก/g) || []).length;
 const want = new Set(G.groups.map(g => g.gov).concat(ng)).size;
 check('พิมพ์ทั้งหมด: สรุป + ชิ้นคุม + ไม่ผ่าน', /สรุปตรวจเหล็กรูปพรรณ/.test(pr) && nRep === want, [nRep, want]);
 run(`dsg().sel = 'stl:PL-R1-04'; dsgPrint([], [], [], [], [], [], [], [])`);
-check('พิมพ์ชิ้นที่เลือก', (run('__out.innerHTML').match(/Steel Member Check/g) || []).length === 1 && /PL-R1-04/.test(run('__out.innerHTML')));
+check('พิมพ์ชิ้นที่เลือก', (run('__out.innerHTML').match(/ตรวจสอบองค์อาคารเหล็ก/g) || []).length === 1 && /PL-R1-04/.test(run('__out.innerHTML')));
 run(`dsg().sel = ''`);
 
 // แก้ค่ารายประเภท: จันทันลองหน้าตัด C120x60x25x2.3 → ผ่านทั้งหมด (ไม่แตะโมเดล)
