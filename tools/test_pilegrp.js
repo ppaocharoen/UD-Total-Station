@@ -15,7 +15,7 @@ for (const f of model.supports) {
 }
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js']) vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/footsize.js', 'lib/groundslab.js', 'lib/strapret.js']) vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = model;
 vm.runInContext('var S = { model: __model, boq: {} }; function $(){return null} function $$(){return []} function esc(s){return String(s)} function toast(){} function autosave(){}', ctx);
 vm.runInContext(fs.readFileSync(R + 'boq/design.js', 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: 'design.js' });

@@ -11,7 +11,7 @@ const dowelId = model.supports[1].id;   // ฐาน 2 ต้น มีเดื
 model.design.supports[dowelId] = { status: 'computed', rebar: { bars_x: [7, 12], bars_y: [7, 12], dowel: [4, 16, 1.1] } };   // ผลเดิมที่มีเดือย (ไม่ใช่ตามแบบ)
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN, Promise };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/qcalc.js', 'lib/rebartk.js', 'boq/rcfig.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/footsize.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/qcalc.js', 'lib/rebartk.js', 'boq/rcfig.js'])
   vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = model;
 vm.runInContext(`var S = { model: __model, boq: { project: {} } }; function $(){return null} function $$(){return []} function esc(s){return String(s ?? '')} function toast(){} function autosave(){}

@@ -5,7 +5,7 @@ const check = (name, ok, msg) => { if (ok) pass++; else { fail++; console.log('F
 const model = JSON.parse(fs.readFileSync(R + 'examples/t12/t12.bm.json', 'utf8'));
 const ctx = { console, Math, JSON, Object, Array, Set, Map, Number, String, isFinite, parseFloat, parseInt, Date, RegExp, Error, Infinity, NaN, Promise };
 ctx.self = ctx; vm.createContext(ctx);
-for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/qcalc.js', 'lib/rebartk.js', 'boq/rcfig.js'])
+for (const f of ['lib/version.js', 'lib/rcwsd.js', 'lib/dsggroup.js', 'lib/pilecap.js', 'lib/footsize.js', 'lib/groundslab.js', 'lib/strapret.js', 'lib/steelconn.js', 'lib/steelsec_data.js', 'lib/steelsec.js', 'lib/steelasd.js', 'lib/steelchk.js', 'lib/qcalc.js', 'lib/rebartk.js', 'boq/rcfig.js'])
   vm.runInContext(fs.readFileSync(R + f, 'utf8'), ctx, { filename: f });
 ctx.__model = model;
 vm.runInContext(`var S = { model: __model, boq: { project: {} } }, __out = { innerHTML: '' }, __toast = [];
@@ -24,10 +24,14 @@ const o0 = ctx.S.dsgFoot[ok[0].id];
 check('ผลออกแบบมีเหล็กรัดรอบตั้งต้น 1 วง RB9', o0.ring && o0.ring.n === 1 && o0.ring.d === 9, o0.ring);
 check('รายการคำนวณมีแถวเหล็กรัดรอบ + รูปมีวง', /เหล็กรัดรอบ/.test(run(`footReport(__F.find(x => x.id === '${ok[0].id}'), S.dsgFoot['${ok[0].id}'])`)) && /rc-ring"/.test(run(`footFigs(__F.find(x => x.id === '${ok[0].id}'), S.dsgFoot['${ok[0].id}'])`)) && /rc-ringd/.test(run(`footFigs(__F.find(x => x.id === '${ok[0].id}'), S.dsgFoot['${ok[0].id}'])`)));
 {   // โมเมนต์ที่ท้องฐาน = M + H·t และแรงถอน ≤ 0.6 × (ฐาน + ดิน) เทียบคิดมือจากแรงปฏิกิริยา
-  const rr = model.results.reactions, bad = F.filter(x => (x.sets || []).some(s => { const v = rr[model.supports.find(q => q.id === x.id).node][s.tag]; return Math.abs(s.Mx - (Math.abs(v[3]) + Math.abs(v[1]) * x.t)) > 0.01 || Math.abs(s.My - (Math.abs(v[4]) + Math.abs(v[0]) * x.t)) > 0.01; }));
+  // แรงลม 70% (มยผ.1311-50 รูป ข.1 ข้อ 5): คิดมือ = ผลรวม ตัวคูณ × แรงรายกรณี กรณีลมคูณ 0.7
+  const rr = model.results.reactions, react = (id, tag, k = 0.7) => { const q = rr[model.supports.find(z => z.id === id).node], C = model.combos.find(c => c.id === tag).factors; return [0, 1, 2, 3, 4, 5].map(i => Object.entries(C).reduce((t, [c, f]) => t + q[c][i] * f * (/^W/.test(c) ? k : 1), 0)); };
+  const bad = F.filter(x => (x.sets || []).some(s => { const v = react(x.id, s.tag); return Math.abs(s.P - v[2]) > 0.01 || Math.abs(s.Mx - (Math.abs(v[3]) + Math.abs(v[1]) * x.t)) > 0.01 || Math.abs(s.My - (Math.abs(v[4]) + Math.abs(v[0]) * x.t)) > 0.01; }));
   check('โมเมนต์ที่ท้องฐานรวมแรงราบ × ความหนา', F.every(x => (x.sets || []).length) && !bad.length, bad.map(x => x.id));
   const x = F.find(q => q.id === 'F2-4A'), o = ctx.S.dsgFoot[x.id], W = 0.9 * 0.9 * (0.25 * 2400 + (x.Df - 0.25) * 1800);
-  check('แรงถอน F2-4A มากกว่า 0.6W → ไม่ผ่าน', Math.abs(o.up.W - W) < 0.1 && o.up.T > 0.6 * W && !o.ok && /แรงถอน/.test(o.error), [o.up, W]);
+  check('แรงถอน F2-4A แรงลม 70% ≤ 0.6W → ผ่าน (แรงลมเต็มค่าเกิน)', Math.abs(o.up.W - W) < 0.1 && Math.abs(o.up.T + react(x.id, o.up.tag)[2]) < 0.01 && o.up.T <= 0.6 * W && -react(x.id, o.up.tag, 1)[2] > 0.6 * W && o.ok, [o.up, W]);
+  const big = run(`(() => { const x = __F.find(q => q.id === 'F2-4A'); return dsgFootUpAdd(Object.assign({}, x, { uplift: { T: 1500, tag: 'T' } }), { r: {}, ok: true, inp: {} }); })()`); check('แรงถอนเกิน 0.6W → ไม่ผ่าน', !big.ok && /แรงถอน/.test(big.error), big);
+  check('ท12 ฐานไม่ผ่านที่ qa 10,000 = F1-2B F1-3B', run(`(() => { const q = dsg().crit.qa; dsg().crit.qa = 10000; const r = dsgFootList().filter(x => !dsgFootRun(x).ok).map(x => x.id).join(); dsg().crit.qa = q; return r; })()`) === 'F1-2B,F1-3B');
 }
 run(`dsgWrite([], [], [], __F, [], [], [], [])`);
 for (const x of ok) {

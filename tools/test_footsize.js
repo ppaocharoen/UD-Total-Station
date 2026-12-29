@@ -21,6 +21,15 @@ const fake = (m, V) => ({ cases_used: ['A', 'B'], reactions: Object.fromEntries(
   check('ดินรับไม่พอตั้งแต่แรก บอกเหตุ', /แทบไม่เหลือ/.test(FS.size(m, fake(m, V), Object.assign({}, SP, { qa: 3000 })).err)); check('ไม่กรอกกำลังดิน ไม่เดา', /กำลังรับน้ำหนักดิน/.test(FS.size(m, fake(m, V), Object.assign({}, SP, { qa: NaN })).err)); check('ไม่กรอกกำลังเข็ม ไม่เดา', /กำลังเสาเข็ม/.test(FS.size(m, fake(m, V), Object.assign({}, PL, { cap: NaN })).err));
   check('มีแต่แรงยก แจ้งเป็นรายจุด', FS.size(m, fake(m, { A: [0, 0, -10, 0, 0, 0] }), SP).bad.length === 12);
 }
+// ---- แรงลม 70% สำหรับฐานราก (มยผ.1311-50 รูป ข.1 ข้อ 5) เทียบมือ
+{
+  const m = { nodes: [{ id: 'N', x: 0, y: 0, z: 0 }], sections: [], members: [], materials: [], supports: [{ id: 'S', node: 'N' }], loads: { patterns: [{ id: 'DL', kind: 'dead' }, { id: 'LR', kind: 'roof_live' }, { id: 'WX', kind: 'wind' }] }, combos: [{ id: 'D+LR', factors: { DL: 1, LR: 1 } }, { id: 'D+W', factors: { DL: 1, WX: 1 } }, { id: 'D+.75', factors: { DL: 1, LR: 0.75, WX: 0.75 } }] };
+  const one = { DL: [10, 0, 5000, 0, 20, 0], LR: [0, 0, 1000, 0, 0, 0], WX: [200, 0, -6000, 0, 400, 0] }, mk = F => [0, 1, 2, 3, 4, 5].map(i => Object.entries(F).reduce((t, [k, f]) => t + one[k][i] * f, 0)), all = Object.assign({}, one, Object.fromEntries(m.combos.map(c => [c.id, mk(c.factors)]))), res = R => ({ reactions: { N: R } });
+  const r = FS.react(m, res(all), 'N'); check('ลม 70%: D+W', near(r.R['D+W'][2], 5000 - 4200) && near(r.R['D+W'][0], 150) && near(r.R['D+W'][4], 300) && r.k === 0.7, r); check('ลม 70%: D+.75LR+.75W', near(r.R['D+.75'][2], 5000 + 750 - 0.75 * 0.7 * 6000), r.R['D+.75']); check('ชุดที่ไม่มีลมเท่าเดิม', r.R['D+LR'] === all['D+LR'] && all['D+W'][2] === -1000);
+  const L = FS.loads(m, Object.assign({ cases_used: m.combos.map(c => c.id) }, res(all)))[0]; check('ตัวหาขนาดใช้แรงชุดเดียวกัน แรงถอนหายเมื่อลม 70%', !L.up && near(L.sets.find(q => q.tag === 'D+W').P, 800), L);
+  const no = Object.assign({}, all); delete no.WX; const f = FS.react(m, res(no), 'N'); check('ไม่มีแรงแยกรายกรณี ใช้เต็มค่า', f.k === 1 && f.R['D+W'][2] === -1000, f);
+  const odd = FS.react(m, res(Object.assign({}, all, { 'D+W': [0, 0, -3000, 0, 0, 0] })), 'N'); check('รวมกลับไม่ตรงกับชุด ใช้เต็มค่า', odd.R['D+W'][2] === -3000 && odd.k === 1, odd); check('ไม่มีลม', FS.windK(Object.assign({}, m, { combos: [m.combos[0]] }), res(all)) === 0);
+}
 // ---- ฐานเข็ม 4 ต้น I-22 ระยะ 0.66: แรงต่อเข็ม = (P + น้ำหนักฐาน + ดิน)/4 + M/(2×0.66)
 {
   const m = model({}), V = { A: [0, 0, 30000, 0, 2000, 0] }, r = FS.size(m, fake(m, V), PL), z = r.rows[0]; FS.apply(m, r, PL); const s = m.supports[0], hand = (30000 + s.b * s.d * (s.h * 2400 + 1.5 * 1800)) / 4 + 2000 / (2 * 0.66), C = FS.check(m, fake(m, V), c)[0]; check('แรงต่อเข็มเทียบมือ', z.n === 4 && near(C.q, hand, 1), [z, C, hand]);

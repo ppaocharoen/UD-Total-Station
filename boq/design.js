@@ -1093,13 +1093,13 @@ const dsgSp = v => (Number.isFinite(+v) ? String(+(+v).toFixed(3)) : v);
 function dsgFootList() {
   const m = S.model; if (!m) return [];
   const N = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sec = Object.fromEntries((m.sections || []).map(s => [s.id, s]));
-  const GL = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z, reac = dsgRes().reactions || {};
+  const GL = ((m.levels || []).find(l => l.name === 'GL') || { z: 0 }).z, res = dsgRes();   // แรงลม 70% สำหรับฐานราก: FootSize.react
   const cols = (m.members || []).filter(x => x.type === 'column');
   const useC = new Set(dsgRes().cases_used || (m.combos || []).map(c => c.id));
   return (m.supports || []).filter(f => f.kind === 'spread' || f.kind === 'pile_cap').map(f => {
     const n = N[f.node] || {}, col = cols.find(c => [c.i, c.j].some(id => N[id] && Math.abs(N[id].x - n.x) < 1e-3 && Math.abs(N[id].y - n.y) < 1e-3));
     const cs = col && sec[col.section] && sec[col.section].kind === 'rc_rect' ? sec[col.section] : null;
-    let sap = null, sets = null, uplift = null; const rr = reac[f.node];
+    let sap = null, sets = null, uplift = null; const rr = FootSize.react(m, res, f.node).R;
     // โมเมนต์ที่ท้องฐาน = โมเมนต์ที่หลังฐาน + แรงราบ × ความหนา (ตรงกับ lib/footsize.js) · ฐานเข็มที่ไม่มีโมเมนต์ที่โคนเสา ไม่บวก
     const flat = f.kind === 'pile_cap' && rr && Object.entries(rr).every(([cb, v]) => !useC.has(cb) || (Math.abs(+v[3] || 0) < 1 && Math.abs(+v[4] || 0) < 1));
     const atBase = (q, v) => { if (!flat) { q.Mx += Math.abs(+v[1] || 0) * (+f.h || 0); q.My += Math.abs(+v[0] || 0) * (+f.h || 0); } return q; };
@@ -1123,6 +1123,8 @@ function dsgFootInput(x) {
   const own = ['P', 'Mx', 'My'].some(has), multi = !own && !!(x.sets && x.sets.length);
   return { f: { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 }, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `${dsgSrc()} ${x.sets.length} ชุด` : x.sap ? dsgSrc() : '' };
 }
+/** ข้อความแรงลมที่ใช้กับฐานราก (ว่าง = ไม่มีลม) */
+function dsgFootWind() { const k = S.model ? FootSize.windK(S.model, dsgRes()) : 0; return !k ? '' : k < 1 ? 'แรงลม 70% ตาม มยผ.1311-50 รูป ข.1 ข้อ 5' : 'แรงลมเต็มค่า'; }
 /** แรงถอนของฐานแผ่: 0.6 × (น้ำหนักฐาน + ดินบนฐาน) ต้องไม่น้อยกว่าแรงถอน → { T, tag, W, ok } · null = ไม่มีแรงถอน */
 function dsgFootUp(x) {
   if (!x.uplift || x.kind === 'pile_cap' || !(x.Bx * x.By * x.t > 0)) return null;
@@ -1162,7 +1164,7 @@ function footCard(foots) {
   const D = dsg(), c = D.crit;
   const dn = foots.filter(x => S.dsgFoot[x.id] && S.dsgFoot[x.id].r), pass = dn.filter(x => S.dsgFoot[x.id].ok).length;
   return `<div class="card"><h2>ฐานรากแผ่ <span class="hint">${dn.length}/${foots.length} ฐานออกแบบได้ · ผ่าน ${pass}</span></h2>
-    <p class="hint">${+c.qa > 0 ? `qa ${df2(c.qa, 0)} กก./ตร.ม.` : '<b class="d-ng">ยังไม่ได้ใส่ qa</b> (เกณฑ์ออกแบบด้านบน)'} · แรงจาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดตัวคูณน้ำหนักบรรทุกที่จุดรองรับ แสดงชุดวิกฤต · โมเมนต์คิดที่ท้องฐาน (รวมแรงราบ × ความหนาฐาน) · ชุดที่เป็นแรงถอนตรวจกับ 0.6 × น้ำหนักฐานและดิน · กรอกเอง = ใช้ค่าที่กรอกชุดเดียว · น้ำหนักฐานและดินถมคิดให้ในแรงดันดิน · ขนาดฐานใช้ตามโมเดล ถ้าไม่ผ่านระบบแนะนำขนาดใหม่</p>
+    <p class="hint">${+c.qa > 0 ? `qa ${df2(c.qa, 0)} กก./ตร.ม.` : '<b class="d-ng">ยังไม่ได้ใส่ qa</b> (เกณฑ์ออกแบบด้านบน)'} · แรงจาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดตัวคูณน้ำหนักบรรทุกที่จุดรองรับ แสดงชุดวิกฤต${dsgFootWind() ? ' · ' + dsgFootWind() : ''} · โมเมนต์คิดที่ท้องฐาน (รวมแรงราบ × ความหนาฐาน) · ชุดที่เป็นแรงถอนตรวจกับ 0.6 × น้ำหนักฐานและดิน · กรอกเอง = ใช้ค่าที่กรอกชุดเดียว · น้ำหนักฐานและดินถมคิดให้ในแรงดันดิน · ขนาดฐานใช้ตามโมเดล ถ้าไม่ผ่านระบบแนะนำขนาดใหม่</p>
     ${foots.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>ฐาน</th><th>B×L×t (ม.)</th><th>Df (ม.)</th><th>ตอม่อ (ม.)</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${foots.map(x => {
       const o = S.dsgFoot[x.id], u = D.foots[x.id] || {}, inp = dsgFootInput(x);
@@ -1188,7 +1190,7 @@ function footReport(x, o) {
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('R, j', '', `${df2(C.main.R, 3)} · ${df2(C.main.j, 4)}`, '')}
       ${row('Bx × By × t', '', `${df2(p.Bx)} × ${df2(p.By)} × ${df2(p.t)}`, 'ม.')}${row('Df / ตอม่อ', '', `${df2(p.Df)} / ${df2(p.bx)}×${df2(p.by)}`, 'ม.')}
-      ${row('P / Mx / My', o.inp && o.inp.src && o.inp.src !== 'กรอกเอง' ? 'ที่ท้องฐาน · M = M หลังฐาน + H × t' : '', `${df2(p.P, 0)} / ${df2(p.Mx, 0)} / ${df2(p.My, 0)}`, 'กก., กก.-ม.')}${row('qa / γ', '', `${df2(p.qa, 0)} / ${df2(p.gamma, 0)}`, 'กก./ตร.ม., กก./ลบ.ม.')}
+      ${row('P / Mx / My', o.inp && o.inp.src && o.inp.src !== 'กรอกเอง' ? 'ที่ท้องฐาน · M = M หลังฐาน + H × t' + (dsgFootWind() ? ' · ' + dsgFootWind() : '') : '', `${df2(p.P, 0)} / ${df2(p.Mx, 0)} / ${df2(p.My, 0)}`, 'กก., กก.-ม.')}${row('qa / γ', '', `${df2(p.qa, 0)} / ${df2(p.gamma, 0)}`, 'กก./ตร.ม., กก./ลบ.ม.')}
     </table>
     <h4>2. แรงดันดิน (รวมน้ำหนักฐานและดินถม)</h4><table class="dsg-calc">
       ${row('q max/min แกน y-y', '(P + Wฐาน + Wดิน)/A ± 6Mx/(Bx·By²)', `${df2(r.qmaxY, 0)} / ${df2(r.qminY, 0)}`, 'กก./ตร.ม.', okTag(ck('qy') && ck('qy0')))}
