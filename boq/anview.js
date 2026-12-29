@@ -45,11 +45,18 @@ class AnView {
       const e = this.el, dir = [Math.sin(this.az) * Math.cos(e), -Math.cos(this.az) * Math.cos(e), Math.sin(e)], deep = p => p[0] * dir[0] + p[1] * dir[1] + p[2] * dir[2]; let n = null;
       for (const o of this.pts) { const [x, y] = this.pr(o.p), d = Math.hypot(x - q[0], y - q[1]); if (d < tol && (!n || d < n.d - 2 || d < n.d + 2 && deep(o.p) > n.z)) n = { d, z: deep(o.p), id: o.id }; } if (n) return this.onPick(n.id, 'pt');
     }
+    if (this.solid && SolidGL.ok()) { const i = SolidGL.pick(this, q[0], q[1]); if (i) return this.onPick(i); }
     let b = tol, id = ''; for (const l of this.shown()) { const [ax, ay] = this.pr(l.a), [bx, by] = this.pr(l.b), dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.min(1, Math.max(0, ((q[0] - ax) * dx + (q[1] - ay) * dy) / L)) : 0, d = Math.hypot(ax + t * dx - q[0], ay + t * dy - q[1]); if (d < b - 0.01) { b = d; id = l.id; } }
     if (!id) for (const o of this.areas || []) { const P = o.P.map(p => this.pr(p)); let r = false; P.forEach(([x0, y0], i) => { const [x1, y1] = P[(i + 1) % P.length]; if ((y0 > q[1]) !== (y1 > q[1]) && q[0] < x0 + (x1 - x0) * (q[1] - y0) / (y1 - y0)) r = !r; }); if (r) return this.onPick(o.id, 'area'); }
     this.onPick(id);
   }
   draw() { if (this._f) return; this._f = requestAnimationFrame(() => { this._f = 0; this.paint(); }); }
+  /** วาดรูปทรงตามขนาดจริง (boq/solidgl.js) → ชิ้นที่วาดแล้ว · null = เครื่องวาดไม่ได้ */
+  body(L, col) {
+    if (!SolidGL.ok()) return null; const on = new Set(L.map(l => l.id)), I = this.solid, sel = this.many ? [...this.many, ...[...(this.areaSel || [])].map(i => 'sl:' + i)] : [this.sel], key = [I.length, L.length, ...L.map(l => l.id), '|', this.only ? this.onlyKey : '', '|', ...sel, '|', ...Object.values(col)].join();
+    if (this._sk !== key || SolidGL.key !== key) { this._sk = key; this._si = I.filter(q => (q.kind === 'slab' || q.kind === 'foot' ? !this.only || this.only({ a: q.at, b: q.at }) : on.has(q.id))); }
+    const hit = new Set(sel); SolidGL.load(this._si, key, col, id => hit.has(id)); this.cv.getContext('2d').drawImage(SolidGL.draw(this), 0, 0, this.w, this.h); return new Set(I.filter(q => on.has(q.id)).map(q => q.id));
+  }
   paint() {
     if (!this.w) this.size(); if (!this.w) return;
     const g = this.cv.getContext('2d'), css = getComputedStyle(this.cv), v = n => css.getPropertyValue(n).trim(), col = { line: v('--text2'), dim: v('--text3'), sel: v('--amber'), pos: v('--cyan'), neg: v('--red'), sup: v('--green'), text: v('--text'), bg: v('--solid') || v('--bg') };
@@ -58,9 +65,11 @@ class AnView {
     const add = (a, b, s) => a.map((x, i) => x + b[i] * s), on = (l, x) => l.a.map((q, i) => q + (l.b[i] - q) * x / l.L);
     for (const o of this.areas || []) { const hit = this.areaSel.has(o.id); g.globalAlpha = hit ? 0.4 : 0.1; g.fillStyle = hit ? col.sel : col.sup; poly(o.P.map(p => this.pr(p)), true); g.fill(); }
     g.globalAlpha = U ? 0.45 : 1;
-    for (const l of L) { const hit = many ? many.has(l.id) : l.id === this.sel; g.strokeStyle = hit ? col.sel : (D || U || W) ? col.dim : col.line; g.lineWidth = hit ? 4 : this.flat ? 2.5 : 1.4; poly([this.pr(l.a), this.pr(l.b)]); g.stroke(); }
+    const body = this.solid && this.body(L, col), bare = body ? L.filter(l => !body.has(l.id)) : L;   // มุมมองขนาดจริง: เหลือเส้นเฉพาะชิ้นที่ไม่รู้ขนาดหน้าตัด
+    for (const l of bare) { const hit = many ? many.has(l.id) : l.id === this.sel; g.strokeStyle = hit ? col.sel : (D || U || W) ? col.dim : col.line; g.lineWidth = hit ? 4 : this.flat ? 2.5 : 1.4; poly([this.pr(l.a), this.pr(l.b)]); g.stroke(); }
     g.globalAlpha = 1;
-    for (const s of this.sups) { if (this.only && !this.only({ a: s.p, b: s.p })) continue; const [x, y] = this.pr(s.p); g.strokeStyle = g.fillStyle = col.sup; g.lineWidth = 1.5; g.beginPath(); if (s.t === 'fix') g.rect(x - 7, y, 14, 6); else if (s.t === 'roll') { g.moveTo(x, y); g.lineTo(x - 7, y + 9); g.lineTo(x + 7, y + 9); g.closePath(); g.moveTo(x - 8, y + 13); g.lineTo(x + 8, y + 13); } else { g.moveTo(x, y); g.lineTo(x - 7, y + 11); g.lineTo(x + 7, y + 11); g.closePath(); } g.stroke(); }
+    const base = new Set(body ? this.solid.filter(q => q.kind === 'foot').map(q => q.at.join()) : []);
+    for (const s of this.sups) { if (base.has(s.p.join())) continue; if (this.only && !this.only({ a: s.p, b: s.p })) continue; const [x, y] = this.pr(s.p); g.strokeStyle = g.fillStyle = col.sup; g.lineWidth = 1.5; g.beginPath(); if (s.t === 'fix') g.rect(x - 7, y, 14, 6); else if (s.t === 'roll') { g.moveTo(x, y); g.lineTo(x - 7, y + 9); g.lineTo(x + 7, y + 9); g.closePath(); g.moveTo(x - 8, y + 13); g.lineTo(x + 8, y + 13); } else { g.moveTo(x, y); g.lineTo(x - 7, y + 11); g.lineTo(x + 7, y + 11); g.closePath(); } g.stroke(); }
     if (D) {
       const s = D.max > 0 ? D.size * this.dim / D.max : 0;
       for (const l of L) {

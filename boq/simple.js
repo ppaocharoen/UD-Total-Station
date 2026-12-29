@@ -25,7 +25,7 @@ const simpSlopeDeg = R => Math.round(Math.atan(Math.abs(+R.rise) / +R.L4) * 180 
 function simpDef() { return { format: 'ud-dsg', version: 1, name: '', crit: Object.assign(DSG_DEF().crit, { fcCube: 240 }), roofs: [simpRoofDef(1)], rc: { beams: [], slabs: [], cols: [], foots: [], piles: [], retains: [], stairs: [] }, createdAt: Date.now(), updatedAt: 0 }; }
 function simp() {
   if (!SIMP.data) SIMP.data = simpDef();
-  const d = SIMP.data; d.roofs = d.roofs || []; d.rc = Object.assign({ beams: [], slabs: [], cols: [], foots: [], piles: [], retains: [], stairs: [] }, d.rc || {}); d.crit = Object.assign(DSG_DEF().crit, { fcCube: 240 }, d.crit || {});
+  const d = SIMP.data; d.roofs = d.roofs || []; d.rc = Object.assign({ beams: [], slabs: [], cols: [], foots: [], piles: [], retains: [], stairs: [] }, d.rc || {}); if (!d.crit || !d.crit.slabStyle) d.crit = Object.assign({}, d.crit, { slabStyle: 'bent' }); d.crit = Object.assign(DSG_DEF().crit, { fcCube: 240 }, d.crit || {});
   d.roofs.forEach(R => {
     // โครงการก่อน v7.34: ความชันกำหนดด้วยมุม · ลมกรอกเอง (0 = ยังไม่ใส่ → ใช้ค่าอัตโนมัติ)
     if (R.slopeBy === undefined) R.slopeBy = 'deg';
@@ -441,7 +441,7 @@ function simpMemReport(R, k, x, print) {
     ${row('Fy / Fu / E', esc(mat.grade), `${df2(mat.Fy, 0)} / ${df2(mat.Fu, 0)} / ${df2(mat.E, 0)}`, 'ksc')}</table>`;
   // 4. ชุดผสมทุกแถว
   const R4 = o.res.rows;
-  const s4 = `<h4>4. ชุดผสม ASD กฎกระทรวง 2566 ข้อ 6 (${RS.COMBOS.length} ชุด)</h4><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชุด</th><th>P</th><th>Mx</th><th>My</th><th>Lb / Cb</th><th>สมการ</th><th>อัตราส่วน</th></tr>
+  const s4 = `<h4>4. ชุดตัวคูณน้ำหนักบรรทุก ASD กฎกระทรวง 2566 ข้อ 6 (${RS.COMBOS.length} ชุด)</h4><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชุด</th><th>P</th><th>Mx</th><th>My</th><th>Lb / Cb</th><th>สมการ</th><th>อัตราส่วน</th></tr>
     ${R4.map(r => `<tr${r === o.res.worst ? ' class="sel"' : ''}><td>${esc(r.combo)}</td><td class="r">${df2(r.P || 0, 0)}</td><td class="r">${df2(r.Mx || 0, 1)}</td><td class="r">${df2(r.My || 0, 1)}</td><td class="r">${r.Lb != null && (r.fbx || r.fby) ? df2(r.Lb, 2) + ' / ' + df2(r.Cb, 2) + `<br><span class="hint">${esc(r.LbHow || '')}</span>` : '-'}</td><td>${esc(r.eq || '')}</td><td class="r">${df2(r.ratio, 3)}</td></tr>`).join('')}</table></div>`;
   // 5. ชุดวิกฤต
   const w = o.res.worst, comp = w.fa != null, ten = w.ft != null, bend = w.fbx || w.fby;
@@ -549,7 +549,7 @@ function simpRcRun(kind, x) {
     if (kind === 'slabs') {
       if (!rcHas(x, 'LL')) return { need: 'ใส่น้ำหนักบรรทุกจร (LL)' };
       const crit = simpCritOf(+c.slabFy), [k2, cs] = String(x.type || 'two:1').split(':');
-      const style = k2 === 'cant' ? '' : (x.style || c.slabStyle || 'bent');
+      const style = k2 === 'cant' ? '' : (x.style || c.slabStyle);
       const base = { t: +x.t, cov: +c.slabCov, unitW: 2400, SDL: +x.SDL || 0, LL: +x.LL, style };
       const S2 = Math.min(+x.S, +x.L || +x.S), L2 = Math.max(+x.S, +x.L || +x.S);
       const p = k2 === 'two' ? Object.assign(base, { S: S2, L: L2, case: +cs }) : k2 === 'one' ? Object.assign(base, { L: +x.S, type: +cs }) : Object.assign(base, { L: +x.S, P: +x.P || 0, a: +x.a || 0 });
@@ -665,7 +665,7 @@ function simpSlabPickRow(kind, x, o) {
   const dsel = k => `<select data-rbf="${k}">${dias.map(d => opt(d, rb[k], RcWsd.barName(d, fy))).join('')}</select>`;
   const [nA, nB] = k2 === 'two' ? ['ช่วงสั้น', 'ช่วงยาว'] : k2 === 'cant' ? ['เหล็กหลัก (บน)', 'กันร้าว'] : ['เหล็กหลัก', 'กันร้าว'];
   let h = `<tr class="rc-pick" data-rcp="${kind}:${id}"><td colspan="${n}"><div class="rc-pickw">`;
-  if (kind === 'slabs' && k2 !== 'cant') h += `<span class="rc-pickf">แบบเหล็ก <select data-rbf="style">${SLAB_STYLES.map(([v, t]) => opt(v, x.style || c.slabStyle || 'bent', t)).join('')}</select>${hb('sStyle')}</span> · `;
+  if (kind === 'slabs' && k2 !== 'cant') h += `<span class="rc-pickf">แบบเหล็ก <select data-rbf="style">${SLAB_STYLES.map(([v, t]) => opt(v, x.style || c.slabStyle, t)).join('')}</select>${hb('sStyle')}</span> · `;
   if (kind === 'stairs') { const st = stStep(c, rb), ds = v => ST_STEP_D.map(d => opt(d, v, d ? tieName(d) : 'ไม่มี')).join('');
     h += `<span class="rc-pickf">เหล็กตามขั้น <select data-rbf="sd">${ds(st.d)}</select> @ <input class="price" data-rbf="ss" inputmode="decimal" value="${esc(st.s)}" style="width:4.5em"> · มุมจมูก <select data-rbf="nd">${ds(st.nd)}</select>${hb('stStep')}</span> · `; }
   if (kind === 'stairs') h += `<span class="rc-pickf hint">เหล็กบนสองปลาย ขนาด/ระยะเท่าเหล็กหลัก ยาว ${df2(slabTopK(c.slabTopK), 2)}L งอยึดเข้าคาน + กันร้าวใต้เหล็กบน${hb('stRebar')}</span> · `;
@@ -1018,8 +1018,8 @@ function simpCritCard() {
     <label>เหล็กหลัก<select data-scc="fy">${opt(3000, c.fy, 'SD30')}${opt(4000, c.fy, 'SD40')}${opt(5000, c.fy, 'SD50')}</select></label>
     <label>เหล็กพื้น/บันได<select data-scc="slabFy">${opt(2400, c.slabFy, 'SR24')}${opt(3000, c.slabFy, 'SD30')}${opt(4000, c.slabFy, 'SD40')}</select></label>
     <label><span class="hl">ระยะหุ้มคาน / พื้น / เสา / ฐาน (ซม.)${hb('cCov')}</span><span class="simp-4">${inp('cov')}${inp('slabCov')}${inp('colCov')}${inp('ftCov')}</span></label>
-    <label><span class="hl">แบบเหล็กพื้น (ค่าตั้งต้น)${hb('sStyle')}</span><select data-scc="slabStyle">${SLAB_STYLES.map(([v, t]) => opt(v, c.slabStyle || 'bent', t)).join('')}</select></label>
-    <label><span class="hl">ระยะเหล็กบน/จุดดัด (× ช่วง)${hb('sStyle')}</span>${inp('slabTopK', '0.25')}</label>
+    <label><span class="hl">แบบเหล็กพื้น (ค่าตั้งต้น)${hb('sStyle')}</span><select data-scc="slabStyle">${SLAB_STYLES.map(([v, t]) => opt(v, c.slabStyle, t)).join('')}</select></label>
+    <label><span class="hl">ระยะจุดดัดคอม้า และเหล็กบนบันได (× ช่วง)${hb('sStyle')}</span>${inp('slabTopK', '0.25')}</label>
     <label><span class="hl">qa ดิน (กก./ตร.ม.)${hb('cSoil')}</span>${inp('qa', 'ตามผลเจาะสำรวจ')}</label>
     <label><span class="hl">γ ดินถม (กก./ลบ.ม.)${hb('cSoil')}</span>${inp('gamma')}</label>
     <label><span class="hl">เหล็กขั้นบันได: ตามขั้น @ระยะ · มุมจมูก${hb('stStep')}</span><span class="stl-secw"><select data-scc="stStepD">${ST_STEP_D.map(d => opt(d, stStep(c).d, d ? tieName(d) : 'ไม่มี')).join('')}</select>${inp('stStepS', '0.20')}<select data-scc="stNoseD">${ST_STEP_D.map(d => opt(d, stStep(c).nd, d ? tieName(d) : 'ไม่มี')).join('')}</select></span></label>

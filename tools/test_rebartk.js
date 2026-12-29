@@ -59,6 +59,8 @@ async function cmp(label, m) {
   const det = { style: 'bent', k: 0.25, inc: 0.033, x: [{ c: 0, hook: 0.2 }, { c: 1, ext: 0.875 }], y: [{ c: 0, hook: 0.08 }, { c: 0, hook: 0.2 }] };
   const m6b = clone(m); m6b.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [9, 0.15], y: [12, 0.2] }, detail: det }; await cmp('พื้นคอม้า', m6b);
   const m6t = clone(m6b); m6t.design.slabs[m.slabs[0].id].rebar.detail = Object.assign({}, det, { style: 'top' }); await cmp('พื้นเหล็กบนแยก', m6t);
+  const m6n = clone(m6b); m6n.design.slabs[m.slabs[0].id].rebar.detail = { style: 'top', sup: 1, x: [{ c: 0, len: 0.95, hook: 0.2 }, { c: 1, len: 1.233 }], y: [{ c: 0, len: 1.05, hook: 0.08 }, { c: 1, len: 1.367 }] }; await cmp('พื้นเหล็กบนแยก ตาม Excel', m6n);
+  const m6o = clone(m6n); delete m6o.design.slabs[m.slabs[0].id].rebar.detail.y; await cmp('พื้นทางเดียวเหล็กบนแยก', m6o);
   const m6c = clone(m); m6c.design.slabs[m.slabs[0].id].rebar = { mesh_xy: { x: [12, 0.15], y: [9, 0.2] }, detail: { style: 'cant', dir: 'x', anch: 1.2, down: 0.08 } }; await cmp('พื้นยื่น', m6c);
   // 7a-2 ก้อน 5: ปลอกปิดวงในของเสา (ปลอกซ้อน) — ปกติ + ปลอกถี่หัว/โคน
   const m7i = clone(m), cols7 = m7i.members.filter(x => x.type === 'column');

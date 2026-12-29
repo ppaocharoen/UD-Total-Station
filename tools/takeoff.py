@@ -783,6 +783,7 @@ class Takeoff:
     def _slab_detail(self, s, dt, mx, Lx, Ly):
         """เหล็กพื้นตามรูปขยาย (= rebartk.js slabDetail · M6 ก้อน 7d · Earth 29 พ.ย. 2569)
         คอม้า: ครึ่งหนึ่งของจำนวนเส้น (ปัดลง) เพิ่ม Σ(เอียง + ยื่นเข้าแผ่นข้างเคียง / งอลง) · เหล็กบนแยก: ทุกเส้นที่ขอบ ยาว k·ช่วง (+ งอ ขอบไม่ต่อเนื่อง)
+        29 ธ.ค. 2569 เหล็กบนแยกตาม Excel: ปลายมี len = ยาวจากศูนย์คาน (แทน k·ช่วง) · sup = เหล็กรองใต้เหล็กบน (เหล็กอีกแนว) ⌊len / ระยะ⌋ + 1 เส้นต่อขอบ (สองทาง: หักช่วงมุมที่มีเหล็กบนอีกแนว ไม่คิดระยะทาบ)
         พื้นยื่น: ยึดเข้าพื้นใน (= ช่วงยื่น) + ปลายอิสระงอลง"""
         if dt.get("style") == "cant":
             k = dt["dir"]; bar = mx.get(k)
@@ -803,8 +804,18 @@ class Takeoff:
                 self.rebar(s["id"], dia, nb * ex, LN(f"แนว {k} คอม้า (ส่วนเพิ่ม)", f"{nb} เส้น × ({xe})", nb * ex, "ม."))
             elif dt["style"] == "top":
                 for i, q in enumerate(e):
-                    L1 = dt["k"] * Ls + (0 if q["c"] else q["hook"])
-                    self.rebar(s["id"], dia, n * L1, LN(f"แนว {k} เหล็กบนแยกขอบ {i + 1}", f"{n} เส้น × ({N(dt['k'])} × {N(Ls)}" + ("" if q["c"] else f" + งอ {N(q['hook'])}") + ")", n * L1, "ม."))
+                    own = "len" in q
+                    L1 = (q["len"] if own else dt["k"] * Ls) + (0 if q["c"] else q["hook"])
+                    self.rebar(s["id"], dia, n * L1, LN(f"แนว {k} เหล็กบนแยกขอบ {i + 1}", f"{n} เส้น × (" + (N(q["len"]) if own else f"{N(dt['k'])} × {N(Ls)}") + ("" if q["c"] else f" + งอ {N(q['hook'])}") + ")", n * L1, "ม."))
+                    ob = mx.get("y" if k == "x" else "x")
+                    if dt.get("sup") and own and ob:
+                        ns = math.floor(q["len"] / ob[1]) + 1
+                        cut = [z["len"] for z in dt.get("y" if k == "x" else "x") or []]; Lr = Lp
+                        for z in cut:
+                            Lr -= z
+                        if Lr > 0:
+                            xl = f"({N(Lp)}" + "".join(f" − {N(z)}" for z in cut) + ")" if cut else N(Lp)
+                            self.rebar(s["id"], ob[0], ns * Lr, LN(f"แนว {k} เหล็กรองใต้เหล็กบนขอบ {i + 1}", f"{ns} เส้น × {xl}", ns * Lr, "ม."))
 
     @staticmethod
     def fill_tx(s, layers, Lx, Ly, fill):

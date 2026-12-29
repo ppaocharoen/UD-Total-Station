@@ -29,16 +29,22 @@ const L = run('dsgSlabList()'), a = L.find(s => s.id === 'TS-A'), b = L.find(s =
 check('ขอบต่อเนื่อง: A ขวา · B ซ้าย', a.cont.x1 && !a.cont.x0 && b.cont.x0 && !b.cont.x1 && !a.cont.y0 && !a.cont.y1, [a.cont, b.cont]);
 check('ช่วงแผ่นข้างเคียง (ตามแนวเหล็กที่ชนขอบ)', near(a.span.x1, 3) && b.span.x0 === 3 && a.span.y0 === null, a.span);
 check('ความลึกคานที่ขอบ 0.40 · ขอบบน B ไม่มีคาน', a.beamH.x0 === 0.4 && a.beamH.y1 === 0.4 && b.beamH.y1 === null && b.beamH.y0 === 0.4, [a.beamH, b.beamH]);
+check('ค่าตั้งต้นงานใหม่ = เหล็กบนแยก · งานเดิมที่ไม่มีค่านี้ = คอม้า', run('dsg().crit.slabStyle') === 'top' && run(`(() => { const k = S.boq.dsg; S.boq.dsg = { crit: { fy: 4000 } }; const v = dsg().crit.slabStyle; S.boq.dsg = k; return v; })()`) === 'bent');
+const on = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-A'))`), dn = on.rebar.detail;
+// Excel: จากขอบคาน Ln/3 (ต่อเนื่อง) Ln/4 (ไม่ต่อเนื่อง) · x: Ln = 3 − 0.20 = 2.80 · y: Ln = 4 − 0.20 = 3.80 · + ครึ่งคาน 0.10
+check('A เหล็กบนแยก ยาวจากศูนย์คาน', on.style === 'top' && dn.sup === 1 && near(dn.x[0].len, 0.8) && near(dn.x[1].len, 1.033) && near(dn.y[0].len, 1.05) && near(dn.y[1].len, 1.05) && near(dn.x[0].hook, 0.2) && dn.x[1].hook === undefined, dn);
+check('A รายการคำนวณ + รูปบอก Ln/3 Ln/4', (h => /Ln = 2\.80 · Ln\/4 · Ln\/3/.test(h) && /Ln\/3 = 0\.93/.test(h) && /Ln\/4 = 0\.95/.test(h) && !/คอม้า/.test(h) && !/NaN|undefined/.test(h))(run(`slabReport(dsgSlabList().find(s => s.id === 'TS-A'), dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-A')))`)));
+run(`dsg().slabs['TS-A'].style = 'bent'; dsg().slabs['TS-B'].style = 'bent'`);
 const oa = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-A'))`), ob = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B'))`);
 const da = oa.rebar.detail;
-check('A ค่าตั้งต้นคอม้า · two:4 (ไม่ต่อเนื่อง 3 ด้าน) · detail สองแนว', oa.style === 'bent' && oa.inp.type === 'two:4' && da.style === 'bent' && da.x && da.y && near(da.k, 0.25), [oa.style, oa.inp.type]);
+check('A เลือกคอม้า · two:4 (ไม่ต่อเนื่อง 3 ด้าน) · detail สองแนว', oa.style === 'bent' && oa.inp.type === 'two:4' && da.style === 'bent' && da.x && da.y && near(da.k, 0.25), [oa.style, oa.inp.type]);
 check('A ขอบซ้ายงอ ½ ลึกคาน 0.20 · ขวายื่น k × 3 = 0.75', da.x[0].c === 0 && near(da.x[0].hook, 0.2) && da.x[1].c === 1 && near(da.x[1].ext, 0.75), da.x);
 check('ส่วนเพิ่มเอียง = (t − 2·หุ้ม)(√2 − 1)', near(da.inc, Math.round((0.12 - 0.04) * (Math.SQRT2 - 1) * 1000) / 1000), da.inc);
 check('B ขอบบนไม่พบคาน → งอเต็มความหนา + เตือน', near(ob.rebar.detail.y[1].hook, 0.08) && ob.nob.includes('y1'), [ob.rebar.detail.y, ob.nob]);
 check('การ์ดพื้นเตือนไม่พบคาน', /ไม่พบคานที่ขอบ y1/.test(run(`(() => { S.dsgSlab = { 'TS-B': dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B')) }; return slabCard(dsgSlabList().filter(s => s.id === 'TS-B')); })()`)));
 run(`dsg().slabs['TS-B'].style = 'top'`);
 const ot = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B'))`);
-check('B เลือกเหล็กบนแยก → detail top', ot.style === 'top' && ot.rebar.detail.style === 'top', ot.style);
+check('B เลือกเหล็กบนแยก → detail top', ot.style === 'top' && ot.rebar.detail.style === 'top' && near(ot.rebar.detail.y[1].len, (4 - 0.1) / 4) && near(ot.rebar.detail.y[1].hook, 0.08), ot.rebar.detail);
 run(`dsg().slabs['TS-B'] = { LL: 300, type: 'cant', Lc: 1.2 }`);
 const oc = run(`dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-B'))`);
 check('พื้นยื่น: ยึด = ช่วงยื่น 1.2 · งอปลาย t − 2·หุ้ม', oc.rebar.detail.style === 'cant' && near(oc.rebar.detail.anch, 1.2) && near(oc.rebar.detail.down, 0.08) && oc.rebar.detail.dir === 'x', oc.rebar.detail);
@@ -65,6 +71,7 @@ py.forEach((r, i) => check(`เว็บ = Python ${r.key}`, canon(strip(r)) ===
 const calc = js.flatMap(r => Object.values(r.calc || {}).flat()).join('\n');
 check('เหล็กตามขั้น 6 เส้น (⌊1.2/0.2⌋+1 แบบเดียวกับเหล็กหลัก) × (1.70 + 2.60) + มุมจมูก 10 ขั้น × 1.15', /TST เหล็กตามขั้น @0\.2: 6 เส้น × \(ตั้ง 1\.7 \+ ราบ 2\.6\) = 25\.8 ม\./.test(calc) && /TST เหล็กมุมจมูก: 10 ขั้น × 1\.15 = /.test(calc), calc.match(/TST เหล็ก(ตามขั้น|มุมจมูก)[^\n]*/g));
 check('รูปตัดบันไดมีเหล็กตามขั้น + จุดมุมจมูก 10 จุด', (h => /rc-stp"/.test(h) && (h.match(/rc-stpd/g) || []).length === 10)(run(`stairFigs(dsgStairList().find(x => x.stair === 'TST'), dsgStairRun(dsgStairList().find(x => x.stair === 'TST')))`)));
+check('เหล็กรองใต้เหล็กบน B ขอบซ้าย', /แนว x เหล็กรองใต้เหล็กบนขอบ 1: \d+ เส้น × \(4 − 1\.075 − 0\.975\) = /.test(calc), calc.match(/.*เหล็กรอง.*/g));
 check('มีแถวคอม้า เหล็กบนแยก และเหล็กบนบันได', /แนว x คอม้า/.test(calc) && /เหล็กบนแยกขอบ/.test(calc) && /TST เหล็กบนปลาย 1/.test(calc) && /กันร้าวใต้เหล็กบน/.test(calc), calc.slice(0, 300));
 console.log(`slabdetail: PASS ${pass} · FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -823,6 +823,13 @@ html.hp-lock body{overflow:hidden}
 .hp-fig .hz-c{fill:var(--red-dim);stroke:var(--red);stroke-width:.6}.hp-fig .hz-l{stroke:var(--text2);stroke-dasharray:4 3}.hp-fig .hz-t{fill:var(--text);font-size:10px;text-anchor:middle}.hp-fig .hz-t2{fill:var(--text3);font-size:10px;text-anchor:middle}
 @media print{.ib,.hp-pop{display:none!important}}
 .hl{display:inline-flex;align-items:center;flex-wrap:wrap;gap:0}
+.rcfig .rf-dim{stroke-width:.7}.rcfig .rf-ext{stroke:var(--text3);stroke-width:.6}.rcfig .rf-tick{stroke:var(--text);stroke-width:1.5}.rcfig .rf-dl{font-weight:400;font-size:11px}
+.rcfig .rf-name{fill:var(--text);font-size:12.5px;font-weight:700}.rcfig .rf-nl{stroke:var(--text);stroke-width:1.2}.rcfig .rf-arw{fill:var(--text2);stroke:none}
+.rcfig .rc-agg{fill:none;stroke:var(--text3);stroke-width:.5;opacity:.75}.rcfig .rc-agd{stroke-width:.9;stroke-linecap:round}.rcfig .rc-planc{fill:none}.rcfig .rc-pier{fill:var(--bg2,var(--bg))}
+.rcfig path.rc-tie{stroke:var(--text);stroke-linecap:round;vector-effect:none}.rcfig path.rc-tiein{fill:none;stroke:var(--amber);stroke-linecap:round;vector-effect:none}.rcfig path.rc-tiein.rc-tie2{stroke:var(--cyan);stroke-dasharray:none}
+.rcfig .rc-cutl{stroke:var(--text);stroke-width:1}.rcfig .rc-cute{stroke:var(--text);stroke-width:2.6}.rcfig .rc-ctr{stroke:var(--text3);stroke-width:.7;stroke-dasharray:12 3 3 3}.rcfig .rc-pileh{fill:var(--text3);fill-opacity:.3;stroke:var(--text2);stroke-width:1}
+.rcfig .rc-lab{font-weight:600}.rcfig .rc-lead{stroke:var(--text2);stroke-width:.7}
+.rcfig.rc-sec{max-width:330px}.rcfig.rc-ft{max-width:440px}.rcfig.rc-wide{max-width:640px}.rc-pick .rcfig{max-width:330px}.rc-pick .rcfig.rc-sec{max-width:300px}.rc-pick .rcfig.rc-ft{max-width:420px}.rc-pick .rcfig.rc-wide{max-width:640px}
 /* ตัวเลือกหน้าตัดเหล็ก (v8.6) */
 .stl-pick{border:1px solid var(--line,#333);border-radius:6px;padding:6px 8px;margin:6px 0;max-width:640px;white-space:normal}.stl-pickh{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .stl-pick .table-wrap{max-height:320px;overflow:auto}.stl-pick tr.sel td{background:var(--accent-dim,rgba(0,255,100,.08))}.stl-pickrow td{white-space:normal}
