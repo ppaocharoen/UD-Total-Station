@@ -67,7 +67,7 @@ function mepOpen(only) {
 }
 function mepAfterPick() {
   const box = $('#pick-info'); if (!box || !box.classList.contains('on') || !S.mepPickId || typeof showPick !== 'function') return;
-  const v = S.viewer, ms = v && v.byId[S.mepPickId]; showPick(ms && ms[0] ? ms[0].userData : { id: S.mepPickId }, null);
+  const v = S.viewer, ms = v && (idOf(S.pickKey || '') === S.mepPickId && v.byId[S.pickKey] || v.byId[S.mepPickId]); showPick(ms && ms[0] ? ms[0].userData : { id: S.mepPickId }, null);
 }
 
 // ------------------------------------------------------------------ กล่องชิ้นใน 3D
