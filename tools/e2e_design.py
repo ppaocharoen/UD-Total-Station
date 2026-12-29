@@ -397,7 +397,27 @@ def test_rc(br):
     ctx.close()
 
 
-EXTRA_TESTS = {'simple': test_simple, 'rc': test_rc, 'help': lambda br: test_help(br)}
+def test_redraw(br):
+    """วาดหน้าออกแบบซ้ำต้องไม่ช้าลงเรื่อยๆ (v10.18: el.labels ใน uikit.js ทิ้งรายการสดไว้ วาดรอบที่ 8 ช้ากว่ารอบแรก 10 เท่า)"""
+    model = (REPO / 'examples/t12/t12.bm.json').read_text(encoding='utf-8')
+    ctx, pg, errs = open_page(br)
+    pg.evaluate('([m, n]) => loadModel(m, n)', [model, 't12.bm.json'])
+    pg.wait_for_timeout(500); go_design(pg)
+    if pg.evaluate("!!document.querySelector('[data-dmode=model]')"): pg.click('[data-dmode=model]')
+    ms = []
+    for _ in range(9):
+        pg.wait_for_timeout(500)   # ให้รอบตั้งชื่อช่องกรอก (a11yPass) ทำงานก่อนวาดใหม่
+        ms.append(round(pg.evaluate("(() => { const t = performance.now(); renderDesign(); return performance.now() - t; })()")))
+    a, b = sorted(ms[:3])[1], sorted(ms[-3:])[1]
+    chk(b < a * 2 + 50, f'วาดซ้ำ 9 รอบ เวลาไม่โตขึ้น {ms} ms')
+    pg.wait_for_timeout(500)
+    n = pg.evaluate("[...document.querySelectorAll('input:not([type=hidden]), select, textarea')].filter(e => hasLabel(e) !== !!(e.labels && e.labels.length)).length")
+    chk(n == 0, f'hasLabel ตรงกับ el.labels ทุกช่องกรอก (ต่าง {n})')
+    chk(not errs, f'ไม่มี error ในหน้า (วาดซ้ำ) {errs[:3]}')
+    ctx.close()
+
+
+EXTRA_TESTS = {'redraw': test_redraw, 'simple': test_simple, 'rc': test_rc, 'help': lambda br: test_help(br)}
 
 
 def test_help(br):
