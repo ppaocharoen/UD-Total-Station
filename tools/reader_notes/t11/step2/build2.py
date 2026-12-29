@@ -136,6 +136,13 @@ R = lambda x0, y0, x1, y1: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 def slab(i, mk, k, t, top, p, use, src, note, **kw): m['slabs'].append(dict({'id': i, 'mark': mk, 'kind': k, 't': t, 'top': top, 'storey': 1, 'polygon': p, 'use': use, 'material': 'C', 'status': FD, 'src': src, 'note': note}, **kw))
 slab('S-RP1-L3', 'F4', 'ground', .10, 0.0, R(40.5, -1.6, 43.9, -.1), 'ชานท้ายทางลาด 01 ภายนอก', 'S.3.02 แบบโครงสร้างทางลาด 01', 'พื้น ±0.00 ต่อจากปลายลาดยาว 3.20 ถึงคานกริด 10', sand=0)
 slab('S-WT5', 'F1', 'ground', .15, .40, R(30.9, 4.9, 41.1, 6.4), 'ใต้ทางลาด 02 ภายนอก', 'S.2.03 (GS กริด 8–10 / B+1.30–C)', 'พื้น GS ใต้ทางลาด 02 ถึงจุดที่ท้องทางลาดชนพื้น', sand=.10, pe_sheet=True)
+# พื้น GS แยกเป็นแผ่นตามคาน GB1 (S.2.03) แต่ละแผ่นขอบหนาเพิ่ม 0.10 กว้าง 0.10–0.20 รอบแผ่น (S.3.02 แบบขยาย GS)
+def split(i, xs, ys):
+    k = next(n for n, s in enumerate(m['slabs']) if s['id'] == i); s = m['slabs'].pop(k); P = s['polygon']; xs = [P[0][0], *xs, P[2][0]]; ys = [P[0][1], *ys, P[2][1]]; new = []
+    for y0, y1 in zip(ys, ys[1:]):
+        for x0, x1 in zip(xs, xs[1:]): new.append(dict(s, id=i + ('' if len(xs) * len(ys) == 4 else 'abcd'[len(new)]), polygon=R(x0, y0, x1, y1), edge_thicken={'d': .10, 'w_top': .20, 'w_bot': .10, 'sides': [0, 1, 2, 3]}))
+    m['slabs'][k:k] = new
+split('S-WT1', [21.4], [3.7]); split('S-WT2', [], []); split('S-WT3', [37.4], [3.7]); split('S-WT5', [37.4], [])
 # บันได 01: ขั้นพื้น 0.10 บนก่ออิฐเต็มแผ่น + พื้นฐานล่าง 0.15 (ไม่ใช่บันไดท้องเอียง) จึงทำเป็นพื้น ให้ปริมาณตรงแบบขยาย
 m['stairs'] = [s for s in m['stairs'] if s['id'] != 'ST-01']; SS = 'A.2.01, A.7.01, S.3.02 แบบโครงสร้างบันได ST-01'
 slab('S-ST1-1', 'บันได 01', 'ground', .10, .15, R(15.1, -1.6, 30.9, -.85), 'ขั้นบันได 01 ภายนอก', SS, 'ขั้นล่าง ลูกนอน 0.75 ลูกตั้ง 0.15 · ทรายอัดระหว่างผนังอิฐเฉลี่ยต่อพื้นที่', sand=.02)
