@@ -2417,14 +2417,14 @@ function stlReport(e, print) {
   </table>${(w.warn || []).length ? `<p class="d-note">${w.warn.map(esc).join('<br>')}</p>` : ''}`;
   const d = e.defl;
   const s4 = `<h4>4. การโก่งตัว</h4>` + (d ? `<table class="dsg-calc">
-    ${row(d.cant ? 'ช่วงยื่น' : 'ช่วง', `${esc(d.from)} → ${esc(d.to)}`, df2(d.span), 'ม.')}
+    ${row(d.cant ? 'ช่วงยื่น' : 'ช่วง', print ? 'ระยะระหว่างจุดรองรับ' : `${esc(d.from)} → ${esc(d.to)}`, df2(d.span), 'ม.')}
     ${row('Δ / ยอมให้', `${d.cant ? '2L' : 'L'}/${esc(T.n)} · ชุด ${esc(d.worst.combo)}${d.worst.mid ? ' · กลางช่วงคำนวณ 5qL⁴/384EI + (Ma+Mb)L²/16EI' : ' · การเคลื่อนที่ของจุดเทียบเส้นตรงระหว่างจุดรองรับ'}${d.scaled ? ` · ปรับตาม Ix (×${df2(d.scaled, 3)})` : ''}`, `${df2(d.worst.d, 3)} / ${df2(d.worst.allow, 3)}`, 'ซม.', okTag(d.worst.ratio <= 1))}
   </table>` : '<p class="hint">ไม่ตรวจ (ไม่ใช่ชิ้นรับแรงดัดหลัก หรือช่วงสั้นกว่า 0.30 ม.)</p>');
   const best = {}; e.res.rows.forEach((r, i) => { if (!best[r.combo] || r.ratio > best[r.combo].r.ratio) best[r.combo] = { r, f: e.fl[i] }; });
   const top = Object.values(best).sort((a, b) => b.r.ratio - a.r.ratio).slice(0, 6);
   const s5 = `<h4>5. ชุดตัวคูณน้ำหนักบรรทุกที่อัตราส่วนสูงสุด (${top.length} จาก ${Object.keys(best).length} ชุด)</h4><div class="table-wrap"><table class="boq dsg-tab"><tr><th>ชุด</th><th>ที่ (ม.)</th><th>P</th><th>M3</th><th>M2</th><th>V2</th><th>Lb / Cb</th><th>สมการ</th><th>อัตราส่วน</th></tr>
     ${top.map(({ r, f: q }) => `<tr><td>${esc(r.combo)}</td><td class="r">${df2(r.st)}</td><td class="r">${df2(q.P, 0)}</td><td class="r">${df2(q.Mx, 1)}</td><td class="r">${df2(q.My, 1)}</td><td class="r">${df2(q.V2, 0)}</td><td class="r">${r.Lb != null && (r.fbx || r.fby) ? df2(r.Lb) + ' / ' + df2(r.Cb) : '-'}</td><td>${esc(r.eq || '')}</td><td class="r">${df2(r.ratio, 3)}</td></tr>`).join('')}</table></div>`;
-  const sum = `<h4>สรุป ${okTag(e.ok)}</h4><p class="dsg-sum">อัตราส่วนสูงสุด ${df2(e.ratio, 3)} (${esc(stlEq(e))}) · ${print ? '' : e.sug ? `หน้าตัดเบาสุดที่ผ่าน ${esc(e.sug.name)} ${df2(e.sug.w)} กก./ม. อัตราส่วน ${df2(e.sug.ratio, 3)}` : 'ไม่มีหน้าตัดในตระกูลที่ผ่าน'}${S._stlG && S._stlG.R ? (g => g ? ` · ชนิด ${esc(g.name)} ใช้ ${esc(g.cand)} (${df2(g.util[e.id], 3)})` : '')(S._stlG.R.groups.find(g => g.ids.includes(e.id))) : ''}</p>`;
+  const sum = `<h4>สรุป ${okTag(e.ok)}</h4><p class="dsg-sum">อัตราส่วนสูงสุด ${df2(e.ratio, 3)} (${esc(stlEq(e))})${print ? '' : ' · ' + (e.sug ? `หน้าตัดเบาสุดที่ผ่าน ${esc(e.sug.name)} ${df2(e.sug.w)} กก./ม. อัตราส่วน ${df2(e.sug.ratio, 3)}` : 'ไม่มีหน้าตัดในตระกูลที่ผ่าน')}${!print && S._stlG && S._stlG.R ? (g => g ? ` · ชนิด ${esc(g.name)} ใช้ ${esc(g.cand)} (${df2(g.util[e.id], 3)})` : '')(S._stlG.R.groups.find(g => g.ids.includes(e.id))) : ''}</p>`;
   return head + ovf + s1 + s2 + s3 + s4 + s5 + sum + '</div>';
 }
 /**
