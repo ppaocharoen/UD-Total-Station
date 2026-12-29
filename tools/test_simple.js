@@ -216,11 +216,14 @@ check('ไม่มีหลังคา (คสล. อย่างเดีย
   check('7b หน้าจอ: แถวเลือกเหล็กคาน', /data-rcp="beams:B9"/.test(ctx.__box.innerHTML) && /data-rbf="et:0"/.test(ctx.__box.innerHTML));
   D2.rc.beams.pop();
 }
-// ก้อน 7d: พื้น/บันได — แบบเหล็ก (คอม้า ค่าตั้งต้น / เหล็กบนแยก) · เลือกเหล็กเอง
+// ก้อน 7d: พื้น/บันได — แบบเหล็ก (เหล็กบนแยก ค่าตั้งต้น / คอม้า) · เลือกเหล็กเอง
 {
   const W = ctx.RcWsd, base = { id: 'S7', mark: 'S7', t: 0.1, S: 3, L: 4, type: 'two:5', SDL: 50, LL: 300 };
+  const od = ctx.simpRcRun('slabs', base);
+  check('7d พื้นค่าตั้งต้น = เหล็กบนแยก · รูปบอก Ln/4 ไม่มีตัวเลขเพราะไม่รู้กว้างคาน', od.style === 'top' && (h => />Ln\/4</.test(h) && !/Ln\/4 =/.test(h) && !/NaN|undefined/.test(h))(run('slabFigs')(ctx.simpRcElem('slabs', base), od)), od.style);
+  base.style = 'bent';
   let o = ctx.simpRcRun('slabs', base);
-  check('7d พื้นค่าตั้งต้น = คอม้า', o.style === 'bent' && o.r.bent && o.r.bent.S !== undefined && /คอม้า/.test(run('slabRbText')(o, 2400)), o.style);
+  check('7d พื้นเลือกคอม้า', o.style === 'bent' && o.r.bent && o.r.bent.S !== undefined && /คอม้า/.test(run('slabRbText')(o, 2400)), o.style);
   const ot = ctx.simpRcRun('slabs', Object.assign({}, base, { style: 'top' }));
   check('7d เหล็กบนแยก ระยะกว้างกว่าคอม้า (กรณี 5)', ot.style === 'top' && ot.d.sA >= o.d.sA && /เหล็กบนแยก/.test(run('slabRbText')(ot, 2400)), [ot.d.sA, o.d.sA]);
   check('7d พื้นยื่นไม่มีแบบคอม้า', ctx.simpRcRun('slabs', Object.assign({}, base, { type: 'cant', S: 1.2 })).style === '');

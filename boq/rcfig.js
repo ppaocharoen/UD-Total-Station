@@ -854,7 +854,7 @@
 
 
   // ------------------------------------------------------------------ พื้น / บันได (M6 ก้อน 7d · Earth 29 พ.ย. 2569)
-  // แบบเหล็กพื้น: bent = ดัดคอม้าสลับเส้น (ดัดขึ้นที่ k·ช่วง จากศูนย์คาน ข้ามคานไปอีก k·ช่วงแผ่นข้างเคียง) · top = ตะแกรงล่าง + เหล็กบนแยก k·ช่วง
+  // แบบเหล็กพื้น: bent = ดัดคอม้าสลับเส้น (ดัดขึ้นที่ k·ช่วง จากศูนย์คาน ข้ามคานไปอีก k·ช่วงแผ่นข้างเคียง) · top = ตะแกรงล่าง + เหล็กบนแยก (ยาวจากขอบคาน Ln/3 หรือ Ln/4)
   // ขอบไม่ต่อเนื่อง: เหล็กบนงอลงในคาน ½ ความลึกคาน · k = ตามช่วงที่เหล็กเส้นนั้นวิ่ง วัดจากศูนย์คาน
   /** ขอบต่อเนื่องจากประเภทพื้น (หน้าอย่างง่ายไม่มีพื้นข้างเคียงจริง): สองทางกรณี n → ไม่ต่อเนื่อง n−1 ด้าน เรียง ล่าง (y0) ซ้าย (x0) บน (y1) ขวา (x1)
    *  ทางเดียว: 1 ช่วงเดียว · 2 ต่อเนื่องปลายขวา · 3 สองปลาย (ปลาย = ขอบที่เหล็กหลักชน) · ยื่น: ขอบซ้าย (x0) = ที่รองรับ ต่อเนื่องเข้าพื้นด้านใน */
@@ -886,8 +886,9 @@
     if (e.x0) b += brkV(xl, yt - 4, yb + 4); if (e.x1) b += brkV(xr, yt - 4, yb + 4); if (e.y0) b += brkH(xl - 4, xr + 4, yb); if (e.y1) b += brkH(xl - 4, xr + 4, yt);
     // เหล็กตัวแทน 3 เส้นต่อแนว · ขีดสั้นปลายเหล็กบน/จุดดัดที่ k·ช่วง
     const zX = !cant && (c.kind === 'two' || mainX) && c.style, zY = !cant && (c.kind === 'two' || !mainX) && c.style;
-    if (zX) [k * Lx, Lx - k * Lx].forEach(u => { b += line(X(u), Y(Ly * 0.98), X(u), Y(Ly * 0.02), 'rc-kl'); });
-    if (zY) [k * Ly, Ly - k * Ly].forEach(v => { b += line(X(Lx * 0.02), Y(v), X(Lx * 0.98), Y(v), 'rc-kl'); });
+    const uE = c.tx ? [c.tx.len[0], Lx - c.tx.len[1]] : [k * Lx, Lx - k * Lx], vE = c.ty ? [c.ty.len[0], Ly - c.ty.len[1]] : [k * Ly, Ly - k * Ly], endT = c.style === 'bent' ? `แนวจุดดัดคอม้า ${kTxt(k)}` : 'ปลายเหล็กบน';
+    if (zX) uE.forEach(u => { b += line(X(u), Y(Ly * 0.98), X(u), Y(Ly * 0.02), 'rc-kl'); });
+    if (zY) vE.forEach(v => { b += line(X(Lx * 0.02), Y(v), X(Lx * 0.98), Y(v), 'rc-kl'); });
     const rep = len => [0, 1, 2].map(i => len * (0.42 + 0.08 * i)), end = (a, z, y, v) => (v ? line(a, y - 3, a, y + 3, 'rc-mat') + line(z, y - 3, z, y + 3, 'rc-mat') : line(y - 3, a, y + 3, a, 'rc-mat') + line(y - 3, z, y + 3, z, 'rc-mat'));
     rep(Ly).forEach(v => { b += line(X(0), Y(v), X(Lx * (cant && mainX ? 0.98 : 1)), Y(v), 'rc-mat') + end(X(0), X(Lx * (cant && mainX ? 0.98 : 1)), Y(v), 1); });
     rep(Lx).forEach(u => { b += line(X(u), Y(0), X(u), Y(Ly * (cant && !mainX ? 0.98 : 1)), 'rc-mat rc-mat2') + end(Y(0), Y(Ly * (cant && !mainX ? 0.98 : 1)), X(u), 0); });
@@ -896,12 +897,13 @@
     // ป้ายชี้
     const two = c.kind === 'two', nA = two ? 'ช่วงสั้น ชั้นล่าง' : cant ? 'เหล็กหลัก อยู่บน' : 'เหล็กหลัก', nB = two ? 'ช่วงยาว' : 'เหล็กกันร้าว';
     const tA = `${bn(c.dA, c.fy)} @${f3(c.sA)}\n${nA}`, tB = `${bn(c.dB, c.fy)} @${f3(c.sB)}\n${nB}`, L = [];
-    if (c.style && !cant) L.push(zX ? { x: X(Lx - k * Lx), y: Y(Ly * 0.92), s: `${c.style === 'bent' ? 'แนวจุดดัดคอม้า' : 'ปลายเหล็กบน'} ${kTxt(k)}`, c: 'rc-lab2' } : { x: X(Lx * 0.96), y: Y(Ly - k * Ly), s: `${c.style === 'bent' ? 'แนวจุดดัดคอม้า' : 'ปลายเหล็กบน'} ${kTxt(k)}`, c: 'rc-lab2' });
+    if (c.style && !cant) L.push(zX ? { x: X(uE[1]), y: Y(Ly * 0.92), s: endT, c: 'rc-lab2' } : { x: X(Lx * 0.96), y: Y(vE[1]), s: endT, c: 'rc-lab2' });
     L.push({ x: X(rep(Lx)[2]), y: Y(Ly * 0.76), s: mainX ? tB : tA }, { x: X(Lx * 0.9), y: Y(rep(Ly)[2]), s: mainX ? tA : tB });
     b += calls(L, xr + 40, 1, yt + 6);
     // ระยะ (ศูนย์คานถึงศูนย์คาน)
     b += dim(X(0), yb + 40, X(Lx), yb + 40, d2(Lx), true, yb) + dim(xl - 40, Y(0), xl - 40, Y(Ly), d2(Ly), false, xl);
-    if (zX) b += dim(X(0), yt - 32, X(k * Lx), yt - 32, d2(k * Lx), false, yt);
+    if (zX && c.tx) b += dim(X(0) + bw / 2, yt - 32, X(uE[0]), yt - 32, c.tx.short[0], false, yt) + dim(X(uE[1]), yt - 32, X(Lx) - bw / 2, yt - 32, c.tx.short[1], false, yt);
+    else if (zX) b += dim(X(0), yt - 32, X(k * Lx), yt - 32, d2(k * Lx), false, yt);
     b += figName((xl + xr) / 2 + 30, yb + 76, `แปลนพื้น ${c.mark || ''}`, 'ระยะจากศูนย์คานถึงศูนย์คาน · หน่วย ม.');
     return svg(W, yb + 100, b, `แปลนพื้น ${c.mark || ''}`, ' rc-ft rc-pl');
   }
@@ -913,7 +915,7 @@
   function slabSec(c) {
     const Ls = +c.span, t = +c.t; if (!(Ls > 0 && t > 0)) return '';
     const W = 620, mL = 76, mR = 50, k = +c.k || 0.25, cant = c.role === 'cant', temp = c.role === 'temp' || (!cant && !c.style);
-    const ext = cant ? Ls : k * Ls * 1.25, run = W - mL - mR, sx = run / (Ls + (c.contA || cant ? ext : 0) + (c.contB ? ext : 0) + 0.3);
+    const T = !cant && !temp && c.style === 'top' ? c.top : null, tL = T ? T.len : [k * Ls, k * Ls], ext = cant ? Ls : Math.max(...tL) * 1.25, run = W - mL - mR, sx = run / (Ls + (c.contA || cant ? ext : 0) + (c.contB ? ext : 0) + 0.3);
     const X0 = mL + (c.contA || cant ? ext : 0.15) * sx, X = u => X0 + u * sx, tp = 44, y0 = 78, yS = y0 + tp;   // y0 = ผิวบน · yS = ท้องพื้น
     const cv = (+c.cov || 2) / 100, sv = tp / t, Yz = z => yS - z * sv;   // z จากท้องพื้น (ม.)
     const dd = (+c.d || 9) / 1000, dO = (+c.dDot || 9) / 1000, low = c.low !== false;
@@ -939,11 +941,12 @@
         b += pl([...A.tail.slice().reverse(), A.pTop, A.pBot, B.pBot, B.pTop, ...B.tail], 'rc-ex');
         b += callV(X(Ls * 0.3), Yz(zB), yL, `${nm} ดัดคอม้าเส้นเว้นเส้น`);
       } else {
-        const top = side => { const s0 = side ? Ls : 0, dir = side ? -1 : 1, cont = side ? c.contB : c.contA; return cont ? [[s0 - dir * kL, zT], [s0 + dir * kL, zT]] : [[s0, hook], [s0, zT], [s0 + dir * kL, zT]]; };
-        b += pl(top(0), 'rc-ex') + pl(top(1), 'rc-ex') + callV(X(kL * 0.6), Yz(zT), yU, `${nm} เหล็กบน`) + callV(X(Ls * 0.3), Yz(zB), yL, `${nm} เหล็กล่าง`);
+        const top = side => { const s0 = side ? Ls : 0, dir = side ? -1 : 1, cont = side ? c.contB : c.contA, l = tL[side]; return cont ? [[s0 - dir * l, zT], [s0 + dir * l, zT]] : [[s0, hook], [s0, zT], [s0 + dir * l, zT]]; };
+        b += pl(top(0), 'rc-ex') + pl(top(1), 'rc-ex') + callV(X(tL[0] * 0.6), Yz(zT), yU, `${nm} เหล็กบน`) + callV(X(Ls * 0.3), Yz(zB), yL, `${nm} เหล็กล่าง`);
       }
       const dm = (a, z, L) => dim(X(a), y0 - 40, X(z), y0 - 40, `${kTxt(k)} = ${d2(L)}`, false, y0);
-      b += dm(0, kL, kL) + dm(Ls - kL, Ls, kL);
+      if (T) b += dim(X(0) + bp / 2, y0 - 40, X(tL[0]), y0 - 40, T.lab[0], false, y0) + dim(X(Ls - tL[1]), y0 - 40, X(Ls) - bp / 2, y0 - 40, T.lab[1], false, y0);
+      else b += dm(0, kL, kL) + dm(Ls - kL, Ls, kL);
     }
     // จุด = เหล็กอีกแนว (ล่าง) + ใต้เหล็กบน (คอม้า/บนแยก/ยื่น)
     const sD = Math.max(+c.sDot || 0.2, 0.05), r = Math.max(1.8, dO / 2 * sv * 0.6), at = [];
@@ -951,11 +954,12 @@
     if (cant) b += dots(-Ls + 0.05, Ls - 0.05, zDotT);
     else {
       b += dots(0.05, Ls - 0.05, zDotB);
-      if (!temp) { b += dots(0.05, kL, zDotT) + dots(Ls - kL, Ls - 0.05, zDotT); if (c.contA) b += dots(-kL, -0.05, zDotT); if (c.contB) b += dots(Ls + 0.05, Ls + kL, zDotT); }
+      if (!temp) { b += dots(0.05, tL[0], zDotT) + dots(Ls - tL[1], Ls - 0.05, zDotT); if (c.contA) b += dots(-tL[0], -0.05, zDotT); if (c.contB) b += dots(Ls + 0.05, Ls + tL[1], zDotT); }
     }
     const pick = at.filter(q => Math.abs(q[1] - Yz(cant ? zDotT : zDotB)) < 0.1).reduce((a, q) => (Math.abs(q[0] - X(Ls * 0.2)) < Math.abs(a[0] - X(Ls * 0.2)) ? q : a), at[0]);
     if (pick) b += callV(pick[0], pick[1], cant ? yL : yL + 18, `${nD} ${c.dotName || 'เหล็กอีกแนว'}`);
-    const yb = yS + hbP + 24;
+    if (T) b += dim(X(0) + bp / 2, yS + hbP + 24, X(Ls) - bp / 2, yS + hbP + 24, T.ln, true, yS + hbP);
+    const yb = yS + hbP + (T ? 46 : 24);
     b += dim(X(0), yb, X(Ls), yb, d2(Ls), true, yS + hbP) + dim(xa - 18, yS, xa - 18, y0, d2(t), false, xa);
     b += figName(W / 2, yb + 38, c.title || 'รูปตัดพื้น', `ระยะหุ้ม ${f2(cv * 100)} ซม. · หน่วย ม. · ขยายแนวดิ่ง`);
     return svg(W, yb + 62, b, c.title || 'รูปตัดพื้น', ' rc-wide');
