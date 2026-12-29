@@ -59,8 +59,9 @@ function bmCheckOwn() {
     if (BK.own.has('slab|' + s.id)) o.label = o.label.replace(' · เหล็กเลือกเอง', bmDrawn(e) ? ' · เหล็กเสริมตามแบบ' : ''); else if (!o.manual) S.dsgSlab[s.id] = { need: BM_NO };
   });
 }
-const bmRatio = (kind, o) => (kind === 'beam' ? o.ratio : (o.r || {}).ratio) || 0;
-const bmRatioOf = o => (o.ratio !== undefined ? o.ratio : (o.r || {}).ratio) || 0;
+const bmUp = o => (o.up ? o.up.T / (0.6 * o.up.W) : 0);   // แรงถอนของฐานแผ่
+const bmRatio = (kind, o) => Math.max((kind === 'beam' ? o.ratio : (o.r || {}).ratio) || 0, bmUp(o));
+const bmRatioOf = o => Math.max((o.ratio !== undefined ? o.ratio : (o.r || {}).ratio) || 0, bmUp(o));
 /** ตารางสรุปแบบที่ใช้ก่อสร้างจากเหล็กในโมเดล → { rows, gov: Map(kind → Set id) } · ชิ้นวิกฤต = D/C สูงสุดของเหล็กชุดเดียวกัน */
 function bmGroups() {
   const fy = +dsg().crit.fy, G = new Map(), gov = new Map(), nm = new Map(), F = dsgFootList(); (S.dsgGrp ? S.dsgGrp.groups : []).forEach(g => [...g.ids, ...(g.extra || [])].forEach(i => nm.set(g.kind + '|' + i, g)));
