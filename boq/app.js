@@ -796,7 +796,7 @@ function _renderPR1() {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
       S.selKey = key; const r = S.priced.find(x => x.key === key);
       tb.querySelectorAll('tr.row').forEach(x => x.classList.toggle('sel', x.dataset.key === key));
-      if (S.viewer && r) S.viewer.highlight(r.from || []);
+      if (S.viewer && r) S.viewer.highlight(rowIds(r));
       rowPanel(true);
     });
     tr.querySelectorAll('[data-ov]').forEach(inp => inp.onchange = () => {   // พิมพ์ราคาในช่อง = ผูกแบบ "กรอกเอง" (ลบค่าในช่องที่กรอกเอง = กลับไปใช้การผูกอัตโนมัติ)
@@ -1133,7 +1133,7 @@ function selectTask(id) {
   S.selTask = id;
   $$('#pl-table tr.row').forEach(x => x.classList.toggle('sel', x.dataset.task === id));
   $$('.gantt .bar').forEach(b => b.classList.toggle('sel', b.dataset.task === id));
-  if (S.viewer) S.viewer.highlight(t.from);
+  if (S.viewer) S.viewer.highlight(taskIds(t));
   toast(`${t.label}: ${t.from.length} ชิ้นส่วน${$('#page-model').classList.contains('active') ? '' : ' — ดูในแท็บโมเดล 3D'}`);
 }
 function renderGantt(plan, inst, sel) {
@@ -1190,7 +1190,7 @@ function renderInst(inst, contract, sel, full) {
     $(sel).innerHTML = `<tr><th>งวด</th><th>เนื้องาน</th><th>ครบกำหนด</th><th>%</th><th>สะสม</th><th>จำนวนเงิน</th><th>จ่ายสุทธิ</th></tr>` +
       L.map(g => `<tr class="row" data-inst="${g.no}"><td class="r">${g.no}</td><td>${g.labels.map(x => esc(x.replace(/ — .*/, ''))).join(', ')}</td><td>${thDate(g.due)}</td><td class="r">${g.pct.toFixed(2)}</td><td class="r">${g.cumPct.toFixed(2)}</td><td class="r">${fmt(g.amount)}</td><td class="r">${fmt(g.net)}</td></tr>`).join('');
     $$(sel + ' tr[data-inst]').forEach(tr => tr.onclick = () => {
-      const g = L[+tr.dataset.inst - 1]; const ids = S.plan.tasks.filter(t => g.tasks.includes(t.id)).flatMap(t => t.from);
+      const g = L[+tr.dataset.inst - 1]; const ids = S.plan.tasks.filter(t => g.tasks.includes(t.id)).flatMap(taskIds);
       $$(sel + ' tr').forEach(x => x.classList.toggle('sel', x === tr));
       if (S.viewer) S.viewer.highlight(ids); toast(`งวด ${g.no}: ${ids.length} ชิ้นส่วน`);
     });
@@ -1241,7 +1241,7 @@ function renderDiff() {
       <td class="r">${fmt(r.q0)}</td><td class="r">${fmt(r.q1)}</td><td class="r">${d(r.q0, r.q1)}</td><td class="r">${fmt(r.t0)}</td><td class="r">${fmt(r.t1)}</td><td class="r">${d(r.t0, r.t1)}</td></tr>`).join('')}
     <tr class="total"><td></td><td colspan="5">รวมค่างานต้นทุน</td><td class="r">${fmt(A.cost)}</td><td class="r">${fmt(B.cost)}</td><td class="r">${d(A.cost, B.cost)}</td></tr></table></div></div>`;
   $$('#diff-out tr[data-id]').forEach(tr => tr.onclick = () => { if (S.viewer) S.viewer.highlight([tr.dataset.id]); toast(`ไฮไลต์ ${tr.dataset.id} ในแท็บโมเดล 3D`); });
-  $$('#diff-out tr[data-key]').forEach(tr => tr.onclick = () => { const r = R.find(x => x.key === tr.dataset.key); if (S.viewer) S.viewer.highlight(r.from); toast(`ไฮไลต์ ${r.from.length} ชิ้นส่วนในแท็บโมเดล 3D`); });
+  $$('#diff-out tr[data-key]').forEach(tr => tr.onclick = () => { const r = R.find(x => x.key === tr.dataset.key); if (S.viewer) S.viewer.highlight(rowIds(r)); toast(`ไฮไลต์ ${r.from.length} ชิ้นส่วนในแท็บโมเดล 3D`); });
   $('#diff-status').innerHTML = `เทียบ <b>${esc(S.old.name)}</b> (เดิม) กับ <b>${esc(S.modelName)}</b> (ปัจจุบัน) · ชิ้นส่วน เพิ่ม ${E.added.length} · ลบ ${E.removed.length} · แก้ ${E.changed.length}`;
 }
 
@@ -1410,7 +1410,7 @@ function renderDockBoq(T, plan) {
   $$('#dk-boq-table tr').forEach(tr => tr.onclick = () => {
     const r = T.pr.find(x => x.key === tr.dataset.key); S.selKey = r.key;
     $$('#dk-boq-table tr').forEach(x => x.classList.toggle('sel', x === tr));
-    if (S.viewer) S.viewer.highlight(r.from || []); toast(`${r.name}: ${(r.from || []).length} ชิ้นส่วน`);
+    if (S.viewer) S.viewer.highlight(rowIds(r)); toast(`${r.name}: ${(r.from || []).length} ชิ้นส่วน`);
   });
 }
 function dockMin(on) { $('#dock').classList.toggle('min', on); $('#dock-min').textContent = on ? '+ ขยาย' : '− ย่อ'; markShow(); }
@@ -1615,7 +1615,7 @@ function tlPrepare() {
   const p = S.plan, v = S.viewer; if (!p || !v) return null;
   if (TL.model && TL.model.plan === p) return TL.model;
   const primary = {}, also = {};
-  p.tasks.forEach(t => t.from.forEach(id => { if (!primary[id]) primary[id] = t.id; else (also[id] = also[id] || []).push(t.id); }));
+  p.tasks.forEach(t => taskIds(t).forEach(id => { if (!primary[id]) primary[id] = t.id; else (also[id] = also[id] || []).push(t.id); }));
   const zOf = {};
   v.meshes().forEach(m => { const u = m.userData; if (!u.id || u.rebar) return; const z = u.z, x = u.pos0.x; if (!zOf[u.id] || z < zOf[u.id][0]) zOf[u.id] = [z, x]; });
   const rank = {}, count = {}, ord = {};   // ลำดับประกอบ: เสา/จันทันก่อน คาน แล้วจึงแป
@@ -1654,7 +1654,7 @@ function tlSet(day) {
   v.setState(u => {
     if (!u.id) return BmViewer.CATS.slice(2).some(c => c[1].includes(u.group)) ? { visible: (prog.mep_fix ?? 1) >= 0.5 } : null;
     // แผ่นหลังคาโผล่ตอนงานมุง (id หลังคาอยู่ในงานโครงหลังคาด้วยเพราะคิดพื้นที่โครงหลังคา)
-    let tid = ((u.group === 'หลังคา' || u.host) && M.task.roof_cover && M.task.roof_cover.from.includes(u.host || u.id)) ? 'roof_cover' : M.primary[u.id] || M.primary[u.id.split('@')[0]] || M.primary[(/^(.+)-(แป|จันทัน)/.exec(u.id) || [])[1]], rid = u.host || u.id;
+    const uk = u.key || u.id; let tid = ((u.group === 'หลังคา' || u.host) && M.task.roof_cover && M.task.roof_cover.from.includes(u.host || u.id)) ? 'roof_cover' : M.primary[uk] || M.primary[u.id.split('@')[0]] || M.primary[(/^(.+)-(แป|จันทัน)/.exec(u.id) || [])[1]], rid = u.host || u.id;
     // งานผิวที่ปริมาณนับรวมกับผนัง (ทาสี/ฉาบ ไม่มีรายการของตัวเอง): โผล่ตามงานทาสี/ฉาบ/งานผิว ตามลำดับของผนังที่ผิวนั้นปิดอยู่ — ไม่โผล่ตั้งแต่วันแรก
     if (!tid && u.group === 'งานผิว') { tid = ['paint', 'plaster', 'finish'].find(k => M.task[k]) || (p.tasks[p.tasks.length - 1] || {}).id; rid = (u.covers || []).find(c => (M.rank[tid] || {})[c] !== undefined) || u.id; }
     if (!tid) return BmViewer.CATS.slice(2).some(c => c[1].includes(u.group)) ? { visible: (prog.mep_fix ?? 1) >= 0.5 } : null;
@@ -1703,7 +1703,7 @@ function initViewer() {
   if (S.model && typeof mtLooks === 'function') S.viewer.looks = mtLooks();
   if (S.model) buildLayers(S.viewer.load(S.model));
   const sel = S.selKey && (S.priced || []).find(r => r.key === S.selKey);
-  if (sel) S.viewer.highlight(sel.from || []);
+  if (sel) S.viewer.highlight(rowIds(sel));
 }
 
 // ------------------------------------------------------------------ เหล็กเสริม: สร้างเฉพาะส่วนที่ดู (ชั้น × ชนิด) และดูทีละชิ้น
@@ -1826,12 +1826,20 @@ const PT_TH = { light: 'ดวงโคม', lamp: 'โคมไฟ', switch: '�
 const plen = pts => (pts || []).slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1], q[2] - pts[i][2]), 0);
 const f2 = x => (+x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const lvlOf = z => { const L = (S.model.levels || []).filter(l => Math.abs(l.z - z) < 0.02)[0]; return (L ? L.name + ' ' : '') + (z >= 0 ? '+' : '') + (+z).toFixed(2); };
+// รหัสซ้ำข้ามหมวด (lib/viewer3d.js dupIds): กุญแจ <รหัส>~sys = ชิ้นงานระบบ · รหัสเปล่า = ชิ้นอาคาร
+const SYS_ROW = /^(pipe|fit|sup|wire|conduit|misc|fx|acc|pt|panel|breaker|rack|ground|eq)(_|$)|^(excav|sand_fill)\w*_septic/;
+const isSys = k => String(k).endsWith('~sys'), idOf = k => String(k).replace(/~sys$/, '');
+const dupSet = () => { const m = S.model; if (!m) return new Set(); if (!S._dup || S._dup.m !== m) S._dup = { m, d: BmViewer.dupIds(m) }; return S._dup.d; };
+const sysKeys = (ids, sys) => { const d = dupSet(); return d.size && sys ? (ids || []).map(i => d.has(i) ? i + '~sys' : i) : ids || []; };
+const rowIds = r => sysKeys(r && r.from, r && SYS_ROW.test(r.key)), taskIds = t => sysKeys(t.from, String(t.id).startsWith('mep_'));
+/** รายการ/งานนี้เป็นของชิ้น key จริงไหม (รหัสซ้ำ: แยกงานระบบกับงานอาคาร) */
+const ofKey = (key, sys) => !dupSet().has(idOf(key)) || isSys(key) === sys;
 function elemIndex() {
   if (S._elIdx && S._elIdx.m === S.model) return S._elIdx.map;
-  const m = S.model, map = {};
-  const put = (set, arr) => (arr || []).forEach(e => e && e.id && (map[e.id] = { set, e }));
+  const m = S.model, map = {}, MEP_SETS = new Set(['pipes', 'fixtures', 'equipment', 'points', 'panels', 'conduits', 'routes']);
+  const put = (set, arr) => (arr || []).forEach(e => e && e.id && (map[MEP_SETS.has(set) && dupSet().has(e.id) ? e.id + '~sys' : e.id] = { set, e }));
   put('members', m.members); put('supports', m.supports); put('slabs', m.slabs); put('walls', m.walls); put('openings', m.openings);
-  put('roofs', m.roofs); put('finishes', m.finishes);
+  put('roofs', m.roofs); put('finishes', m.finishes); put('stairs', m.stairs);
   const mep = m.mep || {}, pl = mep.plumbing || {}, el = mep.electrical || {};
   put('pipes', pl.pipes); put('fixtures', pl.fixtures); put('equipment', pl.equipment); put('points', el.points); put('panels', el.panels); put('conduits', el.conduits);
   put('routes', (m.quantities || {}).routes);
@@ -1863,6 +1871,8 @@ function elemSpec(id) {
     if (sec && sec.kind === 'rc_rect') lines.push(`คสล. ${sec.b * 100}×${sec.h * 100} ซม. · ${e.material || ''}`);
     else if (sec) lines.push(`${sec.name || sec.id}${sec.kg_m ? ` · ${sec.kg_m} กก./ม.` : ''}`);
     if (a && b) lines.push(e.type === 'column' ? `ระดับ ${lvlOf(Math.min(a.z, b.z))} → ${lvlOf(Math.max(a.z, b.z))} · สูง ${f2(L)} ม.` : `ยาว ${f2(L)} ม. · ระดับ ${lvlOf(Math.max(a.z, b.z))}`);
+  } else if (set === 'stairs') {
+    title = 'บันได'; (e.flights || []).forEach((f, k) => lines.push(`${e.flights.length > 1 ? `ช่วงที่ ${k + 1} ` : ''}กว้าง ${f2(f.width)} ม. · ${f.risers} ขั้น · ลูกตั้ง ${((f.top - f.bottom) / f.risers * 100).toFixed(1)} ลูกนอน ${(f.going * 100).toFixed(1)} ซม. · ${lvlOf(f.bottom)} → ${lvlOf(f.top)}`));
   } else if (set === 'supports') {
     title = TYPE_TH[e.kind] || 'ฐานราก';
     lines.push(`${f2(e.b)}×${f2(e.d)} ม. หนา ${f2(e.h)} ม. · ${e.material || ''}`, `ท้องฐาน ${lvlOf(e.bottom)}`);
@@ -1895,13 +1905,15 @@ function elemSpec(id) {
     else { if (e.kind === 'wall' && (e.side === 'E' || e.side === 'T')) title = e.side === 'T' ? 'ผิวหลังผนัง (ยอดผนัง)' : 'ผิวสันผนัง (ปลาย/ขอบผนัง)';
       lines.push(e.spec || '', e.qty ? `${f2(e.qty)} ${e.unit || ''}${e.counted_by === 'wall' ? ' (คิดที่ผนัง: ฉาบ + ทาสี)' : ''}` : ''); } }
   else title = set;
+  const pu = ((S.viewer && S.viewer.byId[id] || [])[0] || {}).userData; if (set === 'finishes' && pu && pu.part) title = pu.info;
   const rb = design && design.rebar; if (rb) lines.push(rebarTxt(rb));
   return { set, e, title, mark, lines: lines.filter(Boolean), note: e.note, src: e.src, status: e.status };
 }
 function elemQty(id) {
   const rows = (S.priced || []), out = [], calc = [];
-  let value = 0, partial = []; const rp = /^(.+)@(ridge|hip)$/.exec(id); if (rp) id = rp[1];   // ครอบสัน/ตะเข้สัน: ปริมาณเก็บไว้ที่หลังคา
+  const key0 = id; id = idOf(id); let value = 0, partial = []; const rp = /^(.+)@(ridge|hip)$/.exec(id); if (rp) id = rp[1];   // ครอบสัน/ตะเข้สัน: ปริมาณเก็บไว้ที่หลังคา
   rows.forEach(r => {
+    if (!ofKey(key0, SYS_ROW.test(r.key))) return;
     const bs = r.by_src; if (rp && !String(r.key).startsWith(rp[2] + '_cap')) return;
     if (bs && bs[id]) {
       const tot = Object.values(bs).reduce((a, b) => a + b, 0), sh = tot ? bs[id] / tot : 0;
@@ -1950,41 +1962,43 @@ function locHtml(id, pt) {
 function findIds(q) {
   q = (q || '').trim().toUpperCase(); if (!q || !S.viewer) return [];
   const ids = Object.keys(S.viewer.byId || {}).filter(k => (S.viewer.byId[k] || []).some(m => !m.userData.rebar));
-  const ex = ids.filter(k => k.toUpperCase() === q); if (ex.length) return ex;
-  return ids.filter(k => k.toUpperCase().includes(q)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 40);
+  const ex = ids.filter(k => idOf(k).toUpperCase() === q); if (ex.length) return ex;
+  return ids.filter(k => idOf(k).toUpperCase().includes(q)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 40);
 }
 function gotoId(id) {
   const v = S.viewer; if (!v.house) (v.byId[id] || []).forEach(m => { let g = m.parent; if (g && !g.visible) { const k = Object.keys(v.groups).find(n => v.groups[n] === g); if (k) v.setVisible(k, true); } });
   syncLayers(); v.frame([id], 6);   // ถอยกล้องให้เห็นผนัง/กริดรอบ ๆ
   S.findIso = id; v.setIsolate([id], 'fade');   // ชิ้นอื่นจาง — เห็นชิ้นที่ค้นแม้อยู่หลังผนัง
   const m0 = (v.byId[id] || [])[0];
-  showPick({ id, group: m0 && m0.userData.group });
+  showPick(m0 ? m0.userData : { id });
 }
 function runFind() {
   const q = $('#find-q').value, r = findIds(q), box = $('#find-res');
   if (!q.trim()) { box.innerHTML = ''; return; }
   if (r.length === 1) { box.innerHTML = ''; gotoId(r[0]); return; }
-  box.innerHTML = r.length ? r.map(k => `<span class="chip" data-find="${esc(k)}">${esc(k)}</span>`).join('') : '<span class="hint">ไม่พบรหัสนี้ในโมเดล</span>';
+  box.innerHTML = r.length ? r.map(k => `<span class="chip" data-find="${esc(k)}">${esc(idOf(k))}${dupSet().has(idOf(k)) ? ' ' + esc((elemSpec(k) || {}).title || '') : ''}</span>`).join('') : '<span class="hint">ไม่พบรหัสนี้ในโมเดล</span>';
   box.querySelectorAll('[data-find]').forEach(c => c.onclick = () => gotoId(c.dataset.find));
 }
 function showPick(d, pt) {
   const box = $('#pick-info');
-  if (RB.one) { if (d && d.id && S.viewer.hasRebar(d.id)) rbOne(d.id); return; }   // โหมดดูเหล็กทีละชิ้น: กดชิ้นอื่นที่มีเหล็ก = เปลี่ยนชิ้น
-  if (S.findIso && (!d || d.id !== S.findIso)) { S.findIso = null; S.viewer.setIsolate(null); }   // ออกจากโหมดชิ้นที่ค้นหา
+  if (RB.one) { if (d && d.id && !d.key && S.viewer.hasRebar(d.id)) rbOne(d.id); return; }   // โหมดดูเหล็กทีละชิ้น: กดชิ้นอื่นที่มีเหล็ก = เปลี่ยนชิ้น
+  if (S.findIso && (!d || (d.key || d.id) !== S.findIso)) { S.findIso = null; S.viewer.setIsolate(null); }   // ออกจากโหมดชิ้นที่ค้นหา
   if (!d || !d.id) { box.innerHTML = ''; box.classList.remove('on'); S.viewer.highlight([]); return; }
-  S.viewer.highlight([d.id]);
-  const sp = elemSpec(d.id), q = elemQty(d.id), id = d.id;
-  const tasks = (S.plan ? S.plan.tasks : []).filter(t => (t.from || []).includes(id));
-  const res = (S.model.results || {}).members && S.model.results.members[id];
+  const key = d.key || d.id, id = idOf(key), dup = dupSet().has(id), bld = !dup || !isSys(key); S.pickKey = key;   // dup = รหัสซ้ำข้ามหมวด → ใช้ข้อมูลเฉพาะหมวดของชิ้นที่แตะ
+  S.viewer.highlight([key]);
+  const sp = elemSpec(key), q = elemQty(key);
+  const tasks = (S.plan ? S.plan.tasks : []).filter(t => taskIds(t).includes(key));
+  const res = bld && (S.model.results || {}).members && S.model.results.members[id];
   const cl = (S.clashAll || []).filter(c => c.ids.includes(id));
   const st = sp && sp.status === 'assumed' ? '<span class="pill warn">สมมติ</span>' : sp && sp.src ? `<span class="pill">แบบ ${esc(cleanNote(sp.src))}</span>` : '';
   let h = `<div class="pk-grab"></div><div class="pk-head"><div><span class="pk-type">${esc(sp ? sp.title : d.group)}</span> <b class="mono">${esc(id)}</b>${sp && sp.mark ? ` <span class="pk-mark">· ${esc(sp.mark)}</span>` : ''} ${st}</div><button class="btn small" data-pk="close">×</button></div>`;
   if (sp) h += `<div class="pk-spec">${sp.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
   else if (d.info) h += `<div class="pk-spec"><div>${esc(d.info)}</div></div>`;
-  h += locHtml(id, pt);
-  if (typeof mepPickHtml === 'function') h += mepPickHtml(id);   // 6e ท่อ/ท่อร้อยสาย: เปลี่ยนชนิดทั้งระบบ
-  if (typeof matPickHtml === 'function') h += matPickHtml(window.MatLib && S.model ? MatLib.pieceIdOf(id, S.model) : id);   // v7.5 แป/จันทันตามข้อกำหนด → โครงหลังคา   // วัสดุงานผิว/ผิวดิน: เปลี่ยนวัสดุ
-  if (S.viewer.hasRebar(id)) h += `<div class="pk-sec"><button class="btn small primary" data-pk="rebar">ดูเหล็กชิ้นนี้</button> <span class="hint">ซ่อนเหล็กชิ้นอื่น · ตารางเหล็ก · เลื่อนดูชิ้นเครื่องหมายเดียวกัน</span></div>`;
+  h += locHtml(key, pt);
+  if (typeof mepPickHtml === 'function' && (!dup || !bld)) h += mepPickHtml(id);   // 6e ท่อ/ท่อร้อยสาย: เปลี่ยนชนิดทั้งระบบ
+  const pf = dup && window.MatLib && MatLib.pieces(S.model).find(f => f.id === id), mat = !pf || (MatLib.pieceClass(pf) === 'item') === !bld;
+  if (typeof matPickHtml === 'function' && mat) h += matPickHtml(window.MatLib && S.model ? MatLib.pieceIdOf(id, S.model) : id);   // v7.5 แป/จันทันตามข้อกำหนด → โครงหลังคา   // วัสดุงานผิว/ผิวดิน: เปลี่ยนวัสดุ
+  if (bld && S.viewer.hasRebar(id)) h += `<div class="pk-sec"><button class="btn small primary" data-pk="rebar">ดูเหล็กชิ้นนี้</button> <span class="hint">ซ่อนเหล็กชิ้นอื่น · ตารางเหล็ก · เลื่อนดูชิ้นเครื่องหมายเดียวกัน</span></div>`;
   if (q.rows.length) {
     h += `<div class="pk-sec"><div class="pk-lbl">ปริมาณของชิ้นนี้ (ไม่รวมเผื่อ) · กดรายการเพื่อไปที่ ปร.1</div><table class="pk-q">${q.rows.map(r => `<tr data-pk-row="${esc(r.key)}"><td>${esc(r.name)}${r.calc.map(c => `<div class="pk-calc">${esc(c)}</div>`).join('')}</td><td class="r">${f2(r.q)}</td><td>${esc(r.unit)}</td></tr>`).join('')}</table></div>`;
     const np = q.rows.filter(r => r.noPrice).length;
@@ -2003,7 +2017,7 @@ function showPick(d, pt) {
   box.innerHTML = h; box.classList.add('on'); box.scrollTop = 0;
   box.querySelector('[data-pk=close]').onclick = () => showPick(null);
   if (typeof mepPickBind === 'function') mepPickBind(box);
-  if (typeof matPickBind === 'function') matPickBind(box, window.MatLib && S.model ? MatLib.pieceIdOf(id, S.model) : id);
+  if (typeof matPickBind === 'function' && mat) matPickBind(box, window.MatLib && S.model ? MatLib.pieceIdOf(id, S.model) : id);
   const rbb = box.querySelector('[data-pk=rebar]'); if (rbb) rbb.onclick = () => rbOne(id);
   box.querySelectorAll('[data-pk-task]').forEach(a => a.onclick = () => { setDock('gantt'); selectTask(a.dataset.pkTask); });
   box.querySelectorAll('[data-pk-row]').forEach(tr => tr.onclick = () => gotoRow(tr.dataset.pkRow));

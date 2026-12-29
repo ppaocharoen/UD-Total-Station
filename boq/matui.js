@@ -322,7 +322,7 @@ function mtAfterChange(id) {
   mtRefresh();
   const rm = /^(.+)@(ridge|hip|valley)$/.exec(id || ''); if (rm && !(S.viewer && S.viewer.byId[id])) id = rm[1];   // v7.5 กลับไปกล่องหลังคา
   const box = $('#pick-info'); if (!id || !box || !box.classList.contains('on') || typeof showPick !== 'function') return;
-  const v = S.viewer, ud = !v ? null : id === MatLib.GROUND ? v.groundMesh && v.groundMesh.userData : v.byId[id] && v.byId[id][0] && v.byId[id][0].userData;
+  const v = S.viewer, ud = !v ? null : id === MatLib.GROUND ? v.groundMesh && v.groundMesh.userData : idOf(S.pickKey || '') === id && v.byId[S.pickKey] ? v.byId[S.pickKey][0].userData : v.byId[id] && v.byId[id][0] && v.byId[id][0].userData;
   showPick(ud || { id }, null);
 }
 /** ป้ายใน ปร.1 (บนจอเท่านั้น) */

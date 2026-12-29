@@ -56,7 +56,7 @@ function qcShow(x, g) {
   $$('#tabs .nav-tab').find(t => t.dataset.tab === 'model').click();
   setTimeout(() => {
     const v = S.viewer; if (!v) return;
-    const ids = g.ids, seen = ids.filter(id => (v.byId[id] || []).length);
+    const ids = sysKeys(g.ids, SYS_ROW.test(x.key || (x.row || {}).key || '')), seen = ids.filter(id => (v.byId[id] || []).length);
     QC.iso = true; v.setIsolate(seen, 'fade'); v.highlight(seen); v.frame(seen, 3);
     const box = $('#pick-info');
     box.innerHTML = `<div class="pk-head"><div><span class="pk-type">รายการคำนวณปริมาณ</span> <b>${esc(g.name)}</b> <span class="pk-mark">· ${ids.length} ชิ้น${seen.length < ids.length ? ` (เห็นใน 3D ${seen.length})` : ''}</span></div><button class="btn small" data-qc="exit" title="เลิกดูกลุ่มนี้">×</button></div>
