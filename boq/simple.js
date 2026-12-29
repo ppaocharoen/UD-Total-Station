@@ -925,7 +925,7 @@ function simpRcText(kind, o) {
   if (kind === 'beams') t = o.rebar ? esc(rbText(o.rebar, +c.fy)) + (o.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
   else if (kind === 'slabs') t = esc(slabRbText(o, +c.slabFy)) + (o.d && o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '');
   else if (kind === 'cols') t = o.r ? esc(simpColRbText(o.d, +c.fy)) + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
-  else if (kind === 'foots') t = o.r ? `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}` + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
+  else if (kind === 'foots') t = o.r ? `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${dsgSp(o.d.p.sLong)} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${dsgSp(o.d.p.sShort)}` + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
   else if (kind === 'piles') t = o.r ? `${o.r.n} ต้น · ` + esc(pileRbText(o, +c.fy)) + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
   else if (kind === 'retains') t = o.r ? esc(simpRetainRbText(o, +c.fy)) + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';
   else if (kind === 'stairs') t = o.r ? `เหล็กหลัก ${RcWsd.barName(o.d.dm, +c.slabFy)} @${o.d.sA} · กันร้าว ${RcWsd.barName(o.d.dt, +c.slabFy)} @${o.d.sB} · เหล็กบนสองปลาย` + (o.d.manual ? ' <span class="hint">เลือกเอง</span>' : '') : '';

@@ -12,7 +12,7 @@ function dsg() {
 }
 const df2 = (x, n = 2) => (x === null || x === undefined || Number.isNaN(+x)) ? '-' : (+x).toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n });
 /** ชื่อโครงการในหัวรายการคำนวณ (โหมดอย่างง่าย = ชื่อโครงการออกแบบ) */
-const dsgPjName = pj => (typeof simpMode === 'function' && simpMode() ? (simp().name || 'ร่าง') : (pj.name || (S.model && S.model.meta.name) || ''));
+const dsgPjName = pj => (typeof simpMode === 'function' && simpMode() ? (simp().name || 'ร่าง') : String(pj.name || (S.model && S.model.meta.name) || '').replace(/\s*—\s*Step\s.*$/, ''));
 const okTag = ok => ok ? '<b class="d-ok">ผ่าน</b>' : '<b class="d-ng">ไม่ผ่าน</b>';
 
 /* แผงรายการคำนวณ (Earth 29 พ.ย. 2569): จอกว้าง = แผงด้านขวาค้างไว้ ตารางยังแตะแถวอื่นได้ · มือถือ = เต็มจอ · ◀ ▶ เลื่อนชิ้น · Esc ปิด */
@@ -54,7 +54,7 @@ function dsgRes() { const m = S.model; if (!m) return {}; return ((!dsgHasSap(m)
 const dsgSrc = () => (dsgRes().engine === 'web' ? DSG_WEB : 'SAP');
 /** ต่อท้ายที่มาในผลออกแบบที่เขียนลงโมเดล เมื่อแรงมาจากเว็บ */
 /** ที่มาของแรงในรายการคำนวณ (ข้อความในเอกสาร ไม่ใช่บนหน้าจอ) */
-const dsgRepSrc = s => (!s ? '' : s === 'กรอกเอง' ? ' · แรงตามที่กำหนด' : ' · แรงจาก' + esc(String(s).replace(DSG_WEB, 'การวิเคราะห์โครงข้อแข็ง 3 มิติ')));
+const dsgRepSrc = s => (!s ? '' : s === 'กรอกเอง' ? ' · แรงตามที่กำหนด' : ' · แรงจาก' + esc(String(s).replace(DSG_WEB, 'การวิเคราะห์โครงข้อแข็ง 3 มิติ').replace(/^SAP/, ' SAP2000')));
 const dsgSrcNote = inp => (inp && String(inp.src || '').startsWith(DSG_WEB) ? ' · แรงจาก' + DSG_WEB : '');
 /** ข้อความบอกที่มาของแรงบนหน้าออกแบบ */
 function dsgSrcHtml() {
@@ -782,6 +782,7 @@ function dsgMesh(o, inp) {
 }
 const slabRbText = (o, fy) => {
   if (!o || !o.d) return '';
+  if (o.own) return o.own.text;   // เหล็กในโมเดล (เล่มรายการคำนวณ)
   const n = d => RcWsd.barName(d, fy);
   if (o.mesh && o.mesh.ok) return `ตะแกรงสำเร็จรูป ${o.mesh.name} (แทน ${n(o.d.dm)} @${o.d.sA}${o.kind === 'ground' ? '' : ` · ${n(o.d.dt)} @${o.d.sB}`})`;
   if (o.kind === 'ground') return `${n(o.d.dm)} @${o.d.sA} สองทาง`;
@@ -902,8 +903,9 @@ function groundReport(sl, o) {
       ${car ? row('มุมแผ่น', '3P/t²·(1 − (a√2/l)^0.6)', df2(r.sc, 2), 'ksc', okTag(ck('sc'))) : ''}
     </table>
     <h4>3. เหล็กต้านการยืดหด</h4><table class="dsg-calc">
-      ${row('As ด้านสั้น / ยาว', `max(ρ·b·t (ρ = ${r.rhoMin}), 24·t·L·1.5/(2fs))`, `${df2(r.AsS, 2)} / ${df2(r.AsL, 2)}`, 'ตร.ซม./ม.', `ใช้ ${bn(o.d.dm)} @${o.d.sA} สองทาง`)}
-      ${m ? row('ตะแกรงสำเร็จรูป', `As1 = As2·${df2(m.fs2, 0)}/${df2(m.fs1, 0)} = ${df2(m.As1, 2)} · ระยะสูงสุด ${df2(m.smax, 2)}`, m.ok ? esc(m.name) : '-', '', m.ok ? '' : okTag(false)) : ''}
+      ${o.own ? row('As ต้านแรงเสียดทานของดิน', '24·t·L·1.5/(2fs)', df2(o.own.drag, 2), 'ตร.ซม./ม.') + row('As ที่ใช้', esc(o.own.text) + (o.own.eq !== 1 ? ` (เทียบเท่า × ${df2(o.own.eq, 2)} ตามหน่วยแรงที่ยอมให้ของลวด)` : ''), df2(o.own.as, 2), 'ตร.ซม./ม.', okTag(o.own.ok)) + row('As กันร้าวตามเกณฑ์พื้นทั่วไป', `ρ·b·t (ρ = ${r.rhoMin})`, df2(o.own.min, 2), 'ตร.ซม./ม.', o.own.low ? 'เหล็กที่ใช้น้อยกว่าค่านี้' : okTag(true))
+        : row('As ด้านสั้น / ยาว', `max(ρ·b·t (ρ = ${r.rhoMin}), 24·t·L·1.5/(2fs))`, `${df2(r.AsS, 2)} / ${df2(r.AsL, 2)}`, 'ตร.ซม./ม.', `ใช้ ${bn(o.d.dm)} @${o.d.sA} สองทาง`)}
+      ${m && !m.own ? row('ตะแกรงสำเร็จรูป', `As1 = As2·${df2(m.fs2, 0)}/${df2(m.fs1, 0)} = ${df2(m.As1, 2)} · ระยะสูงสุด ${df2(m.smax, 2)}`, m.ok ? esc(m.name) : '-', '', m.ok ? '' : okTag(false)) : ''}
     </table>
     <h4>รูปขยาย ${hb('gFig')}</h4><div class="rc-figbox">${groundFigs(sl, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(slabRbText(o, fy))} · ห้ามฝังเหล็กเข้าคานคอดิน</p>${o.error ? `<p class="d-ng">${esc(o.error)}</p>` : ''}</div>`;
@@ -1086,6 +1088,8 @@ function colFig(x, o) {
 }
 
 // ------------------------------------------------------------------ ฐานแผ่ (ชีต spread footings)
+/** ระยะเรียงเหล็กเป็นเมตร ไม่เกินทศนิยม 3 ตำแหน่ง */
+const dsgSp = v => (Number.isFinite(+v) ? String(+(+v).toFixed(3)) : v);
 function dsgFootList() {
   const m = S.model; if (!m) return [];
   const N = Object.fromEntries((m.nodes || []).map(n => [n.id, n])), sec = Object.fromEntries((m.sections || []).map(s => [s.id, s]));
@@ -1096,16 +1100,19 @@ function dsgFootList() {
     const n = N[f.node] || {}, col = cols.find(c => [c.i, c.j].some(id => N[id] && Math.abs(N[id].x - n.x) < 1e-3 && Math.abs(N[id].y - n.y) < 1e-3));
     const cs = col && sec[col.section] && sec[col.section].kind === 'rc_rect' ? sec[col.section] : null;
     let sap = null, sets = null, uplift = null; const rr = reac[f.node];
+    // โมเมนต์ที่ท้องฐาน = โมเมนต์ที่หลังฐาน + แรงราบ × ความหนา (ตรงกับ lib/footsize.js) · ฐานเข็มที่ไม่มีโมเมนต์ที่โคนเสา ไม่บวก
+    const flat = f.kind === 'pile_cap' && rr && Object.entries(rr).every(([cb, v]) => !useC.has(cb) || (Math.abs(+v[3] || 0) < 1 && Math.abs(+v[4] || 0) < 1));
+    const atBase = (q, v) => { if (!flat) { q.Mx += Math.abs(+v[1] || 0) * (+f.h || 0); q.My += Math.abs(+v[0] || 0) * (+f.h || 0); } return q; };
     if (rr) {   // M4b: ทุกชุดตัวคูณน้ำหนักบรรทุก (ไม่รวม load case เดี่ยว) · F3 ลบ = แรงยก
       sets = [];
       for (const [cb, v] of Object.entries(rr)) {
         if (!useC.has(cb)) continue;
-        const s1 = { P: +v[2] || 0, Mx: Math.abs(+v[3] || 0), My: Math.abs(+v[4] || 0), tag: cb };
+        const s1 = atBase({ P: +v[2] || 0, Mx: Math.abs(+v[3] || 0), My: Math.abs(+v[4] || 0), tag: cb }, v);
         if (s1.P > 0) sets.push(s1); else if (s1.P < 0 && (!uplift || -s1.P > uplift.T)) uplift = { T: -s1.P, tag: cb };
       }
       if (!sets.length && !uplift) sets = null;
     }
-    if (rr) { const best = Object.entries(rr).sort((a, b) => (+b[1][2] || 0) - (+a[1][2] || 0))[0]; if (best) sap = { P: Math.abs(+best[1][2] || 0), Mx: Math.abs(+best[1][3] || 0), My: Math.abs(+best[1][4] || 0), combo: best[0] }; }
+    if (rr) { const best = Object.entries(rr).sort((a, b) => (+b[1][2] || 0) - (+a[1][2] || 0))[0]; if (best) sap = atBase({ P: Math.abs(+best[1][2] || 0), Mx: Math.abs(+best[1][3] || 0), My: Math.abs(+best[1][4] || 0), combo: best[0] }, best[1]); }
     const mt = (m.materials || []).find(y => y.id === f.material && y.kind === 'concrete') || (m.materials || []).find(y => y.kind === 'concrete') || {};
     return { id: f.id, mark: f.mark || '', kind: f.kind, Bx: +f.b, By: +f.d, t: +f.h, Df: GL - f.bottom, bx: cs ? cs.b : 0.2, by: cs ? cs.h : 0.2, sap, sets, uplift, fcp: RcWsd.fcCyl(mt), piles: f.piles || null, col: cs ? col.id : null };
   });
@@ -1116,9 +1123,21 @@ function dsgFootInput(x) {
   const own = ['P', 'Mx', 'My'].some(has), multi = !own && !!(x.sets && x.sets.length);
   return { f: { P: pick('P'), Mx: pick('Mx') || 0, My: pick('My') || 0 }, multi, sets: multi ? x.sets : null, src: own ? 'กรอกเอง' : multi ? `${dsgSrc()} ${x.sets.length} ชุด` : x.sap ? dsgSrc() : '' };
 }
-function dsgFootRun(x) {
+/** แรงถอนของฐานแผ่: 0.6 × (น้ำหนักฐาน + ดินบนฐาน) ต้องไม่น้อยกว่าแรงถอน → { T, tag, W, ok } · null = ไม่มีแรงถอน */
+function dsgFootUp(x) {
+  if (!x.uplift || x.kind === 'pile_cap' || !(x.Bx * x.By * x.t > 0)) return null;
+  const W = x.Bx * x.By * (x.t * 2400 + Math.max(0, x.Df - x.t) * +dsg().crit.gamma); return { T: x.uplift.T, tag: x.uplift.tag, W, ok: 0.6 * W >= x.uplift.T };
+}
+/** ใส่ผลตรวจแรงถอนลงผลฐานแผ่ */
+function dsgFootUpAdd(x, o) {
+  const u = o && o.r && !(o.inp && o.inp.src === 'กรอกเอง') ? dsgFootUp(x) : null; if (!u) return o;
+  o.up = u; if (!u.ok) { o.ok = false; o.error = [o.error, `แรงถอน ${df2(u.T, 0)} กก. (${u.tag}) มากกว่า 0.6 × น้ำหนักฐานและดิน = ${df2(0.6 * u.W, 0)} กก.`].filter(Boolean).join(' · '); }
+  return o;
+}
+function dsgFootRun(x) { return dsgFootUpAdd(x, dsgFootRun0(x)); }
+function dsgFootRun0(x) {
   const c = dsg().crit, inp = dsgFootInput(x);
-  const uw = x.uplift && inp.src !== 'กรอกเอง' ? `แรงยก ${df2(x.uplift.T, 0)} กก. (${x.uplift.tag}) ต้องตรวจน้ำหนักฐานและดินถมต้านแรงยกเพิ่มเติม` : '';
+  const uw = '';
   if (!(+c.qa > 0)) return { need: 'ใส่ qa ในเกณฑ์ออกแบบ', inp, warn: uw };
   if (inp.multi) {
     const crit = RcWsd.criteria({ fcp: x.fcp, F: +c.F, mode: +c.mode, fy: +c.fy, fyv: +c.fyv });
@@ -1143,7 +1162,7 @@ function footCard(foots) {
   const D = dsg(), c = D.crit;
   const dn = foots.filter(x => S.dsgFoot[x.id] && S.dsgFoot[x.id].r), pass = dn.filter(x => S.dsgFoot[x.id].ok).length;
   return `<div class="card"><h2>ฐานรากแผ่ <span class="hint">${dn.length}/${foots.length} ฐานออกแบบได้ · ผ่าน ${pass}</span></h2>
-    <p class="hint">${+c.qa > 0 ? `qa ${df2(c.qa, 0)} กก./ตร.ม.` : '<b class="d-ng">ยังไม่ได้ใส่ qa</b> (เกณฑ์ออกแบบด้านบน)'} · แรงจาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดตัวคูณน้ำหนักบรรทุกที่จุดรองรับ (F3→P, M1→Mx, M2→My) แสดงชุดวิกฤต · ชุดที่เป็นแรงยกขึ้นเตือน · กรอกเอง = ใช้ค่าที่กรอกชุดเดียว · น้ำหนักฐานและดินถมคิดให้ในแรงดันดิน · ขนาดฐานใช้ตามโมเดล ถ้าไม่ผ่านระบบแนะนำขนาดใหม่</p>
+    <p class="hint">${+c.qa > 0 ? `qa ${df2(c.qa, 0)} กก./ตร.ม.` : '<b class="d-ng">ยังไม่ได้ใส่ qa</b> (เกณฑ์ออกแบบด้านบน)'} · แรงจาก${dsgSrc() === 'SAP' ? ' SAP' : DSG_WEB} ตรวจทุกชุดตัวคูณน้ำหนักบรรทุกที่จุดรองรับ แสดงชุดวิกฤต · โมเมนต์คิดที่ท้องฐาน (รวมแรงราบ × ความหนาฐาน) · ชุดที่เป็นแรงถอนตรวจกับ 0.6 × น้ำหนักฐานและดิน · กรอกเอง = ใช้ค่าที่กรอกชุดเดียว · น้ำหนักฐานและดินถมคิดให้ในแรงดันดิน · ขนาดฐานใช้ตามโมเดล ถ้าไม่ผ่านระบบแนะนำขนาดใหม่</p>
     ${foots.length ? `<div class="table-wrap"><table class="boq dsg-tab"><tr><th>ฐาน</th><th>B×L×t (ม.)</th><th>Df (ม.)</th><th>ตอม่อ (ม.)</th><th>P กก.</th><th>Mx กก.-ม.</th><th>My กก.-ม.</th><th>เหล็กเสริม</th><th></th></tr>
     ${foots.map(x => {
       const o = S.dsgFoot[x.id], u = D.foots[x.id] || {}, inp = dsgFootInput(x);
@@ -1154,7 +1173,7 @@ function footCard(foots) {
       return `<tr class="row ${D.sel === 'ft:' + x.id ? 'sel' : ''}" data-ft="${esc(x.id)}"><td class="c-name"><b>${esc(x.mark)}</b> <span class="hint">${esc(x.id)}</span>${inp && inp.src ? `<span class="src">${inp.src}</span>` : ''}${strapSel}</td>
         <td class="r" data-l="B×L×t (ม.)">${df2(x.Bx)}×${df2(x.By)}×${df2(x.t)}</td><td class="r" data-l="Df (ม.)">${df2(x.Df)}</td><td class="r" data-l="ตอม่อ (ม.)">${df2(x.bx)}×${df2(x.by)}</td>
         <td data-l="P กก.">${cell('P')}</td><td data-l="Mx กก.-ม.">${cell('Mx')}</td><td data-l="My กก.-ม.">${cell('My')}</td>
-        <td class="dsg-rb">${o.r ? (o.text ? esc(o.text) : `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${o.d.p.sLong} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${o.d.p.sShort}`) + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('foot', x, o)}${dsgDowelLine(x)}</td>
+        <td class="dsg-rb">${o.r ? (o.text ? esc(o.text) : `แนว x ${o.r.nL}-${RcWsd.barName(o.d.p.dLong, +c.fy)} @${dsgSp(o.d.p.sLong)} · แนว y ${o.r.nS}-${RcWsd.barName(o.d.p.dShort, +c.fy)} @${dsgSp(o.d.p.sShort)}`) + (o.inp && o.inp.gov ? `<span class="hint">วิกฤต ${esc(o.inp.gov)}</span>` : '') + (o.error ? `<span class="warnline">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</span>` : '') : `<span class="hint">${esc(o.need || '')}</span>`}${o.warn ? `<span class="warnline">${esc(o.warn)}</span>` : ''}${dsgSrcLine('foot', x, o)}${dsgDowelLine(x)}</td>
         <td>${o.r ? (o.ok ? '<span class="pill ok">ผ่าน</span>' : '<span class="pill err">ไม่ผ่าน</span>') : ''}</td></tr>`;
     }).join('')}</table></div>` : '<p class="hint">ไม่มีฐานรากแผ่ในโมเดล</p>'}
   </div>`;
@@ -1169,11 +1188,12 @@ function footReport(x, o) {
     <h4>1. ข้อมูล</h4><table class="dsg-calc">
       ${row("f'c / fc / fs", C.main.grade, `${df2(C.fcp, 0)} / ${df2(C.fc, 2)} / ${df2(C.main.fs, 0)}`, 'ksc')}${row('R, j', '', `${df2(C.main.R, 3)} · ${df2(C.main.j, 4)}`, '')}
       ${row('Bx × By × t', '', `${df2(p.Bx)} × ${df2(p.By)} × ${df2(p.t)}`, 'ม.')}${row('Df / ตอม่อ', '', `${df2(p.Df)} / ${df2(p.bx)}×${df2(p.by)}`, 'ม.')}
-      ${row('P / Mx / My', '', `${df2(p.P, 0)} / ${df2(p.Mx, 0)} / ${df2(p.My, 0)}`, 'กก., กก.-ม.')}${row('qa / γ', '', `${df2(p.qa, 0)} / ${df2(p.gamma, 0)}`, 'กก./ตร.ม., กก./ลบ.ม.')}
+      ${row('P / Mx / My', o.inp && o.inp.src && o.inp.src !== 'กรอกเอง' ? 'ที่ท้องฐาน · M = M หลังฐาน + H × t' : '', `${df2(p.P, 0)} / ${df2(p.Mx, 0)} / ${df2(p.My, 0)}`, 'กก., กก.-ม.')}${row('qa / γ', '', `${df2(p.qa, 0)} / ${df2(p.gamma, 0)}`, 'กก./ตร.ม., กก./ลบ.ม.')}
     </table>
     <h4>2. แรงดันดิน (รวมน้ำหนักฐานและดินถม)</h4><table class="dsg-calc">
       ${row('q max/min แกน y-y', '(P + Wฐาน + Wดิน)/A ± 6Mx/(Bx·By²)', `${df2(r.qmaxY, 0)} / ${df2(r.qminY, 0)}`, 'กก./ตร.ม.', okTag(ck('qy') && ck('qy0')))}
       ${row('q max/min แกน x-x', '(P + Wฐาน + Wดิน)/A ± 6My/(By·Bx²)', `${df2(r.qmaxX, 0)} / ${df2(r.qminX, 0)}`, 'กก./ตร.ม.', okTag(ck('qx') && ck('qx0')))}
+      ${o.up ? row('แรงถอน (Uplift)', `${esc(o.up.tag)} · ≤ 0.6 × (Wฐาน + Wดิน) = ${df2(0.6 * o.up.W, 0)}`, df2(o.up.T, 0), 'กก.', okTag(o.up.ok)) : ''}
     </table>
     <h4>3. โมเมนต์และแรงเฉือน (แรงดันสุทธิ)</h4><table class="dsg-calc">
       ${row('d แนว x / y', 't − หุ้ม − ½D · t − หุ้ม − D − ½D', `${df2(r.dL)} / ${df2(r.dS)}`, 'ซม.')}
@@ -1183,8 +1203,8 @@ function footReport(x, o) {
       ${row('เฉือนทะลุ (ที่ d/2)', `bo = ${df2(r.bo, 1)} ซม. · v ≤ 0.53√f'c = ${df2(r.vp, 2)}`, `${df2(r.vp1, 2)} / ${df2(r.vp2, 2)}`, 'ksc', okTag(ck('vp')))}
     </table>
     <h4>4. เหล็กเสริม ${hb('fRebar')}</h4><table class="dsg-calc">
-      ${row('แนว x (ล่าง)', `As = M/(fs·j·d) · As min = 14/fy·b·d`, `${df2(r.AsL, 2)} · ${df2(r.AsminL, 2)}`, 'ตร.ซม.', `${r.nL}-${bn(p.dLong)} @${p.sLong} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
-      ${row('แนว y', `As · As min`, `${df2(r.AsS, 2)} · ${df2(r.AsminS, 2)}`, 'ตร.ซม.', `${r.nS}-${bn(p.dShort)} @${p.sShort} = ${df2(r.AS, 2)} ${okTag(ck('asS'))}`)}
+      ${row('แนว x (ล่าง)', `As = M/(fs·j·d) · As min = 14/fy·b·d`, `${df2(r.AsL, 2)} · ${df2(r.AsminL, 2)}`, 'ตร.ซม.', `${r.nL}-${bn(p.dLong)} @${dsgSp(p.sLong)} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
+      ${row('แนว y', `As · As min`, `${df2(r.AsS, 2)} · ${df2(r.AsminS, 2)}`, 'ตร.ซม.', `${r.nS}-${bn(p.dShort)} @${dsgSp(p.sShort)} = ${df2(r.AS, 2)} ${okTag(ck('asS'))}`)}
       ${row('ยึดหน่วง แนว x / y', 'Σo ต้องการ = V/(u·j·d)', `${df2(r.perReqL, 1)} / ${df2(r.perReqS, 1)}`, 'ซม.', okTag(ck('bondL') && ck('bondS')))}
       ${row('ระยะฝัง แนว x / y', 'D·fs/(4u) ≤ ระยะที่มี', `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}`, 'ซม.', okTag(ck('ldL') && ck('ldS')))}
       ${row('แบกทานใต้ตอม่อ', "P/(bx·by) ≤ " + df2(r.fnbA, 0), df2(r.fnb, 2), 'ksc', okTag(ck('bear')))}
@@ -1193,7 +1213,7 @@ function footReport(x, o) {
       ${r.perD !== undefined ? row('เหล็กเดือยตอม่อ', `${p.nDowel}-${bn(p.dDowel)} · Σo ≥ ${df2(r.perReqD, 1)}`, df2(r.perD, 1), 'ซม.', okTag(ck('dowel'))) : ''}
     </table>
     <div class="rc-figbox">${footFigs(x, o)}</div>
-    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">แนว x ${r.nL}-${bn(p.dLong)} @${p.sLong} ม. · แนว y ${r.nS}-${bn(p.dShort)} @${p.sShort} ม.${o.ring && o.ring.n > 0 ? ` · รัดรอบ ${o.ring.n} วง ${tieName(o.ring.d)}` : ''}</p>${o.error ? `<p class="d-ng">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</p>` : ''}</div>`;
+    <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">แนว x ${r.nL}-${bn(p.dLong)} @${dsgSp(p.sLong)} ม. · แนว y ${r.nS}-${bn(p.dShort)} @${dsgSp(p.sShort)} ม.${o.ring && o.ring.n > 0 ? ` · รัดรอบ ${o.ring.n} วง ${tieName(o.ring.d)}` : ''}</p>${o.error ? `<p class="d-ng">${esc(o.error)}${o.sug ? ' · ' + esc(o.sug) : ''}</p>` : ''}</div>`;
 }
 
 /** รูปฐานแผ่ (M6 ก้อน 7c): แปลน + รูปตัด ก-ก (แนว x) ข-ข (แนว y) จากเหล็กที่ใช้ · ชั้นรองใต้ฐานจาก o.lay (อย่างง่าย) หรือค่าตั้งต้น BOQ 5 ซม. */
@@ -1298,9 +1318,9 @@ const dsgPileMerge = ks => ks[0].nBar !== undefined ? { dL: Math.max(...ks.map(k
   : { dL: Math.max(...ks.map(k => k.dL)), sL: Math.min(...ks.map(k => k.sL)), dS: Math.max(...ks.map(k => k.dS)), sS: Math.min(...ks.map(k => k.sS)) };
 const dsgPileCand = (n, p) => n === 3 ? { dL: +p.dL, nBar: +p.nBar } : { dL: +p.dL, sL: +p.sL, dS: +p.dS, sS: +p.sS };
 /** เหล็กในแบบ (design status from_drawing) → แบบที่ตรวจได้ · เสา 6/10 เส้นวางได้สองทิศ → ลองทั้งสอง */
-function dsgDrawCand(kind, x) {
+function dsgDrawCand(kind, x, any) {
   const d = kind === 'foot' || kind === 'pile' ? ((S.model.design || {}).supports || {})[x.id] : ((S.model.design || {}).members || {})[x.id], fy = +dsg().crit.fy;
-  if (!d || d.status !== 'from_drawing' || !d.rebar) return null;
+  if (!d || (!any && d.status !== 'from_drawing') || !d.rebar) return null;   // any = เหล็กในโมเดลทุกที่มา (เล่มรายการคำนวณ)
   if (kind === 'beam') return d.rebar.top && d.rebar.bot && d.rebar.stirrup ? { lays: [d.rebar], text: rbText(d.rebar, fy) } : null;
   if (kind === 'col') {
     const mn = d.rebar.main, st = d.rebar.stirrup || [6, 0.2]; if (!mn) return null;
@@ -1338,6 +1358,8 @@ function dsgDrawChk(kind, x) {
     let r; try { r = kind === 'beam' ? dsgBeamChk(x, o, l) : kind === 'col' ? dsgColChk(x, o, l) : kind === 'pile' ? dsgPileChk(x, o, l) : dsgFootChk(x, o, l); } catch (er) { continue; }
     if (!best || (r.ok && !best.ok) || (r.ok === best.ok && (r.ratio || 0) < (best.ratio || 0))) best = { ok: !!r.ok, ratio: r.ratio || 0, why: r.ok ? [] : dsgFailWhy(r.r || r) };
   }
+  const up = kind === 'foot' && best && !(o.inp && o.inp.src === 'กรอกเอง') ? dsgFootUp(x) : null;
+  if (up && !up.ok) best = { ok: false, ratio: Math.max(best.ratio, up.T / (0.6 * up.W)), why: [...best.why, 'แรงถอน ≤ 0.6 × น้ำหนักฐานและดิน'] };
   return { text: dc.text, chk: best };
 }
 /** ข้อที่ไม่ผ่าน (label ของ check ที่ ok = false ทุกชั้น) */
@@ -1416,10 +1438,10 @@ function dsgPickRun(kind, x, o, rb) {
   if (kind === 'col') {
     const q = dsgPickCand('col', rb); if (!(q.sTie > 0)) return Object.assign({}, o, { manual: true, ok: false, error: 'ใส่ระยะปลอก', auto: o.d });
     const base = { L: x.L, Bx: x.Bx, By: x.By, cov: +dsg().crit.colCov, case: o.inp.case, rT: x.rT || 0, rB: x.rB || 0 };
-    let bw = null, bs = null;
-    for (const st of sets) { if (!(+st.P > 0)) continue; const r = RcWsd.columnCheck(Object.assign({}, base, { P: +st.P, Mx: +st.Mx || 0, My: +st.My || 0 }, q), o.crit); if (worst(bw, r)) { bw = r; bs = st; } }
+    let bw = null, bs = null, nSets = 0, nFail = 0;
+    for (const st of sets) { if (!(+st.P > 0)) continue; const r = RcWsd.columnCheck(Object.assign({}, base, { P: +st.P, Mx: +st.Mx || 0, My: +st.My || 0 }, q), o.crit); nSets++; if (!r.ok) nFail++; if (worst(bw, r)) { bw = r; bs = st; } }
     if (!bw) return null;
-    const d = Object.assign({ r: bw, ok: bw.ok, manual: true, As: bw.Ast, ties: bw.ties }, q, { nTie: bw.ties ? bw.ties.nTie : q.nTie });
+    const d = Object.assign({ r: bw, ok: bw.ok, nSets, nFail, manual: true, As: bw.Ast, ties: bw.ties }, q, { nTie: bw.ties ? bw.ties.nTie : q.nTie });
     return Object.assign({}, o, { r: bw, ok: bw.ok, d, manual: true, auto: o.d, error: why(bw), inp: Object.assign({}, o.inp, { f: { P: bs.P, Mx: bs.Mx, My: bs.My }, gov: bs.tag || o.inp.gov }), p: Object.assign({}, base, { P: bs.P, Mx: bs.Mx, My: bs.My }),
       rebar: { main: [q.nX + q.nY - 4, q.dMain], stirrup: [q.dTie, q.sTie] }, label: (o.label || '') + ' · เหล็กเลือกเอง' });
   }
@@ -1434,8 +1456,8 @@ function dsgPickRun(kind, x, o, rb) {
       if (worst(bw, r)) { bw = r; bs = st; }
     }
     if (!bw) return null;
-    return Object.assign({}, o, { r: bw, ok: bw.ok, manual: true, d: Object.assign({}, o.d, { p: pp, r: bw, manual: true }), p: pp, error: why(bw), text: '', inp: Object.assign({}, o.inp, { f: { P: bs.P, Mx: bs.Mx, My: bs.My }, gov: bs.tag || o.inp.gov }),
-      rebar: { bars_x: [bw.nL, q.dLong], bars_y: [bw.nS, q.dShort] }, label: 'ฐานแผ่ · เหล็กเลือกเอง' });
+    return dsgFootUpAdd(x, Object.assign({}, o, { r: bw, ok: bw.ok, manual: true, d: Object.assign({}, o.d, { p: pp, r: bw, manual: true }), p: pp, error: why(bw), text: '', inp: Object.assign({}, o.inp, { f: { P: bs.P, Mx: bs.Mx, My: bs.My }, gov: bs.tag || o.inp.gov }),
+      rebar: { bars_x: [bw.nL, q.dLong], bars_y: [bw.nS, q.dShort] }, label: 'ฐานแผ่ · เหล็กเลือกเอง' }));
   }
   if (kind === 'pile') {
     if (!o.p) return null;
@@ -2006,9 +2028,9 @@ function pileRebar(r, p, ring) {
 }
 function pileRbText(o, fy) {
   const r = o.r, p = o.p, bn = d => RcWsd.barName(d, fy), rg = r.n > 1 ? pcRingOf(o) : null, rt = rg && rg.n > 0 ? ` · รัดรอบ ${rg.n} วง ${tieName(rg.d)}` : '';
-  if (r.n === 1) return `ตะแกรง ${r.nL}-${bn(p.dL)} @${p.sL} สองทาง · ปลอกรอบ ${r.nRing}-${bn(p.dS || 12)} @${p.sS}`;
+  if (r.n === 1) return `ตะแกรง ${r.nL}-${bn(p.dL)} @${dsgSp(p.sL)} สองทาง · ปลอกรอบ ${r.nRing}-${bn(p.dS || 12)} @${dsgSp(p.sS)}`;
   if (r.n === 3) return `3 แถบ แถบละ ${r.nL}-${bn(p.dL)} ยาว ${df2(o.bandL)} ม.${rt}`;
-  return `แนว x ${r.nL}-${bn(p.dL)} @${p.sL} · แนว y ${r.nS}-${bn(p.dS)} @${p.sS}${rt}`;
+  return `แนว x ${r.nL}-${bn(p.dL)} @${dsgSp(p.sL)} · แนว y ${r.nS}-${bn(p.dS)} @${dsgSp(p.sS)}${rt}`;
 }
 /** รูปฐานเข็ม (7e): แปลน + รูปตัด ก-ก ข-ข · ชั้นรองจากโมเดล (sand/lean) หรือค่าตั้งต้น BOQ 5 ซม. · เดือยจากเหล็กในโมเดล */
 function pileFigs(x, o) {
@@ -2083,8 +2105,8 @@ function pileReport(x, o) {
       ${row('กำลังเข็มที่ใช้', `min(ผลสำรวจดิน ${df2(p.cap, 0)}, กำลังคอนกรีต)`, df2(r.cap, 0), 'กก./ต้น', okTag(ck('cap')))}
     </table>`;
   if (n === 1) return head + s1 + s2 + `<h4>3. เหล็กเสริม</h4><table class="dsg-calc">
-      ${row('ตะแกรง', 'As ≥ 0.002·B·t', df2(r.Asmin, 2), 'ตร.ซม.', `${r.nL}-${bn(p.dL)} @${p.sL} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
-      ${row('ปลอกรอบ', '', `${r.nRing}-${bn(p.dS || 12)} @${p.sS}`, '')}
+      ${row('ตะแกรง', 'As ≥ 0.002·B·t', df2(r.Asmin, 2), 'ตร.ซม.', `${r.nL}-${bn(p.dL)} @${dsgSp(p.sL)} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
+      ${row('ปลอกรอบ', '', `${r.nRing}-${bn(p.dS || 12)} @${dsgSp(p.sS)}`, '')}
     </table>${r.warn ? `<p class="d-note">${esc(r.warn)}</p>` : ''}
     <h4>รูปขยาย ${hb('pFig')}</h4><div class="rc-figbox">${pileFigs(x, o)}</div>
     <h4>สรุป ${okTag(o.ok)}</h4><p class="dsg-sum">${esc(pileRbText(o, fy))}</p>${o.error || o.sug ? `<p class="d-ng">${esc([o.error, o.sug].filter(Boolean).join(' · '))}</p>` : ''}</div>`;
@@ -2101,8 +2123,8 @@ function pileReport(x, o) {
       ${row('ยึดหน่วง', 'Σo = V/(u·j·d)', df2(r.perReqL, 1), 'ซม.', `${df2(r.perL, 1)} ${okTag(ck('bondL'))}`)}
       ${row('ระยะฝัง', 'D·fs/(4u) ≤ ระยะที่มี ' + df2(r.ldLav, 1), df2(r.ldL, 1), 'ซม.', okTag(ck('ldL')))}
     </table>` : `<h4>4. เหล็กเสริม</h4><table class="dsg-calc">
-      ${row('แนว x (ล่าง)', 'As = M/(fs·j·d) · As min = 14/fy·b·d', `${df2(r.AsL, 2)} · ${df2(r.AsminL, 2)}`, 'ตร.ซม.', `${r.nL}-${bn(p.dL)} @${p.sL} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
-      ${row('แนว y', n === 2 ? 'As = 0.002·b·d' : 'As · As min', n === 2 ? df2(r.AsS, 2) : `${df2(r.AsS, 2)} · ${df2(r.AsminS, 2)}`, 'ตร.ซม.', `${r.nS}-${bn(p.dS)} @${p.sS} = ${df2(r.AS, 2)} ${okTag(ck('asS'))}`)}
+      ${row('แนว x (ล่าง)', 'As = M/(fs·j·d) · As min = 14/fy·b·d', `${df2(r.AsL, 2)} · ${df2(r.AsminL, 2)}`, 'ตร.ซม.', `${r.nL}-${bn(p.dL)} @${dsgSp(p.sL)} = ${df2(r.AL, 2)} ${okTag(ck('asL'))}`)}
+      ${row('แนว y', n === 2 ? 'As = 0.002·b·d' : 'As · As min', n === 2 ? df2(r.AsS, 2) : `${df2(r.AsS, 2)} · ${df2(r.AsminS, 2)}`, 'ตร.ซม.', `${r.nS}-${bn(p.dS)} @${dsgSp(p.sS)} = ${df2(r.AS, 2)} ${okTag(ck('asS'))}`)}
       ${row('ยึดหน่วง แนว x' + (n > 2 ? ' / y' : ''), 'Σo = V/(u·j·d)', n > 2 ? `${df2(r.perReqL, 1)} / ${df2(r.perReqS, 1)}` : df2(r.perReqL, 1), 'ซม.', okTag(ck('bondL') && (n === 2 || ck('bondS'))))}
       ${row('ระยะฝัง แนว x' + (n > 2 ? ' / y' : ''), 'D·fs/(4u) ≤ ระยะที่มี', n > 2 ? `${df2(r.ldL, 1)} / ${df2(r.ldS, 1)}` : df2(r.ldL, 1), 'ซม.', okTag(ck('ldL') && (n === 2 || ck('ldS'))))}
     </table>`;
