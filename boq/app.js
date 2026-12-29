@@ -1472,12 +1472,12 @@ function buildLayers(groups) {
     try { localStorage.setItem('ud.layercat', JSON.stringify(o)); } catch (e) {} });
   $$('#layer-list [data-ov]').forEach(ck => ck.onchange = () => v.setOverlay(ck.dataset.ov, ck.checked));
   $$('#layer-list [data-catck]').forEach(ck => ck.onchange = () => {   // ติ๊กทั้งหมวด (เหล็กเสริมเปิดเองทีละชั้น จึงไม่เปิดตาม แต่ปิดตาม)
-    const on = ck.checked, gs = [...ck.closest('.layer-cat').querySelectorAll('[data-layer]')].map(c => c.dataset.layer);
+    v.setHouse(false); const on = ck.checked, gs = [...ck.closest('.layer-cat').querySelectorAll('[data-layer]')].map(c => c.dataset.layer);
     gs.forEach(g => { if (g !== 'เหล็กเสริม') v.setVisible(g, on); else if (!on && v.groups[g].visible) { rbOneExit(true); rbView(false); } });
     $$('.preset').forEach(b => b.classList.remove('on')); syncLayers();
   });
   $$('#layer-list [data-layer]').forEach(ch => ch.onclick = () => {
-    const g = ch.dataset.layer, on = !v.groups[g].visible;
+    v.setHouse(false); const g = ch.dataset.layer, on = !v.groups[g].visible;
     if (g === 'เหล็กเสริม') { rbOneExit(true); rbView(on); } else v.setVisible(g, on);
     $$('.preset').forEach(b => b.classList.remove('on'));
     syncLayers();
@@ -1485,6 +1485,7 @@ function buildLayers(groups) {
   S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true;
   v.setOverlay('grid', false); markShow();   // เริ่มด้วยอาคารสะอาด: เส้นกริดขึ้นเมื่อเลือกชุดแสดงผลอื่น จุด Clash ขึ้นเมื่อเปิดแท็บ Clash
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === 'all')); syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash(); if (typeof sunModel === 'function') sunModel();
+  houseModel();   // boq/stageui.js
 }
 function catState() { try { return JSON.parse(localStorage.getItem('ud.layercat') || '{}') || {}; } catch (e) { return {}; } }
 function catOpen(cat) { return catState()[cat] === true; }   // ค่าตั้งต้น: ย่อทุกหมวด (จำที่ผู้ใช้เปิดไว้)
@@ -1589,13 +1590,14 @@ function applyPreset(name) {
   rbOneExit(true); v.highlight([]); $('#pick-info').innerHTML = ''; $('#pick-info').classList.remove('on');
   v.setXray(false);
   const cat = c => (BmViewer.CATS.find(x => x[0] === c) || [0, []])[1], STRUCT = ['ฐานราก', 'เสา', 'คาน'];
-  const show = { all: g => g !== 'เหล็กเสริม', struct: g => ['ฐานราก', 'เสา', 'คาน', 'พื้น', 'ผนัง คสล.', 'บันได', 'เหล็กรูปพรรณ'].includes(g),
+  const show = { all: g => g !== 'เหล็กเสริม', house: g => g !== 'เหล็กเสริม', struct: g => ['ฐานราก', 'เสา', 'คาน', 'พื้น', 'ผนัง คสล.', 'บันได', 'เหล็กรูปพรรณ'].includes(g),
     roof: g => ['เสา', 'คาน', 'เหล็กรูปพรรณ'].includes(g),
     plumb: g => cat('สุขาภิบาล').includes(g) || STRUCT.includes(g) || g === 'เคาน์เตอร์-อุปกรณ์',   // ซ่อนพื้น ผนัง งานผิว หลังคา ฝ้า (ท่อใต้พื้นเห็นได้)
     elec: g => cat('ไฟฟ้า').includes(g) || STRUCT.includes(g) }[name];
   if (name === 'rebar') rbView(true);
   else { rbView(false); Object.keys(v.groups).forEach(g => v.setVisible(g, show(g))); }
-  v.setOverlay('grid', name !== 'all');
+  v.setOverlay('grid', name !== 'all' && name !== 'house');
+  if (v.setHouse) v.setHouse(name === 'house');   // lib/houselook.js
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
   syncLayers();
 }
@@ -1695,6 +1697,7 @@ function tlPlay() {
 function initViewer() {
   if (S.viewer || typeof THREE === 'undefined') return;
   S.viewer = new BmViewer.Viewer($('#viewer'), { onPick: (d, pt) => showPick(d, pt) });
+  S.viewer.onHouse = houseSync;
   solidApply();
   try { if (localStorage.getItem('udboq:proj') === 'para') $('#proj-seg [data-proj=para]').click(); } catch (e) { /* */ }
   if (curTheme() !== 'terminal') S.viewer.setTheme(curTheme());

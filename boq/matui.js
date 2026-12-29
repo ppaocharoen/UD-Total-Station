@@ -44,6 +44,7 @@ function matRows(items) {
 function mtLooks() {
   if (!S.model || !S.boq) return {};
   const eff = MatLib.effective(S.model, mtSel(), mtUseMats()), L = Object.assign({}, mtDraw().looks);   // 6f: หน้าตาตามแบบ/วัสดุในคลังที่ตรงกับแบบ — ที่เลือกเองทับ
+  if (S.viewer) S.viewer.lookOwn = new Set(Object.keys(eff));   // ที่ผู้ใช้เลือกเอง (หน้าตาบ้านใช้แยกจากหน้าตาของแบบ)
   Object.entries(eff).forEach(([id, m]) => {
     if (MatLib.isRacc({ racc: /@(ridge|hip|valley)$/.test(id) })) return;   // v7.5 ครอบสัน/ตะเข้ที่คิดจากหลังคา: ไม่มีชิ้นใน 3D
     L[id] = m.cls === 'item' ? Object.assign({}, m.look, m.style ? { style: m.style } : {}) : (m.kinds || [])[0] === 'steel' ? Object.assign({}, m.look, { steel: true }) : m.look;   // 6d วิธีเปิดบาน · v7.5 สีเหล็ก
