@@ -60,8 +60,10 @@ const cellHead = td => {   // หัวคอลัมน์ของช่อ�
   let at = 0; for (let p = td.previousElementSibling; p; p = p.previousElementSibling) at += p.colSpan;
   let n = 0; for (const th of hr.children) { if (at < n + th.colSpan) return th.textContent.trim(); n += th.colSpan; } return '';
 };
+// ห้ามใช้ el.labels: เป็นรายการสดที่เบราว์เซอร์ต้องไล่ตรวจทุกครั้งที่หน้าเปลี่ยน ค้างจนกว่าจะเก็บขยะ → วาดหน้าซ้ำแล้วช้าลงเรื่อยๆ
+const hasLabel = el => { const l = el.closest('label'); return !!(l && l.control === el || el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)); };
 function nameField(el) {
-  if (el.labels && el.labels.length || el.title || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) return;
+  if (hasLabel(el) || el.title || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) return;
   const td = el.closest('td,th'), tr = td && td.closest('tr'), nm = tr && (tr.querySelector('.c-name') || tr.cells[0]);
   const row = nm && nm !== td ? [...nm.childNodes].map(x => x.textContent.trim()).find(Boolean) || '' : '';
   const t = [td ? cellHead(td) : '', row].filter(Boolean).join(' · ') || el.placeholder || (el.previousElementSibling && el.previousElementSibling.textContent.trim()) || (el.closest('.rp-part') && (el.closest('.rp-part').querySelector('.rp-lbl') || {}).textContent) || '';
