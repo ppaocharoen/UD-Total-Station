@@ -23,6 +23,12 @@ check('ท12 มีฐานแผ่ที่ออกแบบผ่าน', o
 const o0 = ctx.S.dsgFoot[ok[0].id];
 check('ผลออกแบบมีเหล็กรัดรอบตั้งต้น 1 วง RB9', o0.ring && o0.ring.n === 1 && o0.ring.d === 9, o0.ring);
 check('รายการคำนวณมีแถวเหล็กรัดรอบ + รูปมีวง', /เหล็กรัดรอบ/.test(run(`footReport(__F.find(x => x.id === '${ok[0].id}'), S.dsgFoot['${ok[0].id}'])`)) && /rc-ring"/.test(run(`footFigs(__F.find(x => x.id === '${ok[0].id}'), S.dsgFoot['${ok[0].id}'])`)) && /rc-ringd/.test(run(`footFigs(__F.find(x => x.id === '${ok[0].id}'), S.dsgFoot['${ok[0].id}'])`)));
+{   // โมเมนต์ที่ท้องฐาน = M + H·t และแรงถอน ≤ 0.6 × (ฐาน + ดิน) เทียบคิดมือจากแรงปฏิกิริยา
+  const rr = model.results.reactions, bad = F.filter(x => (x.sets || []).some(s => { const v = rr[model.supports.find(q => q.id === x.id).node][s.tag]; return Math.abs(s.Mx - (Math.abs(v[3]) + Math.abs(v[1]) * x.t)) > 0.01 || Math.abs(s.My - (Math.abs(v[4]) + Math.abs(v[0]) * x.t)) > 0.01; }));
+  check('โมเมนต์ที่ท้องฐานรวมแรงราบ × ความหนา', F.every(x => (x.sets || []).length) && !bad.length, bad.map(x => x.id));
+  const x = F.find(q => q.id === 'F2-4A'), o = ctx.S.dsgFoot[x.id], W = 0.9 * 0.9 * (0.25 * 2400 + (x.Df - 0.25) * 1800);
+  check('แรงถอน F2-4A มากกว่า 0.6W → ไม่ผ่าน', Math.abs(o.up.W - W) < 0.1 && o.up.T > 0.6 * W && !o.ok && /แรงถอน/.test(o.error), [o.up, W]);
+}
 run(`dsgWrite([], [], [], __F, [], [], [], [])`);
 for (const x of ok) {
   const rb = model.design.supports[x.id].rebar, o = ctx.S.dsgFoot[x.id];

@@ -157,6 +157,23 @@ console.log(`  ฐาน: ${fd.p.Bx}×${fd.p.By}×${fd.p.t} DB${fd.p.dLong}@${fd
   check('คานเหล็กน้อยไม่ผ่าน', !W.beamCheckRebar(f, g, cr, { top: [2, 12], bot: [2, 12], stirrup: [6, 0.2] }).ok);
 }
 
+// เหล็กชั้นสองอย่างน้อย 2 เส้นชิดซ้ายขวา (Earth 29 ธ.ค. 2569)
+{
+  const cr = W.criteria({ fcp: 210, F: 0.45, mode: 1, fy: 4000, fyv: 2400 }); let n = 0, two = 0, bad = 0, same = 0;
+  for (const b of [0.15, 0.2, 0.25, 0.3]) for (const h of [0.4, 0.5, 0.6]) for (const type of [1, 2, 3, 4]) for (const dias of [[12], [16], [12, 16, 20, 25]]) for (let m = 500; m < 16000; m *= 1.4) for (const k of [0.6, 1.5]) {
+    const f = { Mpos: m, Mneg: m * k, V: m * 1.2, T: 0 }, g = { b, h, L: 4, type, cov: 2.5 }, d = W.beamDesign(f, g, cr, { dias });
+    if (!d.rebar || !d.ok) continue; n++;
+    const cnt = l => l.main.n + l.sp.n, c = W.beamCheckRebar(f, g, cr, d.rebar);
+    if (!c.ok || !near(c.ratio, d.ratio)) same++;
+    [d.mid, d.sup].forEach(r => r && [r.input.tens, r.input.comp].forEach(L => { if (L.length > 1) two++; L.forEach((l, i) => { if (i && cnt(l) < 2) bad++; }); }));
+    if (d.mid) d.mid.input.comp.forEach((l, i) => { if (l.main.n !== d.sup.input.tens[i].main.n) bad++; });
+  }
+  check('ชั้นสองไม่มีเหล็กเส้นเดียว และเหล็กยาวตลอดอยู่ชั้นเดิม', n > 500 && two > 100 && bad === 0, JSON.stringify({ n, two, bad }));
+  check('ตรวจเหล็กที่ออกแบบได้ผลเดิม', same === 0, String(same));
+  const r = W.beamCheckRebar({ Mpos: 4000, Mneg: 1000, V: 3000, T: 0 }, { b: 0.2, h: 0.4, L: 4, type: 1, cov: 2.5 }, cr, { top: [2, 12], bot: [5, 12], stirrup: [6, 0.1] });
+  check('5 เส้น = 3+2', r.mid.input.tens.map(l => l.main.n).join('+') === '3+2', JSON.stringify(r.mid.input.tens));
+}
+
 // บันไดท้องเรียบ (Stair1–3 ฉบับแก้)
 require('./rcwsd_stair_cases.json').cases.forEach((cs, i) => {
   const p = cs.input, e = cs.expect, cr = W.criteria(p), r = W.slabStair(p, cr);
