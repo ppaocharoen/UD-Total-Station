@@ -1460,7 +1460,7 @@ function buildLayers(groups) {
   const chip = g => {
     const kids = v.groups[g].children, rb = g === 'เหล็กเสริม', n = rb ? v.rebarIds().length : new Set(kids.map(m => m.userData.id || m.uuid)).size;
     const col = rb ? '#39ff14' : '#' + ((kids[0] && kids[0].userData.baseColor) || 0x888888).toString(16).padStart(6, '0');
-    return `<span class="chip" data-layer="${esc(g)}" style="color:${col}"><i style="background:${col}"></i><span style="color:var(--text)">${esc(BmViewer.LABEL[g] || g)}</span><em>${n}</em></span>`;
+    return `<span class="chip" role="button" data-layer="${esc(g)}" style="color:${col}"><i style="background:${col}"></i><span style="color:var(--text)">${esc(BmViewer.LABEL[g] || g)}</span><em>${n}</em></span>`;
   };
   // ชั้นข้อมูลแบ่งหมวด: โครงสร้าง / สถาปัตย์ / สุขาภิบาล / ไฟฟ้า (กลุ่มที่ไม่อยู่ในหมวดไปท้ายสุด)
   const known = new Set(BmViewer.CATS.flatMap(c => c[1]));
@@ -1474,12 +1474,12 @@ function buildLayers(groups) {
   $$('#layer-list [data-catck]').forEach(ck => ck.onchange = () => {   // ติ๊กทั้งหมวด (เหล็กเสริมเปิดเองทีละชั้น จึงไม่เปิดตาม แต่ปิดตาม)
     const on = ck.checked, gs = [...ck.closest('.layer-cat').querySelectorAll('[data-layer]')].map(c => c.dataset.layer);
     gs.forEach(g => { if (g !== 'เหล็กเสริม') v.setVisible(g, on); else if (!on && v.groups[g].visible) { rbOneExit(true); rbView(false); } });
-    if (!v.house) $$('.preset').forEach(b => b.classList.remove('on')); syncLayers();
+    presetSync(); syncLayers();
   });
   $$('#layer-list [data-layer]').forEach(ch => ch.onclick = () => {
     const g = ch.dataset.layer, on = !v.groups[g].visible;
     if (g === 'เหล็กเสริม') { rbOneExit(true); rbView(on); } else v.setVisible(g, on);
-    if (!v.house) $$('.preset').forEach(b => b.classList.remove('on'));
+    presetSync();
     syncLayers();
   });
   S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true;
@@ -1489,7 +1489,7 @@ function buildLayers(groups) {
 }
 function catState() { try { return JSON.parse(localStorage.getItem('ud.layercat') || '{}') || {}; } catch (e) { return {}; } }
 function catOpen(cat) { return catState()[cat] === true; }   // ค่าตั้งต้น: ย่อทุกหมวด (จำที่ผู้ใช้เปิดไว้)
-function syncLayers() { $$('#layer-list [data-layer]').forEach(ch => { const g = S.viewer.groups[ch.dataset.layer]; ch.classList.toggle('on', !!(g && g.visible)); });
+function syncLayers() { $$('#layer-list [data-layer]').forEach(ch => { const g = S.viewer.groups[ch.dataset.layer]; const on = !!(g && g.visible); ch.classList.toggle('on', on); ch.setAttribute('aria-pressed', on); });
   $$('#layer-list .layer-cat').forEach(d => {
     const ch = [...d.querySelectorAll('[data-layer]')], n = ch.filter(c => c.classList.contains('on')).length, ck = d.querySelector('[data-catck]');
     const all = ch.filter(c => c.dataset.layer !== 'เหล็กเสริม').length;
@@ -1555,11 +1555,12 @@ function buildScope() {
   const v = S.viewer, m = S.model; if (!v || !m) return;
   const lv = (m.levels || []).slice().sort((a, b) => a.z - b.z);
   // แต่ละชิ้นอยู่ชั้นเดียว: แนวราบ (พื้น คาน) ตามระดับหลังชิ้น · แนวดิ่ง (เสา ผนัง) ตามระดับที่ตั้ง · หลังคา/โครงเหล็กเป็นชุดหลังคา · เหล็กเสริมตามชิ้นแม่
-  const ROOFG = ['หลังคา', 'เหล็กรูปพรรณ'], e = 0.06, own = {};
+  const ROOFG = ['หลังคา', 'ครอบหลังคา', 'เชิงชาย-ปั้นลม', 'รางน้ำฝน', 'เหล็กรูปพรรณ'], e = 0.06, own = {};
   const base = z => { let k = lv[0] ? lv[0].name : ''; lv.forEach(l => { if (l.z <= z + e) k = l.name; }); return k; };
+  v.floorAt = bb => { const top = lv.find(l => Math.abs(l.z - bb.max.y) < e); return top && bb.max.y - bb.min.y < 1.0 ? top.name : base(bb.min.y); };
   v.meshes().forEach(m => { const u = m.userData, bb = u.bb; if (!bb || u.rebar) return;
     if (ROOFG.includes(u.group)) u.floor = 'ROOFSYS';
-    else { const top = lv.find(l => Math.abs(l.z - bb.max.y) < e); u.floor = top && bb.max.y - bb.min.y < 1.0 ? top.name : base(bb.min.y); }
+    else u.floor = v.floorAt(bb);
     if (u.id && !own[u.id]) own[u.id] = u.floor; });
   v.meshes().forEach(m => { const u = m.userData; if (u.rebar) u.floor = own[u.id] || (u.bb ? base(u.bb.min.y) : ''); });
   const fl = lv.map(l => ({ l, sc: { kind: 'floor', key: l.name } })).concat([{ l: { name: 'หลังคา', z: null }, sc: { kind: 'floor', key: 'ROOFSYS' } }]).filter(o => v.scopeCount(o.sc) > 0);
@@ -1589,15 +1590,13 @@ function applyPreset(name) {
   const v = S.viewer; if (!v) return;
   rbOneExit(true); v.highlight([]); $('#pick-info').innerHTML = ''; $('#pick-info').classList.remove('on');
   v.setXray(false);
-  const cat = c => (BmViewer.CATS.find(x => x[0] === c) || [0, []])[1], STRUCT = ['ฐานราก', 'เสา', 'คาน'];
-  const show = { all: g => g !== 'เหล็กเสริม' && !v.houseInner(g), struct: g => ['ฐานราก', 'เสา', 'คาน', 'พื้น', 'ผนัง คสล.', 'บันได', 'เหล็กรูปพรรณ'].includes(g),
-    roof: g => ['เสา', 'คาน', 'เหล็กรูปพรรณ'].includes(g),
-    plumb: g => cat('สุขาภิบาล').includes(g) || STRUCT.includes(g) || g === 'เคาน์เตอร์-อุปกรณ์',   // ซ่อนพื้น ผนัง งานผิว หลังคา ฝ้า (ท่อใต้พื้นเห็นได้)
-    elec: g => cat('ไฟฟ้า').includes(g) || STRUCT.includes(g) }[name];
+  // ทุกชุดเป็นอาคารหลังเดียวกัน ต่างกันที่แนวที่ฉายทับ (lib/houselook.js)
+  if (name !== 'rebar') rbView(false);
+  Object.keys(v.groups).forEach(g => { if (g !== 'เหล็กเสริม') v.setVisible(g, !v.houseInner(g)); });
+  v.setHouse(true, { struct: false, plumb: false, elec: false, show: name === 'roof' ? ['เสา', 'คาน', 'เหล็กรูปพรรณ'] : null });
+  if (['struct', 'plumb', 'elec'].includes(name)) v.houseSet(name, true);
   if (name === 'rebar') rbView(true);
-  else { rbView(false); Object.keys(v.groups).forEach(g => v.setVisible(g, show(g))); }
   v.setOverlay('grid', name !== 'all');
-  if (v.setHouse) v.setHouse(name === 'all');   // lib/houselook.js
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
   syncLayers();
 }
@@ -1655,10 +1654,10 @@ function tlSet(day) {
   v.setState(u => {
     if (!u.id) return BmViewer.CATS.slice(2).some(c => c[1].includes(u.group)) ? { visible: (prog.mep_fix ?? 1) >= 0.5 } : null;
     // แผ่นหลังคาโผล่ตอนงานมุง (id หลังคาอยู่ในงานโครงหลังคาด้วยเพราะคิดพื้นที่โครงหลังคา)
-    let tid = (u.group === 'หลังคา' && M.task.roof_cover && M.task.roof_cover.from.includes(u.id)) ? 'roof_cover' : M.primary[u.id], rid = u.id;
+    let tid = ((u.group === 'หลังคา' || u.host) && M.task.roof_cover && M.task.roof_cover.from.includes(u.host || u.id)) ? 'roof_cover' : M.primary[u.id] || M.primary[u.id.split('@')[0]] || M.primary[(/^(.+)-(แป|จันทัน)/.exec(u.id) || [])[1]], rid = u.host || u.id;
     // งานผิวที่ปริมาณนับรวมกับผนัง (ทาสี/ฉาบ ไม่มีรายการของตัวเอง): โผล่ตามงานทาสี/ฉาบ/งานผิว ตามลำดับของผนังที่ผิวนั้นปิดอยู่ — ไม่โผล่ตั้งแต่วันแรก
     if (!tid && u.group === 'งานผิว') { tid = ['paint', 'plaster', 'finish'].find(k => M.task[k]) || (p.tasks[p.tasks.length - 1] || {}).id; rid = (u.covers || []).find(c => (M.rank[tid] || {})[c] !== undefined) || u.id; }
-    if (!tid) return null;
+    if (!tid) return BmViewer.CATS.slice(2).some(c => c[1].includes(u.group)) ? { visible: (prog.mep_fix ?? 1) >= 0.5 } : null;
     if (u.rebar) return { visible: RC(tid) && step(tid, u.id, 'rebar') > 0 };
     const s0 = step(tid, rid);
     if (s0 <= 0) return { visible: false };
@@ -1851,7 +1850,10 @@ function rebarTxt(rb) {
   return out.join(' · ');
 }
 function elemSpec(id) {
-  const hit = elemIndex()[id]; if (!hit) return null;
+  const hit = elemIndex()[id]; if (!hit) {   // ส่วนของหลังคาที่สร้างจากรูปหลังคา (lib/houselook.js)
+    const u = ((S.viewer && S.viewer.byId[id] || [])[0] || {}).userData; if (!u || !u.part) return null;
+    const inQ = elemQty(id).rows.length; return { set: 'roofpart', e: { id }, title: u.info, mark: 'หลังคา ' + u.host, lines: [u.len ? `ยาวรวม ${f2(u.len)} ม. (วัดจากรูปในโมเดล)` : '', inQ || !S.priced ? '' : 'ยังไม่อยู่ในปริมาณและ BOQ'].filter(Boolean) };
+  }
   const { set, e } = hit, m = S.model, sec = e.section && (m.sections || []).find(x => x.id === e.section);
   const nd = k => (m.nodes || []).find(n => n.id === k), design = ((m.design || {})[set] || {})[id];
   let title = '', mark = e.mark || '', lines = [];
@@ -1898,9 +1900,9 @@ function elemSpec(id) {
 }
 function elemQty(id) {
   const rows = (S.priced || []), out = [], calc = [];
-  let value = 0, partial = [];
+  let value = 0, partial = []; const rp = /^(.+)@(ridge|hip)$/.exec(id); if (rp) id = rp[1];   // ครอบสัน/ตะเข้สัน: ปริมาณเก็บไว้ที่หลังคา
   rows.forEach(r => {
-    const bs = r.by_src;
+    const bs = r.by_src; if (rp && !String(r.key).startsWith(rp[2] + '_cap')) return;
     if (bs && bs[id]) {
       const tot = Object.values(bs).reduce((a, b) => a + b, 0), sh = tot ? bs[id] / tot : 0;
       out.push({ key: r.key, name: r.name, unit: r.unit, q: bs[id], val: sh * (r.total || 0), noPrice: r.warns.includes('ยังไม่มีราคา'), calc: (r.calc || {})[id] || [] });
@@ -1952,7 +1954,7 @@ function findIds(q) {
   return ids.filter(k => k.toUpperCase().includes(q)).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 40);
 }
 function gotoId(id) {
-  const v = S.viewer; (v.byId[id] || []).forEach(m => { let g = m.parent; if (g && !g.visible) { const k = Object.keys(v.groups).find(n => v.groups[n] === g); if (k) v.setVisible(k, true); } });
+  const v = S.viewer; if (!v.house) (v.byId[id] || []).forEach(m => { let g = m.parent; if (g && !g.visible) { const k = Object.keys(v.groups).find(n => v.groups[n] === g); if (k) v.setVisible(k, true); } });
   syncLayers(); v.frame([id], 6);   // ถอยกล้องให้เห็นผนัง/กริดรอบ ๆ
   S.findIso = id; v.setIsolate([id], 'fade');   // ชิ้นอื่นจาง — เห็นชิ้นที่ค้นแม้อยู่หลังผนัง
   const m0 = (v.byId[id] || [])[0];

@@ -46,7 +46,7 @@ function mtLooks() {
   const eff = MatLib.effective(S.model, mtSel(), mtUseMats()), L = Object.assign({}, mtDraw().looks);   // 6f: หน้าตาตามแบบ/วัสดุในคลังที่ตรงกับแบบ — ที่เลือกเองทับ
   if (S.viewer) S.viewer.lookOwn = new Set(Object.keys(eff));   // ที่ผู้ใช้เลือกเอง (หน้าตาบ้านใช้แยกจากหน้าตาของแบบ)
   Object.entries(eff).forEach(([id, m]) => {
-    if (MatLib.isRacc({ racc: /@(ridge|hip|valley)$/.test(id) })) return;   // v7.5 ครอบสัน/ตะเข้ที่คิดจากหลังคา: ไม่มีชิ้นใน 3D
+    if (/@valley$/.test(id)) return;   // v7.5 ครอบสัน/ตะเข้ที่คิดจากหลังคา: ไม่มีชิ้นใน 3D
     L[id] = m.cls === 'item' ? Object.assign({}, m.look, m.style ? { style: m.style } : {}) : (m.kinds || [])[0] === 'steel' ? Object.assign({}, m.look, { steel: true }) : m.look;   // 6d วิธีเปิดบาน · v7.5 สีเหล็ก
   });
   return L;
@@ -320,7 +320,7 @@ function matPickBind(box, id) {
 }
 function mtAfterChange(id) {
   mtRefresh();
-  const rm = /^(.+)@(ridge|hip|valley)$/.exec(id || ''); if (rm) id = rm[1];   // v7.5 กลับไปกล่องหลังคา
+  const rm = /^(.+)@(ridge|hip|valley)$/.exec(id || ''); if (rm && !(S.viewer && S.viewer.byId[id])) id = rm[1];   // v7.5 กลับไปกล่องหลังคา
   const box = $('#pick-info'); if (!id || !box || !box.classList.contains('on') || typeof showPick !== 'function') return;
   const v = S.viewer, ud = !v ? null : id === MatLib.GROUND ? v.groundMesh && v.groundMesh.userData : v.byId[id] && v.byId[id][0] && v.byId[id][0].userData;
   showPick(ud || { id }, null);
