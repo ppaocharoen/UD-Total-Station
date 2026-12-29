@@ -1484,7 +1484,7 @@ function buildLayers(groups) {
   });
   S.scopeKey = ''; S.typeSel = null; Object.assign(RB, { on: false, floors: null, types: null, one: null }); $('#rb-panel').hidden = true;
   v.setOverlay('grid', false); markShow();   // เริ่มด้วยอาคารสะอาด: เส้นกริดขึ้นเมื่อเลือกชุดแสดงผลอื่น จุด Clash ขึ้นเมื่อเปิดแท็บ Clash
-  $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === 'all')); syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash(); if (typeof sunModel === 'function') sunModel();
+  $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === 'see')); syncLayers(); buildClip(); buildScope(); buildTypes(); tlReset(); renderClash(); if (typeof sunModel === 'function') sunModel();
   houseModel();   // boq/stageui.js
 }
 function catState() { try { return JSON.parse(localStorage.getItem('ud.layercat') || '{}') || {}; } catch (e) { return {}; } }
@@ -1590,14 +1590,14 @@ function applyPreset(name) {
   rbOneExit(true); v.highlight([]); $('#pick-info').innerHTML = ''; $('#pick-info').classList.remove('on');
   v.setXray(false);
   const cat = c => (BmViewer.CATS.find(x => x[0] === c) || [0, []])[1], STRUCT = ['ฐานราก', 'เสา', 'คาน'];
-  const show = { all: g => g !== 'เหล็กเสริม', house: g => g !== 'เหล็กเสริม', struct: g => ['ฐานราก', 'เสา', 'คาน', 'พื้น', 'ผนัง คสล.', 'บันได', 'เหล็กรูปพรรณ'].includes(g),
+  const show = { all: g => g !== 'เหล็กเสริม', see: g => g !== 'เหล็กเสริม', struct: g => ['ฐานราก', 'เสา', 'คาน', 'พื้น', 'ผนัง คสล.', 'บันได', 'เหล็กรูปพรรณ'].includes(g),
     roof: g => ['เสา', 'คาน', 'เหล็กรูปพรรณ'].includes(g),
     plumb: g => cat('สุขาภิบาล').includes(g) || STRUCT.includes(g) || g === 'เคาน์เตอร์-อุปกรณ์',   // ซ่อนพื้น ผนัง งานผิว หลังคา ฝ้า (ท่อใต้พื้นเห็นได้)
     elec: g => cat('ไฟฟ้า').includes(g) || STRUCT.includes(g) }[name];
   if (name === 'rebar') rbView(true);
   else { rbView(false); Object.keys(v.groups).forEach(g => v.setVisible(g, show(g))); }
-  v.setOverlay('grid', name !== 'all' && name !== 'house');
-  if (v.setHouse) v.setHouse(name === 'house');   // lib/houselook.js
+  v.setOverlay('grid', name !== 'all' && name !== 'see');
+  if (v.setHouse) v.setHouse(name === 'all');   // lib/houselook.js
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
   syncLayers();
 }
