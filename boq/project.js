@@ -186,7 +186,7 @@ const TSProj = (() => {
   function money(t) { if (cur && S.model && !t.noTot) { const c = card(cur.id); if (c.total !== t.show || c.miss !== t.nNo) cardSet(cur.id, { total: t.show, miss: t.nNo }); } }
   /** ถ่ายภาพย่อจากหน้า 3D ตอนเห็นอาคารครบ (ไม่มีไฮไลต์ ตัด หรือโหมดแสง) */
   function shot() {
-    const v = S.viewer, all = $('.preset[data-preset=all].on, .preset[data-preset=see].on');
+    const v = S.viewer, all = $('.preset[data-preset=all].on') && v && v.house && v.houseClean();
     if (!cur || !S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all) return;
     try {
       if (v.house) { v.house.dirty = true; v._houseFrame(); } else v.renderer.render(v.scene, v.camera); const c = v.renderer.domElement, o = document.createElement('canvas'); o.width = 480; o.height = 270;
