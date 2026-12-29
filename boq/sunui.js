@@ -26,7 +26,7 @@ function sunOff() { sunStop(); const v = S.viewer; if (v && v.walk) v.setWalk(fa
 function sunForm() {
   const N = sunNorth(), f = (N.yb + 180) % 360; $('#sun-hour').value = SUN.hour; $('#sun-time').textContent = sunHM(SUN.hour); $('#sun-date').value = SUN.date || sunToday(); $('#sun-sky').value = SUN.sky; $('#sun-lamp').checked = SUN.lamp;
   $('#sun-lamp').disabled = !!(S.viewer && S.viewer.day && S.viewer.day.nLamp === 0); $('#sun-front').value = String(Math.round(f / 45) % 8 * 45); if (document.activeElement !== $('#sun-deg')) $('#sun-deg').value = +f.toFixed(1);
-  $('#sun-off').hidden = !SUN.on; $('#sun-room').hidden = !(SUN.rooms || []).length; $('#sun-comp').hidden = !SUN.on; sunLabel();
+  if (S.viewer && S.viewer.house) { $('#house-hour').value = SUN.on ? SUN.hour : S.viewer.house.o.hour; houseTime(); } $('#sun-off').hidden = !SUN.on; $('#sun-room').hidden = !(SUN.rooms || []).length; $('#sun-comp').hidden = !SUN.on; sunLabel();
   $('#sun-north').innerHTML = N.from === 'model' ? `ทิศเหนือตามแบบ: ${esc(N.src || '')}` : N.from === 'user' ? 'ทิศที่ตั้งเอง เก็บไว้กับงาน BOQ นี้ <a class="pk-link" id="sun-reset">ใช้ค่าเดิมของโมเดล</a>' : '<span class="ss-warn">โมเดลนี้ไม่มีทิศเหนือ ตอนนี้สมมติให้ด้านหน้าหันทิศใต้ เลือกทิศจริงก่อนดูแสง</span>';
   const r = $('#sun-reset'); if (r) r.onclick = () => { delete S.boq.north; autosave(); sunApply(); };
 }
