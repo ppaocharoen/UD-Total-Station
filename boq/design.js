@@ -355,7 +355,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     if (kind === 'slab') e = { method: 'WSD', rebar: JSON.parse(JSON.stringify(o.rebar)), pass: !!o.ok, status: 'manual', governing: (o.label || '') + (o.ok ? '' : ' · ไม่ผ่าน (ผู้ออกแบบเลือกเอง)'), src: `UD Total Station v${UD_VERSION.v} เหล็กพื้นเลือกเอง` };
     else {
       const u = D.stairs[x.id] || {}, land = +u.lA > 0 && +u.lW > 0 && +u.lt > 0 && !x.hasLandings ? { landing: [+u.lA, +u.lW, +u.lt] } : {}, hk = dsgStairHooks(x, o.inp.t, +c.slabCov);
-      e = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, ...(o.step && o.step.d ? { step_bar: [o.step.d, o.step.s] } : {}), ...(o.step && o.step.nd ? { nose_bar: [o.step.nd] } : {}), waist: o.inp.t, ...land, pass: !!o.ok, status: 'manual', src: `UD Total Station v${UD_VERSION.v} เหล็กบันไดเลือกเอง` };
+      e = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], ...slabKind(c.slabFy), top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, ...(o.step && o.step.d ? { step_bar: [o.step.d, o.step.s] } : {}), ...(o.step && o.step.nd ? { nose_bar: [o.step.nd] } : {}), waist: o.inp.t, ...land, pass: !!o.ok, status: 'manual', src: `UD Total Station v${UD_VERSION.v} เหล็กบันไดเลือกเอง` };
     }
     m.design[cat][x.id] = drawing ? Object.assign({}, e, { drawing }) : e;
     AQ[cat + '|' + x.id] = e; const a = AP0[cat]; if (a) delete a[x.id];
@@ -464,7 +464,7 @@ function dsgWrite(beams, slabs, cols, foots, plates, stairs, piles, retains = []
     const o = S.dsgStair[x.id]; if (!o || !o.d) return; if (!o.ok) { skip++; return; }
     const u = D.stairs[x.id] || {}, land = +u.lA > 0 && +u.lW > 0 && +u.lt > 0 && !x.hasLandings ? { landing: [+u.lA, +u.lW, +u.lt] } : {};
     const hk = dsgStairHooks(x, o.inp.t, +c.slabCov);
-    m.design.stairs[x.id] = D.appliedStairs[x.id] = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, ...(o.step && o.step.d ? { step_bar: [o.step.d, o.step.s] } : {}), ...(o.step && o.step.nd ? { nose_bar: [o.step.nd] } : {}), waist: o.inp.t, ...land, pass: true, status: 'computed',
+    m.design.stairs[x.id] = D.appliedStairs[x.id] = { method: 'WSD', main_bar: [o.d.dm, o.d.sA], dist_bar: [o.d.dt, o.d.sB], ...slabKind(c.slabFy), top_bar: { k: slabTopK(c.slabTopK), hook: hk.hook }, ...(o.step && o.step.d ? { step_bar: [o.step.d, o.step.s] } : {}), ...(o.step && o.step.nd ? { nose_bar: [o.step.nd] } : {}), waist: o.inp.t, ...land, pass: true, status: 'computed',
       src: `UD Total Station v${UD_VERSION.v} บันไดท้องเรียบ WSD (${o.crit.main.grade}, หุ้ม ${c.slabCov} ซม.)` };
     nst++;
   });
@@ -655,6 +655,8 @@ const SLAB_TYPES = [['two:1', 'สองทาง · ต่อเนื่อง
 const SLAB_STYLES = [['top', 'ตะแกรงล่าง + เหล็กบนแยก'], ['bent', 'ดัดคอม้าสลับเส้น']];
 /** เหล็กบนแยกของแผ่นหนึ่ง: L ช่วงศูนย์คาน (ม.) · b [กว้างคานปลายเริ่ม, ปลายจบ] · cont [ต่อเนื่องไหม ×2] → {ln, n: ตัวหาร, face: จากขอบคาน, len: จากศูนย์คาน} */
 const slabTopLen = (L, b, cont) => { const ln = L - ((b[0] || 0) + (b[1] || 0)) / 2, n = cont.map(c => c ? 3 : 4), face = n.map(q => ln / q); return { ln, n, face, len: face.map((f, i) => f + (b[i] || 0) / 2) }; };
+/** ชนิดเหล็กพื้น/บันไดที่เขียนลงโมเดล: SR24 ทุกขนาดเป็นเหล็กกลม (Ø12 = RB12) ไม่งั้นถอดปริมาณนับ Ø12 เป็น DB12 · SD30 ขึ้นไป = ค่าตั้งต้น */
+const slabKind = fy => +fy <= 2400 ? { kind: 'RB' } : {};
 const slabStyleTh = v => (SLAB_STYLES.find(x => x[0] === v) || [, ''])[1];
 /** ค่า k ระยะเหล็กบน: 0.15–0.5 (นอกช่วง/ว่าง → 0.25) */
 const slabTopK = v => { const k = +v; return k >= 0.15 && k <= 0.5 ? k : 0.25; };
@@ -732,7 +734,7 @@ function dsgSlabRun(sl) {
   const auto = RcWsd.slabDesign(kind, p, crit, (c.slabDias || []).map(Number)), pe = dsgElPick('slab', sl.id);   // 7a-2 ก้อน 3: เลือกเหล็กเองรายแผ่น
   const d = pe && !inp.wm ? Object.assign(RcWsd.slabPick(kind, p, crit, pe), { manual: true }) : auto;
   const main = [d.dm, d.sA], sec = [d.dt, d.sB];   // main = เหล็กวางตามช่วงสั้น (หรือแนวยื่น)
-  const rebar = { mesh_xy: sl.shortX ? { x: main, y: sec } : { x: sec, y: main } };
+  const rebar = { mesh_xy: sl.shortX ? { x: main, y: sec } : { x: sec, y: main }, ...slabKind(c.slabFy) };
   const det = dsgSlabDetail(sl, kind, style, +c.slabCov, slabTopK(c.slabTopK), inp.Lc);
   if (det) rebar.detail = det.detail;
   return dsgMesh({ r: d.r, ok: d.ok, error: d.error || '', d, crit, inp, kind, p, rebar, style, topK: slabTopK(c.slabTopK), top: det ? det.top : null, label: slabTypeTh(inp.type) + (d.manual ? ' · เหล็กเลือกเอง' : ''), nob: det ? det.nob : [], manual: !!d.manual, auto }, inp);
@@ -766,7 +768,7 @@ function dsgGroundRun(sl, inp) {
   const p = { mode: car ? 'vehicle' : 'll', S: sl.S, L: sl.L, t: sl.t * 100, soil: inp.soil, W: inp.W, psi: inp.psi, LL: inp.LL, fcp: sl.fcp, fs: crit.main.fs, fy: +c.slabFy };
   const d = GroundSlab.design(p, (c.slabDias || []).map(Number));
   return { r: d.r, ok: d.ok, error: d.error || '', d: Object.assign(d, { dm: d.d, sA: d.s, dt: d.d, sB: d.s }), crit, inp, kind: 'ground', p, label: slabTypeTh(inp.type),
-    rebar: { mesh_xy: { x: [d.d, d.s], y: [d.d, d.s] } } };
+    rebar: { mesh_xy: { x: [d.d, d.s], y: [d.d, d.s] }, ...slabKind(c.slabFy) } };
 }
 /** เลือกตะแกรงสำเร็จรูปแทนเหล็ก (ชีต Mesh): ใช้ทิศที่ต้องการตะแกรงมากกว่า */
 function dsgMesh(o, inp) {

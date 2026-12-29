@@ -59,7 +59,8 @@ check('บันได: ปลายบนไม่มีคาน → งอ t 
 m.design.slabs = Object.assign(m.design.slabs || {}, { 'TS-A': { rebar: oa.rebar }, 'TS-B': { rebar: ot.rebar } });
 const so = run(`dsgStairRun(dsgStairList().find(x => x.stair === 'TST'))`);
 check('บันไดตั้งต้น: เหล็กตามขั้น RB9 @0.20 + มุมจมูก RB9', so.step && so.step.d === 9 && so.step.s === 0.2 && so.step.nd === 9, so.step);
-m.design.stairs = { TST: { main_bar: [so.d.dm, so.d.sA], dist_bar: [so.d.dt, so.d.sB], top_bar: { k: 0.25, hook: hk2.hook }, step_bar: [so.step.d, so.step.s], nose_bar: [so.step.nd] } };
+check('SR24 → เขียนชนิด RB ลงโมเดล · SD40 ไม่เขียน', oa.rebar.kind === 'RB' && run(`(() => { const c = dsg().crit, k = [c.slabFy, c.slabDias]; c.slabFy = 4000; c.slabDias = [10, 12]; const o = dsgSlabRun(dsgSlabList().find(s => s.id === 'TS-A')); [c.slabFy, c.slabDias] = k; return o.rebar.kind; })()`) === undefined, oa.rebar);
+m.design.stairs = { TST: { kind: 'RB', main_bar: [so.d.dm, so.d.sA], dist_bar: [so.d.dt, so.d.sB], top_bar: { k: 0.25, hook: hk2.hook }, step_bar: [so.step.d, so.step.s], nose_bar: [so.step.nd] } };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-')), f = path.join(dir, 'm.bm.json');
 fs.writeFileSync(f, JSON.stringify(m));
 execFileSync('python3', [path.join(__dirname, 'takeoff.py'), f, '--write'], { stdio: 'pipe' });
@@ -69,6 +70,7 @@ const strip = r => { const x = Object.assign({}, r); delete x.price_ref; return 
 check('เว็บ = Python จำนวนแถว', py.length === js.length, [py.length, js.length]);
 py.forEach((r, i) => check(`เว็บ = Python ${r.key}`, canon(strip(r)) === canon(strip(js[i] || {}))));
 const calc = js.flatMap(r => Object.values(r.calc || {}).flat()).join('\n');
+check('พื้น/บันได SR24 ไม่มีเหล็กไปลง DB12', (r => !r || !['TS-A', 'TS-B', 'TST'].some(k => r.by_src[k]))(js.find(r => r.key === 'rebar_DB12')) && js.some(r => r.key === 'rebar_RB12' && r.by_src.TST > 0), js.filter(r => /^rebar_/.test(r.key)).map(r => [r.key, ['TS-A', 'TS-B', 'TST'].map(k => r.by_src[k])]));
 check('เหล็กตามขั้น 6 เส้น (⌊1.2/0.2⌋+1 แบบเดียวกับเหล็กหลัก) × (1.70 + 2.60) + มุมจมูก 10 ขั้น × 1.15', /TST เหล็กตามขั้น @0\.2: 6 เส้น × \(ตั้ง 1\.7 \+ ราบ 2\.6\) = 25\.8 ม\./.test(calc) && /TST เหล็กมุมจมูก: 10 ขั้น × 1\.15 = /.test(calc), calc.match(/TST เหล็ก(ตามขั้น|มุมจมูก)[^\n]*/g));
 check('รูปตัดบันไดมีเหล็กตามขั้น + จุดมุมจมูก 10 จุด', (h => /rc-stp"/.test(h) && (h.match(/rc-stpd/g) || []).length === 10)(run(`stairFigs(dsgStairList().find(x => x.stair === 'TST'), dsgStairRun(dsgStairList().find(x => x.stair === 'TST')))`)));
 check('เหล็กรองใต้เหล็กบน B ขอบซ้าย', /แนว x เหล็กรองใต้เหล็กบนขอบ 1: \d+ เส้น × \(4 − 1\.075 − 0\.975\) = /.test(calc), calc.match(/.*เหล็กรอง.*/g));
