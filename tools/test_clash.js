@@ -217,6 +217,22 @@ m = two(); check('D4 อาคาร 2 ชั้นไม่มีลิฟต�
 check('D5 บันได 16.5/25 ซม. รวม 41.5 < 43 → error', C.check(m).some(x => x.code === 'D5' && x.detail.includes('41.5')));
 check('ปิดการตรวจผู้พิการ opts.access=false', !C.check(m, { access: false }).some(x => /^D/.test(x.code)));
 
+// A7 อุปกรณ์ติดผนังทับหน้าต่าง ประตู ช่องเปิด: ผนังตามแกน X หนา 0.10 หน้าต่าง s 2–4 ระดับ +1.00 ถึง +2.00
+const A7 = (o, w) => C.check(Object.assign({ walls: [Object.assign({ id: 'W', t: 0.1, path: [[0, 0], [6, 0]], bottom: 0, top: 3 }, w || {})], opening_types: { WN: { w: 2, h: 1, sill: 1, kind: 'window' }, DR: { w: 1, h: 2, kind: 'door' } }, openings: [{ id: 'WN-1', type: 'WN', wall: 'W', at: 3 }] }, o)).filter(x => x.code === 'A7');
+const cab = (x, z, o) => ({ finishes: [{ id: 'FE', kind: 'other', spec: 'ตู้ถังดับเพลิง พร้อมอุปกรณ์', place: [Object.assign({ shape: 'panel', xyz: [x, 0.15, z], rot: 270, w: 0.5, h: 0.8, d: 0.2 }, o || {})] }] });
+r = A7(cab(2, 0.7)); check('A7 ตู้ทับมุมหน้าต่าง → error บอกขนาดที่ทับและทางแก้', r.length === 1 && r[0].sev === 'error' && r[0].ids.join() === 'FE,WN-1' && /กว้าง 0.25 สูง 0.10/.test(r[0].detail) && /ด้านข้าง 0.25 ม. หรือลดระดับลง 0.10/.test(r[0].detail), r[0] && r[0].detail);
+check('A7 ตู้ชิดขอบ/ใต้หน้าต่าง → ไม่เตือน', !A7(cab(1.75, 1.5)).length && !A7(cab(3, 0.6)).length);
+check('A7 ตู้ลอยห่างผนังกลางห้อง → ไม่เตือน', !A7(cab(3, 1.5, { xyz: [3, 0.5, 1.5] })).length);
+check('A7 ผนังเอียง 30° ได้ผลเท่ากัน', (() => { const q = Math.PI / 6, R = (x, y) => [x * Math.cos(q) - y * Math.sin(q), x * Math.sin(q) + y * Math.cos(q)]; const v = A7(cab(2, 0.7, { xyz: [...R(2, 0.15), 0.7], rot: 300 }), { path: [[0, 0], R(6, 0)] }); return v.length === 1 && v[0].detail === r[0].detail; })());
+check('A7 ตู้ติดผนังข้างล้ำมาบังช่อง → warn', (() => { const v = A7(cab(2.1, 1.5, { xyz: [2.1, 0.32, 1.5], rot: 0 })); return v.length === 1 && v[0].sev === 'warn' && v[0].title.includes('บัง'); })());
+const el7 = (type, t, xyz, rot) => ({ mep: { electrical: { point_types: { [type]: t }, points: [{ id: 'P1', type, xyz, rot }] } } });
+check('A7 สวิตช์ในช่องหน้าต่าง → error · โคมฝ้า → ไม่ตรวจ', A7(el7('S', { kind: 'switch', desc: 'สวิตช์', dims: [0.07, 0.02, 0.12] }, [3, 0.05, 1.2], 270)).length === 1 && !A7(el7('L', { kind: 'light', dims: [1.2, 0.3, 0.08] }, [3, 0.05, 1.5], 0)).length);
+check('A7 ตู้ไฟทับประตู → error', A7({ openings: [{ id: 'DR-1', type: 'DR', wall: 'W', at: 3 }], mep: { electrical: { panels: [{ id: 'LC', xyz: [3.5, 0.05, 1.8], rot: 270 }] } } }).some(x => x.sev === 'error' && x.title.includes('ประตู DR-1')));
+check('A7 กระจกเงาทับหน้าต่าง → warn', A7({ finishes: [{ id: 'MR', kind: 'other', spec: 'กระจกเงา', place: [{ shape: 'panel', xyz: [3, 0.06, 1.5], rot: 90, w: 1, h: 1 }] }] })[0].sev === 'warn');
+check('A7 ราวจับพาดหน้าต่าง → error', A7({ finishes: [{ id: 'GB', kind: 'other', spec: 'ราวจับ', place: [{ shape: 'rail', segs: [[[1, 0.1, 1.2], [2.5, 0.1, 1.2]]] }] }] }).length === 1);
+check('A7 โถปัสสาวะใต้/ทับหน้าต่าง', A7({ mep: { plumbing: { fixture_types: { UR: { kind: 'urinal' } }, fixtures: [{ id: 'U1', type: 'UR', xyz: [3, 0.05, 0], rot: 270 }, { id: 'U2', type: 'UR', xyz: [3, 0.05, -0.5], rot: 270 }] } } }).map(x => x.ids[0]).join() === 'U1');
+check('A7 ท12: ไม่มีรายการ (ป้ายบนบานเลื่อนไม่นับ)', !C.check(T12).some(x => x.code === 'A7'));
+
 // M5 ก้อน 3: ตารางตรวจกฎหมายรายข้อ
 const LT = (v, o, ack) => { const res = C.check(v, o); return Object.fromEntries(C.lawTable(v, o, res, ack).map(x => [x.law + ' ' + x.code, x])); };
 let T = LT(T12);
