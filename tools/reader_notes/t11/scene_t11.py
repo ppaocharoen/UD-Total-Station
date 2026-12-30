@@ -17,6 +17,7 @@ def add(m):
              pave=dict(color='#C4BAA8', color2='#CFC6B6', joint='#978E7E', tile=[.6, .6], shift=.5, gap=.008, rough=.95), ground=dict(color='#6C7F42', rough=1, id=1), tank=dict(color='#3F6E8C', rough=.5),
              mat_a=dict(soft=True, color='#7FB4C9'), mat_b=dict(soft=True, color='#E8A79A'), mat_c=dict(soft=True, color='#F0CF82'), mat_d=dict(soft=True, color='#9CC7A3'), pillow=dict(soft=True, color='#FAF7F0'),
              wood=dict(soft=True, color='#C99E6B', rough=.55), shelf=dict(soft=True, color='#E2CBA3', rough=.6), chair=dict(soft=True, color='#5F8FA8', rough=.6), fanw=dict(soft=True, color='#EDEDE8', rough=.5), leg=dict(soft=True, color='#6B6B6B', metal=.4, rough=.4))
+    M.update(fe_red=dict(color='#B3261E', rough=.35), fe_tank=dict(color='#D32F2F', rough=.3), fe_lab=dict(color='#F5F5F0', rough=.6), fe_blk=dict(color='#262626', rough=.6), soil=dict(color='#8A7358', rough=1))
     for k, c in PAL.items(): M['dc_' + k] = dict(color=c, rough=.4)
     ids = {}; order = list(PAL)
     face = {'A1': 0, 'A2': 1, 'A3': 2, 'A4': 3, 'I1': 2, 'I2': 3, 'I3': 0, 'I4': 1, '11': 0, '12': 1, '13': 2, '14': 3, '141': 3, '142': 2, '143': 1, '144': 0}
@@ -28,6 +29,7 @@ def add(m):
         elif i.startswith('SL-'): ids[i] = 'slat'
         elif i.startswith('PN-'): ids[i] = 'board'
         elif i.startswith('K-RP'): ids[i] = 'plinth'
+        elif i == 'CL-E': ids[i] = 'body'
     for f in m['finishes']:
         i, k, s = f['id'], f['kind'], f.get('spec', '')
         if i.startswith('DP-'): ids[i] = dc(i[3:])
@@ -83,6 +85,22 @@ def add(m):
         ids[q['id']] = None; x, y, z = q['xyz']; h = z - .45; it.append(dict(m='fanw', bar=[[x, y, z], [x, y, h], .012])); it.append(dict(m='fanw', turn=[x, y, h - .06, [[0, 0], [.09, .01], [.11, .05], [.09, .1], [0, .11]]]))
         for a in (20, 140, 260):
             c, t = math.cos(math.radians(a)), math.sin(math.radians(a)); it.append(dict(m='fanw', poly=[[round(x + c * u - t * v, 3), round(y + t * u + c * v, 3), round(h - .01, 3)] for u, v in ((.1, -.04), (.6, -.07), (.6, .05), (.1, .04))]))
+    # ทรายอัดใต้ขั้นบันได 01 (S.3.02) ปิดหัวท้ายให้เห็นเป็นก้อนตัน · ดินใต้ทางลาด 01–02 (A.7.02) · ดินเดิมใต้บันได 02
+    B('plinth', 15.1, -.85, -.15, 30.9, -.1, .2); B('plinth', 15.1, -1.6, -.15, 30.9, -.85, .05)
+    B('soil', 27.9, 3.6, -.06, 30.9, 6.4, .0)
+    # ตู้ดับเพลิง: ตู้เหล็กแดง กรอบบาน กระจก ถัง 15 ปอนด์ มือจับ ป้าย
+    for q in m['finishes']:
+        if not q['id'].startswith('FE-'): continue
+        ids[q['id']] = None; p = q['place'][0]; x, y, z = p['xyz']; n = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[p['rot']]; u = (-n[1], n[0]); w, h, d = p['w'] / 2, p['h'] / 2, p['d'] / 2
+        def bx(k, a0, a1, d0, d1, z0, z1): B(k, x + u[0] * a0 + n[0] * d0, y + u[1] * a0 + n[1] * d0, round(z + z0, 3), x + u[0] * a1 + n[0] * d1, y + u[1] * a1 + n[1] * d1, round(z + z1, 3))
+        bx('fe_red', -w, w, -d, -d + .01, -h, h)
+        for a in (-w, w - .012): bx('fe_red', a, a + .012, -d, d - .02, -h, h)
+        for v in (-h, h - .012): bx('fe_red', -w, w, -d, d - .02, v, v + .012)
+        for a in (-w, w - .045): bx('fe_red', a, a + .045, d - .02, d, -h, h)
+        for v in (-h, h - .045): bx('fe_red', -w + .045, w - .045, d - .02, d, v, v + .045)
+        bx('fe_lab', -.10, .10, d, d + .004, h - .036, h - .010); bx('leg', w - .035, w - .015, d, d + .02, -.05, .05)
+        it.append(dict(m='fe_tank', turn=[round(x, 3), round(y, 3), round(z - h + .02, 3), [[0, 0], [.075, 0], [.078, .02], [.078, .40], [.06, .45], [.025, .48], [.025, .51], [0, .51]]]))
+        bx('fe_blk', -.02, .07, -.015, .015, -h + .53, -h + .56); bx('fe_blk', .085, .1, -.012, .012, -h + .12, -h + .5); bx('fe_lab', -.045, .045, .078, .081, -h + .17, -h + .34)
     G = [dict(poly=[[14.6, -7.5], [31.4, -7.5], [31.4, -1.62], [14.6, -1.62]], z=.012, m='pave'), dict(poly=[[31.4, -7.5], [44.2, -7.5], [44.2, -1.72], [31.4, -1.72]], z=.012, m='pave')]
     gd = dict(z=.0, lot=[-8, -14, 68, 32], house=[-1.5, -1.8, 60.3, 25.7], palms=[[-5.5, -5, 1.7], [4, -8.5, 1.8], [11.5, -6.8, 1.5], [47.5, -6.8, 1.6], [55, -8.8, 1.8], [64.5, -4.5, 1.7], [65, 20, 1.8], [-5.8, 17, 1.7]],
               ixora=[[1, -1.75, 8.4, -1.05], [46.2, -1.75, 54.6, -1.05]], pots=[[14.75, -2.1], [31.35, -2.1]])

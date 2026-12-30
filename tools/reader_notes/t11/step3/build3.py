@@ -33,8 +33,9 @@ BT = {'GB1': (12, 2, 4), 'B1': (12, 2, 3), 'B2': (12, 2, 4), 'B3': (16, 2, 5), '
 CANT = {"B6'", "RB2'"}
 for x in m['members']:
     if x['type'] not in ('beam', 'tie_beam'): continue
+    if x['id'].startswith('BE-'): continue
     k = x['mark'].rstrip("'"); d, a, b = BT[k]; I = N[x['i']]; J = N[x['j']]
-    cant = x['mark'] in ("B6'", "RB2'") and min(I['x'], J['x']) > 43.7 and I['y'] > 24 or x['mark'] == 'B6' and I['x'] == 58.8
+    cant = False          # GL 11 / I มีเสา และ GL 14 / D–E คานต่อเนื่อง จึงไม่มีช่วงยื่น
     if cant: rb = {'top': [b, d], 'bot': [a, d]}
     else:
         rb = {'top': [a, d], 'bot': [a, d]}

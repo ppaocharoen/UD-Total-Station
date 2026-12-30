@@ -54,7 +54,8 @@ def build(m, ids, dc):
     rk = lambda w: 9.0 if w['id'].startswith(('GB-1S', 'GB-1N', 'GB-14S', 'GB-14N', 'GB-3-', 'GB-11-')) else w['top']
     ext = lambda a, b, e=.1: [(p[0] + k * e * (b[0] - a[0]) / math.dist(a, b), p[1] + k * e * (b[1] - a[1]) / math.dist(a, b)) for p, k in ((a, -1), (b, 1))]
     for w in m['walls']:
-        if w['kind'] == 'other' or 'rise' in w or len(w['path']) != 2: continue
+        if w['id'].startswith('SK-RP2-S'): ids[w['id']] = None; continue      # อิฐใต้ทางลาด 02 วาดเป็นผืนเอียงตามท้องคานขอบ
+        if w['id'] == 'CL-E' or w['kind'] == 'other' or 'rise' in w or len(w['path']) != 2: continue
         sol.append((strip(*(ext(*w['path']) if w['id'].startswith('SK') else w['path']), w['t']), .9 if abs(w['bottom'] - 1) < .001 else w['bottom'], rk(w)))      # ผนังบนพื้น +1.00 ลงถึงหลังคาน +0.90 ปิดร่องที่ขอบพื้น
         ids[w['id']] = None; walls[w['id']] = w
     for o in m['openings']:
@@ -75,7 +76,8 @@ def build(m, ids, dc):
             g = box(a['x'] - b_ / 2, a['y'] - h_ / 2, a['x'] + b_ / 2, a['y'] + h_ / 2)
             if q['type'] == 'stiffener' and (k := g.intersection(cor)).area >= .45 * g.area: g = k      # เสาเอ็นที่ล้นหน้าผนัง วาดเสมอผนัง
             for g in parts(g): sol.append((g, min(a['z'], b['z']), max(a['z'], b['z'])))
-        elif abs(a['z'] - b['z']) < 1e-3: sol.append((strip(*(ext((a['x'], a['y']), (b['x'], b['y'])) if 'beam' in q['type'] else ((a['x'], a['y']), (b['x'], b['y']))), b_), a['z'] - s['h'], a['z']))
+        elif abs(a['z'] - b['z']) >= 1e-3: ids[q['id']] = None if q['id'].startswith('BE-') else 'plinth'
+        else: sol.append((strip(*(ext((a['x'], a['y']), (b['x'], b['y'])) if 'beam' in q['type'] and not q['id'].startswith(('G-ST', 'BE-', 'B6-ST', 'B7-RP')) else ((a['x'], a['y']), (b['x'], b['y']))), b_), a['z'] - s['h'], a['z']))
     ex = {f['member'] for f in m['finishes'] if f['kind'] == 'struct'}; sl = [s for s in m['slabs'] if s['id'] in ex and not s.get('ramp')]
     for s in sl: sol.append((Polygon(s['polygon']), s['top'] - s['t'], s['top']))
     fl = unary_union([Polygon(s['polygon']).buffer(.0) for s in m['slabs'] if not s.get('ramp') and s['top'] > .3])
@@ -89,6 +91,9 @@ def build(m, ids, dc):
             if u[0] * n[1] - u[1] * n[0] > 0: a, b, u = b, a, (-u[0], -u[1])
             a, b = [(p[0] + n[0] * .012 + k * u[0] * .012, p[1] + n[1] * .012 + k * u[1] * .012) for p, k in ((a, -1), (b, 1))]
             items.append(dict(m='wtile', poly=[[round(v, 3) for v in q] for q in ((*a, c['z'][0]), (*b, c['z'][0]), (*b, c['z'][1]), (*a, c['z'][1]))]))
+    for y, z0, pr in ((-1.6, -.04, ((30.9, .5), (32.4, .5), (36, .3), (37.5, .3), (40.5, .1))), (4.9, .4, ((30.9, 1.1), (32.4, 1.1), (36, .9), (37.5, .9), (42.3, .5)))):
+        for (a, za), (b, zb) in zip(pr, pr[1:]): items.append(dict(m='body', poly=[[a, y - .016, z0], [b, y - .016, z0], [b, y - .016, zb], [a, y - .016, za]]))      # หน้าข้างทางลาด: คัน คานขอบ อิฐ ฉาบเรียบเป็นผืนเดียว
+    for x in (0, 58.8): sol_x = [(box(x - .1, 21.6, x + .1, 21.8), 4.4, 9.0)]; items += [dict(m='body', poly=p) for p in shell(sol_x, [], 4.4)]      # ปลายผนังจั่วหุ้มเสาเหล็กแนว H
     G = collections.defaultdict(list)                       # แผงคอมโพสิตยอดเอียง
     for w in m['walls']:
         if w['id'].startswith('DC-') and w['top'] > 4.45: G[dc(w['id'][3:])].append((strip(*w['path'], w['t']), w['bottom'], 9.0)); ids[w['id']] = None

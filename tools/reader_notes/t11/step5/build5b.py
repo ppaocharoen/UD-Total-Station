@@ -282,9 +282,12 @@ for c, xs, ys, sx, sy in ((11, (3.4, 10.2), (1.85, 4.65), 7.9, 6.15), (11, (3.4,
                           (12, (34.4, 41.2), (10.55, 13.35), 35.6, 14.95), (12, (34.4, 41.2), (19.55, 22.35), 35.6, 17.8), (13, (49.4, 56.2), (1.9, 4.7), 50.6, 6.2), (13, (49.4, 56.2), (12.7, 15.5), 50.6, 11.3), (10, (18.2, 25.0), (2.95,), 27.2, 6.15)):
     cid = f'F{c}'; fans = [(x, y) for x in xs for y in ys]; wait = len(ys) == 1
     ids = [(f'SF-{len(FAN) + j + 1:02d}', 'SF') for j in range(len(fans))]
-    out, top = gang(ids, sx, sy if not wait else 8.3, 1.2, cid, S4, st=AS if wait else FD); feeds[cid].append(top)
+    if wait:              # ตำแหน่งตามแบบ (Earth 30 ธ.ค.: ยังไม่ต้องย้าย ให้ขึ้นเตือนไว้)
+        top = (27.62, 6.36, ZL[cid]); out = [P_(ids[j][0], 'SF', (27.66, 6.42 + .09 * j, 2.2), cid, S4, 180, AS) for j in range(2)]; con(cid, [out[1]['xyz'], out[0]['xyz']]); con(cid, [out[0]['xyz'], (27.66, 6.36, 2.2), (27.62, 6.36, 2.2), top])
+    else: out, top = gang(ids, sx, sy, 1.2, cid, S4, st=FD)
+    feeds[cid].append(top)
     if wait:
-        for s in out: s['status'] = AS; s['note'] = '**มาร์ก:** แบบวางสวิตช์ที่ GL 7 / C ซึ่งไม่มีผนัง ย้ายไปผนังห้องเรียน 3 ด้านโถงทางเดิน และแบบไม่บอกวงจร ใช้ LPAN-10'
+        for s in out: s['status'] = AS; s['note'] = '**มาร์ก:** ต้องสรุปตำแหน่ง แบบวางสวิตช์ลอยที่ GL 7 / C ซึ่งไม่มีผนัง โมเดลวางตามแบบโดยยึดหน้าเสาไว้ก่อน และแบบไม่บอกวงจร ใช้ LPAN-10'
     for s, (x, y) in zip(out, fans):
         i = f'CF-{len(FAN) + 1:02d}'; FAN.append(i); s['controls'] = [i]
         P_(i, 'CF', (x, y, ceil(x, y)), cid, S4, 0, AS if wait else FD, switch=s['id'], note='คู่สวิตช์-พัดลมเรียงจากซ้ายไปขวา (แบบเขียนเส้นรวม)'); tree(cid, top, [drop(cid, x, y, ceil(x, y), i)])
@@ -318,15 +321,15 @@ ZB, PXX = min(((-z / 100, q / 100) for z in range(30, 90, 10) for q in range(560
 con('B20', g[:-1] + [(x, y, ZB)], 'PVC 1"', AS, 'แบบไม่เขียนแนว: เหนือฝ้าถึงแนว H แล้วลงแนบผนังนอก ลงดิน')
 con('B20', T3(ZB, PXX, 22.7), 'PVC 1"', AS); con('B20', T3(ZB, PXX, 23.1)[2 - 1:], 'PVC 1"', AS)
 # ---------------------------------------------------------------- ถังดับเพลิง
-for k, (x, y) in enumerate([(.25, 10.1), (.25, 18.0), (50.6, 21.3), (58.0, 9.75)], 1):
-    P, rot, w, cen, D = snap(x, y, 1.9)
+FEW = {1: 'ผนังมีหน้าต่าง W7 เกือบเต็มผนัง (+1.90 ถึง +3.40)', 2: 'ผนังมีหน้าต่าง W5 เกือบเต็มผนัง (+1.90 ถึง +3.40)', 3: 'ผนังมีหน้าต่าง W5 เกือบเต็มผนัง (+1.90 ถึง +3.40)', 4: 'ใต้หน้าต่าง W8 (+2.65 ถึง +3.40)'}
+for k, (P, rot) in enumerate([((0., 10.1), 0), ((0., 18.0), 0), ((50.3, 21.7), 270), ((58.0, 9.5), 270)], 1):     # ผนังตามแบบ ไม่ย้ายหลบหน้าต่าง
     n = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[rot]
-    m['finishes'].append({'id': f'FE-{k}', 'kind': 'other', 'spec': 'ตู้ถังดับเพลิงชนิดเคมี พร้อมอุปกรณ์', 'qty': 1, 'unit': 'ชุด', 'room': floor(P[0] + n[0] * .2, P[1] + n[1] * .2)[0], 'status': FD, 'src': S3,
-                          'place': [{'shape': 'panel', 'xyz': [R3(P[0] + n[0] * .1), R3(P[1] + n[1] * .1), 2.0 + .4], 'rot': rot, 'w': .5, 'h': .8, 'd': .2}], 'note': 'ติดตั้งสูง 1.00 ม. (ท้องตู้ +2.00)'})
+    m['finishes'].append({'id': f'FE-{k}', 'kind': 'other', 'spec': 'ถังดับเพลิงชนิดผงเคมีแห้ง 15 ปอนด์ พร้อมตู้', 'qty': 1, 'unit': 'ชุด', 'room': floor(P[0] + n[0] * .2, P[1] + n[1] * .2)[0], 'status': FD, 'src': S3,
+                          'place': [{'shape': 'panel', 'xyz': [R3(P[0] + n[0] * .1), R3(P[1] + n[1] * .1), 2.35], 'rot': rot, 'w': .4, 'h': .7, 'd': .2, 'color': '#c62828'}], 'note': 'ติดตั้งสูง 1.00 ม. (ท้องตู้ +2.00) ขนาดตู้ 0.40×0.70×0.20 ตามท้องตลาด · **มาร์ก:** ต้องสรุปตำแหน่ง ตู้ทับหน้าต่างตามแบบ ' + FEW[k]})
     m.setdefault('qty_calc', {})[f'FE-{k}'] = '1'
 el = {'route_height': 4.55, 'wire_type': 'IEC 01 (THW)', 'conduit': 'PVC 1/2"', 'panels': panels, 'point_types': PT, 'circuits': CIR, 'points': PTS, 'conduits': CON, 'boxes': BOX,
       'service': {'wire_type': 'IEC 01 (THW)', 'wire_size': 16, 'conductors': 4, 'conduit': 'PVC 2"', 'phase': 3, 'meter': '30(100) A 3 เฟส 4 สาย', 'status': FD, 'src': SS,
-                  'note': 'สายเมน 4x16 เดินลอยจากเสา คอร. 9 ม. ระยะไม่บอกในแบบ จึงยังไม่คิดความยาว'}}
+                  'length': 90.5, 'note': 'ระยะวัดจากรูป E.1.01 (1:500): เดินลอยนอกอาคาร 41.2 ม. + ในอาคารถึงตู้ LPAN 49.3 ม. · **มาร์ก:** E.1.01 เขียนสาย 10 ตร.มม. เสา 12 ม. แต่ E.1.02 เขียน 16 ตร.มม. เสา 9 ม. ใช้ 16 ตรงกับ BOQ สัญญา'}}
 m['mep']['electrical'] = el
 m['history'].append({'step': 'Step 5', 'note': 'ไฟฟ้าและแจ้งเหตุเพลิงไหม้'}) if isinstance(m.get('history'), list) and m['history'] and set(m['history'][-1]) <= {'step', 'note'} else None
 json.dump(m, open(sys.argv[2], 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

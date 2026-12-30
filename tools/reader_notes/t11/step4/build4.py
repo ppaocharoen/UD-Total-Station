@@ -55,7 +55,7 @@ def wbox(w):
     (a, b), t = w['path'], w['t'] / 2
     x0, x1 = sorted((a[0], b[0])); y0, y1 = sorted((a[1], b[1]))
     return (x0 - t, y0, x1 + t, y1) if abs(a[0] - b[0]) < 1e-9 else (x0, y0 - t, x1, y1 + t)
-SKIPW = lambda w: w['kind'] == 'other' or w['id'].startswith('SK-ST1') or w['id'] == 'SK-RP2'
+SKIPW = lambda w: w['kind'] == 'other' or w['id'].startswith('SK-ST1') or w['id'].startswith('SK-RP2')
 for w in m['walls']:
     if not SKIPW(w): BX.append((w['id'], *wbox(w), w['bottom'], w['top']))
 MB = {}
@@ -93,7 +93,7 @@ def space(x, y):
         if x0 < x < x1 and y0 < y < y1 and k not in ('S-ST1-B', 'S-WT5a', 'S-WT5b'):
             s = SL[k]; z = s['top']; rp = s.get('ramp')
             if rp: z = rp['high'] - (rp['high'] - rp['low']) * (x - x0) / (x1 - x0)
-            if best is None or z > best[1]: best = (k, z, RCEIL[k])
+            if best is None or z > best[1]: best = (k, z, 4.0)      # เหนือฝ้าห้องน้ำถึงท้องคาน +4.00 ฉาบเรียบทาสี (Earth 30 ธ.ค.)
     if best and not (best[0].startswith(('S-RP1', 'S-ST1'))): return best
     cap = soffS(y) if y < 10.96 else soffN(y)
     return (best[0], best[1], cap) if best else ('OUT', 0.0, cap)
@@ -252,6 +252,10 @@ for sid, T in tr.items():
             if f['kind'] == 'struct':
                 f['faces'] = [q for q in f['faces'] if not (q['n'] == last['n'] and abs(q['p'][0][1 if sid == 'ST-03' else 0] - last['p'][0][1 if sid == 'ST-03' else 0]) < .02 and q['z'][0] >= .89 and q['z'][1] <= 1.001 and q['p'][0][0] >= last['p'][0][0] - .02 and q['p'][1][0] <= last['p'][1][0] + .02 and q['p'][0][1] >= 9.5 and q['p'][1][1] <= 21.9)]
     add(f'SF-{sid}', 'struct', SP['F3'], 'A.7.01, A.7.02', member=sid, faces=fc)
+for f in F:                                                   # คานข้างบันได 03 เหนือลูกนอน = ผนังนอก ฉาบทาสี ไม่ใช่กระเบื้องบันได
+    if f['kind'] == 'struct' and str(f.get('member', '')).startswith('B7-'):
+        for q in f['faces']:
+            if q.get('spec') == SP['F3'] and all(abs(p[0] - x) < .02 for p in q['p'] for x in [27.9 if q['p'][0][0] < 29 else 30.9]) and 21.9 < q['p'][0][1] < 23.7: q['tag'] = '1'; q.pop('spec')
 F[:] = [f for f in F if f['kind'] != 'struct' or f['faces']]
 # หน้าข้างทางลาด + คัน
 def band(id_, y, base, parts, mem):
@@ -292,9 +296,12 @@ ceil('ST3', 'C1', [27.9, 21.8, 30.9, 24.3], 4.0, 'เหนือบันได
 kf = math.hypot(1, .268)
 S_ = [[-1.5, -1.5, 60.3, -.1], [-1.5, -.1, -.1, 10.96], [58.9, -.1, 60.3, 10.96]]
 N_ = [[-1.5, 9.5, 60.3, 10.92], [-1.5, 10.92, -.1, 23.2], [58.9, 10.92, 60.3, 23.2], [-.1, 21.8, 8.5, 23.2], [46.1, 21.8, 58.9, 23.2], [7.1, 23.2, 8.5, 25.7], [46.1, 23.2, 47.5, 25.7], [8.5, 24.3, 46.1, 25.7]]
-for id_, rs, sl, nm in (('EV-S', S_, {'axis': 'Y', 'at': -1.5, 'z': 4.13, 'dz': .268}, 'ชายคาหลังคาผืนใต้'), ('EV-N', N_, {'axis': 'Y', 'at': 9.5, 'z': 8.48, 'dz': -.268}, 'ชายคาหลังคาผืนเหนือ')):
+n1 = 'เอียงตามจันทัน ผิวฝ้า = ท้องจันทัน − 0.035'; n2 = 'เอียงตามจันทัน ผิวฝ้าอยู่ใต้ท้องสะพาน 125 มม. เพื่อปิดสะพานที่ยื่นถึงขอบหลังคา · **มาร์ก:** A.4.01 เขียนฝ้าชิดใต้จันทัน แต่ S.2.05 ให้สะพานยาวถึงขอบ จึงลดฝ้าด้านข้าง 0.11'
+gb = lambda r: r[2] - r[0] < 1.5 and (r[0] < 0 or r[0] > 58 or r[1] > 23)          # ชายคาด้านข้าง (มีปลายสะพาน)
+sS = {'axis': 'Y', 'at': -1.5, 'z': 4.13, 'dz': .268}; sN = {'axis': 'Y', 'at': 9.5, 'z': 8.48, 'dz': -.268}; low = lambda s: dict(s, z=R3(s['z'] - .11))
+for id_, rs, sl, nm, nt in (('EV-S', [r for r in S_ if not gb(r)], sS, 'ชายคาหลังคาผืนใต้', n1), ('EV-SG', [r for r in S_ if gb(r)], low(sS), 'ชายคาด้านข้างหลังคาผืนใต้', n2), ('EV-N', [r for r in N_ if not gb(r)], sN, 'ชายคาหลังคาผืนเหนือ', n1), ('EV-NG', [r for r in N_ if gb(r)], low(sN), 'ชายคาด้านข้างหลังคาผืนเหนือ', n2)):
     q = sum((r[2] - r[0]) * (r[3] - r[1]) for r in rs) * kf
-    add('CL-' + id_, 'ceiling', SP['C3'], 'A.2.03, A.4.01', FD, 'เอียงตามจันทัน ผิวฝ้า = ท้องจันทัน − 0.035', rects=rs, z=sl['z'], slope=sl, qty=R3(q), unit='ตร.ม.', room=nm, look=LK['C3'], opacity=0.9,
+    add('CL-' + id_, 'ceiling', SP['C3'], 'A.2.03, A.4.01', FD, nt, rects=rs, z=sl['z'], slope=sl, qty=R3(q), unit='ตร.ม.', room=nm, look=LK['C3'], opacity=0.9,
         calc='(' + ' + '.join(f'{num(r[2] - r[0])} × {num(r[3] - r[1])}' for r in rs) + f') × ตัวคูณแนวเอียง {kf:.6f}'); CEQ['C3'] += R3(q)
 
 # ---------------------------------------------------------------- อุปกรณ์หลังคา
@@ -307,9 +314,14 @@ c15 = 1 / math.cos(math.radians(15)); cp = 'ครอบข้าง METAL SHEET
 strip('RE-CS', cp, [[[x, -1.5, 4.33], [x, 10.96, 7.669]] for x in (-1.5, 60.3)], .12, .06, 2 * 12.46 * c15, f'2 × 12.46 × ตัวคูณแนวเอียง {c15:.6f}', 'A.2.02', color='#8a8f94')
 strip('RE-CN', cp, [[[x, 9.5, 8.68], [x, 23.2, 5.009]] for x in (-1.5, 60.3)] + [[[x, 23.2, 5.009], [x, 25.7, 4.339]] for x in (7.1, 47.5)], .12, .06, 2 * 16.2 * c15, f'2 × (13.7 + 2.5) × ตัวคูณแนวเอียง {c15:.6f}', 'A.2.02', color='#8a8f94')
 # เชิงชายใต้ครอบข้าง ตามแนวลาด (รูปด้านข้าง A.3.02 ลูกศรชี้แถบใต้ครอบข้างตลอดแนวลาด · Earth ทัก 29 ธ.ค. 2569)
-strip('RE-FGS', FS, [[[x, -1.5, 4.22], [x, 10.96, 7.559]] for x in (-1.51, 60.31)], .02, .2, 2 * 12.46 * c15, f'2 × 12.46 × ตัวคูณแนวเอียง {c15:.6f}', 'A.3.02')
-strip('RE-FGN', FS, [[[x, 9.5, 8.57], [x, 23.2, 4.899]] for x in (-1.51, 60.31)] + [[[x, 23.2, 4.899], [x, 25.7, 4.229]] for x in (7.09, 47.51)], .02, .2, 2 * 16.2 * c15, f'2 × (13.7 + 2.5) × ตัวคูณแนวเอียง {c15:.6f}', 'A.3.02')
+strip('RE-FT', FS, [[[-1.5, 9.48, 8.47], [60.3, 9.48, 8.47]]], .02, .2, 61.8, 'ยาว 61.8', 'A.4.01')      # ขอบหลังคาผืนบนแนว D–E: รูปตัดเขียนแผ่นปิดปลายใต้แฟลชชิ่ง ไม่มีป้ายชื่อ · BOQ สัญญา 243 ม. ลงตัวเมื่อรวมแนวนี้
+strip('RE-FGS', FS, [[[x, -1.5, 4.11], [x, 11.06, 7.476]] for x in (-1.51, 60.31)], .02, .2, 2 * 12.56 * c15, f'2 × 12.56 × ตัวคูณแนวเอียง {c15:.6f}', 'A.3.02')
+strip('RE-FGN', FS, [[[x, 9.5, 8.46], [x, 23.2, 4.789]] for x in (-1.51, 60.31)] + [[[x, 23.2, 4.789], [x, 25.7, 4.119]] for x in (7.09, 47.51)], .02, .2, 2 * 16.2 * c15, f'2 × (13.7 + 2.5) × ตัวคูณแนวเอียง {c15:.6f}', 'A.3.02')
 fl = 'แฟลชชิ่ง METAL SHEET หนาไม่น้อยกว่า 0.40 มม. สีเดียวกับหลังคา'
+for f in F:            # ครอบข้างพับลงปิดหัวเชิงชาย
+    if f['id'] in ('RE-CS', 'RE-CN'):
+        out = lambda x: x + (-.026 if x < 30 and x != 47.5 else .026)
+        f['place'].append(dict(f['place'][0], w=.012, h=.14, segs=[[[R3(out(p[0])), p[1], R3(p[2] - .07)] for p in s] for s in f['place'][0]['segs']]))
 strip('RE-F1', fl, [[[-1.5, 9.5, 8.62], [60.3, 9.5, 8.62]]], .02, .12, 61.8, 'ยาว 61.8', 'A.2.02, A.4.01', color='#8a8f94')
 strip('RE-F2', fl, [[[-1.5, 10.94, 7.7], [60.3, 10.94, 7.7]]], .04, .12, 61.8, 'ยาว 61.8', 'A.2.02, A.4.01', color='#8a8f94')
 
@@ -352,13 +364,13 @@ for r, rc, q, e, segs in (('BR1', [[8.7, 23.6, 14.9, 24.1], [8.7, 21.8, 9.2, 23.
 add('GB-T04-L', 'other', 'ราวจับผู้พิการ สเตนเลส รูปตัวแอล 40x60 ซม.', 'A.6.02, A.6.05', room=SL['S-T04']['use'], qty=1, unit='ชุด', note='**มาร์ก:** ชื่อ RAL.1 กับ RAL.2 ในตารางสุขภัณฑ์สลับกับในแบบขยาย', place=[{'shape': 'rail', 'segs': [[[10.55, 21.64, 1.7], [11.0, 21.64, 1.7], [11.0, 21.64, 2.3]]], 'dia_mm': 32}])
 add('GB-T04-D', 'other', 'ราวจับผู้พิการ สเตนเลส แบบคู่ ยาว 60 ซม.', 'A.6.02, A.6.05', room=SL['S-T04']['use'], qty=3, unit='ชุด', place=[{'shape': 'rail', 'segs': [[[10.3, y, 1.7], [10.92, y, 1.7], [10.92, y, 1.5], [10.3, y, 1.5]] for y in (20.8, 20.14, 19.24)], 'dia_mm': 32}])
 RS = 'ราวบันไดสเตนเลส 304 มือจับ 2"x1" ลูกตั้ง 1.5"x1.5" ลูกนอน 1"x1" 4 เส้น สูง 0.90 ม.'
-def rail(id_, segs, L, src, st, note):   # segs = แนวราวบน [a, b]
+def rail(id_, segs, L, src, st, note, np=6):   # segs = แนวราวบน [a, b]
     pl = []
     for a, b in segs:
-        pl += [[a, b]] + [[[*a[:2], a[2] - .16 * k], [*b[:2], b[2] - .16 * k]] for k in range(1, 5)] + [[[*p[:2], p[2] - .9], p] for p in (a, [(x + y) / 2 for x, y in zip(a, b)], b)]
+        pl += [[a, b]] + [[[*a[:2], a[2] - .16 * k], [*b[:2], b[2] - .16 * k]] for k in range(1, 5)] + [[[*p[:2], p[2] - .9], p] for p in [[x + (y - x) * i / (np - 1) for x, y in zip(a, b)] for i in range(np)]]
     add(id_, 'railing', RS, src, st, note, qty=R3(L * len(segs)), unit='ม.', calc=f'{len(segs)} × {L}', place=[{'shape': 'strip', 'segs': [[[R3(v) for v in p] for p in s] for s in pl], 'w': .04, 'h': .04, 'color': '#c0c7cf'}])
 rail('RL-ST02', [[[x, 3.65, 1.4], [x, 6.25, 1.9]] for x in (27.95, 30.85)], 2.6, 'A.2.01, A.7.01 DT-01', FD, '')
-rail('RL-ST04', [[[60.05, y, 1.05], [58.75, y, 1.8]] for y in (9.65, 10.85)], 1.45, 'A.7.02 DT-02', AS, 'แบบไม่แสดงว่ามีราวข้างเดียวหรือสองข้าง ใช้สองข้าง')
+rail('RL-ST04', [[[60.05, y, 1.05], [58.75, y, 1.8]] for y in (9.65, 10.85)], 1.45, 'A.7.02 DT-02', FD, 'สองข้าง ข้างละ 5 ต้น ตรงกับ BOQ สัญญา (ชุดฝาครอบ 22 ชุด = 2 × (6 + 5))', 5)
 
 # ---------------------------------------------------------------- ประตูหน้าต่าง สีเหล็ก
 AL = 'วงกบอลูมิเนียม 0.05x0.10 หนา 1.5 มม. สีขาว'
