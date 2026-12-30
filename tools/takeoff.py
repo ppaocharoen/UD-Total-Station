@@ -1016,6 +1016,7 @@ class Takeoff:
         open_by_wall = defaultdict(list)
         for o in self.m.get("openings", []):
             open_by_wall[o["wall"]].append(o)
+        wall_t = {}
         for w in self.m.get("walls", []):
             pts = w["path"]
             L = sum(dist2(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
@@ -1066,6 +1067,9 @@ class Takeoff:
                 continue
             patt = (w.get("look") or {}).get("pattern")   # ผนังบล็อกช่องลม/บล็อกแก้ว (kind block + ลาย) แยกแถวตามลาย — Earth 10 ธ.ค. 2569 (W-A1 ท12)
             wk, wn = (f"wall_{patt}", WALL_PATT_NAME[patt]) if patt in WALL_PATT_NAME else (f"wall_{w['kind']}", WALL_NAME.get(w["kind"], "ผนัง"))
+            # หนาไม่เท่ากัน = คนละแถว (ราคาต่างกัน): ความหนาแรกที่พบใช้ key เดิม ที่เหลือลงท้าย _t<ซม.> · อิฐมอญแยกครึ่ง/เต็มแผ่นด้วย kind อยู่แล้ว
+            if not w["kind"].startswith("brick_mon") and abs(wall_t.setdefault(wk, w["t"]) - w["t"]) > 1e-6:
+                wk += f"_t{w['t']*100:g}"
             self.add("1.2.3", wk, wn + f" หนา {w['t']*100:g} ซม.", "ตร.ม.",
                      net, w["id"], task=w.get("task") or "wall", work=w.get("work"),
                      calc=LN("", nete, net, "ตร.ม."))
