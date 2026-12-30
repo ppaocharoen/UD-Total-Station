@@ -167,7 +167,16 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   .stage .side-open{position:static;flex:none}
   .preset-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}.preset-row::-webkit-scrollbar{display:none}
   .bar-end{display:flex;gap:6px;flex:none}
-  .preset.on,#stage .side-tabs .on{background:var(--accent-dim);border-color:var(--green);color:var(--green);font-weight:600}
+  #stage .side-tabs .on{background:var(--accent-dim);border-color:var(--green);color:var(--green);font-weight:600}
+  /* เลือกอยู่ = พื้นทึบ · ปุ่มที่เปิดปิดได้หลายอันมีช่องติ๊กทั้งสองสถานะ (แยกได้โดยไม่ต้องดูสีอย่างเดียว และปุ่มไม่ขยับตอนกด) */
+  #stage :is(.preset.on,.house-bar [aria-pressed=true],.chip:is([data-layer],[data-rb-f],[data-rb-t]).on,.chip[data-scope].on,#type-list .chip.sel,.seg .btn.on){background:var(--green)!important;border-color:var(--green)!important;color:var(--on,#06230f)!important;font-weight:600}
+  #stage :is(.house-bar [aria-pressed],.chip:is([data-layer],[data-rb-f],[data-rb-t]))::before{content:'';box-sizing:border-box;flex:none;width:14px;height:14px;line-height:12px;font-size:12px;font-weight:700;text-align:center;border:1.5px solid var(--text3);border-radius:3px}
+  #stage .house-bar [aria-pressed]{gap:6px;display:inline-flex;align-items:center}
+  #stage :is(.house-bar [aria-pressed=true],.chip:is([data-layer],[data-rb-f],[data-rb-t]).on)::before{content:'✓';border-color:currentColor}
+  #stage :is(.chip:is([data-layer],[data-rb-f],[data-rb-t]).on,#type-list .chip.sel) :is(span,em){color:inherit!important}
+  #stage :is(.chip:is([data-layer],[data-rb-f],[data-rb-t]):not(.on),.house-bar [aria-pressed=false]){background:transparent;border-color:var(--border2);color:var(--text2)}
+  #stage .chip:is([data-layer],[data-rb-f],[data-rb-t]):not(.on) span{color:var(--text2)!important}
+  #stage .chip:is([data-layer],[data-rb-f],[data-rb-t]) i{opacity:1;border-radius:2px;box-shadow:0 0 0 1px var(--bg2)}
   .stage .viewer{position:relative;inset:auto;grid-area:2/1/3/2;min-width:0;min-height:0;overflow:hidden}
   .stage .viewer canvas{position:absolute;inset:0}
   .view-bar{position:absolute;grid-area:2/1/3/2;left:12px;top:12px;z-index:6;display:flex;gap:4px;padding:4px;max-width:calc(100% - 24px)}
@@ -201,11 +210,12 @@ details.menu>summary::after{content:'▾';margin-left:6px;font-size:.8em;opacity
   .stage.walking :is(.view-bar,.house-bar){display:none}
   .house-bar{grid-area:2/1/3/2;position:relative;align-self:end;justify-self:center;margin:0 12px 12px;z-index:6;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;padding:6px 10px;max-width:calc(100% - 24px)}
   .house-bar[hidden],.house-bar [hidden],.stage.house .hud,.stage.house #solid-seg{display:none}
+  .hb-set{display:flex;flex-wrap:wrap;gap:6px}
   .house-bar select{min-height:36px;width:auto;max-width:180px;margin:0}.house-bar .btn{margin:0}
   .hb-time{display:flex;align-items:center;gap:8px;white-space:nowrap;margin:0}.hb-time input{width:130px;margin:0;accent-color:var(--green)}.hb-time output{min-width:62px;font-variant-numeric:tabular-nums}
-  #stage .house-bar [aria-pressed=true]{background:var(--accent-dim);border-color:var(--green);color:var(--green);font-weight:600}
 }
-@media screen and (max-width:1000px){.house-bar{margin:0 8px 8px;gap:4px 8px;max-width:calc(100% - 16px)}.house-bar select{flex:1;min-width:0}.house-bar .hb-time{order:3;flex:1 0 100%}.house-bar .hb-time input{flex:1;width:auto;min-width:0}}
+@media screen and (max-width:1250px){.house-bar{margin:0 8px 8px;gap:4px 8px;max-width:calc(100% - 16px)}.house-bar select{flex:1;min-width:0}.hb-set{order:2;flex:1 0 100%;gap:4px}.hb-set .btn{flex:1 1 auto;padding-left:6px;padding-right:6px}.house-bar .hb-time{order:3;flex:1 0 100%}.house-bar .hb-time input{flex:1;width:auto;min-width:0}}
+@media screen and (max-width:480px){.hb-set{display:grid;grid-template-columns:repeat(3,1fr)}}
 @media screen and (pointer:coarse){.house-bar :is(select,.btn,input){min-height:44px}}
 @media screen and (min-width:801px){.hud .t{display:none}.hud .t .tag{display:none}}
 @media screen and (max-width:800px){

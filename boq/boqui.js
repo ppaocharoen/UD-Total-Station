@@ -78,7 +78,7 @@ function bindBoqUi() {
   box.addEventListener('click', e => {
     const rp = e.target.closest('[data-rp]');
     if (rp && rp.dataset.rp === 'x') return rowPanel(false);
-    if (rp) { const ids = ((S.priced || []).find(x => x.key === S.selKey) || {}).from || []; rowPanel(false); $$('#tabs .nav-tab').find(x => x.dataset.tab === 'model').click(); setTimeout(() => S.viewer && S.viewer.highlight(ids), 80); return; }
+    if (rp) { const ids = rowIds((S.priced || []).find(x => x.key === S.selKey)); rowPanel(false); $$('#tabs .nav-tab').find(x => x.dataset.tab === 'model').click(); setTimeout(() => S.viewer && S.viewer.highlight(ids), 80); return; }
     const a = e.target.closest(ACT), real = a && !a.href && rpReal(a, ACT); if (!real) return;
     e.preventDefault(); real.click();
   });
