@@ -253,4 +253,14 @@ ok &= good; print(("PASS" if good else "FAIL"), "สายแยกตามส�
 _el["conduits"] = _el["conduits"][:2] + [{"id": "x", "circuit": "L", "pts": [[2, -1, 0], [2, 1, 0]]}] + _el["conduits"][3:]
 good = [c for c, _ in _tk.wire_runs(_el)[1]] == ["L"]
 ok &= good; print(("PASS" if good else "FAIL"), "ท่อตัดผ่านกันไม่ถือว่าต่อ · ท่อขาด → แจ้งวงจรที่ต่อไม่ถึง", _tk.wire_runs(_el)[1])
+# ผนังชนิดเดียวกันแต่หนาไม่เท่ากัน = คนละแถว (Earth 30 ธ.ค. 2569: 10 ซม. ปนในแถว 20 ซม.)
+m8 = copy.deepcopy(m)
+m8["walls"] = [{"id": f"X{i}", "kind": k, "t": t, "path": [[50, 50 + i], [52, 50 + i]], "bottom": 0, "top": 1, "finish_sides": 0, "status": "assumed", "src": "test"}
+               for i, (k, t) in enumerate([("aac", 0.2), ("aac", 0.1), ("aac", 0.2), ("aac", 0.075), ("block", 0.1), ("brick_mon", 0.1), ("brick_mon", 0.2)])]
+m8["openings"] = []
+w8 = {i["key"]: (i["name"], i["qty"], i["from"]) for i in run(m8)[0] if i["key"].startswith("wall_")}
+good = w8 == {"wall_aac": ("ผนังก่ออิฐมวลเบา หนา 20 ซม.", 4.0, ["X0", "X2"]), "wall_aac_t10": ("ผนังก่ออิฐมวลเบา หนา 10 ซม.", 2.0, ["X1"]),
+              "wall_aac_t7.5": ("ผนังก่ออิฐมวลเบา หนา 7.5 ซม.", 2.0, ["X3"]), "wall_block": ("ผนังก่อคอนกรีตบล็อก หนา 10 ซม.", 2.0, ["X4"]),
+              "wall_brick_mon": ("ผนังก่ออิฐมอญครึ่งแผ่น หนา 10 ซม.", 4.0, ["X5", "X6"])}
+ok &= good; print(("PASS" if good else "FAIL"), "ผนังหนาไม่เท่ากันแยกแถว · ความหนาแรกใช้ key เดิม", w8 if not good else "")
 print("ทั้งหมดผ่าน" if ok else "มีไม่ผ่าน"); sys.exit(0 if ok else 1)
