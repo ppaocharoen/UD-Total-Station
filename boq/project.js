@@ -184,7 +184,7 @@ const TSProj = (() => {
   const CARD = 'ud.tpcard:', card = id => { try { return JSON.parse(localStorage.getItem(CARD + id) || '{}') || {}; } catch (e) { return {}; } };
   const cardSet = (id, o) => { try { localStorage.setItem(CARD + id, JSON.stringify(Object.assign(card(id), o))); } catch (e) { /* พื้นที่เต็ม = ไม่มีภาพ */ } };
   function money(t) { if (cur && S.model && !t.noTot) { const c = card(cur.id); if (c.total !== t.show || c.miss !== t.nNo) cardSet(cur.id, { total: t.show, miss: t.nNo }); } }
-  /** ถ่ายภาพย่อจากหน้า 3D ตอนเห็นอาคารครบ (ไม่มีไฮไลต์ ตัด หรือโหมดแสง) */
+  /** ถ่ายภาพย่อจากหน้า 3D ตอนเห็นเหมือนจริง (ไม่มีไฮไลต์ ตัด หรือโหมดแสง) */
   function shot() {
     const v = S.viewer, all = $('.preset[data-preset=all].on') && v && v.house && v.houseClean();
     if (!cur || !S.model || !v || !v.el.offsetParent || v.day || v.scope || v.iso || v.state || v.hl.size || CLIP.c !== null || !all) return;

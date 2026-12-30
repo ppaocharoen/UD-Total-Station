@@ -8,23 +8,24 @@ function sideTab(name) {
   $('#stage').classList.toggle('side-layers', name === 'layers');
   $('#st-layers').classList.toggle('on', name === 'layers'); $('#st-pick').classList.toggle('on', name === 'pick');
 }
-// ---------- ชุดแสดงผล "อาคารครบ" แบบหน้าตาจริง (lib/houselook.js): มุมมองที่เตรียมไว้ เวลา เส้นขอบ ต้นไม้
+// ---------- ชุดแสดงผล "เหมือนจริง" แบบหน้าตาจริง (lib/houselook.js): มุมมองที่เตรียมไว้ เวลา เส้นขอบ ต้นไม้
 function houseTime() { const h = +$('#house-hour').value, m = Math.round(h * 60); $('#house-time').textContent = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} น.`; }
 function houseSync(on) {
   const v = S.viewer, H = v && v.house; $('#stage').classList.toggle('house', on); $('#house-bar').hidden = !on;
   if (!on || !H) return;
   houseSets(); $('#house-hour').value = SUN.on ? SUN.hour : H.o.hour; houseTime(); $('#house-edge').setAttribute('aria-pressed', H.o.edges); $('#house-plant').setAttribute('aria-pressed', H.o.plants);
   const V = v.houseViews(), s = $('#house-view'); s.innerHTML = '<option value="">เลือกมุมมอง</option>' + V.map((q, i) => `<option value="${i}">${esc(q.name)}</option>`).join(''); s.hidden = !V.length;
-  $('#house-plant').hidden = !(((S.model || {}).drawing || {}).scene || {}).garden;
+  $('#house-plant').hidden = H.o.see || !(((S.model || {}).drawing || {}).scene || {}).garden;
 }
 function houseSets() { const v = S.viewer; $$('#house-bar [data-hset]').forEach(b => { const q = v && v.house ? v.houseHas(b.dataset.hset) : null; b.hidden = q === null; b.setAttribute('aria-pressed', !!q); }); }
-/** ปุ่มชุดแสดงผลตรงกับแนวที่ฉายอยู่: ไม่มี = อาคารครบ · แนวเดียว = ชุดนั้น · หลายแนว = ไม่มีปุ่มไหนติด */
+/** ปุ่มชุดแสดงผลตรงกับแนวที่ฉายอยู่: ไม่มี = เหมือนจริง · แนวเดียว = ชุดนั้น · หลายแนว = ไม่มีปุ่มไหนติด */
 function presetSync() {
   const v = S.viewer, o = v && v.house && v.house.o; if (!o) return;
+  if (o.see && !v.walk) { $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === 'see')); return; }
   const on = ['struct', 'plumb', 'elec'].filter(k => v.houseHas(k)).concat(v.xray ? ['rebar'] : [], o.show ? ['roof'] : []), other = !on.length && v._sysGroups().size, k = other ? '' : on.length ? (on.length === 1 ? on[0] : '') : 'all';
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === k));
 }
-function houseModel() {   // เปิดโมเดล: เริ่มที่อาคารครบเสมอ · มีมุมมองเตรียมไว้ก็ใช้มุมนั้น
+function houseModel() {   // เปิดโมเดล: เริ่มที่เหมือนจริงเสมอ · มีมุมมองเตรียมไว้ก็ใช้มุมนั้น
   if (!S.viewer || !S.viewer.setHouse) return; applyPreset('all'); const c = ((S.model || {}).drawing || {}).scene; if (!c) return; const i = c.start ?? 0; if (S.viewer.houseViews()[i]) { S.viewer.houseView(i); $('#house-view').value = i; }
 }
 function bindHouseUi() {

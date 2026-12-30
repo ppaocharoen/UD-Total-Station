@@ -99,6 +99,7 @@ FIXTURE_NAME = {"wc": "โถส้วมชักโครก", "lavatory": "�
 # งานผิวที่ไม่อยู่งานปูพื้น/บุผนัง (Earth 22 พ.ย. 2569) — ตรงกับ lib/matlib.js finishTask
 FIN_ROOF_RE = re.compile(r"แฟลช|flashing|เชิงชาย|ปั้นลม|ตะเข้ราง|ครอบ", re.I)
 FIN_CAST_RE = re.compile(r"คอนกรีต\S*ผิว\S*ขัด|ผิวขัด(หยาบ|มัน|เรียบ)")
+SEP_CATS = {"furniture": "เครื่องเรือน", "landscape": "งานภูมิทัศน์"}
 # อุปกรณ์ประกอบสุขภัณฑ์ (Earth 22 พ.ย. 2569): นับตามจำนวนสุขภัณฑ์ · (ชนิด, คีย์, ชื่อ, เงื่อนไข) — เงื่อนไข None = ทุกตัว, "re:<คำ>" = สเปกมีคำนั้น, "wall" = ไม่ใช่ติดเคาน์เตอร์
 FIXTURE_ACC = {
     "wc": [("gasket", "ประเก็นยางกันกลิ่นโถส้วม", None)],
@@ -394,6 +395,7 @@ class Takeoff:
                     st[k] = DEFAULTS[k]
         self.s = dict(DEFAULTS, **st)
         self.items = OrderedDict()
+        self.include = set(m.get("meta", {}).get("qty_include") or [])
         self.notes = []          # ข้อสมมติ / คำเตือน
         self.nodes = {n["id"]: n for n in m.get("nodes", [])}
         self.secs = {s["id"]: s for s in m.get("sections", [])}
@@ -1137,6 +1139,11 @@ class Takeoff:
                 "ceiling": "1.2.2", "other": "1.2.5"}
         for f in self.m.get("finishes", []):
             if f.get("counted_by") == "wall":   # ผิวทาสีรายด้านไว้แสดง 3D — ปริมาณฉาบ/ทาสีคิดจาก plaster_area / paint_area ของผนังแล้ว
+                continue
+            if f.get("of"):   # รูปทรงของชิ้นที่มีอยู่แล้ว (โคม บานประตูรั้ว ฯลฯ) ปริมาณอยู่ที่ชิ้นนั้น
+                continue
+            if f.get("cat") in SEP_CATS and f["cat"] not in self.include:   # เครื่องเรือน/ภูมิทัศน์: เป็นชิ้นในโมเดล แต่ไม่รวมใน BOQ งานก่อสร้างจนกว่าจะเลือก
+                self.note(f"{SEP_CATS[f['cat']]}: มีในโมเดล ยังไม่รวมในปริมาณงานก่อสร้าง")
                 continue
             if f["kind"] == "struct":   # ผิวโครงสร้างที่โผล่ (เสา คาน): ฉาบโครงสร้าง + ทาสี (ผิว 1) หรือบุผิวตาม spec (กระเบื้อง ฯลฯ ไม่ฉาบ)
                 for fc in f.get("faces", []):

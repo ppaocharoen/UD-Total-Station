@@ -679,6 +679,16 @@
         "name"
       ],
       "properties": {
+        "qty_include": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "furniture",
+              "landscape"
+            ]
+          },
+          "description": "หมวดที่ให้รวมในปริมาณ"
+        },
         "name": {
           "type": "string",
           "minLength": 1
@@ -2060,6 +2070,42 @@
         }
       ],
       "properties": {
+        "place": {
+          "type": "array",
+          "description": "รูปทรง 3 มิติของชิ้นนี้ ใช้วาดภาพ ไม่ใช้คิดปริมาณ (ปริมาณอยู่ที่ qty) · solid = กล่อง/แผ่น/แท่ง (box [x0,y0,z0,x1,y1,z1], poly, bar, turn) · slab, slab_face = ผิวบนของแผ่นพื้น slab · open_trim, open_curtain = คิ้วและม่านตามช่องหน้าต่าง · garden = พืชและแปลงปลูก · ค่าอื่น (เช่น strip, panel) = บันทึกแนวที่ใช้วัด ไม่ได้ใช้วาด",
+          "items": {
+            "type": "object",
+            "required": [
+              "shape"
+            ],
+            "properties": {
+              "shape": {
+                "type": "string"
+              },
+              "mat": {
+                "type": "string",
+                "description": "ชื่อวัสดุใน drawing.scene.mats"
+              },
+              "slab": {
+                "$ref": "#/$defs/id"
+              },
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "of": {
+          "$ref": "#/$defs/id",
+          "description": "รูปทรงของชิ้นที่มีอยู่แล้วในโมเดล (วาดแทนชิ้นนั้น) ไม่คิดปริมาณซ้ำ"
+        },
+        "cat": {
+          "enum": [
+            "furniture",
+            "landscape"
+          ],
+          "description": "เครื่องเรือน / งานภูมิทัศน์ ไม่รวมในปริมาณงานก่อสร้าง เว้นแต่อยู่ใน meta.qty_include"
+        },
         "id": {
           "$ref": "#/$defs/id"
         },

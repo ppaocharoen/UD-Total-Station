@@ -1592,11 +1592,12 @@ function applyPreset(name) {
   v.setXray(false);
   // ทุกชุดเป็นอาคารหลังเดียวกัน ต่างกันที่แนวที่ฉายทับ (lib/houselook.js)
   if (name !== 'rebar') rbView(false);
-  Object.keys(v.groups).forEach(g => { if (g !== 'เหล็กเสริม') v.setVisible(g, !v.houseInner(g)); });
-  v.setHouse(true, { struct: false, plumb: false, elec: false, show: name === 'roof' ? ['เสา', 'คาน', 'เหล็กรูปพรรณ'] : null });
+  const see = name === 'see';   // ส่องข้างใน: ฉากเดียวกับเหมือนจริง เปิดทุกชั้น ส่วนที่ห่ออาคารจางลง
+  Object.keys(v.groups).forEach(g => { if (g !== 'เหล็กเสริม') v.setVisible(g, see || !v.houseInner(g)); });
+  v.setHouse(true, { see, struct: false, plumb: false, elec: false, show: name === 'roof' ? ['เสา', 'คาน', 'เหล็กรูปพรรณ'] : null });
   if (['struct', 'plumb', 'elec'].includes(name)) v.houseSet(name, true);
   if (name === 'rebar') rbView(true);
-  v.setOverlay('grid', name !== 'all');
+  v.setOverlay('grid', name !== 'all' && !see);
   $$('.preset').forEach(b => b.classList.toggle('on', b.dataset.preset === name));
   syncLayers();
 }

@@ -24,6 +24,7 @@ run "rebartk เว็บ=Python (ตัวอย่าง+ท12)" node tools/te
 echo "== ทดสอบหน่วย"
 for t in tools/test_*.js; do case "$t" in *test_rebartk.js) continue;; esac; run "$(basename "$t")" node "$t"; done
 run "test_takeoff.py"         python3 tools/test_takeoff.py
+run "test_place.py"           python3 tools/test_place.py
 run "test_validate.py"        python3 tools/test_validate.py
 run "test_sap.py"             python3 tools/test_sap.py
 run "matlib ตัวอย่างเดิม"      python3 tools/test_matlib.py $SAMPLE

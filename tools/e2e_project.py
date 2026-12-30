@@ -38,6 +38,8 @@ class PC:
             route.fulfill(status=200, body=f.read_bytes(), headers={'content-type': CT.get(f.suffix, 'application/octet-stream')})
         s.ctx.route('http://ts.test/**', local)
         for u in ('https://ppaocharoen.github.io/**', 'https://script.google.com/**', 'https://docs.google.com/**'): s.ctx.route(u, lambda r: r.abort())
+        if uid == 'u3d' and os.environ.get('THREE_DIR'):   # ไฟล์รุ่นเดียวกับ CDN (0.128.0)
+            for u, f in (('**/three.min.js', 'build/three.min.js'), ('**/OrbitControls.js', 'examples/js/controls/OrbitControls.js')): s.ctx.route(u, (lambda f: lambda r: r.fulfill(status=200, body=(Path(os.environ['THREE_DIR']) / f).read_bytes(), headers={'content-type': 'text/javascript', 'access-control-allow-origin': '*'}))(f))
         s.pg = s.tab()
     def tab(s):
         pg = s.ctx.new_page(); pg.on('pageerror', lambda e: s.errs.append(str(e)))
@@ -118,6 +120,16 @@ def main(br):
     px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
     chk(n.pg.evaluate("""async px => { S.boq.surveys = { t: { id: 't', target: 't', name: 'ก', unit: 'ม.', lib: 'k', quotes: [{ id: 'q', price: 1, imgs: ['im1'] }] } };
       Survey.libAll = async () => [{ key: 'k', name: 'ก', unit: 'ม.', imgs: { im1: 'drive1' }, quotes: [] }]; Survey.libImg = async v => v === 'drive1' ? px : null; await restoreImgs(); return S.img.im1 === px && await Survey.imgGet('im1') === px; }""", px), 'ภาพหลักฐานดึงจากคลังกลางเมื่อไม่มีในเครื่อง')
+    # มุม "เหมือนจริง" กับ "ส่องข้างใน": ฉากเดียวกัน ชิ้นเดียวกัน ตำแหน่งเดียวกัน (tools/lookcheck.js) · เครื่องที่เข้า CDN ไม่ได้ ตั้ง THREE_DIR=<node_modules/three>
+    js = (REPO / 'tools/lookcheck.js').read_text(encoding='utf-8').split('\n', 1)[1]
+    v = PC(br, uid='u3d', w=1000, h=700)
+    if not v.pg.evaluate("typeof THREE !== 'undefined'"): chk(False, 'หน้า 3D: โหลด three.js ไม่ได้ (ตั้ง THREE_DIR)')
+    else:
+        for nm, f in (('ท12', 'examples/t12/t12.bm.json'), ('อาคารตัวอย่าง', 'examples/sample-building.bm.json')):
+            v.pg.evaluate('([m, k]) => loadModel(m, k)', [(REPO / f).read_text(encoding='utf-8'), nm]); v.go('model'); v.pg.wait_for_function('() => S.viewer && S.viewer.house && S.viewer.house.built', timeout=60000)
+            for good, msg in v.pg.evaluate(js)['out']: chk(good, f'{nm}: {msg}')
+        chk(not v.errs, f'หน้า 3D ไม่มี error {v.errs[:2]}')
+    v.ctx.close()
     if A.project:
         n.go('project')
         with n.pg.expect_navigation(wait_until='domcontentloaded'): n.pg.set_input_files('#tp-imp', A.project)
@@ -130,5 +142,5 @@ def main(br):
     chk(not (a.errs + c.errs + n.errs), 'ไม่มี error ในหน้า ' + ' | '.join((a.errs + c.errs + n.errs)[:3]))
 
 with sync_playwright() as p:
-    br = p.chromium.launch(**({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {})); main(br); br.close()
+    br = p.chromium.launch(args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], **({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {})); main(br); br.close()
 print(f'\nรวม: {"ผ่านทั้งหมด" if not fails else "ไม่ผ่าน " + str(len(fails))}'); sys.exit(1 if fails else 0)
